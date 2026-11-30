@@ -44,9 +44,9 @@ function accepted(text: string): EditorElementNode {
 }
 
 describe("format 3 files", () => {
-  it("are upgraded to what this build writes (format 4 revision 0 since BC-17.2)", () => {
+  it("are upgraded to what this build writes (format 4; revision 1 since BC-17.5.2)", () => {
     const text = serializeProject({ metadata, document: pageWith(createPaginationNode()) });
-    expect(JSON.parse(text)).toMatchObject({ formatVersion: 4, formatRevision: 0 });
+    expect(JSON.parse(text)).toMatchObject({ formatVersion: 4, formatRevision: 1 });
   });
 
   it("round-trip every accessibility field and the marker exactly", () => {
@@ -144,8 +144,8 @@ describe("format 2 → 3 migration", () => {
     const raw = JSON.parse(file(document, 2));
     const result = migrateProjectFile(raw);
     if (!result.ok) throw new Error(result.error.message);
-    // The chain continues 3 → 4 (BC-17.2), which also only changes version metadata.
-    expect(result.value).toEqual({ ...raw, formatVersion: 4, formatRevision: 0 });
+    // The chain continues 3 → 4 (BC-17.2) and (4,0) → (4,1) (BC-17.5.2), which also only change version metadata.
+    expect(result.value).toEqual({ ...raw, formatVersion: 4, formatRevision: 1 });
     // The input object is never modified, and the result is deterministic.
     expect(raw.formatVersion).toBe(2);
     expect(migrateProjectFile(raw)).toEqual(result);

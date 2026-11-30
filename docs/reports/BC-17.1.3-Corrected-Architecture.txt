@@ -1,3 +1,27 @@
+==========================================================================
+SUPERSESSION NOTICE (BC-17.5.2, 2026-11-30) — owner decisions D1, D2, D3
+==========================================================================
+These later approvals supersede the conflicting parts of this document.
+The rest stays authoritative.
+- D3 (cascade precedence): curated compound rules now rank ABOVE Invalid
+  and below Disabled. §6.4 is amended in place below (rank 12 = invalid,
+  13 = compound rules, 14 = disabled). The previous order (12 compound,
+  13 invalid) is superseded. BC-17.6 onward uses the revised order.
+- D2 (persistent component identity): the Component ancestor scope
+  resolves to the NEAREST ancestor that carries persistent component
+  identity (ComponentMarker on the composition root, written at insertion
+  by createElementNode; project format 4 revision 1), or that is a native
+  interactive or grouping root (form, label, fieldset, dialog, button, a).
+  - Identity is never inferred, never manually designated, never exported
+    and never copied by the CSS clipboard.
+  - Compositions inserted before revision 1 stay unmarked.
+  - Contract: editor/rules/inactiveStyling.ts isComponentRoot /
+    resolveAncestorScope.
+- D1 (state-specific dimensions and layout): deferred to BC-17.7 (see the
+  Corrected Implementation Roadmap, BC-17.7 addendum). Until then the
+  BC-17.5.1 restrictions stay (STATE_GEOMETRY_REASONS).
+==========================================================================
+
 BC-17.1.3 — Corrected Architecture
 Report 1 of 7
 ==================================
@@ -724,9 +748,9 @@ import the editor's types; export already imports the recipes.
       9 selected / current
      10 checked / indeterminate
      11 placeholder-shown / required / read-only
-     12 compound rules (ordered by their highest-ranked atom, then by
-        atom count, then lexically)
-     13 invalid
+     12 invalid                      [BC-17.5.2 D3: was 13]
+     13 compound rules (ordered by their highest-ranked atom, then by
+        atom count, then lexically)  [BC-17.5.2 D3: was 12]
      14 disabled
     Vendor rules for a part are emitted at the position of their logical
     (target, condition), each in its own rule (an unknown selector
@@ -757,9 +781,13 @@ import the editor's types; export already imports the recipes.
       properties still apply.
     - hover + disabled → disabled wins (14 > 3).
     - selected + hover → selected wins unless the curated compound
-      "selected+hover" exists (12 > 9).
+      "selected+hover" exists (13 > 9).
     - checked + hover with the compound authored → the compound wins
-      (12 > 10 > 3).
+      (13 > 10 > 3).
+    - invalid + focus with the curated "focus+invalid" compound authored →
+      the compound wins for the properties it sets; Invalid's other
+      properties still apply (13 > 12; BC-17.5.2 D3).
+    - a curated compound + disabled → disabled wins (14 > 13).
     - open + hover → the "open+hover" compound if authored, otherwise
       open (8 > 3).
     - invalid + focus-visible → invalid wins for shared properties; a

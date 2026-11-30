@@ -185,7 +185,8 @@ describe("compileNodeStyle: rules, cascade buckets and selectors", () => {
       (r) => r.bucket > 1,
     );
     expect(printed.map((r) => [r.bucket, printSelector(r.selector)])).toEqual([
-      [12, ".ly-n-c:where(:hover):where(:checked)"],
+      // BC-17.5.2 (D3): the compound bucket is 13 (above Invalid, below Disabled).
+      [13, ".ly-n-c:where(:hover):where(:checked)"],
     ]);
   });
 

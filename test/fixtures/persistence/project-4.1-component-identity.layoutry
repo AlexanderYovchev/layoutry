@@ -1,0 +1,401 @@
+{
+  "format": "layoutry-project",
+  "formatVersion": 4,
+  "formatRevision": 1,
+  "project": {
+    "createdAt": "2026-11-30T00:00:00.000Z",
+    "id": "00000000-0000-4000-8000-000000000451",
+    "name": "BC-17.5.2 component identity",
+    "updatedAt": "2026-11-30T00:00:00.000Z"
+  },
+  "document": {
+    "children": [
+      {
+        "children": [
+          {
+            "background": {
+              "color": "#ffffff"
+            },
+            "border": {
+              "bottom": {
+                "color": "#e4e4e7",
+                "style": "solid",
+                "width": {
+                  "unit": "px",
+                  "value": 1
+                }
+              },
+              "left": {
+                "color": "#e4e4e7",
+                "style": "solid",
+                "width": {
+                  "unit": "px",
+                  "value": 1
+                }
+              },
+              "right": {
+                "color": "#e4e4e7",
+                "style": "solid",
+                "width": {
+                  "unit": "px",
+                  "value": 1
+                }
+              },
+              "top": {
+                "color": "#e4e4e7",
+                "style": "solid",
+                "width": {
+                  "unit": "px",
+                  "value": 1
+                }
+              }
+            },
+            "borderRadius": {
+              "bottomLeft": {
+                "unit": "px",
+                "value": 8
+              },
+              "bottomRight": {
+                "unit": "px",
+                "value": 8
+              },
+              "topLeft": {
+                "unit": "px",
+                "value": 8
+              },
+              "topRight": {
+                "unit": "px",
+                "value": 8
+              }
+            },
+            "boxShadow": [
+              {
+                "blur": {
+                  "unit": "px",
+                  "value": 2
+                },
+                "color": "rgba(0, 0, 0, 0.18)",
+                "enabled": true,
+                "id": "shadow-04a0f1bc",
+                "inset": false,
+                "offsetX": {
+                  "unit": "px",
+                  "value": 0
+                },
+                "offsetY": {
+                  "unit": "px",
+                  "value": 1
+                },
+                "spread": {
+                  "unit": "px",
+                  "value": 0
+                }
+              }
+            ],
+            "children": [
+              {
+                "id": "outer-2",
+                "tag": "h3",
+                "text": "Card Title",
+                "typography": {
+                  "color": "#18181b",
+                  "fontSize": {
+                    "unit": "px",
+                    "value": 18
+                  },
+                  "fontWeight": 600
+                }
+              },
+              {
+                "id": "outer-3",
+                "tag": "p",
+                "text": "Card description goes here. Replace this text with your own content."
+              },
+              {
+                "href": "#",
+                "id": "outer-4",
+                "tag": "a",
+                "text": "Learn More",
+                "typography": {
+                  "color": "#18181b",
+                  "fontWeight": 600
+                }
+              },
+              {
+                "children": [
+                  {
+                    "background": {
+                      "color": "#ffffff"
+                    },
+                    "border": {
+                      "bottom": {
+                        "color": "#e4e4e7",
+                        "style": "solid",
+                        "width": {
+                          "unit": "px",
+                          "value": 1
+                        }
+                      },
+                      "left": {
+                        "color": "#e4e4e7",
+                        "style": "solid",
+                        "width": {
+                          "unit": "px",
+                          "value": 1
+                        }
+                      },
+                      "right": {
+                        "color": "#e4e4e7",
+                        "style": "solid",
+                        "width": {
+                          "unit": "px",
+                          "value": 1
+                        }
+                      },
+                      "top": {
+                        "color": "#e4e4e7",
+                        "style": "solid",
+                        "width": {
+                          "unit": "px",
+                          "value": 1
+                        }
+                      }
+                    },
+                    "borderRadius": {
+                      "bottomLeft": {
+                        "unit": "px",
+                        "value": 8
+                      },
+                      "bottomRight": {
+                        "unit": "px",
+                        "value": 8
+                      },
+                      "topLeft": {
+                        "unit": "px",
+                        "value": 8
+                      },
+                      "topRight": {
+                        "unit": "px",
+                        "value": 8
+                      }
+                    },
+                    "boxShadow": [
+                      {
+                        "blur": {
+                          "unit": "px",
+                          "value": 2
+                        },
+                        "color": "rgba(0, 0, 0, 0.18)",
+                        "enabled": true,
+                        "id": "shadow-28a66156",
+                        "inset": false,
+                        "offsetX": {
+                          "unit": "px",
+                          "value": 0
+                        },
+                        "offsetY": {
+                          "unit": "px",
+                          "value": 1
+                        },
+                        "spread": {
+                          "unit": "px",
+                          "value": 0
+                        }
+                      }
+                    ],
+                    "children": [
+                      {
+                        "id": "inner-6",
+                        "tag": "h3",
+                        "text": "Fast & Flexible",
+                        "typography": {
+                          "color": "#18181b",
+                          "fontSize": {
+                            "unit": "px",
+                            "value": 18
+                          },
+                          "fontWeight": 600
+                        }
+                      },
+                      {
+                        "id": "inner-7",
+                        "tag": "p",
+                        "text": "Ship polished layouts in minutes with a visual workflow built for speed."
+                      },
+                      {
+                        "children": [
+                          {
+                            "id": "deep-button",
+                            "styleRules": [
+                              {
+                                "condition": {
+                                  "ancestor": {
+                                    "atom": "hover",
+                                    "scope": {
+                                      "kind": "component"
+                                    }
+                                  }
+                                },
+                                "groups": {
+                                  "background": {
+                                    "color": "#1d4ed8"
+                                  }
+                                },
+                                "id": "rule-component-hover",
+                                "target": "element"
+                              }
+                            ],
+                            "tag": "button",
+                            "text": "Deep"
+                          }
+                        ],
+                        "id": "inner-content",
+                        "tag": "div"
+                      }
+                    ],
+                    "component": "card",
+                    "flowLayout": {
+                      "display": "flex",
+                      "flex": {
+                        "alignItems": "stretch",
+                        "columnGap": 8,
+                        "direction": "column",
+                        "justifyContent": "start",
+                        "rowGap": 8,
+                        "wrap": "nowrap"
+                      }
+                    },
+                    "id": "inner-5",
+                    "spacing": {
+                      "padding": {
+                        "bottom": 20,
+                        "left": 20,
+                        "right": 20,
+                        "top": 20
+                      }
+                    },
+                    "tag": "div"
+                  }
+                ],
+                "id": "outer-body",
+                "tag": "div"
+              }
+            ],
+            "component": "card",
+            "flowLayout": {
+              "display": "flex",
+              "flex": {
+                "alignItems": "stretch",
+                "columnGap": 12,
+                "direction": "column",
+                "justifyContent": "start",
+                "rowGap": 12,
+                "wrap": "nowrap"
+              }
+            },
+            "id": "outer-1",
+            "spacing": {
+              "padding": {
+                "bottom": 20,
+                "left": 20,
+                "right": 20,
+                "top": 20
+              }
+            },
+            "tag": "div"
+          },
+          {
+            "children": [
+              {
+                "id": "legacy-title",
+                "tag": "h3",
+                "text": "Unmarked"
+              }
+            ],
+            "id": "legacy-card",
+            "tag": "div"
+          },
+          {
+            "background": {
+              "color": "#ffffff"
+            },
+            "border": {
+              "bottom": {
+                "color": "#e4e4e7",
+                "style": "solid",
+                "width": {
+                  "unit": "px",
+                  "value": 1
+                }
+              }
+            },
+            "children": [
+              {
+                "href": "#",
+                "id": "nav-9",
+                "tag": "a",
+                "text": "Home",
+                "typography": {
+                  "color": "#3f3f46"
+                }
+              },
+              {
+                "href": "#",
+                "id": "nav-10",
+                "tag": "a",
+                "text": "About",
+                "typography": {
+                  "color": "#3f3f46"
+                }
+              },
+              {
+                "href": "#",
+                "id": "nav-11",
+                "tag": "a",
+                "text": "Services",
+                "typography": {
+                  "color": "#3f3f46"
+                }
+              },
+              {
+                "href": "#",
+                "id": "nav-12",
+                "tag": "a",
+                "text": "Contact",
+                "typography": {
+                  "color": "#3f3f46"
+                }
+              }
+            ],
+            "component": "navbar",
+            "flowLayout": {
+              "display": "flex",
+              "flex": {
+                "alignItems": "center",
+                "columnGap": 24,
+                "direction": "row",
+                "justifyContent": "start",
+                "rowGap": 24,
+                "wrap": "nowrap"
+              }
+            },
+            "id": "nav-8",
+            "spacing": {
+              "padding": {
+                "bottom": 16,
+                "left": 24,
+                "right": 24,
+                "top": 16
+              }
+            },
+            "tag": "nav"
+          }
+        ],
+        "id": "section-1",
+        "tag": "section"
+      }
+    ],
+    "id": "page-root",
+    "tag": "page"
+  }
+}

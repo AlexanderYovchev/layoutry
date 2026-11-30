@@ -204,11 +204,25 @@ export interface RevisionMigration {
 }
 
 /**
- * Every format 4 revision step this build knows, oldest first. Empty at
- * revision 0: later BC-17 checkpoints register (4,0)→(4,1), (4,1)→(4,2), …
- * here, each with its own frozen fixtures.
+ * (4,0) → (4,1), BC-17.5.2 (owner decision D2): revision 1 widens the
+ * ComponentMarker vocabulary (every composed Resource Panel family can
+ * carry its root identity). Every revision-0 marker ("pagination") stays
+ * valid, so the step carries the document forward untouched. It never
+ * classifies existing unmarked compositions: identity is never inferred
+ * from structure, names or styling, so an old Card stays an ordinary
+ * container (its Parent / Container-profile states keep working).
  */
-export const PROJECT_REVISION_MIGRATIONS: readonly RevisionMigration[] = [];
+function migrateToComponentIdentity(file: Record<string, unknown>): Record<string, unknown> {
+  return { ...file, formatRevision: 1 };
+}
+
+/**
+ * Every format 4 revision step this build knows, oldest first. Later BC-17
+ * checkpoints append (4,1)→(4,2), … here, each with its own frozen fixtures.
+ */
+export const PROJECT_REVISION_MIGRATIONS: readonly RevisionMigration[] = [
+  { from: 0, migrate: migrateToComponentIdentity },
+];
 
 /** The oldest format this build still opens. */
 export const OLDEST_SUPPORTED_FORMAT_VERSION = 1;

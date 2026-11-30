@@ -259,6 +259,28 @@ Each is documented in Reports 1/3 and verified at its checkpoint.
   anchor positioning, web fonts.
 
 
+5b. DECISIONS APPROVED AFTER BC-17.1.3 (BC-17.5.1 QA, applied in BC-17.5.2)
+-------------------------------------------------------------------------
+D1 State-specific dimensions and layout: Option A, deferred to BC-17.7.
+   Width/Height/aspect ratio, applicable logical and min/max dimensions,
+   and compatible Flex/Grid properties per state, with their model and
+   format-revision work, Canvas resizing policy in a state, Free-layout
+   restrictions and static geometry before gestures (roadmap BC-17.7
+   addendum). The BC-17.5.1 restrictions stay until then.
+D2 Persistent component identity: Option B.
+   - Every composed Resource Panel component carries its family on its
+     root (ComponentMarker, project format 4 revision 1).
+   - Nested components resolve to the nearest root.
+   - Identity survives duplication, the element clipboard, persistence
+     and history.
+   - There is no manual designation; legacy compositions stay unmarked.
+D3 Compound-state precedence: Option B.
+   - Curated compounds override every single state except Disabled.
+   - Ranks become 12 invalid, 13 compound, 14 disabled; all other ranks
+     are unchanged.
+   - This supersedes the §6.4 order of the Corrected Architecture.
+
+
 6. OPEN OWNER PRODUCT DECISIONS
 -------------------------------
 None. The remaining owner INPUTS are information, not decisions about

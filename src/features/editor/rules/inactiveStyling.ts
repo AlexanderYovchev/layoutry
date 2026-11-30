@@ -191,7 +191,9 @@ function ruleInactivity(
       return {
         reason: "ancestor-unresolved",
         message:
-          "The ancestor this rule depends on no longer exists around this element.",
+          ancestor.scope.kind === "component"
+            ? "No component (such as a Card, Navbar or form) contains this element now. The styling is kept and applies again inside one."
+            : "The ancestor this rule depends on no longer exists around this element.",
       };
     const resolvedProfile = resolveStylingProfile(resolved);
     if (
@@ -206,7 +208,10 @@ function ruleInactivity(
   return null;
 }
 
-/** Interactive or grouping roots a "component" scope resolves to (refined with composition identity in BC-17.5). */
+/**
+ * Native interactive or grouping roots a "component" scope also resolves to
+ * (BC-17.5): they are components by HTML semantics, not by insertion.
+ */
 const COMPONENT_ROOT_TAGS: ReadonlySet<string> = new Set([
   "form",
   "label",
@@ -215,6 +220,26 @@ const COMPONENT_ROOT_TAGS: ReadonlySet<string> = new Set([
   "button",
   "a",
 ]);
+
+/**
+ * BC-17.5.2 (owner decision D2) — the one component-root contract: an
+ * element is a component root when it carries persistent component
+ * identity (types/accessibility.ts ComponentMarker, written at insertion
+ * by createElementNode) or is a native interactive / grouping root. Never
+ * inferred from names, classes, styling or structure.
+ */
+export function isComponentRoot(node: EditorElementNode): boolean {
+  return node.tag !== "page" && (node.component !== undefined || COMPONENT_ROOT_TAGS.has(node.tag));
+}
+
+/**
+ * The component roots around an element, NEAREST FIRST (`ancestors` is the
+ * chain root first, as resolveAncestorScope takes it). The Component scope
+ * resolves to the first; the Inspector says "(nearest)" when there are more.
+ */
+export function componentRootsAround(ancestors: readonly EditorElementNode[]): EditorElementNode[] {
+  return ancestors.filter(isComponentRoot).reverse();
+}
 
 /** The ancestor a scope resolves to against the current tree, or undefined. */
 export function resolveAncestorScope(
@@ -226,11 +251,8 @@ export function resolveAncestorScope(
     case "parent":
       return candidates.at(-1);
     case "component":
-      return candidates.findLast(
-        (ancestor) =>
-          ancestor.component !== undefined ||
-          COMPONENT_ROOT_TAGS.has(ancestor.tag),
-      );
+      // The NEAREST component root: a Button in Inner Card inside Outer Card resolves to Inner Card.
+      return candidates.findLast(isComponentRoot);
     case "profile":
       return candidates.findLast(
         (ancestor) => resolveStylingProfile(ancestor) === scope.profile,

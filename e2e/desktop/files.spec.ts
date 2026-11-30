@@ -222,12 +222,34 @@ test("a file deleted outside Layoutry is reported, and can be saved again", asyn
   expect((await readProject(target)).format).toBe("layoutry-project");
 });
 
+test("BC-17.5.2: a format 4 revision 1 file (frozen fixture) reopens with its component identity and saves without an upgrade prompt", async () => {
+  const target = path.join(folder, "Components.layoutry");
+  await writeFile(target, await readFile(path.join(REPO_ROOT, "test", "fixtures", "persistence", "project-4.1-component-identity.layoutry")));
+  layoutry = await launchLayoutry({ extraArgs: [target] });
+  const { page } = layoutry;
+  await expect(page.locator("[data-project-source]")).toHaveText(/Components\.layoutry/);
+  await expect(page.locator('[data-document-surface] [data-node-id="deep-button"]')).toBeAttached();
+  await dragInsertContainer(page);
+  await page.keyboard.press("Control+s");
+  await expect(status(page)).toHaveText("Saved");
+  await expect(page.getByRole("dialog", { name: "Upgrade Project File?" })).toBeHidden();
+  const saved: unknown = JSON.parse(await readFile(target, "utf8"));
+  expect(typeof saved === "object" && saved !== null ? Reflect.get(saved, "formatRevision") : null).toBe(1);
+  expect((await readFile(target, "utf8")).match(/"component": "card"/g)?.length).toBe(2);
+});
+
 test("invalid, newer-version and wrong-type files are refused and change nothing", async () => {
   const cases: [string, string, RegExp][] = [
     ["Broken.layoutry", "{ not json", /can't be opened/],
     [
       "Future.layoutry",
       '{"format":"layoutry-project","formatVersion":99}',
+      /newer version of Layoutry/,
+    ],
+    // BC-17.5.2: a newer REVISION of the current format is refused the same way, never stripped.
+    [
+      "FutureRevision.layoutry",
+      '{"format":"layoutry-project","formatVersion":4,"formatRevision":2}',
       /newer version of Layoutry/,
     ],
     ["notes.txt", "hello", /isn't a valid Layoutry project file location/],

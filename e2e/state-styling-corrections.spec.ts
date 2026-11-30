@@ -509,7 +509,7 @@ const CASES: ParityCase[] = [
   { name: "compound focus + invalid", id: "fi", state: "Focus + Invalid", property: "outline-color", real: focusOn('[data-node-id="fi"]'), exported: 'input[type="email"]' },
   { name: "compound hover + checked", id: "cb", state: "Hover + Checked", property: "outline-color", real: hoverOn('[data-node-id="cb"]'), exported: 'input[type="checkbox"]' },
   { name: "parent hover", id: "k1", state: "Parent hover", property: "color", real: hoverOn('[data-node-id="card"]'), exported: "p:text-is('Child one')" },
-  { name: "component focus within", id: "fin", state: "Component focus within", property: "background-color", real: focusOn('[data-node-id="fin"]'), exported: 'input[placeholder="In a form"]' },
+  { name: "component focus within", id: "fin", state: "Component focus within — Form", property: "background-color", real: focusOn('[data-node-id="fin"]'), exported: 'input[placeholder="In a form"]' },
   { name: "profile (table) hover", id: "td", state: "Table ancestor hover", property: "color", real: hoverOn('[data-node-id="tbl"]'), exported: "td:text-is('Cell')" },
 ];
 

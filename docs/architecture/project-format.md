@@ -9,13 +9,13 @@ serves browser storage (PROJECT-1.2, see
 - **Code:** `src/features/project/`. Public API: `src/features/project/index.ts`.
 - **Document schema:** `src/features/editor/schemas/editorDocumentSchema.ts`.
 
-## Structure (format version 4, revision 0)
+## Structure (format version 4, revision 1)
 
 ```json
 {
   "format": "layoutry-project",
   "formatVersion": 4,
-  "formatRevision": 0,
+  "formatRevision": 1,
   "project": {
     "id": "0b7f1c2e-5c1a-4c8e-9a51-2f4d6f0d9e11",
     "name": "Untitled Project",
@@ -145,6 +145,23 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   (`invalid-structure`); a revision newer than this build is refused with
   `unsupported-version`, never stripped. Formats 1–3 have no revision; a
   format 1–3 file that claims one is refused as forged.
+- **Revision 1 (BC-17.5.2, owner decision D2): component-root identity.**
+  The element field `component` (format 3: `"pagination"` only) now
+  holds the family of every composed Resource Panel component on its
+  composition root: `card`, `stat-card`, `navbar`, `breadcrumbs`,
+  `sidebar-navigation`, `site-footer`, `button-group`,
+  `dropdown-button`, `form-field`, `search-bar`, `newsletter-signup`,
+  `contact-form`, `login-form`, `badge`, `avatar-with-text`,
+  `metadata-row`, `progress-bar`, `collapsible`, `modal`, `alert`,
+  `toast`, `popover`, `tabs`, `drawer` (closed enum,
+  `types/accessibility.ts` `ComponentMarker`; each value has exactly
+  one root tag, checked by integrity). It is written only by
+  `createElementNode` at insertion, never inferred, and never rendered
+  or exported. The (4,0) → (4,1) step changes no content: compositions
+  inserted before revision 1 stay unmarked (their Parent and profile
+  states keep working; their Component-scope rules stay inactive).
+  Revision 0 files are migrated in memory and protected on save like any
+  older format (Save As / Overwrite / Cancel).
 - **Format 4 vs 3 (BC-17.2): the styling foundation.** Format 4 revision 0
   only adds optional data, so every format 3 document means exactly the
   same in format 4. New element fields: `styleRules` (typed per-target,
@@ -197,7 +214,7 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   (v1 → v2 → …), each step a `FormatMigration` in
   `PROJECT_FORMAT_MIGRATIONS`. Today it has three steps, 1 → 2 (BC-05.3),
   2 → 3 (BC-09.2) and 3 → 4 (BC-17.2), then the format 4 revision steps
-  (none yet at revision 0).
+  ((4,0) → (4,1), BC-17.5.2).
 
 ### Migration contract
 

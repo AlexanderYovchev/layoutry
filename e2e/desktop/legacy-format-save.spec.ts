@@ -23,11 +23,17 @@ import {
  * after a successful format 3 save. Every test runs for a format 1
  * original (bytes a PROJECT-1.3 build wrote) and a format 2 original
  * (bytes the BC-08.5 build wrote, with the old Pagination).
+ * BC-17.5.2: also for the first REVISION migration — a format 4 revision 0
+ * original (the BC-17.2 fixture) becomes 4.1 only on an explicit choice.
+ * Formats are compared as "version.revision".
  */
 
+/** What this build writes (BC-17.5.2: format 4, revision 1). */
+const CURRENT_FORMAT = "4.1";
 const ORIGINALS = [
-  { version: 1, fixture: "native-site-original-1.3.layoutry" },
-  { version: 2, fixture: "project-2-legacy-pagination.layoutry" },
+  { version: "1.0", fixture: "native-site-original-1.3.layoutry" },
+  { version: "2.0", fixture: "project-2-legacy-pagination.layoutry" },
+  { version: "4.0", fixture: "project-4.0-styling-foundation.layoutry" },
 ] as const;
 
 for (const { version, fixture } of ORIGINALS) {
@@ -49,9 +55,12 @@ for (const { version, fixture } of ORIGINALS) {
       createHash("sha256")
         .update(await readFile(file))
         .digest("hex");
-    const formatOf = async (file: string) =>
-      (JSON.parse(await readFile(file, "utf8")) as { formatVersion: number })
-        .formatVersion;
+    const formatOf = async (file: string) => {
+      const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
+      const version: unknown = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "formatVersion") : undefined;
+      const revision: unknown = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "formatRevision") : undefined;
+      return `${String(version)}.${typeof revision === "number" ? revision : 0}`;
+    };
     const status = (page: Page) => page.locator("[data-project-status]");
     const upgradeDialog = (page: Page) =>
       page.getByRole("dialog", { name: "Upgrade Project File?" });
@@ -117,7 +126,7 @@ for (const { version, fixture } of ORIGINALS) {
       );
       await expect(status(page)).toHaveText("Saved");
       expect(await sha256(original)).toBe(originalHash);
-      expect(await formatOf(copy)).toBe(4);
+      expect(await formatOf(copy)).toBe(CURRENT_FORMAT);
 
       // The project now lives in a format 3 file: Save writes straight to it.
       await dragInsertContainer(page);
@@ -154,7 +163,7 @@ for (const { version, fixture } of ORIGINALS) {
         .getByRole("button", { name: "Overwrite Original" })
         .click();
       await expect(status(page)).toHaveText("Saved");
-      expect(await formatOf(original)).toBe(4);
+      expect(await formatOf(original)).toBe(CURRENT_FORMAT);
       expect(await readdir(folder)).toEqual(["Legacy Site.layoutry"]);
 
       await dragInsertContainer(page);

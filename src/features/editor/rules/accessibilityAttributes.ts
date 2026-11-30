@@ -1,4 +1,5 @@
 import type { EditorElementNode } from "@/features/editor/types/document";
+import { componentMarkerAllowsTag } from "@/features/editor/types/accessibility";
 import {
   getPaginationRole,
   isPaginationCurrentPage,
@@ -25,10 +26,6 @@ const ARIA_LABEL_TAGS: ReadonlySet<string> = new Set([
 ]);
 const ARIA_CURRENT_TAGS: ReadonlySet<string> = new Set(["a"]);
 const DISABLED_TAGS: ReadonlySet<string> = new Set(["a", "button"]);
-/** Each component marker belongs on exactly one root tag. */
-const COMPONENT_MARKER_TAGS: Readonly<Record<string, string>> = {
-  pagination: "nav",
-};
 
 /** BC-17.4: whether a tag can store this accessibility field (the same table the integrity check uses). */
 export function canHaveAccessibilityField(tag: string, field: "ariaLabel" | "ariaCurrent" | "disabled"): boolean {
@@ -61,7 +58,7 @@ export function findMisplacedAccessibilityField(
     };
   if (
     node.component !== undefined &&
-    COMPONENT_MARKER_TAGS[node.component] !== node.tag
+    !componentMarkerAllowsTag(node.component, node.tag)
   )
     return {
       field: "component",

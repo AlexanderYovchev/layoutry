@@ -328,7 +328,7 @@ describe("inactive ancestor styling", () => {
     );
     expect(
       screen.getByRole("status", { name: "Inactive styling" }),
-    ).toHaveTextContent(/no longer exists around this element/);
+    ).toHaveTextContent(/No component .* contains this element now/); // BC-17.5.2: a Component rule says why
     expect(node("p")?.styleRules).toHaveLength(1);
   });
 });

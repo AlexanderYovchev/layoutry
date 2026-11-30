@@ -37,8 +37,11 @@ export const STYLE_BUCKET = {
   "placeholder-shown": 11,
   required: 11,
   "read-only": 11,
-  compound: 12,
-  invalid: 13,
+  // BC-17.5.2 (owner decision D3, supersedes BC-17.1.3 §6.4): curated
+  // compounds override every single state except Disabled, so Invalid (12)
+  // and compound (13) are exchanged. Disabled keeps the highest rank.
+  invalid: 12,
+  compound: 13,
   disabled: 14,
 } as const;
 export const STYLE_BUCKET_COUNT = 15;

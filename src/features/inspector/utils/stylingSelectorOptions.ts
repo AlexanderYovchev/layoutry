@@ -4,7 +4,8 @@ import {
   describeCondition,
   STATE_LABELS,
 } from "@/features/editor/commands/stateStylingCommands";
-import { resolveAncestorScope } from "@/features/editor/rules/inactiveStyling";
+import { componentRootsAround, resolveAncestorScope } from "@/features/editor/rules/inactiveStyling";
+import { COMPONENT_MARKER_LABELS } from "@/features/editor/types/accessibility";
 import {
   ANCESTOR_ATOMS,
   getStylingCapabilities,
@@ -53,6 +54,17 @@ export interface StateOption {
   group: "default" | "state" | "compound" | "ancestor";
   /** Ancestor options: who it resolves to (one element), for the Inspector line. */
   resolvedName?: string;
+  /** BC-17.5.2: Component-scope options — the resolved component's name ("Card", "Card (nearest)"). */
+  componentName?: string;
+}
+
+/**
+ * BC-17.5.2 — the user-facing name of a component root: its composition
+ * identity ("Card", "Navbar"), else its element name for native roots
+ * (form, label, dialog…). Never a raw marker key.
+ */
+export function componentRootName(root: EditorElementNode): string {
+  return root.component ? COMPONENT_MARKER_LABELS[root.component] : getElementDisplayName(root);
 }
 
 const TARGET_LABELS: Partial<Record<StyleTargetId, string>> = { element: "Element" };
@@ -135,6 +147,11 @@ function elementStateOptions(node: EditorElementNode, ancestorsRootFirst: readon
         label: ancestorLabel(scope, atom),
         group: "ancestor",
         resolvedName: getElementDisplayName(resolved),
+        ...(scope.kind === "component"
+          ? {
+              componentName: `${componentRootName(resolved)}${componentRootsAround(ancestorsRootFirst).length > 1 ? " (nearest)" : ""}`,
+            }
+          : {}),
       });
     }
   }
@@ -156,8 +173,13 @@ export function stylingStateOptions(
   return first
     .filter((option) => rest.every((list) => list.some((other) => other.key === option.key)))
     .map((option) => {
-      if (option.group !== "ancestor" || rest.length === 0) return option;
-      const names = new Set([option.resolvedName, ...rest.map((list) => list.find((other) => other.key === option.key)?.resolvedName)]);
-      return names.size === 1 ? option : { ...option, resolvedName: "each element's own" };
+      if (option.group !== "ancestor") return option;
+      const others = rest.map((list) => list.find((other) => other.key === option.key));
+      const names = new Set([option.resolvedName, ...others.map((other) => other?.resolvedName)]);
+      const resolved = names.size === 1 ? option : { ...option, resolvedName: "each element's own" };
+      if (option.componentName === undefined) return resolved;
+      // BC-17.5.2: "Component hover — Card"; "— each element's own" when the selection resolves to different components.
+      const components = new Set([option.componentName, ...others.map((other) => other?.componentName)]);
+      return { ...resolved, label: `${option.label} — ${components.size === 1 ? option.componentName : "each element's own"}` };
     });
 }

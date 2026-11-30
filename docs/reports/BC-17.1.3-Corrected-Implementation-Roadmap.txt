@@ -341,6 +341,9 @@ BC-17.5 — Interactive, ancestor and compound state styling
  14 A precedence mismatch; a forced-state leak.
 
 BC-17.6 — Pseudo-element styling
+ (BC-17.5.2) Uses the D3 rank table (invalid 12, compound 13, disabled 14)
+ and the D2 component-root contract; builds on project format 4
+ revision 1.
  1 before, after, placeholder, marker, selection, backdrop, first-line,
    first-letter.
  2 - The content editor (parts: text, glyph, counter, counters; altText)
@@ -445,6 +448,24 @@ BC-17.7 — Layout, dimensions, typography and border expansion
  13 Report.
  14 A BC-13 resize regression; a containment escape; a document write
     from a presentation toggle.
+
+   ADDENDUM (owner decision D1, recorded in BC-17.5.2). These are
+   additions to the existing BC-17.7 scope above, not replacements:
+   - state-specific Width, Height and Aspect Ratio;
+   - applicable logical dimensions; applicable min/max dimensions;
+   - compatible Flex and Grid layout properties (container and item)
+     per state;
+   - the required persisted model extensions (rule groups) and their
+     project-format revision step;
+   - effective-value comparison, state-specific reset, the state-aware
+     CSS clipboard and multi-selection for those fields;
+   - Design, Preview and Export parity;
+   - Canvas resizing behaviour while a non-default state is edited (to be
+     decided in BC-17.7 with owner review; NOT chosen in BC-17.5.2);
+   - Free-layout geometry and containment restrictions (kept);
+   - static geometry restored before gestures (the BC-17.5 simulation
+     suspension).
+   Dependencies: BC-17.5.2 (format 4 revision 1, the D3 rank table).
 
 BC-17.8 — Backgrounds, gradients and patterns
  1 Layers and the pattern system.

@@ -31,7 +31,8 @@ export const projectMetadataSchema = z.strictObject({
 });
 
 /**
- * Version 4 envelope (BC-17.2: the styling foundation; formatRevision 0).
+ * Version 4 envelope (BC-17.2: the styling foundation; formatRevision 0;
+ * BC-17.5.2: formatRevision 1, component-root identity).
  * Earlier formats are migrated to this one before validation (format 3
  * added accessibility fields and component markers, format 2 optional
  * spacing sides). A new format version or revision updates this schema.

@@ -76,7 +76,7 @@ const hover = (extra: Partial<StyleRule> = {}): StyleRule => ({
 });
 const steps = { counters: [{ id: "counter-steps", name: "Steps" }] };
 
-describe("format 4 revision 0 envelope", () => {
+describe("format 4 envelope (current revision: 1 since BC-17.5.2)", () => {
   it("is what this build writes, and round-trips a fully styled document exactly", () => {
     const document: EditorElementNode = {
       ...pageWith(
@@ -214,7 +214,7 @@ describe("format 4 revision 0 envelope", () => {
     const text = serializeProject({ metadata, document });
     expect(JSON.parse(text)).toMatchObject({
       formatVersion: 4,
-      formatRevision: 0,
+      formatRevision: 1,
     });
     expect(Object.keys(JSON.parse(text))).toEqual([
       "format",
@@ -246,9 +246,9 @@ describe("format 4 revision 0 envelope", () => {
 
   it("refuses a newer revision (never strips it) and a newer format version", () => {
     expect(
-      rejected(v4(pageWith(), { formatRevision: 1 }), "unsupported-version")
+      rejected(v4(pageWith(), { formatRevision: 2 }), "unsupported-version")
         .message,
-    ).toMatch(/newer version of Layoutry \(format 4, revision 1\)/);
+    ).toMatch(/newer version of Layoutry \(format 4, revision 2\)/);
     expect(
       rejected(v4(pageWith(), { formatVersion: 5 }), "unsupported-version")
         .message,
@@ -288,7 +288,7 @@ describe("format 4 revision 0 envelope", () => {
 });
 
 describe("format 3 → 4 migration (identity apart from version metadata)", () => {
-  it("adds only formatVersion 4 and formatRevision 0, and inserts no defaults", () => {
+  it("adds only formatVersion 4 and formatRevision (0, then the (4,0)→(4,1) step), and inserts no defaults", () => {
     const document = pageWith(
       button({
         spacing: { padding: { top: 4 } },
@@ -302,7 +302,7 @@ describe("format 3 → 4 migration (identity apart from version metadata)", () =
     expect(result.value).toEqual({
       ...raw,
       formatVersion: 4,
-      formatRevision: 0,
+      formatRevision: 1,
     });
     expect(raw.formatVersion).toBe(3);
     expect(accepted(older(document, 3))).toEqual(document);

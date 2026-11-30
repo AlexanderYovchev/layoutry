@@ -16,7 +16,15 @@ export const CURRENT_PROJECT_FORMAT_VERSION = 4;
  * the ONLY signal that a step has run — never the presence or absence of a
  * field — and a file with a newer revision is refused, never stripped.
  */
-export const CURRENT_PROJECT_FORMAT_REVISION = 0;
+/**
+ * Revision history of format 4:
+ * - 0 (BC-17.2): the styling foundation.
+ * - 1 (BC-17.5.2, owner decision D2): component-root identity — the
+ *   ComponentMarker vocabulary grows from "pagination" to every composed
+ *   Resource Panel family (types/accessibility.ts). The step (4,0)→(4,1)
+ *   changes no content: unmarked compositions stay unmarked.
+ */
+export const CURRENT_PROJECT_FORMAT_REVISION = 1;
 /** The first format version that carries formatRevision. */
 export const REVISIONED_FORMAT_VERSION = 4;
 export const PROJECT_FILE_EXTENSION = ".layoutry";

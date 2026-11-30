@@ -1,3 +1,4 @@
+import { componentMarkerAllowsTag } from "@/features/editor/types/accessibility";
 import { isValidMoveTarget } from "@/features/editor/rules/moveValidationRules";
 import { canParentAcceptChild } from "@/features/editor/rules/insertionRules";
 import { canResizeElement } from "@/features/editor/rules/elementCapabilities";
@@ -269,6 +270,12 @@ export function setElementTag(
 ): EditorElementNode {
   if (root.id === nodeId) {
     if (root.tag === tag) return root;
+    // BC-17.5.2: a component root keeps its identity only on the tag its marker allows (integrity).
+    if (root.component !== undefined && !componentMarkerAllowsTag(root.component, tag)) {
+      const { component: _dropped, ...rest } = root;
+      void _dropped;
+      return { ...rest, tag };
+    }
     return { ...root, tag };
   }
 

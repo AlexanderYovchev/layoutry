@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CURRENT_PROJECT_FORMAT_VERSION } from "@/features/project/types/projectFile";
+import { CURRENT_PROJECT_FORMAT_REVISION, CURRENT_PROJECT_FORMAT_VERSION } from "@/features/project/types/projectFile";
 import {
   migrateProjectFile,
   PROJECT_FORMAT_MIGRATIONS,
@@ -36,7 +36,7 @@ describe("migrateProjectFile", () => {
     const file = {
       format: "layoutry-project",
       formatVersion: 4,
-      formatRevision: 0,
+      formatRevision: CURRENT_PROJECT_FORMAT_REVISION,
       x: 1,
     };
     expect(CURRENT_PROJECT_FORMAT_VERSION).toBe(4);

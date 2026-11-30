@@ -87,7 +87,7 @@ describe("atom → selector table (Report 1 §6.10)", () => {
   });
 });
 
-describe("precedence (Report 1 §6.4)", () => {
+describe("precedence (Report 1 §6.4, as revised by owner decision D3 in BC-17.5.2)", () => {
   it("orders an element's rules by rank, and compounds by highest atom, atom count, then lexically", () => {
     const rules = [
       rule("dis", { self: ["disabled"] }, "#1"),
@@ -107,9 +107,10 @@ describe("precedence (Report 1 §6.4)", () => {
       "anc",
       "hov",
       "chk",
+      // BC-17.5.2 (D3): Invalid (12) now ranks below the curated compounds (13); Disabled stays last (14).
+      "inv",
       "cmp-fc",
       "cmp-hc",
-      "inv",
       "dis",
     ]);
   });

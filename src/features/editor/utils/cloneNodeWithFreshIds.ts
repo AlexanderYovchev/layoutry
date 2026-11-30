@@ -2,6 +2,7 @@ import { generateNodeId } from "@/features/editor/utils/generateNodeId";
 import { remapInteractionTargets } from "@/features/editor/commands/interactionCommands";
 import { getInteractions } from "@/features/editor/types/interactions";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import { COMPONENT_MARKERS, componentMarkerAllowsTag } from "@/features/editor/types/accessibility";
 import type { SvgScene } from "@/features/editor/types/svgScene";
 import { generateStyleRuleId } from "@/features/editor/types/styleRules";
 
@@ -78,6 +79,10 @@ function cloneSubtree(node: EditorElementNode, idMap: Map<string, string>): Edit
     ...node,
     id: freshId,
     svgScene: node.svgScene ? cloneSvgSceneWithFreshIds(node.svgScene) : undefined,
+    // BC-17.5.2: component identity is structural and travels with the copied root (a duplicate resolves
+    // on its own: the scope is relative, never an id). A marker that isn't valid for the tag (a paste from
+    // elsewhere) is dropped, never carried into this document.
+    component: node.component !== undefined && COMPONENT_MARKERS.includes(node.component) && componentMarkerAllowsTag(node.component, node.tag) ? node.component : undefined,
     interactions: interactions.length > 0 ? interactions.map((binding) => ({ ...binding, id: generateNodeId("interaction") })) : undefined,
     // BC-17.2: style rule ids are document-unique, so every copy gets fresh
     // ones. Everything else in a rule (target, condition, groups, content

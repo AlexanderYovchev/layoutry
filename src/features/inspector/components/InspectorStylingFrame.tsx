@@ -220,7 +220,7 @@ export function InspectorStylingFrame({
           <div role="status" className="flex items-start justify-between gap-2 rounded-control-sm bg-surface-selected px-2 py-1 text-[11px] text-fg-primary">
             <p className="min-w-0">
               Editing <span className="font-semibold">{activeState.label}</span>
-              {activeState.resolvedName ? <> — resolves to {activeState.resolvedName}</> : null}. The Canvas shows this state simulated; only settings changed here are stored for it.
+              {activeState.resolvedName ? <> — resolves to {activeState.resolvedName === "each element's own" ? activeState.resolvedName : (activeState.componentName ?? activeState.resolvedName)}</> : null}. The Canvas shows this state simulated; only settings changed here are stored for it.
             </p>
             {!locked && (
               <InspectorResetButton

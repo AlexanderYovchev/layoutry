@@ -18,14 +18,14 @@ import { isPaginationNode } from "@/features/editor/types/pagination";
  */
 
 /**
- * The version metadata this build writes (BC-17.2: format 4, revision 0)
+ * The version metadata this build writes (format 4; revision 1 since BC-17.5.2)
  * in place of an older file's `"formatVersion": N,` line — the ONLY bytes
  * a re-save of a frozen fixture may change.
  */
 function withCurrentVersion(text: string, olderVersion: number): string {
   return text.replace(
     `"formatVersion": ${olderVersion},`,
-    '"formatVersion": 4,\n  "formatRevision": 0,',
+    '"formatVersion": 4,\n  "formatRevision": 1,',
   );
 }
 
@@ -77,14 +77,14 @@ describe("project files from earlier checkpoints", () => {
     const saved: unknown = JSON.parse(serializeProject(result.project));
     const original: unknown = JSON.parse(text);
 
-    // Saving writes format 4 revision 0 (BC-17.2). Removing every spacing
+    // Saving writes format 4 revision 1 (BC-17.5.2). Removing every spacing
     // side that was 0 (and any box left empty) from the original gives
     // exactly the saved file: nothing else was touched, and every non-zero
     // side survived.
     expect(saved).toEqual(
       Object.assign({}, stripSpacingZeros(original), {
         formatVersion: 4,
-        formatRevision: 0,
+        formatRevision: 1,
       }),
     );
     expect(JSON.stringify(original)).toMatch(/"padding":\{"bottom":0/);
@@ -257,13 +257,17 @@ describe("a format 2 project with the old Pagination (BC-09.2)", () => {
 });
 
 describe("the first format 4.0 file (BC-17.2 fixture)", () => {
-  it("re-saves to the very same bytes, with every styling-foundation field kept", () => {
+  // BC-17.5.2: the file is revision 0; this build writes revision 1, and the (4,0)→(4,1) step changes nothing else.
+  it("re-saves to the very same bytes apart from its revision, with every styling-foundation field kept", () => {
     const text = fixture("project-4.0-styling-foundation.layoutry").toString(
       "utf8",
     );
     const result = parseProjectFile(text);
     if (!result.ok) throw new Error(result.error.message);
-    expect(serializeProject(result.project)).toBe(text);
+    expect(text).toContain('"formatRevision": 0,');
+    expect(serializeProject(result.project)).toBe(
+      text.replace('"formatRevision": 0,', '"formatRevision": 1,'),
+    );
     const document = result.project.document;
     expect(document.styleAssets?.counters).toEqual([
       { id: "counter-steps", name: "Steps" },
@@ -328,13 +332,18 @@ describe("the first format 4.0 file (BC-17.2 fixture)", () => {
     expect(css(styled)).toMatch(/content: .*counter\(/);
     expect(css(styled)).toMatch(/counter-(reset|increment)/);
     expect(css(styled)).not.toContain("data-ly-force");
-    // The markup is the same apart from the generated classes that state rules need.
+    // The markup is the same apart from the generated classes that state
+    // rules need and the HTML dir attribute, which BC-17.4 renders on
+    // purpose (Language & direction). BC-17.5.2 corrected this expectation:
+    // it had failed since BC-17.4 (743f3ca) — verified at 84f776e.
     const markup = (files: typeof styled) =>
-      (files.find((file) => file.path === "index.html")?.content ?? "").replace(
-        / class="[^"]*"/g,
-        "",
-      );
+      (files.find((file) => file.path === "index.html")?.content ?? "")
+        .replace(/ class="[^"]*"/g, "")
+        .replace(/ dir="(ltr|rtl|auto)"/g, "");
     expect(markup(styled)).toBe(markup(unstyled));
+    expect(markup(styled).length).toBeGreaterThan(0);
+    // The fixture authors dir, and the export renders it.
+    expect(styled.find((file) => file.path === "index.html")?.content).toMatch(/ dir="(ltr|rtl|auto)"/);
   });
 });
 

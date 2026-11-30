@@ -1,3 +1,4 @@
+import type { ComponentMarker } from "@/features/editor/types/accessibility";
 import {
   createButtonGroupNode,
   createDropdownButtonNode,
@@ -992,8 +993,61 @@ const FACTORIES_BY_TYPE: Record<InsertableElementType, () => EditorElementNode> 
 };
 
 /** Every element factory dispatches through here — the one place new insertable types get registered. */
+/**
+ * BC-17.5.2 (owner decision D2) — the persistent component identity of
+ * every COMPOSED Resource Panel component: its composition root carries
+ * the family marker (types/accessibility.ts ComponentMarker), so the
+ * Component ancestor scope finds it reliably. Never inferred from names,
+ * classes, styling or structure; only the inserted root is marked (never
+ * its descendants), so a Card inserted into a Card keeps two independent
+ * roots. Single elements (native elements, button variants, Avatar) and
+ * native structures (lists, select, table, figure, fieldset) carry none.
+ * Audit and matrix: docs/reports/BC-17.5.2-Component-Identity-and-Cascade-Implementation-Report.txt §6.
+ */
+export const COMPONENT_OF_TYPE: Readonly<Partial<Record<InsertableElementType, ComponentMarker>>> = {
+  basicCard: "card",
+  imageCard: "card",
+  horizontalCard: "card",
+  profileCard: "card",
+  featureCard: "card",
+  pricingCard: "card",
+  statCard: "stat-card",
+  basicNavbar: "navbar",
+  navbarWithCta: "navbar",
+  centeredNavbar: "navbar",
+  breadcrumbs: "breadcrumbs",
+  pagination: "pagination",
+  sidebarNavigation: "sidebar-navigation",
+  footerComposition: "site-footer",
+  buttonGroup: "button-group",
+  dropdownButton: "dropdown-button",
+  labeledTextField: "form-field",
+  labeledSelectField: "form-field",
+  searchBar: "search-bar",
+  newsletterSignup: "newsletter-signup",
+  contactForm: "contact-form",
+  loginForm: "login-form",
+  badge: "badge",
+  avatarWithText: "avatar-with-text",
+  metadataRow: "metadata-row",
+  progressBar: "progress-bar",
+  collapsible: "collapsible",
+  modal: "modal",
+  infoAlert: "alert",
+  successAlert: "alert",
+  warningAlert: "alert",
+  errorAlert: "alert",
+  dismissibleAlert: "alert",
+  manualToast: "toast",
+  popover: "popover",
+  basicTabs: "tabs",
+  drawer: "drawer",
+};
+
 export function createElementNode(type: InsertableElementType): EditorElementNode {
-  return FACTORIES_BY_TYPE[type]();
+  const node = FACTORIES_BY_TYPE[type]();
+  const component = COMPONENT_OF_TYPE[type];
+  return component ? { ...node, component } : node;
 }
 
 export function isInsertableElementType(value: string): value is InsertableElementType {
