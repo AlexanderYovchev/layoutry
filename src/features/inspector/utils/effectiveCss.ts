@@ -25,6 +25,14 @@ import type { SharedValue } from "@/features/inspector/types/sharedValue";
 /** Computed values of the measured elements: element id → CSS property (kebab-case) → value. */
 export type MeasuredStyles = ReadonlyMap<string, Readonly<Record<string, string>>>;
 
+/**
+ * BC-17.5.1 (O11): the row of an element that couldn't be read and whose
+ * authored value isn't demonstrably its effective value (a state is
+ * edited, or it has state rules): effectiveValueOf returns unknown for it,
+ * never the authored fallback.
+ */
+export const UNMEASURABLE_ROW: Readonly<Record<string, string>> = Object.freeze({ "--ly-unmeasurable": "1" });
+
 function clampByte(value: number): number {
   return Math.max(0, Math.min(255, Math.round(value)));
 }
@@ -105,6 +113,7 @@ export function effectiveValueOf(
   authoredAbsolute: () => readonly (string | undefined)[] | undefined,
 ): string | undefined {
   const row = measured?.get(nodeId);
+  if (row === UNMEASURABLE_ROW) return undefined;
   let values: (string | undefined)[] | undefined = row ? property.cssProperties.map((name) => row[name]) : undefined;
   if (!values || values.some((value) => value === undefined || value.trim() === "")) values = authoredAbsolute()?.slice();
   if (!values || values.length !== property.cssProperties.length || values.some((value) => value === undefined)) return undefined;

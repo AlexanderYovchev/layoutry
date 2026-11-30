@@ -70,7 +70,12 @@ function liveView(
   if (!gesture) return undefined;
   let view = views.get(gesture);
   if (!view) {
-    const ids = new Set(Object.keys(gesture.slices));
+    // BC-17.5.1: a state-rule slice is compiled LIVE (its node is not held at the committed version).
+    const ids = new Set(
+      Object.entries(gesture.slices)
+        .filter(([, slice]) => slice !== "style-rule")
+        .map(([id]) => id),
+    );
     const snapshotDocument = gesture.snapshot.document;
     view = {
       nodeIds: ids,

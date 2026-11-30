@@ -1,5 +1,8 @@
 "use client";
 
+import { InspectorStateLimitNote } from "@/features/inspector/components/InspectorStateLimitNote";
+import { useStateGeometryLimits } from "@/features/inspector/hooks/useStateGeometryLimits";
+
 import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
 import { InspectorLogicalSpacingFields } from "@/features/inspector/components/InspectorLogicalFields";
 import { useFanOutIds } from "@/features/inspector/components/InspectorSectionFanOut";
@@ -241,6 +244,8 @@ const UNSET_MARGIN: DisplayedEdges = { top: 0, right: 0, bottom: 0, left: 0 };
  */
 export function InspectorSpacingSection({ node }: InspectorSpacingSectionProps) {
   const fanOutIds = useFanOutIds();
+  // BC-17.5.1: Free-layout margins / padding the edited state can't hold (the store refuses them).
+  const stateLimits = useStateGeometryLimits(fanOutIds ?? [node.id]);
   const setElementMargin = useFanOutSetter("margin", useEditorStore((state) => state.setElementMargin));
   const setElementPadding = useFanOutSetter("padding", useEditorStore((state) => state.setElementPadding));
   const spacing = getElementSpacing(node);
@@ -255,6 +260,9 @@ export function InspectorSpacingSection({ node }: InspectorSpacingSectionProps) 
   return (
     <InspectorSection cssGroup="spacing" label="Spacing" defaultOpen>
       <BoxModelDiagram margin={margin} padding={padding} />
+      {stateLimits.margin ? (
+        <InspectorStateLimitNote label="Margin" reason={stateLimits.margin} />
+      ) : (
       <EdgeGroup
         label="Margin"
         help="The space outside this element, between it and its neighbors."
@@ -263,6 +271,10 @@ export function InspectorSpacingSection({ node }: InspectorSpacingSectionProps) 
         syncKey={node.id}
         onCommit={(edges) => setElementMargin(node.id, edges)}
       />
+      )}
+      {stateLimits.padding ? (
+        <InspectorStateLimitNote label="Padding" reason={stateLimits.padding} />
+      ) : (
       <EdgeGroup
         label="Padding"
         help="The space inside this element, between its edge and its content."
@@ -271,6 +283,7 @@ export function InspectorSpacingSection({ node }: InspectorSpacingSectionProps) 
         syncKey={`${node.id}:${paddingKnown}`}
         onCommit={(edges) => setElementPadding(node.id, edges)}
       />
+      )}
       <InspectorLogicalDisclosure
         section="spacing"
         node={node}

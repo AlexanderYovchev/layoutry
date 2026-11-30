@@ -10,6 +10,8 @@ import { InspectorResetButton } from "@/features/inspector/components/InspectorR
 import { resetScopeProps } from "@/features/inspector/utils/inspectorResetScope";
 import { InspectorResizeLockToggle } from "@/features/inspector/components/InspectorResizeLockToggle";
 import { InspectorSection } from "@/features/inspector/components/InspectorSection";
+import { InspectorStateLimitNote } from "@/features/inspector/components/InspectorStateLimitNote";
+import { useStateGeometryLimits } from "@/features/inspector/hooks/useStateGeometryLimits";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { useRenderedNodeSize } from "@/features/editor/hooks/useRenderedNodeSize";
 import { getEffectiveAspectRatioLocked } from "@/features/editor/rules/elementCapabilities";
@@ -83,6 +85,8 @@ const CONSTRAINT_TOLERANCE_PX = 1;
  */
 export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: InspectorSizeSectionProps) {
   const fanOutIds = useFanOutIds();
+  // BC-17.5.1: what the edited state can't hold, from the store's own refusal table.
+  const stateLimits = useStateGeometryLimits(fanOutIds ?? [node.id]);
   const setElementDimensions = useEditorStore((state) => state.setElementDimensions);
   const setFreeChildGeometry = useEditorStore((state) => state.setFreeChildGeometry);
   const setSizeConstraints = useEditorStore((state) => state.setSizeConstraints);
@@ -236,8 +240,10 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
         </p>
       )}
       </>)}
-      {stateMode && <p className="text-[11px] text-fg-secondary">Width, height and aspect ratio belong to the element; in a state you can change its limits.</p>}
+      {stateMode && stateLimits.size && <InspectorStateLimitNote label="Width and height" reason={stateLimits.size} />}
+      {stateLimits.sizeLimits && <InspectorStateLimitNote label="Size limits" reason={stateLimits.sizeLimits} />}
 
+      {!stateLimits.sizeLimits && (<>
       <div className="flex flex-col gap-1.5">
         <span className="text-[11px] font-medium uppercase tracking-wide text-fg-secondary">Constraints</span>
         <div className="grid grid-cols-2 gap-2">
@@ -292,6 +298,7 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
       <InspectorLogicalDisclosure section="size" node={node} ids={fanOutIds ?? [node.id]} hasLogicalValues={node.logicalSize !== undefined} subsections={["size"]}>
         <InspectorLogicalSizeFields node={node} />
       </InspectorLogicalDisclosure>
+      </>)}
     </InspectorSection>
   );
 }

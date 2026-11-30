@@ -1,5 +1,8 @@
 "use client";
 
+import { InspectorStateLimitNote } from "@/features/inspector/components/InspectorStateLimitNote";
+import { useStateGeometryLimits } from "@/features/inspector/hooks/useStateGeometryLimits";
+
 import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
 import { InspectorLogicalBorderFields } from "@/features/inspector/components/InspectorLogicalFields";
 import { useFanOutIds } from "@/features/inspector/components/InspectorSectionFanOut";
@@ -90,7 +93,9 @@ const PRESETS: { preset: BorderPreset; label: string }[] = [
  */
 export function InspectorBorderSection({ node }: InspectorBorderSectionProps) {
   const fanOutIds = useFanOutIds();
-  const setElementBorder = useFanOutSetter("border", useEditorStore((state) => state.setElementBorder));
+  // BC-17.5.1: a Free-layout container's border widths can't change per state (the store refuses them).
+  const stateLimits = useStateGeometryLimits(fanOutIds ?? [node.id]);
+  const setElementBorder =useFanOutSetter("border", useEditorStore((state) => state.setElementBorder));
   const border = getBorderSettings(node);
 
   const [mode, setMode] = useState<BorderMode>(() => (borderSidesEqual(border) ? "unified" : "individual"));
@@ -157,6 +162,9 @@ export function InspectorBorderSection({ node }: InspectorBorderSectionProps) {
 
   return (
     <InspectorSection cssGroup="border" label="Border" defaultOpen>
+      {stateLimits.borderWidth ? (
+        <InspectorStateLimitNote label="Border width" reason={stateLimits.borderWidth} />
+      ) : (
       <InspectorPropertyRow
         label="Border width"
         variant="stack"
@@ -180,6 +188,7 @@ export function InspectorBorderSection({ node }: InspectorBorderSectionProps) {
           onEditCancel={() => setWidthError(undefined)}
         />
       </InspectorPropertyRow>
+      )}
 
       <InspectorSegmentedRow
         label="Style"

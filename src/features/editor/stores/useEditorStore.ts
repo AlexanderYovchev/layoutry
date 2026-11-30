@@ -177,7 +177,7 @@ import {
   stateSnapshotOf,
 } from "@/features/editor/commands/stateStylingCommands";
 import { computeInactiveStyling } from "@/features/editor/rules/inactiveStyling";
-import { isDefaultCondition, type StyleCondition } from "@/features/editor/types/styleRules";
+import { canonicalConditionKey, isDefaultCondition, type StyleCondition } from "@/features/editor/types/styleRules";
 import { resetStyling as resetStylingCommand, type StylingResetScope } from "@/features/editor/commands/styleResetCommands";
 import { convertSectionForNodes, type ConversionDirection, type LogicalSection } from "@/features/editor/commands/logicalConversionCommands";
 import {
@@ -1216,6 +1216,39 @@ function routedLiveWrite(state: EditorState, ids: readonly string[], mutate: (do
 }
 
 /**
+ * BC-17.5.1: the live-gesture entries of a live styling write. Routed into
+ * a state, the write is recorded as a "style-rule" slice (the sheet
+ * compiles the node live, the cascade decides what paints, and a state
+ * switch can roll it back); in Default, `defaultSlice` (or nothing — the
+ * sheet already compiles unrecorded nodes live).
+ */
+function liveStyleEntries(state: EditorState, ids: readonly string[], defaultSlice?: LiveGestureSlice): (readonly [string, LiveGestureSlice])[] {
+  if (activeStylingCondition(state, ids)) return ids.map((id) => [id, "style-rule"] as const);
+  return defaultSlice ? ids.map((id) => [id, defaultSlice] as const) : [];
+}
+
+/**
+ * BC-17.3.1 / BC-17.5.1: the document with every live styling write of the
+ * open gesture put back exactly — a gradient drag's Default background
+ * and any state rule a live write changed — or the same document when
+ * there is nothing to restore.
+ */
+function restoredLiveStyling(state: EditorState): EditorElementNode {
+  const gesture = selectActiveLiveGesture(state);
+  const open = state.transactionSnapshot;
+  if (!gesture || !open) return state.document;
+  let document = state.document;
+  for (const [nodeId, slice] of Object.entries(gesture.slices)) {
+    if ((slice !== "background-image" && slice !== "style-rule") || !findNodeById(document, nodeId)) continue;
+    const before = findNodeById(open.document, nodeId);
+    if (slice === "background-image") document = setBackgroundSettingsCommand(document, nodeId, before?.background);
+    document = replaceStyleRules(document, nodeId, before?.styleRules);
+  }
+  if (isStructurallyEqual(document, open.document)) return open.document;
+  return document;
+}
+
+/**
  * Replaces the visible editorNotice with `message`, but returns `{}`
  * (skips the state write entirely) when that exact message is already
  * showing — this is what keeps a continuous stream of identical
@@ -1665,8 +1698,16 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   setStylingCondition: (condition) =>
     set((state) => {
       const next = condition && !isDefaultCondition(condition) ? canonicalCondition(condition) : null;
-      if (!next) return state.stylingCondition === null ? {} : { stylingCondition: null };
-      return { stylingCondition: { condition: next, selectionKey: selectionKeyOf(state.selection.ids) } };
+      const current = selectStylingCondition(state);
+      const sameState = (next ? canonicalConditionKey(next) : "") === (current ? canonicalConditionKey(current) : "");
+      // BC-17.5.1: switching the edited state abandons an open live styling gesture exactly (its writes belong to the old state).
+      const gesture = selectActiveLiveGesture(state);
+      const abandoned =
+        !sameState && gesture && Object.values(gesture.slices).some((slice) => slice === "style-rule" || slice === "background-image")
+          ? { document: restoredLiveStyling(state), transactionSnapshot: null, historyMergeSnapshot: null, liveGesture: null }
+          : {};
+      if (!next) return state.stylingCondition === null ? abandoned : { ...abandoned, stylingCondition: null };
+      return { ...abandoned, stylingCondition: { condition: next, selectionKey: selectionKeyOf(state.selection.ids) } };
     }),
   past: [],
   future: [],
@@ -2073,23 +2114,12 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
       const document = routedLiveWrite(state, [nodeId], (current) => setBackgroundSettingsCommand(current, nodeId, background));
       if (!isDocumentNode(document)) return document;
-      return { document, ...recordLiveGesture(state, [[nodeId, "background-image"]]) };
+      return { document, ...recordLiveGesture(state, liveStyleEntries(state, [nodeId], "background-image")) };
     }),
 
   restoreLiveBackgrounds: () =>
     set((state) => {
-      const gesture = selectActiveLiveGesture(state);
-      const open = state.transactionSnapshot;
-      if (!gesture || !open) return {};
-      let document = state.document;
-      for (const [nodeId, slice] of Object.entries(gesture.slices)) {
-        if (slice !== "background-image" || !findNodeById(document, nodeId)) continue;
-        const before = findNodeById(open.document, nodeId);
-        document = setBackgroundSettingsCommand(document, nodeId, before?.background);
-        // BC-17.5: a gradient drag in a state wrote that state's rule: restore the rules too.
-        document = replaceStyleRules(document, nodeId, before?.styleRules);
-      }
-      if (isStructurallyEqual(document, open.document)) document = open.document;
+      const document = restoredLiveStyling(state);
       return document === state.document ? {} : { document };
     }),
 
@@ -2141,7 +2171,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       const protection = getStyleProtection(state.document, nodeId);
       if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
       const document = routedLiveWrite(state, [nodeId], (current) => setBoxShadowSettingsCommand(current, nodeId, boxShadow));
-      return isDocumentNode(document) ? { document } : document;
+      return isDocumentNode(document) ? { document, ...recordLiveGesture(state, liveStyleEntries(state, [nodeId])) } : document;
     }),
 
   setElementFilters: (nodeId, filters) =>
@@ -2158,7 +2188,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       const protection = getStyleProtection(state.document, nodeId);
       if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
       const document = routedLiveWrite(state, [nodeId], (current) => setFilterSettingsCommand(current, nodeId, filters));
-      return isDocumentNode(document) ? { document } : document;
+      return isDocumentNode(document) ? { document, ...recordLiveGesture(state, liveStyleEntries(state, [nodeId])) } : document;
     }),
 
   setElementDisplay: (nodeId, display) =>
@@ -2958,7 +2988,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       if (protections.some((result) => result.protected)) return nextEditorNoticeState(state, describeStyleLockNotice(protections, true));
       const document = routedLiveWrite(state, ids, (current) => applySectionSettings(current, ids, key, value));
       if (!isDocumentNode(document)) return document;
-      return document === state.document ? {} : { document };
+      return document === state.document ? {} : { document, ...recordLiveGesture(state, liveStyleEntries(state, ids)) };
     }),
 
   setElementsTypographyField: (ids, field, value) =>

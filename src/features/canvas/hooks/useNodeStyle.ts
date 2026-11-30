@@ -61,7 +61,7 @@ export function useNodeStyle(
   );
   const style = useMemo(
     () =>
-      slice
+      slice && slice !== "style-rule"
         ? liveGestureOverrideStyle(
             node,
             { parentLayoutMode, parentFlowDisplay },

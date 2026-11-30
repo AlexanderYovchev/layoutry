@@ -4,13 +4,15 @@ import { InspectorResetButton } from "@/features/inspector/components/InspectorR
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
 import { InspectorSection } from "@/features/inspector/components/InspectorSection";
 import { InspectorSegmentedRow } from "@/features/inspector/components/InspectorSegmentedRow";
-import { resolveSharedValue } from "@/features/inspector/types/sharedValue";
+import { sharedRowState, stateShared, type EffectiveStateView } from "@/features/inspector/utils/stateSharedValues";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { getPositionSettings, isValidPositionValue, type PositionValue } from "@/features/editor/types/position";
 import type { EditorElementNode } from "@/features/editor/types/document";
 
 interface InspectorBulkPositionSectionProps {
   nodes: readonly EditorElementNode[];
+  /** BC-17.5.1: in a state, each element's effective styling (values compare effective, dots stay authored). */
+  effective?: readonly EffectiveStateView[];
 }
 
 const NO_ACTIVE_OPTION = "";
@@ -38,15 +40,16 @@ const POSITION_VALUE_TO_LABEL: Record<PositionValue, string> = {
  * this checkpoint's own brief explicitly defers that (see this
  * checkpoint's report, section J).
  */
-export function InspectorBulkPositionSection({ nodes }: InspectorBulkPositionSectionProps) {
+export function InspectorBulkPositionSection({ nodes, effective }: InspectorBulkPositionSectionProps) {
   const setElementsPositionField = useEditorStore((state) => state.setElementsPositionField);
   const ids = nodes.map((node) => node.id);
 
-  const position = resolveSharedValue(nodes, (node) => getPositionSettings(node).position);
+  const position = stateShared(nodes, effective, "position", (node) => getPositionSettings(node).position);
+  const positionAuthored = nodes.some((node) => getPositionSettings(node).position !== undefined);
 
   return (
     <InspectorSection cssGroup="position" label="Position">
-      <InspectorPropertyRow label="Position" state={position.kind === "mixed" ? "mixed" : position.value ? "set" : "unset"} reset={<InspectorResetButton onReset={() => setElementsPositionField(ids, "position", undefined)} disabled={!(nodes.some((node) => getPositionSettings(node).position !== undefined))} label="Reset position on all selected elements" />}>
+      <InspectorPropertyRow label="Position" state={sharedRowState(position, positionAuthored)} reset={<InspectorResetButton onReset={() => setElementsPositionField(ids, "position", undefined)} disabled={!(nodes.some((node) => getPositionSettings(node).position !== undefined))} label="Reset position on all selected elements" />}>
         <InspectorSegmentedRow
           label="Position"
           options={POSITION_OPTIONS}

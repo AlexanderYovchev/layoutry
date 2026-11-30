@@ -10,7 +10,8 @@ import { InspectorNumericValueControl, type NumericOrAuto } from "@/features/ins
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { InspectorSegmentedRow } from "@/features/inspector/components/InspectorSegmentedRow";
-import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import { selectStylingCondition, useEditorStore } from "@/features/editor/stores/useEditorStore";
+import { canonicalConditionKey } from "@/features/editor/types/styleRules";
 import { isValidCssColor } from "@/features/editor/utils/cssColor";
 import {
   getBackgroundSettings,
@@ -72,6 +73,9 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
   const commitTransaction = useEditorStore((state) => state.commitTransaction);
   const cancelTransaction = useEditorStore((state) => state.cancelTransaction);
   const restoreLiveBackgrounds = useEditorStore((state) => state.restoreLiveBackgrounds);
+  // BC-17.5.1: the track is keyed by element and edited state, so a selection or state change mid-drag unmounts it and its unmount guard abandons the drag exactly.
+  const condition = useEditorStore(selectStylingCondition);
+  const trackKey = `${node.id}|${condition ? canonicalConditionKey(condition) : ""}`;
 
   const background = getBackgroundSettings(node);
   const gradient = background.gradient;
@@ -252,6 +256,7 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
       </div>
 
       <InspectorGradientStopTrack
+        key={trackKey}
         stops={gradient.stops}
         selectedStopId={effectiveSelectedStopId}
         onSelectStop={setSelectedStopId}

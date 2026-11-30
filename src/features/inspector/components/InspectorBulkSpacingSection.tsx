@@ -1,5 +1,8 @@
 "use client";
 
+import { InspectorStateLimitNote } from "@/features/inspector/components/InspectorStateLimitNote";
+import { useStateGeometryLimits } from "@/features/inspector/hooks/useStateGeometryLimits";
+
 import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
 import { InspectorLogicalSpacingFields } from "@/features/inspector/components/InspectorLogicalFields";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
@@ -12,10 +15,13 @@ import type { PropertyState } from "@/features/inspector/types/propertyState";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { EDGE_SIDES, getElementSpacing, hasAuthoredEdge, type EdgeValues } from "@/features/editor/types/spacing";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import type { EffectiveStateView } from "@/features/inspector/utils/stateSharedValues";
 import { effectivePhysicalEdges, resolveFlowContext } from "@/features/editor/utils/flowContext";
 
 interface InspectorBulkSpacingSectionProps {
   nodes: readonly EditorElementNode[];
+  /** BC-17.5.1: in a state, each element's effective styling (values compare effective, dots stay authored). */
+  effective?: readonly EffectiveStateView[];
 }
 
 /**
@@ -65,40 +71,48 @@ const BASELINE: RenderedPadding = { top: 0, right: 0, bottom: 0, left: 0 };
  * when any selected node authors a side of the box (an authored 0
  * counts), "unset" when none does, "mixed" when the shown values differ.
  */
-export function InspectorBulkSpacingSection({ nodes }: InspectorBulkSpacingSectionProps) {
+export function InspectorBulkSpacingSection({ nodes, effective }: InspectorBulkSpacingSectionProps) {
   const setElementsSpacingAllSides = useEditorStore((state) => state.setElementsSpacingAllSides);
   const setElementsSettings = useEditorStore((state) => state.setElementsSettings);
   const ids = nodes.map((node) => node.id);
+  // BC-17.5.1: Free-layout margins / padding the edited state can't hold for any selected element.
+  const stateLimits = useStateGeometryLimits(ids);
 
   const documentModel = useEditorStore((state) => state.document);
   const margins = nodes.map((node) => getElementSpacing(node).margin);
   const paddings = nodes.map((node) => getElementSpacing(node).padding);
+  // BC-17.5.1 (O11): in a state the shown values come from each element's EFFECTIVE styling
+  // (Default and every rule that applies under the simulation); dots and resets stay authored.
+  const valueNodes = effective ? effective.map((view) => view.node) : nodes;
+  const valueMargins = valueNodes.map((node) => getElementSpacing(node).margin);
+  const valuePaddings = valueNodes.map((node) => getElementSpacing(node).padding);
+  const spacingUnknown = effective?.some((view) => view.unknown.has("spacing")) ?? false;
   // BC-17.4 (O11, P-2): Mixed compares EFFECTIVE values. A logical margin
   // wins over the physical side it maps to, so each element's effective
   // margin comes from the model through its own flow context (measuring
   // margin would also pick up the resize-anchor offset). With dir=auto the
   // mapping is unknowable: "unresolved", never a guessed value.
-  const effectiveMargins = nodes.map((node, index) => effectivePhysicalEdges(margins[index], node.spacing?.marginLogical, resolveFlowContext(documentModel, node)));
+  const effectiveMargins = valueNodes.map((node, index) => effectivePhysicalEdges(valueMargins[index], node.spacing?.marginLogical, resolveFlowContext(documentModel, node)));
   // An element with logical padding is measured on every side: its computed padding already applies the mapping.
-  const effectivePaddings = nodes.map((node, index) => (node.spacing?.paddingLogical ? {} : paddings[index]));
+  const effectivePaddings = valueNodes.map((node, index) => (node.spacing?.paddingLogical ? {} : valuePaddings[index]));
   // Measure only nodes with an unset (or logically mapped) padding side.
   const rendered = useRenderedPaddings(
     nodes.filter((_node, index) => EDGE_SIDES.some((side) => effectivePaddings[index][side] === undefined)).map((node) => node.id),
   );
 
-  const margin: SharedValue<number> = effectiveMargins.some((edges) => edges === "content-dependent")
+  const margin: SharedValue<number> = spacingUnknown || effectiveMargins.some((edges) => edges === "content-dependent")
     ? { kind: "unresolved" }
     : sharedEffectiveValue(effectiveMargins.map((edges) => (edges === "content-dependent" ? {} : edges)), () => BASELINE);
-  const padding = sharedEffectiveValue(effectivePaddings, (index) => rendered?.get(nodes[index].id) ?? BASELINE);
+  const padding: SharedValue<number> = spacingUnknown ? { kind: "unresolved" } : sharedEffectiveValue(effectivePaddings, (index) => rendered?.get(nodes[index].id) ?? BASELINE);
 
   return (
     <InspectorSection cssGroup="spacing" label="Spacing">
-      <InspectorPropertyRow label="Margin" state={rowState(margin, margins)} reset={<InspectorResetButton onReset={() => setElementsSettings(ids, "margin", undefined)} disabled={!(margins.some((box) => Object.keys(box ?? {}).length > 0))} label="Reset margin on all selected elements" />}>
+      {stateLimits.margin ? <InspectorStateLimitNote label="Margin" reason={stateLimits.margin} /> : <InspectorPropertyRow label="Margin" state={rowState(margin, margins)} reset={<InspectorResetButton onReset={() => setElementsSettings(ids, "margin", undefined)} disabled={!(margins.some((box) => Object.keys(box ?? {}).length > 0))} label="Reset margin on all selected elements" />}>
         <InspectorBulkNumberField ariaLabel="Margin" shared={margin} onCommit={(value) => setElementsSpacingAllSides(ids, "margin", value)} />
-      </InspectorPropertyRow>
-      <InspectorPropertyRow label="Padding" state={rowState(padding, paddings)} reset={<InspectorResetButton onReset={() => setElementsSettings(ids, "padding", undefined)} disabled={!(paddings.some((box) => Object.keys(box ?? {}).length > 0))} label="Reset padding on all selected elements" />}>
+      </InspectorPropertyRow>}
+      {stateLimits.padding ? <InspectorStateLimitNote label="Padding" reason={stateLimits.padding} /> : <InspectorPropertyRow label="Padding" state={rowState(padding, paddings)} reset={<InspectorResetButton onReset={() => setElementsSettings(ids, "padding", undefined)} disabled={!(paddings.some((box) => Object.keys(box ?? {}).length > 0))} label="Reset padding on all selected elements" />}>
         <InspectorBulkNumberField ariaLabel="Padding" shared={padding} onCommit={(value) => setElementsSpacingAllSides(ids, "padding", value)} />
-      </InspectorPropertyRow>
+      </InspectorPropertyRow>}
       {/* BC-17.4.1: logical fields for a non-uniform selection (BC-10/O11): effective Mixed, one field per write. */}
       <InspectorLogicalDisclosure section="spacing" node={nodes[0]} ids={nodes.map((node) => node.id)} hasLogicalValues={nodes.some((node) => node.spacing?.marginLogical !== undefined || node.spacing?.paddingLogical !== undefined)} subsections={["spacing"]}>
         <InspectorLogicalSpacingFields node={nodes[0]} nodes={nodes} />

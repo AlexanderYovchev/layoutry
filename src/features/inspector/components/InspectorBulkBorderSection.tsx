@@ -1,5 +1,8 @@
 "use client";
 
+import { InspectorStateLimitNote } from "@/features/inspector/components/InspectorStateLimitNote";
+import { useStateGeometryLimits } from "@/features/inspector/hooks/useStateGeometryLimits";
+
 import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
 import { InspectorLogicalBorderFields } from "@/features/inspector/components/InspectorLogicalFields";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
@@ -103,6 +106,8 @@ function effectiveBorder(nodeId: string, border: BorderSettings, measured: Measu
 export function InspectorBulkBorderSection({ nodes }: InspectorBulkBorderSectionProps) {
   const setElementsBorderAllSidesField = useEditorStore((state) => state.setElementsBorderAllSidesField);
   const ids = nodes.map((node) => node.id);
+  // BC-17.5.1: a Free-layout container's border widths can't change per state (the store refuses them).
+  const stateLimits = useStateGeometryLimits(ids);
 
   // BC-10.3: every side of every element, as rendered (see effectiveBorder).
   const measured = useRenderedStyles(ids, BORDER_MEASURED);
@@ -122,7 +127,7 @@ export function InspectorBulkBorderSection({ nodes }: InspectorBulkBorderSection
 
   return (
     <InspectorSection cssGroup="border" label="Border">
-      <InspectorPropertyRow label="Width" variant="stack" state={effectiveRowState(width, authored.width)} reset={<InspectorResetButton onReset={() => setElementsBorderAllSidesField(ids, "width", undefined)} disabled={!(authored.width)} label="Reset border width on all selected elements" />}>
+      {stateLimits.borderWidth ? <InspectorStateLimitNote label="Border width" reason={stateLimits.borderWidth} /> : <InspectorPropertyRow label="Width" variant="stack" state={effectiveRowState(width, authored.width)} reset={<InspectorResetButton onReset={() => setElementsBorderAllSidesField(ids, "width", undefined)} disabled={!(authored.width)} label="Reset border width on all selected elements" />}>
         <InspectorBulkNumberField
           ariaLabel="Border width"
           shared={width}
@@ -132,7 +137,7 @@ export function InspectorBulkBorderSection({ nodes }: InspectorBulkBorderSection
             setElementsBorderAllSidesField(ids, "width", { value, unit: "px" });
           }}
         />
-      </InspectorPropertyRow>
+      </InspectorPropertyRow>}
 
       <InspectorSegmentedRow
         label="Style"

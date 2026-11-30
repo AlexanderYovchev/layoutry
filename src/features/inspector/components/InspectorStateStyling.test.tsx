@@ -207,7 +207,7 @@ describe("state-specific editing", () => {
     chooseState("Hover");
     expect(
       screen.getByRole("note", { name: "Values not set in Hover" }),
-    ).toHaveTextContent("Background color — Disabled wins");
+    ).toHaveTextContent("Background color — Disabled overrides this when it applies");
     fireEvent.click(
       screen.getByRole("button", { name: "Reset Hover styling" }),
     );
@@ -251,7 +251,7 @@ describe("state-specific editing", () => {
       screen.getByRole("list", {
         name: "Matching properties not available here",
       }),
-    ).toHaveTextContent(/property of the element, not of a state/);
+    ).toHaveTextContent(/can’t be saved per state yet/);
   });
 
   it("a category reset in a state clears that state's category only", () => {
@@ -334,7 +334,7 @@ describe("inactive ancestor styling", () => {
 });
 
 describe("multi-selection in a state", () => {
-  it("different Hover backgrounds read Mixed; typing one value writes each element's own Hover rule, one Undo step", () => {
+  it("different Hover backgrounds, no Canvas to read: Unknown (never the authored fallback, O11); typing one value writes each element's own Hover rule, one Undo step", () => {
     load(
       [
         {
@@ -372,7 +372,8 @@ describe("multi-selection in a state", () => {
     act(() => store().setStylingCondition(HOVER));
     render(<Multi ids={["a", "b"]} />);
     const field = screen.getByLabelText("Background color");
-    expect(field).toHaveAttribute("placeholder", "Mixed");
+    // BC-17.5.1: nothing is rendered here, so the effective values can't be read (Mixed with a Canvas: InspectorStateEffectiveValues.test).
+    expect(field).toHaveAttribute("placeholder", "Unknown");
     commitText("Background color", "#ff0000");
     expect(node("a")?.styleRules?.[0]).toMatchObject({
       id: "ra",

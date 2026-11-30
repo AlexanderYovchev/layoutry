@@ -368,6 +368,52 @@ function nonGroupFieldsEqual(
   return isStructurallyEqual(strip(a), strip(b));
 }
 
+/**
+ * BC-17.5.1 — the geometry a state rule can't hold, with the precise
+ * reason. One table for the store boundary (freeLayoutGeometryChange
+ * below), the Inspector sections and property search, so they agree.
+ * - size: Width/Height and aspect ratio. Not a product rule: the persisted
+ *   rule groups (StyleRuleGroups, project format 4) have no dimensions or
+ *   aspect-ratio group, so a state can't store them. Enabling them needs a
+ *   format revision and a resize policy (owner decision, BC-17.5.1 QA-02).
+ * - Free layout (BC-13 containment): a Free child's size limits, logical
+ *   size and margins; a Free container's padding and border widths.
+ */
+export const STATE_GEOMETRY_REASONS = {
+  size: "Width, height and aspect ratio can't be saved per state yet: the project format stores them for Default only. Change them in Default; in a state you can change the size limits.",
+  sizeLimits:
+    "A Free-layout child's position and size are owned by its geometry, so they can't change per state.",
+  margin:
+    "A Free-layout child is placed by its own geometry, so its margins can't change per state.",
+  padding:
+    "A Free-layout container keeps its children inside it with its Default padding, so padding can't change per state.",
+  borderWidth:
+    "A Free-layout container keeps its children inside it with its Default borders, so border widths can't change per state.",
+} as const;
+
+export type StateGeometryLimit = keyof typeof STATE_GEOMETRY_REASONS;
+
+/** The geometry this element can't author in `condition` (nothing in Default). */
+export function stateGeometryLimits(
+  node: EditorElementNode,
+  parent: EditorElementNode | undefined,
+  condition: StyleCondition | null,
+): Partial<Record<StateGeometryLimit, string>> {
+  if (!condition || isDefaultCondition(condition)) return {};
+  const limits: Partial<Record<StateGeometryLimit, string>> = {
+    size: STATE_GEOMETRY_REASONS.size,
+  };
+  if (parent && parentLayoutOf(parent) === "free") {
+    limits.sizeLimits = STATE_GEOMETRY_REASONS.sizeLimits;
+    limits.margin = STATE_GEOMETRY_REASONS.margin;
+  }
+  if (getLayoutMode(node) === "free") {
+    limits.padding = STATE_GEOMETRY_REASONS.padding;
+    limits.borderWidth = STATE_GEOMETRY_REASONS.borderWidth;
+  }
+  return limits;
+}
+
 /** Free layout owns geometry (BC-13 containment): in a state, a Free child's placement/size and a Free container's padding and border widths stay Default-only. */
 function freeLayoutGeometryChange(
   node: EditorElementNode,
@@ -378,7 +424,7 @@ function freeLayoutGeometryChange(
   if (parent && parentLayoutOf(parent) === "free") {
     for (const key of ["position", "sizeConstraints", "logicalSize"] as const)
       if (!isStructurallyEqual(before[key], after[key]))
-        return "A Free-layout child's position and size are owned by its geometry, so they can't change per state.";
+        return STATE_GEOMETRY_REASONS.sizeLimits;
     if (
       !isStructurallyEqual(before.spacing?.margin, after.spacing?.margin) ||
       !isStructurallyEqual(
@@ -386,7 +432,7 @@ function freeLayoutGeometryChange(
         after.spacing?.marginLogical,
       )
     )
-      return "A Free-layout child is placed by its own geometry, so its margins can't change per state.";
+      return STATE_GEOMETRY_REASONS.margin;
   }
   if (getLayoutMode(node) === "free") {
     if (
@@ -396,7 +442,7 @@ function freeLayoutGeometryChange(
         after.spacing?.paddingLogical,
       )
     )
-      return "A Free-layout container keeps its children inside it with its Default padding, so padding can't change per state.";
+      return STATE_GEOMETRY_REASONS.padding;
     const widths = (groups: StyleRuleGroups) =>
       JSON.stringify(
         (["top", "right", "bottom", "left"] as const).map(
@@ -404,7 +450,7 @@ function freeLayoutGeometryChange(
         ),
       );
     if (widths(before) !== widths(after))
-      return "A Free-layout container keeps its children inside it with its Default borders, so border widths can't change per state.";
+      return STATE_GEOMETRY_REASONS.borderWidth;
   }
   return undefined;
 }

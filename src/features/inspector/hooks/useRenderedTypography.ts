@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useState } from "react";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import { useSimulationRevision } from "@/features/inspector/hooks/useSimulationRevision";
 
 /** A computed CSS value that is either the `normal` keyword or a number. */
 export type RenderedKeywordOrNumber = { kind: "normal" } | { kind: "number"; value: number };
@@ -72,12 +73,14 @@ export function useRenderedTypography(nodeId: string | null): RenderedTypography
   const documentModel = useEditorStore((state) => state.document);
   const [measured, setMeasured] = useState<{ nodeId: string; typography: RenderedTypography } | null>(null);
 
+  // BC-17.5.1: re-read once the Design state simulation changes (no document change).
+  const simulationRevision = useSimulationRevision();
   useLayoutEffect(() => {
     if (!nodeId) return;
     const typography = measure(nodeId);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a DOM measurement can only happen after the Canvas commits; same reason as useRenderedNodeSize
     setMeasured(typography ? { nodeId, typography } : null);
-  }, [nodeId, documentModel]);
+  }, [nodeId, documentModel, simulationRevision]);
 
   return measured && measured.nodeId === nodeId ? measured.typography : null;
 }

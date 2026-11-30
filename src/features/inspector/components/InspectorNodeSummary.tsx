@@ -65,7 +65,7 @@ import type { ContainerLayoutMode } from "@/features/editor/types/layout";
 import type { FlowDisplayMode } from "@/features/editor/types/flowLayout";
 import type { InspectorSubsectionId } from "@/features/inspector/types/inspectorCategories";
 import type { InspectorFieldDescriptor } from "@/features/inspector/utils/inspectorFieldIndex";
-import { fieldAvailability, stateSubsectionReason, subsectionApplicability } from "@/features/inspector/utils/stylingAvailability";
+import { fieldAvailability, stateFieldLimitReason, stateSubsectionReason, subsectionApplicability } from "@/features/inspector/utils/stylingAvailability";
 import { projectNodeForCondition } from "@/features/editor/commands/stateStylingCommands";
 import { selectStylingCondition } from "@/features/editor/stores/useEditorStore";
 import { hasAuthoredStyleGroups } from "@/features/inspector/utils/authoredStyleGroups";
@@ -164,8 +164,8 @@ export function InspectorNodeSummary({ node, parentId, parentLayoutMode, parentF
   const shown = useMemo(() => new Set(subsections.map((subsection) => subsection.id)), [subsections]);
   const entries = useMemo(() => [{ node, parent }], [node, parent]);
   const availabilityOf = useCallback(
-    (field: InspectorFieldDescriptor) => fieldAvailability(field, entries, shown, stateSubsectionReason(field.subsection, !inState)),
-    [entries, shown, inState],
+    (field: InspectorFieldDescriptor) => fieldAvailability(field, entries, shown, stateSubsectionReason(field.subsection, !inState) ?? stateFieldLimitReason(field.id, entries, condition)),
+    [entries, shown, inState, condition],
   );
   const modifiedOf = useCallback(
     (groups: readonly StyleGroupKey[]) => (hasAuthoredStyleGroups(viewNode, groups, isFreeChild) ? "all" : "none"),

@@ -6,4 +6,15 @@
  * slice inline (canvas/styling/liveGestureOverride.ts).
  */
 export type LiveGestureSlice =
-  "free-geometry" | "flow-size" | "background-image";
+  | "free-geometry"
+  | "flow-size"
+  | "background-image"
+  /**
+   * BC-17.5.1: a live write routed into a state rule. No inline slice is
+   * painted (inline styling would beat every state, including a
+   * higher-ranked one that really applies); the generated sheet compiles
+   * this node from the LIVE document instead, so the browser cascade picks
+   * the effective declaration under the active simulation. Only this
+   * node's chunk changes per frame.
+   */
+  | "style-rule";

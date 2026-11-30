@@ -36,6 +36,8 @@ const SLICE_PROPERTIES: Readonly<
   ],
   // A gradient stop drag: the complete background layer list.
   "background-image": ["backgroundImage"],
+  // BC-17.5.1: a state-rule write paints nothing inline — the sheet carries it live.
+  "style-rule": [],
 };
 
 /** The inline override for a node under a live gesture: its live slice, from the same recipe the sheet compiles. */

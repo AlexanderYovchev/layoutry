@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { FORCED_STATE_CHANGE_EVENT } from "@/lib/forcedStateEvent";
 
 import {
   documentInnerClass,
@@ -87,9 +88,19 @@ export function useForcedStateSimulation(
   const document = useEditorStore((state) => state.document);
   const ids = useEditorStore((state) => state.selection.ids);
   const condition = useEditorStore(selectStylingCondition);
-  const gestureOpen = useEditorStore(
-    (state) => selectActiveLiveGesture(state) !== null,
-  );
+  // BC-17.5.1: only a GEOMETRY gesture suspends the simulation (it must
+  // measure static geometry). A live styling gesture in a state (gradient
+  // stop, slider, shadow drag) keeps it, so the edited state stays visible.
+  const gestureOpen = useEditorStore((state) => {
+    const gesture = selectActiveLiveGesture(state);
+    return (
+      gesture !== null &&
+      Object.values(gesture.slices).some(
+        (slice) => slice === "free-geometry" || slice === "flow-size",
+      )
+    );
+  });
+  const applied = useRef("");
   const [pointerDown, setPointerDown] = useState(false);
 
   // Synchronous suspension for gestures: before any session measures geometry.
@@ -116,10 +127,18 @@ export function useForcedStateSimulation(
     if (!root) return;
     clearForced(root);
     if (surface !== "design" || pointerDown || gestureOpen) return;
+    const signature: string[] = [];
     for (const [id, atoms] of forcedStateTargets(document, ids, condition)) {
       const selector = `.${CSS.escape(documentNodeClass(id))}, .${CSS.escape(documentInnerClass(id))}`;
       for (const element of root.querySelectorAll(selector))
         element.setAttribute(FORCE_ATTRIBUTE, atoms.join(" "));
+      signature.push(`${id}=${atoms.join(" ")}`);
+    }
+    // BC-17.5.1: tell computed-style readers (Inspector effective values) the simulation changed.
+    const next = signature.join("|");
+    if (next !== applied.current) {
+      applied.current = next;
+      window.dispatchEvent(new Event(FORCED_STATE_CHANGE_EVENT));
     }
   });
 

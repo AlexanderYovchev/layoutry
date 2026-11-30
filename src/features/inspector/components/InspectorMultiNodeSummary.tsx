@@ -35,7 +35,7 @@ import { getElementCapabilities } from "@/features/editor/rules/elementCapabilit
 import { canContainChildren } from "@/features/editor/rules/insertionRules";
 import { getFlexContainerSettings, getFlowLayoutSettings, getGridContainerSettings } from "@/features/editor/types/flowLayout";
 import { getLayoutMode } from "@/features/editor/types/layout";
-import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
+import { findAncestorChain, findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
 import { Fragment, isValidElement, useMemo, type ReactElement, type ReactNode } from "react";
 import { InspectorCountersSection } from "@/features/inspector/components/InspectorCountersSection";
 import { InspectorStylingFrame, type StylingSubsection } from "@/features/inspector/components/InspectorStylingFrame";
@@ -43,9 +43,10 @@ import { hasAuthoredStyleGroups } from "@/features/inspector/utils/authoredStyle
 import type { StyleGroupKey } from "@/features/editor/types/styleClipboard";
 import type { InspectorSubsectionId } from "@/features/inspector/types/inspectorCategories";
 import type { InspectorFieldDescriptor } from "@/features/inspector/utils/inspectorFieldIndex";
-import { fieldAvailability, selectionSubsectionAvailability, stateSubsectionReason } from "@/features/inspector/utils/stylingAvailability";
+import { fieldAvailability, selectionSubsectionAvailability, stateFieldLimitReason, stateSubsectionReason } from "@/features/inspector/utils/stylingAvailability";
 import { InspectorOutlineSection } from "@/features/inspector/components/InspectorOutlineSection";
 import { projectNodeForCondition } from "@/features/editor/commands/stateStylingCommands";
+import { effectiveStateNode, effectiveStateStyling } from "@/features/inspector/utils/stateEffectiveStyling";
 import { selectStylingCondition } from "@/features/editor/stores/useEditorStore";
 import { stableJson } from "@/features/inspector/utils/sectionUniformity";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
@@ -169,7 +170,23 @@ export function InspectorMultiNodeSummary({ nodes: selectedNodes }: InspectorMul
   });
   const primary = nodes.find((node) => node.id === primaryId) ?? nodes[nodes.length - 1];
   const primaryName = getElementDisplayName(primary);
-  const uniform = (section: FanOutSection) => isSectionUniform(section, nodes, parents);
+  // BC-17.5.1 (O11): in a state, each element's EFFECTIVE styling (Default and every rule that applies under the simulation).
+  const effectiveViews = useMemo(
+    () =>
+      stylingCondition
+        ? selectedNodes.map((node) => {
+            const result = effectiveStateStyling(node, findAncestorChain(documentModel, node.id).reverse(), stylingCondition);
+            return { node: effectiveStateNode(node, result), unknown: result.unknownGroups };
+          })
+        : undefined,
+    [selectedNodes, stylingCondition, documentModel],
+  );
+  // In a state, one shared editor needs equal state rules AND equal, decidable effective values.
+  const uniform = (section: FanOutSection) =>
+    isSectionUniform(section, nodes, parents) &&
+    (!effectiveViews ||
+      (effectiveViews.every((view) => view.unknown.size === 0) &&
+        isSectionUniform(section, effectiveViews.map((view) => view.node), parents)));
   const fanOut = (key: string, element: ReactNode) => (
     <InspectorSectionFanOut key={key} ids={ids}>
       {element}
@@ -197,7 +214,7 @@ export function InspectorMultiNodeSummary({ nodes: selectedNodes }: InspectorMul
       (uniform("border") ? fanOut("border", <InspectorBorderSection node={primary} />) : <InspectorBulkBorderSection key="border" nodes={nodes} />),
     capabilities.supportsBorderRadius &&
       (uniform("borderRadius") ? fanOut("borderRadius", <InspectorBorderRadiusSection node={primary} />) : <InspectorBulkBorderRadiusSection key="borderRadius" nodes={nodes} />),
-    capabilities.supportsShape && <InspectorBulkShapeSection key="shape" nodes={nodes} />,
+    capabilities.supportsShape && <InspectorBulkShapeSection effective={effectiveViews} key="shape" nodes={nodes} />,
     capabilities.supportsBorder && <InspectorOutlineSection key="outline" node={nodes[0]} nodes={nodes} />,
     capabilities.supportsBoxShadow &&
       (uniform("boxShadow") ? (
@@ -215,22 +232,22 @@ export function InspectorMultiNodeSummary({ nodes: selectedNodes }: InspectorMul
           note="Each element keeps its own shadows until you choose one of these. Afterwards they can be edited together."
         />
       )),
-    capabilities.supportsMediaFit && <InspectorBulkMediaFitSection key="mediaFit" nodes={nodes} />,
-    capabilities.supportsAspectRatio && <InspectorBulkSizeSection key="size" nodes={nodes} />,
+    capabilities.supportsMediaFit && <InspectorBulkMediaFitSection effective={effectiveViews} key="mediaFit" nodes={nodes} />,
+    capabilities.supportsAspectRatio && <InspectorBulkSizeSection effective={effectiveViews} key="size" nodes={nodes} />,
     capabilities.supportsDisplay &&
       (uniform("display") ? fanOut("display", <InspectorDisplaySection node={primary} />) : <InspectorBulkDisplaySection key="display" nodes={nodes} />),
     capabilities.supportsPosition &&
       (uniform("position") && noneFreeChild && noneFreeContainer ? (
         fanOut("position", <InspectorPositionSection node={primary} />)
       ) : (
-        <InspectorBulkPositionSection key="position" nodes={nodes} />
+        <InspectorBulkPositionSection effective={effectiveViews} key="position" nodes={nodes} />
       )),
     capabilities.supportsFilters &&
-      (uniform("filters") ? fanOut("filters", <InspectorFiltersSection node={primary} />) : <InspectorBulkFiltersSection key="filters" nodes={nodes} />),
+      (uniform("filters") ? fanOut("filters", <InspectorFiltersSection node={primary} />) : <InspectorBulkFiltersSection effective={effectiveViews} key="filters" nodes={nodes} />),
     capabilities.supportsTransition &&
       (uniform("transition") ? fanOut("transition", <InspectorTransitionSection node={primary} />) : <InspectorBulkTransitionSection key="transition" nodes={nodes} />),
     capabilities.supportsTransform &&
-      (uniform("transform") ? fanOut("transform", <InspectorTransformSection node={primary} />) : <InspectorBulkTransformSection key="transform" nodes={nodes} />),
+      (uniform("transform") ? fanOut("transform", <InspectorTransformSection node={primary} />) : <InspectorBulkTransformSection effective={effectiveViews} key="transform" nodes={nodes} />),
     noneFreeChild &&
       parentDisplays.every((display) => display === "flex") &&
       (uniform("flexChild") ? (
@@ -325,7 +342,7 @@ export function InspectorMultiNodeSummary({ nodes: selectedNodes }: InspectorMul
         note="Each element keeps its own counter operations until you choose one of these. Afterwards they can be edited together."
       />
     ));
-  const spacingSection = uniform("spacing") ? fanOut("spacing", <InspectorSpacingSection node={primary} />) : <InspectorBulkSpacingSection key="spacing" nodes={nodes} />;
+  const spacingSection = uniform("spacing") ? fanOut("spacing", <InspectorSpacingSection node={primary} />) : <InspectorBulkSpacingSection key="spacing" nodes={nodes} effective={effectiveViews} />;
 
   // BC-17.4: the same sections, organized into the unified categories.
   const entries = nodes.map((node, index) => ({ node, parent: parents[index] }));
@@ -336,7 +353,7 @@ export function InspectorMultiNodeSummary({ nodes: selectedNodes }: InspectorMul
     return [{ id: mapping[0], groups: mapping[1], render: () => element }];
   });
   const shown = new Set(subsections.map((subsection) => subsection.id));
-  const availabilityOf = (field: InspectorFieldDescriptor) => fieldAvailability(field, entries, shown, stateSubsectionReason(field.subsection, stylingCondition === null));
+  const availabilityOf = (field: InspectorFieldDescriptor) => fieldAvailability(field, entries, shown, stateSubsectionReason(field.subsection, stylingCondition === null) ?? stateFieldLimitReason(field.id, entries, stylingCondition));
   const modifiedOf = (groups: readonly StyleGroupKey[]) => {
       const authored = nodes.filter((node, index) => hasAuthoredStyleGroups(node, groups, isFreeChild[index])).length;
       return authored === 0 ? "none" : authored === nodes.length ? "all" : "some";

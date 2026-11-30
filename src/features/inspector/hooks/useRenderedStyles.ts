@@ -1,8 +1,11 @@
 "use client";
 
 import { useLayoutEffect, useState } from "react";
-import { useEditorStore } from "@/features/editor/stores/useEditorStore";
-import type { MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
+import { selectStylingCondition, useEditorStore } from "@/features/editor/stores/useEditorStore";
+import { canonicalConditionKey } from "@/features/editor/types/styleRules";
+import { findNodeById } from "@/features/editor/utils/findNodeById";
+import { UNMEASURABLE_ROW, type MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
+import { useSimulationRevision } from "@/features/inspector/hooks/useSimulationRevision";
 
 function sameMeasurements(a: MeasuredStyles, b: MeasuredStyles): boolean {
   if (a.size !== b.size) return false;
@@ -36,15 +39,25 @@ function sameMeasurements(a: MeasuredStyles, b: MeasuredStyles): boolean {
  */
 export function useRenderedStyles(nodeIds: readonly string[], cssProperties: readonly string[]): MeasuredStyles | null {
   const documentModel = useEditorStore((state) => state.document);
-  const key = `${nodeIds.join("\u0000")}\u0001${cssProperties.join(",")}`;
+  // BC-17.5.1: measurements belong to the edited state (the Design simulation changes computed values).
+  const condition = useEditorStore(selectStylingCondition);
+  const conditionKey = condition ? canonicalConditionKey(condition) : "";
+  const key = `${nodeIds.join("\u0000")}\u0001${cssProperties.join(",")}\u0001${conditionKey}`;
   const [measured, setMeasured] = useState<{ key: string; styles: MeasuredStyles } | null>(null);
+  // Re-read after the simulation has applied (or removed) data-ly-force, never before it.
+  const simulationRevision = useSimulationRevision();
 
   useLayoutEffect(() => {
     if (nodeIds.length === 0) return;
     const styles = new Map<string, Record<string, string>>();
     for (const nodeId of nodeIds) {
       const target = window.document.querySelector<HTMLElement>(`[data-document-surface] [data-node-id="${CSS.escape(nodeId)}"]`);
-      if (!target) continue;
+      if (!target) {
+        // BC-17.5.1 (O11): in a state, or for an element with state rules, its authored value isn't
+        // demonstrably what renders, so an unreadable element is Unknown (no authored fallback).
+        if (conditionKey !== "" || (findNodeById(documentModel, nodeId)?.styleRules?.length ?? 0) > 0) styles.set(nodeId, UNMEASURABLE_ROW);
+        continue;
+      }
       const computed = window.getComputedStyle(target);
       const row: Record<string, string> = {};
       for (const property of cssProperties) row[property] = computed.getPropertyValue(property);
@@ -54,7 +67,7 @@ export function useRenderedStyles(nodeIds: readonly string[], cssProperties: rea
     setMeasured((previous) => (previous && previous.key === key && sameMeasurements(previous.styles, styles) ? previous : { key, styles }));
     // nodeIds/cssProperties are captured by `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, documentModel]);
+  }, [key, documentModel, simulationRevision]);
 
   return measured && measured.key === key ? measured.styles : null;
 }

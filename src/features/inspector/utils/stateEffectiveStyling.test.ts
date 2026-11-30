@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import type { StyleCondition, StyleRule } from "@/features/editor/types/styleRules";
+import { effectiveStateNode, effectiveStateStyling } from "@/features/inspector/utils/stateEffectiveStyling";
+import { stateShared } from "@/features/inspector/utils/stateSharedValues";
+import { stateValueNote } from "@/features/inspector/utils/stateValueSources";
+
+/*
+ * BC-17.5.1 QA-03 — effective values in a state from the model (O11):
+ * cases A–I of the brief for the groups compared from the model, and the
+ * declaration-source note (current winner vs conditional vs undecided).
+ */
+
+const HOVER: StyleCondition = { self: ["hover"] };
+const rule = (id: string, condition: StyleCondition, groups: StyleRule["groups"]): StyleRule => ({ id, target: "element", condition, groups });
+const el = (id: string, extra: Partial<EditorElementNode> = {}): EditorElementNode => ({ id, tag: "button", text: id, ...extra });
+const view = (node: EditorElementNode, condition: StyleCondition, ancestors: EditorElementNode[] = []) => {
+  const result = effectiveStateStyling(node, ancestors, condition);
+  return { node: effectiveStateNode(node, result), unknown: result.unknownGroups };
+};
+const sharedScale = (nodes: EditorElementNode[], condition: StyleCondition, ancestors: EditorElementNode[] = []) =>
+  stateShared(nodes, nodes.map((node) => view(node, condition, ancestors)), "transform", (node) => node.transform?.scale);
+
+describe("effective Mixed in a state (QA-03)", () => {
+  it("A: identical authored Hover values share", () => {
+    const nodes = [el("a", { styleRules: [rule("r", HOVER, { transform: { scale: 1.2 } })] }), el("b", { styleRules: [rule("r", HOVER, { transform: { scale: 1.2 } })] })];
+    expect(sharedScale(nodes, HOVER)).toEqual({ kind: "same", value: 1.2 });
+  });
+
+  it("C: no Hover value, different Default values → Mixed (the projected rules alone would wrongly share)", () => {
+    const nodes = [el("a", { transform: { scale: 1.1 } }), el("b", { transform: { scale: 1.3 } })];
+    expect(sharedScale(nodes, HOVER).kind).toBe("mixed");
+  });
+
+  it("D: different Default values, identical effective Hover values → shared", () => {
+    const nodes = [
+      el("a", { transform: { scale: 1.1 }, styleRules: [rule("r", HOVER, { transform: { scale: 1.5 } })] }),
+      el("b", { transform: { scale: 0.9 }, styleRules: [rule("r", HOVER, { transform: { scale: 1.5 } })] }),
+    ];
+    expect(sharedScale(nodes, HOVER)).toEqual({ kind: "same", value: 1.5 });
+  });
+
+  it("E: one authors it in Hover, the other gets the same value from Default → shared", () => {
+    const nodes = [el("a", { styleRules: [rule("r", HOVER, { transform: { scale: 1.2 } })] }), el("b", { transform: { scale: 1.2 } })];
+    expect(sharedScale(nodes, HOVER)).toEqual({ kind: "same", value: 1.2 });
+  });
+
+  it("a group printed as one property is taken whole: Hover scale replaces Default's rotate (CSS transform)", () => {
+    const node = el("a", { transform: { rotateDeg: 10 }, styleRules: [rule("r", HOVER, { transform: { scale: 1.2 } })] });
+    expect(view(node, HOVER).node.transform).toEqual({ scale: 1.2 });
+  });
+
+  it("G: an ancestor-condition rule applies when its atom is forced on the resolved ancestor", () => {
+    const card: EditorElementNode = { id: "card", tag: "div" };
+    const parentHover: StyleCondition = { ancestor: { scope: { kind: "parent" }, atom: "hover" } };
+    const nodes = [
+      el("a", { styleRules: [rule("p", parentHover, { transform: { scale: 1.4 } })] }),
+      el("b", { transform: { scale: 1.4 } }),
+    ];
+    expect(sharedScale(nodes, parentHover, [{ id: "page-root", tag: "page" }, card])).toEqual({ kind: "same", value: 1.4 });
+    // Not simulated (Default): the parent isn't hovered, so the rule doesn't apply.
+    expect(view(nodes[0], { self: ["focus"] }, [{ id: "page-root", tag: "page" }, card]).node.transform).toBeUndefined();
+  });
+
+  it("H: a higher-precedence real document state wins over the edited Hover (the element really is disabled)", () => {
+    const rules = [rule("h", HOVER, { transform: { scale: 1.2 } }), rule("d", { self: ["disabled"] }, { transform: { scale: 1 } })];
+    const disabled = el("a", { disabled: true, styleRules: rules });
+    const enabled = el("b", { styleRules: rules });
+    expect(view(disabled, HOVER).node.transform).toEqual({ scale: 1 });
+    expect(view(enabled, HOVER).node.transform).toEqual({ scale: 1.2 });
+    expect(sharedScale([disabled, enabled], HOVER).kind).toBe("mixed");
+  });
+
+  it("I: a rule whose state depends on run-time content (invalid) makes the value Unknown, never guessed", () => {
+    const field = (id: string): EditorElementNode => ({
+      id,
+      tag: "input",
+      inputType: "email",
+      styleRules: [rule("i", { self: ["invalid"] }, { transform: { scale: 1.1 } })],
+    });
+    expect(sharedScale([field("a"), field("b")], HOVER)).toEqual({ kind: "unresolved" });
+  });
+});
+
+describe("declaration sources (QA-03)", () => {
+  const rules = [
+    rule("h", HOVER, { background: { color: "#1d4ed8" } }),
+    rule("d", { self: ["disabled"] }, { background: { color: "#94a3b8" } }),
+  ];
+
+  it("a higher state that doesn't apply now is a conditional warning, not a current override", () => {
+    const note = stateValueNote(el("b", { styleRules: rules }), [], HOVER, ["background"]);
+    expect(note.overridden).toEqual([]);
+    expect(note.conditional).toEqual([{ field: "Background color", by: "Disabled" }]);
+  });
+
+  it("when the element really is disabled, Disabled is the current winner", () => {
+    const note = stateValueNote(el("b", { disabled: true, styleRules: rules }), [], HOVER, ["background"]);
+    expect(note.overridden).toEqual([{ field: "Background color", by: "Disabled" }]);
+  });
+
+  it("inherited values name the source that renders now — never a state that doesn't apply", () => {
+    const node = el("b", {
+      typography: { fontSize: { value: 16, unit: "px" } },
+      styleRules: [rule("f", { self: ["focus"] }, { typography: { fontSize: { value: 20, unit: "px" } } })],
+    });
+    const note = stateValueNote(node, [], HOVER, ["typography"]);
+    expect(note.inherited).toEqual([{ field: "Typography font size", value: "16px", source: "Default" }]);
+  });
+
+  it("a run-time-dependent higher rule is reported as undecided", () => {
+    const node: EditorElementNode = {
+      id: "f",
+      tag: "input",
+      inputType: "email",
+      styleRules: [rule("h", HOVER, { background: { color: "#eeeeee" } }), rule("i", { self: ["invalid"] }, { background: { color: "#fee2e2" } })],
+    };
+    const note = stateValueNote(node, [], HOVER, ["background"]);
+    expect(note.undecided).toEqual([{ field: "Background color", by: "Invalid" }]);
+    expect(note.overridden).toEqual([]);
+  });
+
+  it("a physical side inherited while a logical twin is also set is qualified", () => {
+    const node = el("b", {
+      spacing: { margin: { left: 8 } },
+      styleRules: [rule("h", HOVER, { spacing: { marginLogical: { inlineStart: 12 } } })],
+    });
+    const note = stateValueNote(node, [], HOVER, ["spacing"]);
+    expect(note.inherited).toHaveLength(1);
+    expect(note.inherited[0].qualified).toMatch(/physical and a logical value/);
+  });
+});
+
+describe("component ancestor scope (QA-05)", () => {
+  const COMPONENT_FOCUS_WITHIN: StyleCondition = { ancestor: { scope: { kind: "component" }, atom: "focus-within" } };
+  it("resolves the nearest component root, not the direct parent; a Card div is never a component root", () => {
+    const form: EditorElementNode = { id: "form", tag: "form" };
+    const card: EditorElementNode = { id: "card", tag: "div" };
+    const row: EditorElementNode = { id: "row", tag: "div" };
+    const input: EditorElementNode = {
+      id: "i",
+      tag: "input",
+      inputType: "text",
+      styleRules: [rule("c", COMPONENT_FOCUS_WITHIN, { transform: { scale: 1.05 } })],
+    };
+    const page: EditorElementNode = { id: "page-root", tag: "page" };
+    // form > card(div) > row(div) > input: the component is the form (row is the parent, card is not a root).
+    expect(view(input, COMPONENT_FOCUS_WITHIN, [page, form, card, row]).node.transform).toEqual({ scale: 1.05 });
+    // Without a component root (a Card alone) the rule is inactive: it never applies.
+    expect(view(input, COMPONENT_FOCUS_WITHIN, [page, card, row]).node.transform).toBeUndefined();
+  });
+});

@@ -17,6 +17,7 @@ import { serializeStyleObject } from "@/features/canvas/styling/serializeStyleOb
 import {
   atomSelector,
   conditionBucket,
+  orderedRules,
 } from "@/features/canvas/styling/stateSelectors";
 import {
   STYLE_BUCKET,
@@ -50,7 +51,6 @@ import {
 } from "@/features/editor/types/pagination";
 import { getProgressVariant } from "@/features/editor/types/progress";
 import {
-  canonicalConditionKey,
   STYLE_RULE_GROUP_KEYS,
   styleTargetKind,
   type StyleRule,
@@ -502,28 +502,8 @@ function compileRules(
   return rules;
 }
 
-/**
- * BC-17.5 — one element's rules in emission order (Report 1 §6.4): by rank
- * bucket, and inside the compound bucket by the compound's highest-ranked
- * atom, then its atom count, then lexically (canonical key). Rules of
- * different targets keep their relative order otherwise (stable sort).
- */
-export function orderedRules(rules: readonly StyleRule[]): StyleRule[] {
-  const key = (rule: StyleRule) => {
-    const self = rule.condition.self ?? [];
-    const highest = self.reduce((max, atom) => Math.max(max, STYLE_BUCKET[atom]), 0);
-    return { bucket: conditionBucket(rule.condition), highest, count: self.length, text: canonicalConditionKey(rule.condition) };
-  };
-  return rules
-    .map((rule, index) => ({ rule, index, key: key(rule) }))
-    .sort(
-      (a, b) =>
-        a.key.bucket - b.key.bucket ||
-        (a.key.bucket === STYLE_BUCKET.compound ? a.key.highest - b.key.highest || a.key.count - b.key.count || (a.key.text < b.key.text ? -1 : a.key.text > b.key.text ? 1 : 0) : 0) ||
-        a.index - b.index,
-    )
-    .map((entry) => entry.rule);
-}
+// BC-17.5.1: orderedRules moved to stateSelectors (pure, shared with the Inspector's effective-value resolver).
+export { orderedRules };
 
 /** Every document counter the node's styling references (its invalidation dependencies). */
 export function counterRefsOf(node: EditorElementNode): string[] {

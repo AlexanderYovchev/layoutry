@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useState } from "react";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import { useSimulationRevision } from "@/features/inspector/hooks/useSimulationRevision";
 import type { EdgeSide } from "@/features/editor/types/spacing";
 
 export type RenderedPadding = Record<EdgeSide, number>;
@@ -58,6 +59,8 @@ export function useRenderedPaddings(
     paddings: ReadonlyMap<string, RenderedPadding>;
   } | null>(null);
 
+  // BC-17.5.1: re-read once the Design state simulation changes (no document change).
+  const simulationRevision = useSimulationRevision();
   useLayoutEffect(() => {
     // Nothing to measure: no state update, so no extra render per edit.
     if (key === "") return;
@@ -68,7 +71,7 @@ export function useRenderedPaddings(
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a DOM measurement can only happen after the Canvas commits; same reason as useRenderedTypography
     setMeasured({ key, paddings });
-  }, [key, documentModel]);
+  }, [key, documentModel, simulationRevision]);
 
   return measured && measured.key === key ? measured.paddings : null;
 }
