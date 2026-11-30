@@ -50,6 +50,8 @@ export function InspectorSectionCssMenu({ group, groups, label }: InspectorSecti
   const document = useEditorStore((state) => state.document);
   const selection = useEditorStore((state) => state.selection);
   const styleClipboard = useEditorStore((state) => state.styleClipboard);
+  // BC-17.5: Copy acts on the styling state being edited.
+  const stylingCondition = useEditorStore((state) => state.stylingCondition);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -67,7 +69,7 @@ export function InspectorSectionCssMenu({ group, groups, label }: InspectorSecti
           type: "command",
           id: "copy",
           label: `Copy ${sectionLabel} CSS`,
-          disabled: !menuGroups.some((entry) => canCopyStyleSection({ document, selection }, entry)),
+          disabled: !menuGroups.some((entry) => canCopyStyleSection({ document, selection, stylingCondition }, entry)),
           onSelect: () =>
             group !== undefined ? useEditorStore.getState().copyStyleSection(group) : useEditorStore.getState().copyStyleGroups(menuGroups, sectionLabel),
         },

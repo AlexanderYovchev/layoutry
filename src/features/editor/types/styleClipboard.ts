@@ -5,6 +5,8 @@ import type { BorderRadiusSettings } from "@/features/editor/types/borderRadius"
 import type { BoxShadowSettings } from "@/features/editor/types/boxShadow";
 import type { CopiedCounterContext, CounterOperations } from "@/features/editor/types/counters";
 import type { LogicalSizeSettings } from "@/features/editor/types/logicalProperties";
+import type { OutlineSettings } from "@/features/editor/types/outline";
+import type { StyleCondition, StyleRule } from "@/features/editor/types/styleRules";
 import type { DisplaySettings } from "@/features/editor/types/display";
 import type { FilterSettings } from "@/features/editor/types/filters";
 import type { FlexChildSettings, FlowLayoutSettings, GridChildSettings } from "@/features/editor/types/flowLayout";
@@ -50,6 +52,8 @@ export interface StyleSnapshot {
   gridChild?: GridChildSettings;
   /** BC-17.4 (P-4): counter-reset / -increment / -set (Default state). The referenced definitions ride in StyleClipboard.counterContext. */
   counters?: CounterOperations;
+  /** BC-17.5: outline width/style/colour/offset. */
+  outline?: OutlineSettings;
 }
 
 export type StyleGroupKey = keyof StyleSnapshot;
@@ -65,4 +69,8 @@ export interface StyleClipboard {
   groups: StyleSnapshot;
   /** BC-17.4: the counter definitions `groups.counters` references, and the source's session document token (same document keeps ids; foreign maps by name). */
   counterContext?: CopiedCounterContext;
+  /** BC-17.5: a section/category copy made while editing a state: `groups` are that state's groups, pasted into the same state. */
+  condition?: StyleCondition;
+  /** BC-17.5: a whole-element copy's active Element state rules (typed conditions; ancestor scopes stay typed, resolved at the destination). */
+  rules?: StyleRule[];
 }

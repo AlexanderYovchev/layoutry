@@ -166,6 +166,18 @@ import {
 } from "@/features/editor/types/selection";
 import { describeStyleLockNotice, getReadableNodeName, getStyleProtection, type StyleProtectionResult } from "@/features/editor/rules/styleProtection";
 import { applyStyleSnapshot, captureStyleSnapshot, isEmptyStyleSnapshot, STYLE_GROUP_KEYS, styleGroupLabel } from "@/features/editor/commands/styleClipboardCommands";
+import {
+  applyInCondition,
+  canonicalCondition,
+  conditionAuthorability,
+  describeCondition,
+  projectNodeForCondition,
+  snapshotOfRuleGroups,
+  STATE_CLIPBOARD_GROUPS,
+  stateSnapshotOf,
+} from "@/features/editor/commands/stateStylingCommands";
+import { computeInactiveStyling } from "@/features/editor/rules/inactiveStyling";
+import { isDefaultCondition, type StyleCondition } from "@/features/editor/types/styleRules";
 import { resetStyling as resetStylingCommand, type StylingResetScope } from "@/features/editor/commands/styleResetCommands";
 import { convertSectionForNodes, type ConversionDirection, type LogicalSection } from "@/features/editor/commands/logicalConversionCommands";
 import {
@@ -189,7 +201,7 @@ import { cloneNodeWithFreshIds } from "@/features/editor/utils/cloneNodeWithFres
 import { COUNTER_LIMIT_PASTE_NOTICE, copiedCounterContext, exceedsCounterDefinitionLimit, reconcilePastedCounters } from "@/features/editor/commands/counterReferenceCommands";
 import { isStructurallyEqual } from "@/features/editor/utils/isStructurallyEqual";
 import { collectNodeIds } from "@/features/editor/utils/collectNodeIds";
-import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
+import { findAncestorChain, findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
 import { interruptActiveInteraction } from "@/features/editor/utils/activeInteraction";
 import { resolveFreeDestinationPlacement } from "@/features/editor/utils/resolveFreeDestinationPlacement";
 import { moveBatchRejectedMessage, moveRejectedMessage, planMove, type MoveOutcome } from "@/features/editor/commands/moveCommands";
@@ -273,6 +285,15 @@ interface EditorState {
    * history, never saved.
    */
   styleClipboard: StyleClipboard | null;
+  /**
+   * BC-17.5 — the Inspector's styling condition (Element target): which
+   * state the styling sections edit, for the selection it was chosen for.
+   * Editor UI state only: never saved, never in history, never exported;
+   * a different selection reads as Default (selectStylingCondition).
+   */
+  stylingCondition: { condition: StyleCondition; selectionKey: string } | null;
+  /** Chooses the styling condition (null / {} = Default). No document change, no history, nothing dirty. */
+  setStylingCondition: (condition: StyleCondition | null) => void;
   past: HistoryEntry[];
   future: HistoryEntry[];
   /** Non-null while a continuous interaction (currently: resize) is mid-drag — see beginResizeTransaction. */
@@ -1132,9 +1153,11 @@ function guardedStyleMutation(
     return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
   }
 
-  const document = mutate(state.document);
-  if (document === state.document) return {};
-  return { ...pushHistory(state), document };
+  // BC-17.5: a styling write made while the Inspector edits a state goes to that state's rule.
+  const routed = applyInCondition(state.document, [nodeId], activeStylingCondition(state, [nodeId]), mutate);
+  if (routed.status === "refused") return nextEditorNoticeState(state, routed.message);
+  if (routed.status === "unchanged") return {};
+  return { ...pushHistory(state), document: routed.document };
 }
 
 /**
@@ -1157,9 +1180,39 @@ function guardedBulkStyleMutation(
     return nextEditorNoticeState(state, describeStyleLockNotice(protections, true));
   }
 
-  const document = mutate(state.document);
-  if (document === state.document) return {};
-  return { ...pushHistory(state), document };
+  const routed = applyInCondition(state.document, ids, activeStylingCondition(state, ids), mutate);
+  if (routed.status === "refused") return nextEditorNoticeState(state, routed.message);
+  if (routed.status === "unchanged") return {};
+  return { ...pushHistory(state), document: routed.document };
+}
+
+/**
+ * BC-17.5: the Inspector's styling condition, when it applies to exactly
+ * the elements being written (they are the selection it was chosen for).
+ * null = Default (writes go to the top-level groups as always).
+ */
+export function selectStylingCondition(state: Pick<EditorState, "stylingCondition" | "selection">): StyleCondition | null {
+  const current = state.stylingCondition;
+  if (!current || current.selectionKey !== selectionKeyOf(state.selection.ids)) return null;
+  return current.condition;
+}
+
+function selectionKeyOf(ids: readonly string[]): string {
+  return [...ids].sort().join("|");
+}
+
+function activeStylingCondition(state: Pick<EditorState, "stylingCondition" | "selection">, ids: readonly string[]): StyleCondition | null {
+  const condition = selectStylingCondition(state);
+  if (!condition) return null;
+  const selected = new Set(state.selection.ids);
+  return ids.every((id) => selected.has(id)) ? condition : null;
+}
+
+/** A live (no history) styling write, routed like a committed one. */
+function routedLiveWrite(state: EditorState, ids: readonly string[], mutate: (document: EditorElementNode) => EditorElementNode): Partial<EditorState> | EditorElementNode {
+  const routed = applyInCondition(state.document, ids, activeStylingCondition(state, ids), mutate);
+  if (routed.status === "refused") return nextEditorNoticeState(state, routed.message);
+  return routed.status === "applied" ? routed.document : state.document;
 }
 
 /**
@@ -1176,6 +1229,17 @@ function guardedBulkStyleMutation(
  * this notice instead. Checked only when the copy carries inline data.
  */
 export const COPY_TOO_LARGE_NOTICE = "This copy would make the project too large to save. Remove unused images, or use an image URL instead of an uploaded image.";
+
+function isDocumentNode(value: Partial<EditorState> | EditorElementNode): value is EditorElementNode {
+  return "id" in value && "tag" in value;
+}
+
+/** BC-17.5: one node's styleRules restored to `rules` (undefined removes them). */
+function replaceStyleRules(root: EditorElementNode, nodeId: string, rules: EditorElementNode["styleRules"]): EditorElementNode {
+  const node = findNodeById(root, nodeId);
+  if (!node || node.styleRules === rules) return root;
+  return replaceNodeFields(root, nodeId, { styleRules: rules });
+}
 
 /** BC-17.4: `fields` written onto one node (undefined removes a field), without touching its children. */
 function replaceNodeFields(root: EditorElementNode, nodeId: string, fields: Partial<EditorElementNode>): EditorElementNode {
@@ -1311,7 +1375,54 @@ function pasteStyleIntoSelection(state: EditorState, clipboard: StyleClipboard, 
     reusedCounterNames = resolved.reusedNames;
     snapshot = { ...snapshot, counters: remapCounterOperations(clipboard.groups.counters, resolved.map) };
   }
-  const result = applyStyleSnapshot(base, ids, snapshot, groups);
+  // BC-17.5: a copy made in a state pastes into the same state on each
+  // destination that can take it; destinations that can't are skipped and named.
+  const stateSkips: string[] = [];
+  let result: ReturnType<typeof applyStyleSnapshot>;
+  if (clipboard.condition) {
+    const pasteCondition = clipboard.condition;
+    const compatible = ids.filter((id) => {
+      const node = findNodeById(base, id);
+      return node !== undefined && conditionAuthorability(node, findAncestorChain(base, id).reverse(), pasteCondition).ok;
+    });
+    if (compatible.length === 0) return nextEditorNoticeState(state, `Nothing was pasted: ${describeCondition(pasteCondition)} isn't available on the selected element${ids.length > 1 ? "s" : ""}.`);
+    if (compatible.length < ids.length) stateSkips.push(`${describeCondition(pasteCondition)} on ${ids.length - compatible.length} element${ids.length - compatible.length > 1 ? "s" : ""}`);
+    const captured: { value: ReturnType<typeof applyStyleSnapshot> } = { value: { status: "nothing-compatible" } };
+    const routed = applyInCondition(base, compatible, pasteCondition, (document) => {
+      captured.value = applyStyleSnapshot(document, compatible, snapshot, groups);
+      return captured.value.status === "pasted" ? captured.value.document : document;
+    });
+    if (routed.status === "refused") return nextEditorNoticeState(state, routed.message);
+    const inner = captured.value;
+    result = inner.status !== "pasted" ? inner : routed.status === "applied" ? { ...inner, document: routed.document } : { status: "unchanged", skipped: inner.skipped };
+  } else {
+    result = applyStyleSnapshot(base, ids, snapshot, groups);
+  }
+  // BC-17.5: a whole-element copy's state rules merge into each destination's
+  // rule for the same canonical condition (fresh ids for new rules).
+  if (clipboard.rules && clipboard.rules.length > 0 && groups.length === STYLE_GROUP_KEYS.length) {
+    let document = result.status === "pasted" ? result.document : base;
+    let any = result.status === "pasted";
+    for (const rule of clipboard.rules) {
+      const ruleSnapshot = snapshotOfRuleGroups(rule.groups);
+      const compatible = ids.filter((id) => {
+        const node = findNodeById(document, id);
+        return node !== undefined && conditionAuthorability(node, findAncestorChain(document, id).reverse(), rule.condition).ok;
+      });
+      if (compatible.length < ids.length) stateSkips.push(describeCondition(rule.condition));
+      if (compatible.length === 0) continue;
+      const routed = applyInCondition(document, compatible, rule.condition, (current) => {
+        const applied = applyStyleSnapshot(current, compatible, ruleSnapshot, STATE_CLIPBOARD_GROUPS);
+        return applied.status === "pasted" ? applied.document : current;
+      });
+      if (routed.status === "refused") return nextEditorNoticeState(state, routed.message);
+      if (routed.status === "applied") {
+        document = routed.document;
+        any = true;
+      }
+    }
+    if (any && document !== base) result = { status: "pasted", document, skipped: result.status === "pasted" || result.status === "unchanged" ? result.skipped : [] };
+  }
   if (result.status === "nothing-compatible") return nextEditorNoticeState(state, STYLE_PASTE_NOTHING_COMPATIBLE_NOTICE);
   if (result.status === "unchanged") return nextEditorNoticeState(state, STYLE_PASTE_UNCHANGED_NOTICE);
   if (result.status === "invalid") return nextEditorNoticeState(state, result.reason === "free-size" ? STYLE_PASTE_FREE_SIZE_NOTICE : STYLE_PASTE_INVALID_NOTICE);
@@ -1320,9 +1431,18 @@ function pasteStyleIntoSelection(state: EditorState, clipboard: StyleClipboard, 
   if (image !== undefined && /^\s*data:/i.test(image) && !documentFitsSaveLimit(result.document)) return nextEditorNoticeState(state, COPY_TOO_LARGE_NOTICE);
   if (exceedsCounterDefinitionLimit(result.document)) return nextEditorNoticeState(state, COUNTER_LIMIT_PASTE_NOTICE);
   const reuse = reusedCounterNames.length > 0 ? ` Uses the existing counter${reusedCounterNames.length > 1 ? "s" : ""} ${reusedCounterNames.map((name) => `"${name}"`).join(", ")}.` : "";
-  const message = result.skipped.length > 0 ? stylePastedWithSkipsNotice(result.skipped) + reuse : reuse.trim();
+  const skippedLabels = [...result.skipped, ...new Set(stateSkips)];
+  const message = skippedLabels.length > 0 ? stylePastedWithSkipsNotice(skippedLabels) + reuse : reuse.trim();
   const notice = message ? nextEditorNoticeState(state, message) : {};
   return { ...pushHistory(state), document: result.document, ...notice };
+}
+
+/** BC-17.5: a section/category copy in the active styling condition: that state's groups (per-state groups only) and the condition. */
+function captureInStylingCondition(state: EditorState, source: EditorElementNode, groups: readonly StyleGroupKey[]): Pick<StyleClipboard, "groups" | "condition"> {
+  const condition = selectStylingCondition(state);
+  if (!condition) return { groups: captureStyleSnapshot(state.document, source, groups, { onlyOffered: true }) };
+  const snapshot = stateSnapshotOf(captureStyleSnapshot(state.document, projectNodeForCondition(source, condition), groups, { onlyOffered: true }));
+  return { groups: snapshot, condition };
 }
 
 /** BC-17.4: the counter definitions a CSS snapshot references, so a paste can resolve them (same document: ids kept; foreign: mapped). */
@@ -1339,10 +1459,14 @@ function styleCounterContext(state: Pick<EditorState, "document" | "documentSess
 }
 
 /** BC-11.3: whether "Copy <section> CSS" would copy something: a valid primary that offers the section and authored values in it. */
-export function canCopyStyleSection(state: Pick<EditorState, "document" | "selection">, group: StyleGroupKey): boolean {
+export function canCopyStyleSection(state: Pick<EditorState, "document" | "selection"> & Partial<Pick<EditorState, "stylingCondition">>, group: StyleGroupKey): boolean {
   const id = state.selection.primaryId;
   const source = id && id !== state.document.id ? findNodeById(state.document, id) : undefined;
-  return source !== undefined && !isEmptyStyleSnapshot(captureStyleSnapshot(state.document, source, [group], { onlyOffered: true }));
+  if (!source) return false;
+  const condition = selectStylingCondition({ stylingCondition: state.stylingCondition ?? null, selection: state.selection });
+  const node = condition ? projectNodeForCondition(source, condition) : source;
+  const snapshot = captureStyleSnapshot(state.document, node, [group], { onlyOffered: true });
+  return !isEmptyStyleSnapshot(condition ? stateSnapshotOf(snapshot) : snapshot);
 }
 
 /** BC-11.3: whether "Paste <section> CSS" could apply something: the CSS clipboard has this group and at least one selected element supports it. */
@@ -1537,6 +1661,13 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   pendingDeletion: null,
   clipboard: null,
   styleClipboard: null,
+  stylingCondition: null,
+  setStylingCondition: (condition) =>
+    set((state) => {
+      const next = condition && !isDefaultCondition(condition) ? canonicalCondition(condition) : null;
+      if (!next) return state.stylingCondition === null ? {} : { stylingCondition: null };
+      return { stylingCondition: { condition: next, selectionKey: selectionKeyOf(state.selection.ids) } };
+    }),
   past: [],
   future: [],
   transactionSnapshot: null,
@@ -1940,7 +2071,9 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     set((state) => {
       const protection = getStyleProtection(state.document, nodeId);
       if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
-      return { document: setBackgroundSettingsCommand(state.document, nodeId, background), ...recordLiveGesture(state, [[nodeId, "background-image"]]) };
+      const document = routedLiveWrite(state, [nodeId], (current) => setBackgroundSettingsCommand(current, nodeId, background));
+      if (!isDocumentNode(document)) return document;
+      return { document, ...recordLiveGesture(state, [[nodeId, "background-image"]]) };
     }),
 
   restoreLiveBackgrounds: () =>
@@ -1951,7 +2084,10 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       let document = state.document;
       for (const [nodeId, slice] of Object.entries(gesture.slices)) {
         if (slice !== "background-image" || !findNodeById(document, nodeId)) continue;
-        document = setBackgroundSettingsCommand(document, nodeId, findNodeById(open.document, nodeId)?.background);
+        const before = findNodeById(open.document, nodeId);
+        document = setBackgroundSettingsCommand(document, nodeId, before?.background);
+        // BC-17.5: a gradient drag in a state wrote that state's rule: restore the rules too.
+        document = replaceStyleRules(document, nodeId, before?.styleRules);
       }
       if (isStructurallyEqual(document, open.document)) document = open.document;
       return document === state.document ? {} : { document };
@@ -2004,7 +2140,8 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     set((state) => {
       const protection = getStyleProtection(state.document, nodeId);
       if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
-      return { document: setBoxShadowSettingsCommand(state.document, nodeId, boxShadow) };
+      const document = routedLiveWrite(state, [nodeId], (current) => setBoxShadowSettingsCommand(current, nodeId, boxShadow));
+      return isDocumentNode(document) ? { document } : document;
     }),
 
   setElementFilters: (nodeId, filters) =>
@@ -2020,7 +2157,8 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     set((state) => {
       const protection = getStyleProtection(state.document, nodeId);
       if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
-      return { document: setFilterSettingsCommand(state.document, nodeId, filters) };
+      const document = routedLiveWrite(state, [nodeId], (current) => setFilterSettingsCommand(current, nodeId, filters));
+      return isDocumentNode(document) ? { document } : document;
     }),
 
   setElementDisplay: (nodeId, display) =>
@@ -2609,8 +2747,14 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       // earlier Flex parent, Position on a Free child), which would paste
       // styles the user can't see on the source.
       const groups = captureStyleSnapshot(state.document, source, STYLE_GROUP_KEYS, { onlyOffered: true });
-      if (isEmptyStyleSnapshot(groups)) return { ...nextEditorNoticeState(state, styleCopyEmptyNotice(name)), styleClipboard: null };
-      return { ...nextEditorNoticeState(state, styleCopiedNotice(name)), styleClipboard: { version: 1, sourceName: name, groups, ...styleCounterContext(state, groups) } };
+      // BC-17.5: the element's active Element state rules travel too (inactive ones don't: copy = what is visible).
+      const inactive = new Set(computeInactiveStyling(source, findAncestorChain(state.document, source.id).reverse()).rules.map((rule) => rule.ruleId));
+      const rules = (source.styleRules ?? []).filter((rule) => rule.target === "element" && !inactive.has(rule.id)).map((rule) => structuredClone(rule));
+      if (isEmptyStyleSnapshot(groups) && rules.length === 0) return { ...nextEditorNoticeState(state, styleCopyEmptyNotice(name)), styleClipboard: null };
+      return {
+        ...nextEditorNoticeState(state, styleCopiedNotice(name)),
+        styleClipboard: { version: 1, sourceName: name, groups, ...styleCounterContext(state, groups), ...(rules.length > 0 ? { rules } : {}) },
+      };
     });
   },
 
@@ -2628,10 +2772,10 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       if (!source) return nextEditorNoticeState(state, STYLE_COPY_NO_SOURCE_NOTICE);
       const name = getReadableNodeName(source);
       const label = styleGroupLabel(group);
-      const groups = captureStyleSnapshot(state.document, source, [group], { onlyOffered: true });
+      const copied = captureInStylingCondition(state, source, [group]);
       // Like a global copy of an element with no CSS: never leave an older snapshot to be pasted by surprise.
-      if (isEmptyStyleSnapshot(groups)) return { ...nextEditorNoticeState(state, styleSectionCopyEmptyNotice(label, name)), styleClipboard: null };
-      return { ...nextEditorNoticeState(state, styleSectionCopiedNotice(label, name)), styleClipboard: { version: 1, sourceName: name, groups, ...styleCounterContext(state, groups) } };
+      if (isEmptyStyleSnapshot(copied.groups)) return { ...nextEditorNoticeState(state, styleSectionCopyEmptyNotice(label, name)), styleClipboard: null };
+      return { ...nextEditorNoticeState(state, styleSectionCopiedNotice(label, name)), styleClipboard: { version: 1, sourceName: name, ...copied, ...styleCounterContext(state, copied.groups) } };
     }),
 
   pasteStyleSection: (group) =>
@@ -2648,11 +2792,11 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       const source = eligibleSelectedNode(state);
       if (!source) return nextEditorNoticeState(state, STYLE_COPY_NO_SOURCE_NOTICE);
       const name = getReadableNodeName(source);
-      const snapshot = captureStyleSnapshot(state.document, source, groups, { onlyOffered: true });
-      if (isEmptyStyleSnapshot(snapshot)) return { ...nextEditorNoticeState(state, styleSectionCopyEmptyNotice(label, name)), styleClipboard: null };
+      const copied = captureInStylingCondition(state, source, groups);
+      if (isEmptyStyleSnapshot(copied.groups)) return { ...nextEditorNoticeState(state, styleSectionCopyEmptyNotice(label, name)), styleClipboard: null };
       return {
         ...nextEditorNoticeState(state, styleSectionCopiedNotice(label, name)),
-        styleClipboard: { version: 1, sourceName: name, groups: snapshot, ...styleCounterContext(state, snapshot) },
+        styleClipboard: { version: 1, sourceName: name, ...copied, ...styleCounterContext(state, copied.groups) },
       };
     }),
 
@@ -2812,7 +2956,8 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       if (!options?.live) return guardedBulkStyleMutation(state, ids, (document) => applySectionSettings(document, ids, key, value));
       const protections = ids.map((id) => getStyleProtection(state.document, id));
       if (protections.some((result) => result.protected)) return nextEditorNoticeState(state, describeStyleLockNotice(protections, true));
-      const document = applySectionSettings(state.document, ids, key, value);
+      const document = routedLiveWrite(state, ids, (current) => applySectionSettings(current, ids, key, value));
+      if (!isDocumentNode(document)) return document;
       return document === state.document ? {} : { document };
     }),
 
@@ -2967,6 +3112,8 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       svgDraft: null,
       activeSnapGuides: null,
       freeInsertionPreview: null,
+      // BC-17.5: the Inspector's styling state never survives a load.
+      stylingCondition: null,
     }));
   },
 

@@ -21,6 +21,8 @@ interface InspectorSizeSectionProps {
   node: EditorElementNode;
   /** Whether this node's own parent is a Free container — decides which underlying geometry Width/Height read/write (freeLayout vs dimensions), and whether Resize Proportions is meaningful at all (see below). */
   isFreeChild: boolean;
+  /** BC-17.5: editing a styling state — Width/Height, aspect ratio and resize proportions are element properties, not per-state CSS, so only the constraints and logical sizes show. */
+  stateMode?: boolean;
 }
 
 const SIZE_UNITS = ["px"] as const;
@@ -79,7 +81,7 @@ const CONSTRAINT_TOLERANCE_PX = 1;
  * control for, so showing one there would promise behavior the engine
  * doesn't implement.
  */
-export function InspectorSizeSection({ node, isFreeChild }: InspectorSizeSectionProps) {
+export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: InspectorSizeSectionProps) {
   const fanOutIds = useFanOutIds();
   const setElementDimensions = useEditorStore((state) => state.setElementDimensions);
   const setFreeChildGeometry = useEditorStore((state) => state.setFreeChildGeometry);
@@ -182,6 +184,7 @@ export function InspectorSizeSection({ node, isFreeChild }: InspectorSizeSection
   return (
     <InspectorSection cssGroup="size" label="Size" defaultOpen>
       {/* One reset scope for the pair: "Reset size" covers both fields (an open edit in either is discarded, and a keyboard reset lands on Width). */}
+      {!stateMode && (<>
       <div {...resetScopeProps} className="flex flex-col gap-1.5">
       {!isFreeChild && (
         <div className="flex items-center justify-between gap-2">
@@ -232,6 +235,8 @@ export function InspectorSizeSection({ node, isFreeChild }: InspectorSizeSection
           Height renders at {Math.round(renderedSize!.height)}px — constrained by its parent.
         </p>
       )}
+      </>)}
+      {stateMode && <p className="text-[11px] text-fg-secondary">Width, height and aspect ratio belong to the element; in a state you can change its limits.</p>}
 
       <div className="flex flex-col gap-1.5">
         <span className="text-[11px] font-medium uppercase tracking-wide text-fg-secondary">Constraints</span>
@@ -273,9 +278,9 @@ export function InspectorSizeSection({ node, isFreeChild }: InspectorSizeSection
         </div>
       </div>
 
-      <InspectorAspectRatioFields node={node} />
+      {!stateMode && <InspectorAspectRatioFields node={node} />}
 
-      {isFreeChild && (
+      {isFreeChild && !stateMode && (
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="text-zinc-500 dark:text-zinc-400">Lock resize proportions</span>
           <div className="flex items-center gap-1">

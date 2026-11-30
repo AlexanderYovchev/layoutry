@@ -158,6 +158,8 @@ describe("replaceDocument — the atomic restoration contract", () => {
       "activeSnapGuides",
       // BC-13.6: the Resource Panel insertion preview never survives a load.
       "freeInsertionPreview",
+      // BC-17.5: the Inspector's styling state (editor UI only).
+      "stylingCondition",
     ];
     // BC-11.2: the CSS clipboard is app-level, like the element clipboard.
     const kept = ["clipboard", "styleClipboard", "snapEnabled"];

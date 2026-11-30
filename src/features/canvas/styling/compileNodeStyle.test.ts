@@ -161,12 +161,13 @@ describe("compileNodeStyle: rules, cascade buckets and selectors", () => {
     const ir = compileNodeStyle(
       input(node, { ancestors: [page, { id: "card", tag: "div" }] }),
     );
+    // BC-17.5: an element's rules are emitted in rank order (orderedRules), not authoring order.
     expect(ir.rules.map((r) => [r.bucket, printSelector(r.selector)])).toEqual([
       [0, ":where(.ly-n-b)"],
-      [14, '.ly-n-b:where(:is(:disabled, [aria-disabled="true"]))'],
+      [2, ".ly-n-b:where(.ly-n-card:hover *)"],
       [3, ".ly-n-b:where(:hover)"],
       [6, ".ly-n-b:where(:focus-visible)"],
-      [2, ".ly-n-b:where(.ly-n-card:hover *)"],
+      [14, '.ly-n-b:where(:is(:disabled, [aria-disabled="true"]))'],
     ]);
   });
 

@@ -2,6 +2,8 @@
 
 import { CanvasInteractionBoundary } from "@/features/canvas/components/CanvasInteractionBoundary";
 import { useDocumentStyleSheet } from "@/features/canvas/hooks/useDocumentStyleSheet";
+import { ForcedStateSimulation } from "@/features/canvas/hooks/useForcedStateSimulation";
+import { useRef } from "react";
 import { documentDefaultClasses } from "@/features/canvas/utils/documentDefaultStyles";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 
@@ -29,6 +31,10 @@ import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 export function DocumentCanvas() {
   const document = useEditorStore((state) => state.document);
   const { scope, surface, styleRef, initialCss } = useDocumentStyleSheet();
+  // BC-17.5: Design-only forced state simulation for the Inspector's styling
+  // state, in its own null-rendering child so a selection change re-renders
+  // only it, never the document subtree.
+  const surfaceRef = useRef<HTMLDivElement>(null);
 
   return (
     <>
@@ -41,6 +47,7 @@ export function DocumentCanvas() {
         {initialCss}
       </style>
       <div
+        ref={surfaceRef}
         data-document-surface=""
         data-ly-sheet={scope}
         // Sheet chrome (shadow, border, rounding, presentation width/height)
@@ -50,6 +57,7 @@ export function DocumentCanvas() {
       >
         <CanvasInteractionBoundary document={document} />
       </div>
+      <ForcedStateSimulation surfaceRef={surfaceRef} surface={surface === "design" ? "design" : "preview"} />
     </>
   );
 }

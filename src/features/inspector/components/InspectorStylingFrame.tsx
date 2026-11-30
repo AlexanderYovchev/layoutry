@@ -10,6 +10,7 @@ import {
 } from "@/features/inspector/components/InspectorCategory";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { InspectorSearchContext } from "@/features/inspector/components/InspectorSearchContext";
+import { InspectorStateValueSources } from "@/features/inspector/components/InspectorStateValueSources";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import {
   isCategoryExpanded,
@@ -27,10 +28,11 @@ import {
   type FieldAvailability,
   type InspectorFieldDescriptor,
 } from "@/features/inspector/utils/inspectorFieldIndex";
-import {
-  stylingStateOptions,
-  stylingTargetOptions,
-} from "@/features/inspector/utils/stylingSelectorOptions";
+import { DEFAULT_STATE_OPTION, stylingStateOptions, stylingTargetOptions } from "@/features/inspector/utils/stylingSelectorOptions";
+import { describeCondition, findConditionRule } from "@/features/editor/commands/stateStylingCommands";
+import { selectStylingCondition } from "@/features/editor/stores/useEditorStore";
+import { canonicalConditionKey } from "@/features/editor/types/styleRules";
+import { findAncestorChain, findNodeById } from "@/features/editor/utils/findNodeById";
 
 /** One subsection the selection shows, in its category (a re-homed existing section, or Counters). */
 export interface StylingSubsection {
@@ -102,13 +104,21 @@ export function InspectorStylingFrame({
     () => stylingTargetOptions(nodes).filter((option) => option.authorable),
     [nodes],
   );
-  const states = useMemo(
-    () =>
-      stylingStateOptions(nodes, "element").filter(
-        (option) => option.authorable,
-      ),
-    [nodes],
+  // BC-17.5: the state selector (registry-driven, per element, intersected).
+  const documentModel = useEditorStore((state) => state.document);
+  const condition = useEditorStore(selectStylingCondition);
+  const setStylingCondition = useEditorStore((state) => state.setStylingCondition);
+  const realNodes = useMemo(
+    () => ids.map((id) => findNodeById(documentModel, id)).filter((node): node is EditorElementNode => node !== undefined),
+    [documentModel, ids],
   );
+  const states = useMemo(
+    () => stylingStateOptions(realNodes.map((node) => ({ node, ancestorsRootFirst: findAncestorChain(documentModel, node.id).reverse() }))),
+    [documentModel, realNodes],
+  );
+  const conditionKey = condition ? canonicalConditionKey(condition) : "";
+  const activeState = states.find((option) => option.key === conditionKey) ?? (condition ? { ...DEFAULT_STATE_OPTION, key: conditionKey, condition, label: describeCondition(condition) } : DEFAULT_STATE_OPTION);
+  const hasStateRule = condition !== null && realNodes.some((node) => findConditionRule(node, condition) !== undefined);
 
   function changeQuery(next: string) {
     setQuery(next);
@@ -184,18 +194,44 @@ export function InspectorStylingFrame({
             State
             <select
               aria-label="Styling state"
-              value="default"
-              onChange={() => undefined}
+              value={activeState.key}
+              onChange={(event) => setStylingCondition(states.find((option) => option.key === event.target.value)?.condition ?? null)}
               className="rounded-control-sm border-line bg-surface-panel text-fg-primary focus-visible:outline-accent h-7 min-w-0 border px-1.5 text-xs focus-visible:outline focus-visible:outline-2"
             >
-              {states.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
+              <option value="">Default</option>
+              {(["state", "compound", "ancestor"] as const).map((group) => {
+                const list = states.filter((option) => option.group === group);
+                if (list.length === 0) return null;
+                return (
+                  <optgroup key={group} label={group === "state" ? "States" : group === "compound" ? "Combined states" : "Parent / ancestor states"}>
+                    {list.map((option) => (
+                      <option key={option.key} value={option.key}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
+              {condition && !states.some((option) => option.key === conditionKey) && <option value={conditionKey}>{activeState.label} (unavailable)</option>}
             </select>
           </label>
         </div>
+        {condition && (
+          <div role="status" className="flex items-start justify-between gap-2 rounded-control-sm bg-surface-selected px-2 py-1 text-[11px] text-fg-primary">
+            <p className="min-w-0">
+              Editing <span className="font-semibold">{activeState.label}</span>
+              {activeState.resolvedName ? <> — resolves to {activeState.resolvedName}</> : null}. The Canvas shows this state simulated; only settings changed here are stored for it.
+            </p>
+            {!locked && (
+              <InspectorResetButton
+                onReset={() => resetStyling(ids, { kind: "state", condition })}
+                disabled={!hasStateRule}
+                label={`Reset ${activeState.label} styling`}
+                title={`Reset ${activeState.label} styling: removes everything set for this state (Default and other states are kept). One Undo step.`}
+              />
+            )}
+          </div>
+        )}
         <div className="relative flex items-center">
           <Search
             aria-hidden="true"
@@ -318,8 +354,10 @@ export function InspectorStylingFrame({
               ids={ids}
               groups={groups}
               showCssMenu={groups.length > 1 || merged}
+              condition={condition}
               locked={locked}
             >
+              {condition && realNodes.length === 1 && <InspectorStateValueSources node={realNodes[0]} condition={condition} groups={groups} />}
               {wrapBody(
                 shown.map((subsection) => (
                   <SubsectionSlot key={subsection.id}>

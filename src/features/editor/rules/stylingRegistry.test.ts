@@ -214,12 +214,12 @@ describe("targets, states and compounds", () => {
 });
 
 describe("authoring availability", () => {
-  it("BC-17.4 switches on exactly counters and the logical twins; every other foundation feature stays represented but not authorable", () => {
+  it("BC-17.4/17.5 switch on exactly state rules, counters, the logical twins and outline; every other foundation feature stays represented but not authorable", () => {
     const authorable = (
       Object.keys(
         STYLING_AUTHORING_AVAILABILITY,
       ) as (keyof typeof STYLING_AUTHORING_AVAILABILITY)[]
     ).filter((feature) => isStylingFeatureAuthorable(feature));
-    expect(authorable).toEqual(["counters", "logicalProperties"]);
+    expect(authorable).toEqual(["styleRules", "counters", "logicalProperties", "outline"]);
   });
 });

@@ -173,10 +173,8 @@ describe("InspectorStylingFrame", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       /Doesn't apply: Flex item settings apply only to children of a Flexbox container/,
     );
-    fireEvent.change(search, { target: { value: "outline" } });
-    expect(
-      screen.getByRole("list", { name: "Matching properties coming later" }),
-    ).toHaveTextContent(/BC-17.5/);
+    fireEvent.change(search, { target: { value: "keyframes" } });
+    expect(screen.getByRole("list", { name: "Matching properties coming later" })).toHaveTextContent(/BC-17.11/);
     fireEvent.change(search, { target: { value: "zzqq" } });
     expect(screen.getByRole("status")).toHaveTextContent(
       'No property matches "zzqq"',

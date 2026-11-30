@@ -36,14 +36,17 @@ import { canContainChildren } from "@/features/editor/rules/insertionRules";
 import { getFlexContainerSettings, getFlowLayoutSettings, getGridContainerSettings } from "@/features/editor/types/flowLayout";
 import { getLayoutMode } from "@/features/editor/types/layout";
 import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
-import { Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
+import { Fragment, isValidElement, useMemo, type ReactElement, type ReactNode } from "react";
 import { InspectorCountersSection } from "@/features/inspector/components/InspectorCountersSection";
 import { InspectorStylingFrame, type StylingSubsection } from "@/features/inspector/components/InspectorStylingFrame";
 import { hasAuthoredStyleGroups } from "@/features/inspector/utils/authoredStyleGroups";
 import type { StyleGroupKey } from "@/features/editor/types/styleClipboard";
 import type { InspectorSubsectionId } from "@/features/inspector/types/inspectorCategories";
 import type { InspectorFieldDescriptor } from "@/features/inspector/utils/inspectorFieldIndex";
-import { fieldAvailability, selectionSubsectionAvailability } from "@/features/inspector/utils/stylingAvailability";
+import { fieldAvailability, selectionSubsectionAvailability, stateSubsectionReason } from "@/features/inspector/utils/stylingAvailability";
+import { InspectorOutlineSection } from "@/features/inspector/components/InspectorOutlineSection";
+import { projectNodeForCondition } from "@/features/editor/commands/stateStylingCommands";
+import { selectStylingCondition } from "@/features/editor/stores/useEditorStore";
 import { stableJson } from "@/features/inspector/utils/sectionUniformity";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { intersectElementCapabilities } from "@/features/editor/rules/elementCapabilities";
@@ -121,9 +124,13 @@ const SECTION_KEYS: Readonly<Record<string, readonly [InspectorSubsectionId, rea
   spacing: ["spacing", ["spacing"]],
   layout: ["layout", ["layout"]],
   counters: ["counters", ["counters"]],
+  outline: ["outline", ["outline"]],
 };
 
-export function InspectorMultiNodeSummary({ nodes }: InspectorMultiNodeSummaryProps) {
+export function InspectorMultiNodeSummary({ nodes: selectedNodes }: InspectorMultiNodeSummaryProps) {
+  // BC-17.5: in a styling state every section shows (and writes) each element's own rule for it.
+  const stylingCondition = useEditorStore(selectStylingCondition);
+  const nodes = useMemo(() => (stylingCondition ? selectedNodes.map((node) => projectNodeForCondition(node, stylingCondition)) : selectedNodes), [selectedNodes, stylingCondition]);
   const primaryId = useEditorStore((state) => state.selection.primaryId);
   const setElementsSettings = useEditorStore((state) => state.setElementsSettings);
   const capabilities = intersectElementCapabilities(nodes.map((node) => node.tag));
@@ -191,6 +198,7 @@ export function InspectorMultiNodeSummary({ nodes }: InspectorMultiNodeSummaryPr
     capabilities.supportsBorderRadius &&
       (uniform("borderRadius") ? fanOut("borderRadius", <InspectorBorderRadiusSection node={primary} />) : <InspectorBulkBorderRadiusSection key="borderRadius" nodes={nodes} />),
     capabilities.supportsShape && <InspectorBulkShapeSection key="shape" nodes={nodes} />,
+    capabilities.supportsBorder && <InspectorOutlineSection key="outline" node={nodes[0]} nodes={nodes} />,
     capabilities.supportsBoxShadow &&
       (uniform("boxShadow") ? (
         fanOut("boxShadow", <InspectorBoxShadowSection node={primary} />)
@@ -324,10 +332,11 @@ export function InspectorMultiNodeSummary({ nodes }: InspectorMultiNodeSummaryPr
   const styleElements = [...capabilityGatedSections, spacingSection, layoutSection, countersSection].filter((element): element is ReactElement => isValidElement(element));
   const subsections: StylingSubsection[] = styleElements.flatMap((element) => {
     const mapping = SECTION_KEYS[String(element.key)];
-    return mapping ? [{ id: mapping[0], groups: mapping[1], render: () => element }] : [];
+    if (!mapping || stateSubsectionReason(mapping[0], stylingCondition === null)) return [];
+    return [{ id: mapping[0], groups: mapping[1], render: () => element }];
   });
   const shown = new Set(subsections.map((subsection) => subsection.id));
-  const availabilityOf = (field: InspectorFieldDescriptor) => fieldAvailability(field, entries, shown);
+  const availabilityOf = (field: InspectorFieldDescriptor) => fieldAvailability(field, entries, shown, stateSubsectionReason(field.subsection, stylingCondition === null));
   const modifiedOf = (groups: readonly StyleGroupKey[]) => {
       const authored = nodes.filter((node, index) => hasAuthoredStyleGroups(node, groups, isFreeChild[index])).length;
       return authored === 0 ? "none" : authored === nodes.length ? "all" : "some";

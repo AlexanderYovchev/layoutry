@@ -80,7 +80,7 @@ export const INSPECTOR_CATEGORIES: readonly InspectorCategoryDescriptor[] = [
     id: "borders",
     label: "Border & Corners",
     help: "Border lines on each side and rounded corners. Logical sides and corners follow the writing direction.",
-    groups: ["border", "borderRadius"],
+    groups: ["border", "borderRadius", "outline"],
     logical: "borders",
     defaultExpanded: true,
   },
@@ -154,6 +154,7 @@ export type InspectorSubsectionId =
   | "background"
   | "border"
   | "borderRadius"
+  | "outline"
   | "boxShadow"
   | "filters"
   | "shape"
@@ -176,6 +177,7 @@ export const SUBSECTION_CATEGORY: Readonly<
   background: "fill",
   border: "borders",
   borderRadius: "borders",
+  outline: "borders",
   boxShadow: "effects",
   filters: "effects",
   shape: "shape",
@@ -199,6 +201,7 @@ export const SUBSECTION_LABELS: Readonly<
   background: "Background",
   border: "Border",
   borderRadius: "Border Radius",
+  outline: "Outline",
   boxShadow: "Box Shadow",
   filters: "Visual Effects",
   shape: "Shape",

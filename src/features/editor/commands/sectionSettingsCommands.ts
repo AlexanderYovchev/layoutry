@@ -42,6 +42,7 @@ import type { CounterOperations } from "@/features/editor/types/counters";
 import type { LogicalBorderSides, LogicalCorner, LogicalEdgeValues, LogicalRadii, LogicalSide, LogicalSizeSettings } from "@/features/editor/types/logicalProperties";
 import type { BorderSideSettings } from "@/features/editor/types/border";
 import type { CssLengthValue } from "@/features/editor/types/typography";
+import type { OutlineSettings } from "@/features/editor/types/outline";
 import type { ContextCapability } from "@/features/editor/rules/stylingContextPredicates";
 import { clampGridChildPlacement } from "@/features/editor/utils/clampGridChildPlacement";
 import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
@@ -101,6 +102,10 @@ export interface SectionSettingsValues {
    * logical sections differ can still be edited field by field (BC-10/O11).
    * value undefined removes just that field.
    */
+  /** BC-17.5: the outline group, written whole; undefined removes it. */
+  outline: OutlineSettings | undefined;
+  /** BC-17.5: one outline field merged into each element's own outline (multi-selection safe). */
+  outlineField: { field: keyof OutlineSettings; value: OutlineSettings[keyof OutlineSettings] | undefined };
   logicalEdge: { box: "margin" | "padding"; side: LogicalSide; value: number | undefined };
   logicalSizeField: { field: keyof LogicalSizeSettings; value: CssLengthValue | undefined };
   logicalBorderSideField: { side: LogicalSide; field: keyof BorderSideSettings; value: BorderSideSettings[keyof BorderSideSettings] | undefined };
@@ -222,6 +227,22 @@ const COMMANDS: { [K in SectionSettingsKey]: PerNode<K> } = {
       } else delete next.counters;
       return next;
     }),
+  outline: (root, id, value) =>
+    updateNode(root, id, (node) => {
+      const next = { ...node };
+      const outline = nonEmpty(value);
+      if (outline) next.outline = outline;
+      else delete next.outline;
+      return next;
+    }),
+  outlineField: (root, id, { field, value }) => {
+    const node = findNodeById(root, id);
+    if (!node) return root;
+    const next: OutlineSettings = { ...node.outline };
+    if (value === undefined) delete next[field];
+    else Object.assign(next, { [field]: value });
+    return COMMANDS.outline(root, id, next);
+  },
   logicalEdge: (root, id, { box, side, value }) => {
     const node = findNodeById(root, id);
     if (!node) return root;

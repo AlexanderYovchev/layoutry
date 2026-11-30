@@ -123,6 +123,8 @@ export function subsectionApplicability(
       return offered(capabilities.supportsBorder);
     case "borderRadius":
       return offered(capabilities.supportsBorderRadius);
+    case "outline":
+      return offered(capabilities.supportsBorder);
     case "boxShadow":
       return offered(capabilities.supportsBoxShadow);
     case "filters":
@@ -193,4 +195,24 @@ export function fieldAvailability(
     if (failing) return failing;
   }
   return APPLICABLE;
+}
+
+/**
+ * BC-17.5 — what a NON-DEFAULT styling condition offers. Element
+ * properties that aren't per-state CSS (content layout, Flex/Grid item
+ * placement, Width/Height) and the Default-only groups (transition —
+ * BC-17.11; counters — P-4) are not shown while a state is selected, so a
+ * state edit can never write Default by accident; the store refuses them
+ * too. Everything else follows the registry's groups for the element.
+ */
+const STATE_HIDDEN: Partial<Record<InspectorSubsectionId, string>> = {
+  layout: "Content layout is a property of the element, not of a state; switch to Default to change it.",
+  flexChild: "Flex item placement is a property of the element, not of a state; switch to Default to change it.",
+  gridChild: "Grid item placement is a property of the element, not of a state; switch to Default to change it.",
+  transition: "Transitions per state arrive with motion authoring (BC-17.11); set the transition in Default.",
+  counters: "Counters can only be changed in the Default state: changing them on hover or focus would renumber unrelated elements.",
+};
+
+export function stateSubsectionReason(subsection: InspectorSubsectionId, conditionIsDefault: boolean): string | undefined {
+  return conditionIsDefault ? undefined : STATE_HIDDEN[subsection];
 }

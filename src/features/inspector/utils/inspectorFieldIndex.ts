@@ -461,7 +461,7 @@ export const INSPECTOR_FIELDS: readonly InspectorFieldDescriptor[] = [
     "Border width",
     "border",
     ["border-width", "border", ...sides("border")],
-    ["stroke", "outline width"],
+    ["stroke"],
   ),
   field(
     "borderStyle",
@@ -524,6 +524,11 @@ export const INSPECTOR_FIELDS: readonly InspectorFieldDescriptor[] = [
         { logical: true },
       ),
   ),
+  // Outline (BC-17.5)
+  field("outlineWidth", "Outline width", "outline", ["outline", "outline-width"], ["focus ring", "focus indicator"]),
+  field("outlineStyle", "Outline style", "outline", ["outline-style"], ["focus ring"]),
+  field("outlineColor", "Outline color", "outline", ["outline-color"], ["focus ring colour"]),
+  field("outlineOffset", "Outline offset", "outline", ["outline-offset"], ["focus ring gap"]),
   // Effects
   field(
     "boxShadow",
@@ -647,26 +652,6 @@ export interface ScheduledProperty {
 }
 
 export const SCHEDULED_PROPERTIES: readonly ScheduledProperty[] = [
-  {
-    label: "Hover, focus and other states",
-    css: [":hover", ":focus", ":focus-visible", ":active", ":disabled"],
-    aliases: ["hover", "focus", "state", "pressed"],
-    checkpoint: "BC-17.5",
-    note: "Styling for interactive states arrives in BC-17.5.",
-  },
-  {
-    label: "Outline",
-    css: [
-      "outline",
-      "outline-width",
-      "outline-style",
-      "outline-color",
-      "outline-offset",
-    ],
-    aliases: ["focus ring"],
-    checkpoint: "BC-17.5",
-    note: "Outline styling arrives in BC-17.5.",
-  },
   {
     label: "Generated content (::before / ::after)",
     css: ["content", "::before", "::after", "counter()", "counters()"],

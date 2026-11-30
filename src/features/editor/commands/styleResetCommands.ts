@@ -16,6 +16,8 @@ import {
   findParentId,
 } from "@/features/editor/utils/findNodeById";
 import { isStructurallyEqual } from "@/features/editor/utils/isStructurallyEqual";
+import { conditionGroups, withConditionGroups } from "@/features/editor/commands/stateStylingCommands";
+import { isDefaultCondition, STYLE_RULE_GROUP_KEYS, type StyleCondition, type StyleRuleGroupKey, type StyleRuleGroups } from "@/features/editor/types/styleRules";
 
 /**
  * BC-17.4 — the shared reset levels (BC-17.1.3 Report 1 §4.7, §7.3e) for
@@ -93,6 +95,7 @@ const CLEARERS: Record<StyleGroupKey, Clearer> = {
   flexChild: (root, id) => section(root, [id], "flexChild", undefined),
   gridChild: (root, id) => section(root, [id], "gridChild", undefined),
   counters: (root, id) => section(root, [id], "counters", undefined),
+  outline: (root, id) => section(root, [id], "outline", undefined),
 };
 
 function replaceOwn(
@@ -130,10 +133,34 @@ function resetGroupsOnNode(
 }
 
 export type StylingResetScope =
-  /** One Inspector category: its CSS groups for the Element target, Default state. */
-  | { kind: "groups"; groups: readonly StyleGroupKey[] }
+  /** One Inspector category: its CSS groups for the Element target, in Default or (BC-17.5) in one state. */
+  | { kind: "groups"; groups: readonly StyleGroupKey[]; condition?: StyleCondition | null }
+  /** BC-17.5: everything authored for one state (its rule); Default and other states are kept. */
+  | { kind: "state"; condition: StyleCondition }
+  /** BC-17.5: the Element target — its Default styling and every Element rule (other targets' rules are kept). */
+  | { kind: "target"; target: "element" }
   /** Everything: every base group, the outline group, and every style rule (active and inactive). */
   | { kind: "all" };
+
+/** The StyleRule groups each CSS-clipboard group holds (non-rule groups — content layout, Flex/Grid item, SVG paint — have none). */
+export const RULE_GROUPS_OF: Partial<Record<StyleGroupKey, readonly StyleRuleGroupKey[]>> = {
+  typography: ["typography"],
+  background: ["background"],
+  border: ["border"],
+  borderRadius: ["borderRadius"],
+  shape: ["shape"],
+  boxShadow: ["boxShadow"],
+  filters: ["filters"],
+  transition: ["transition"],
+  transform: ["transform"],
+  display: ["display"],
+  position: ["position"],
+  spacing: ["spacing"],
+  size: ["sizeConstraints", "logicalSize"],
+  mediaFit: ["mediaFit"],
+  counters: ["counters"],
+  outline: ["outline"],
+};
 
 /** Every CSS group the Inspector authors (the clipboard registry's keys). */
 export const ALL_STYLE_GROUPS: readonly StyleGroupKey[] = [
@@ -156,6 +183,7 @@ export const ALL_STYLE_GROUPS: readonly StyleGroupKey[] = [
   "spacing",
   "layout",
   "counters",
+  "outline",
 ];
 
 /**
@@ -168,11 +196,37 @@ export function resetStyling(
   ids: readonly string[],
   scope: StylingResetScope,
 ): EditorElementNode {
-  const groups = scope.kind === "all" ? ALL_STYLE_GROUPS : scope.groups;
   let next = document;
+  // BC-17.5: a category or a whole state, inside one state's rule only.
+  const condition = scope.kind === "state" ? scope.condition : scope.kind === "groups" ? scope.condition : null;
+  if (condition && !isDefaultCondition(condition)) {
+    for (const id of new Set(ids)) {
+      if (id === document.id) continue;
+      next = replaceOwn(next, id, (node) => {
+        const current = conditionGroups(node, condition);
+        if (scope.kind === "state") return withConditionGroups(node, condition, {});
+        const remove = new Set(scope.kind === "groups" ? scope.groups.flatMap((group) => RULE_GROUPS_OF[group] ?? []) : []);
+        const kept: StyleRuleGroups = {};
+        for (const key of STYLE_RULE_GROUP_KEYS) if (current[key] !== undefined && !remove.has(key)) Object.assign(kept, { [key]: current[key] });
+        return withConditionGroups(node, condition, kept);
+      });
+    }
+    return isStructurallyEqual(next, document) ? document : next;
+  }
+  const groups = scope.kind === "groups" ? scope.groups : ALL_STYLE_GROUPS;
   for (const id of new Set(ids)) {
     if (id === document.id) continue;
     next = resetGroupsOnNode(next, id, groups);
+    if (scope.kind === "target")
+      next = replaceOwn(next, id, (node) => {
+        const rules = (node.styleRules ?? []).filter((rule) => rule.target !== "element");
+        if (rules.length === (node.styleRules ?? []).length && node.outline === undefined) return node;
+        const own = { ...node };
+        if (rules.length > 0) own.styleRules = rules;
+        else delete own.styleRules;
+        delete own.outline;
+        return own;
+      });
     if (scope.kind === "all")
       next = replaceOwn(next, id, (node) => {
         if (node.styleRules === undefined && node.outline === undefined)

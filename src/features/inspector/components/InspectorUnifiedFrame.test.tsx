@@ -97,8 +97,14 @@ describe("frame organization", () => {
     expect(
       within(screen.getByLabelText("Styling state"))
         .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["Default"]);
+        .map((option) => option.textContent)
+        .slice(0, 3),
+    ).toEqual(["Default", "Hover", "Active"]);
+    // BC-17.5: a paragraph's own states and its ancestors' states; never states it can't have, never deferred runtime states.
+    const states = within(screen.getByLabelText("Styling state")).getAllByRole("option").map((option) => option.textContent);
+    expect(states).toContain("Parent hover");
+    expect(states).not.toContain("Checked");
+    expect(states).not.toContain("Expanded");
   });
 
   it("an image has no Typography category (inapplicable), and search explains why", async () => {

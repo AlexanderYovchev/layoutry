@@ -87,6 +87,8 @@ export function hasAuthoredStyleGroup(
       return node.gridChild !== undefined;
     case "counters":
       return hasFields(node.counters);
+    case "outline":
+      return hasFields(node.outline);
   }
 }
 

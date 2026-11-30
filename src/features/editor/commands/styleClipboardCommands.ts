@@ -322,6 +322,13 @@ const GROUPS: { [K in StyleGroupKey]: StyleGroup<K> } = {
   // destination's lists of the same kind, the others are kept. References
   // are resolved by the store before this runs (same document keeps ids;
   // foreign maps by name or creates), so a paste never leaves one dangling.
+  // BC-17.5: outline (focus indicators). Fields merge like the other flat groups.
+  outline: {
+    label: "Outline",
+    capture: (_, node) => authored(node.outline),
+    supports: (destination) => destination.capabilities.supportsBorder,
+    apply: (root, { node }, value) => section(root, [node.id], "outline", { ...node.outline, ...clone(value) }),
+  },
   counters: {
     label: "Counters",
     capture: (_, node) => authored(node.counters),
@@ -341,6 +348,7 @@ export const STYLE_GROUP_KEYS: readonly StyleGroupKey[] = [
   "background",
   "border",
   "borderRadius",
+  "outline",
   "shape",
   "boxShadow",
   "filters",

@@ -50,10 +50,10 @@ describe("inspector field index", () => {
   });
 
   it("explains instead of exposing scheduled properties", () => {
-    const result = searchInspectorFields("outline", everywhere);
-    expect(result?.scheduled.map((property) => property.checkpoint)).toContain(
-      "BC-17.5",
-    );
+    // BC-17.5: outline is implemented now (an indexed field, not scheduled).
+    expect(found("outline")).toContain("outlineWidth");
+    expect(searchInspectorFields("outline", everywhere)?.scheduled).toEqual([]);
+    expect(searchInspectorFields("animation", everywhere)?.scheduled[0].checkpoint).toBe("BC-17.11");
     expect(
       searchInspectorFields("text-transform", everywhere)?.scheduled[0]
         .checkpoint,

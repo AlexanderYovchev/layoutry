@@ -607,12 +607,12 @@ export function targetsAcrossVariants(
  * (17.5), Progress variants (17.12) and keyframes/presets.
  */
 export const STYLING_AUTHORING_AVAILABILITY = {
-  styleRules: false,
+  styleRules: true,
   pseudoContent: false,
   counters: true,
   logicalProperties: true,
   direction: false,
-  outline: false,
+  outline: true,
   progressVariants: false,
   styleAssets: false,
 } as const satisfies Record<string, boolean>;

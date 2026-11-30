@@ -50,6 +50,7 @@ import {
 } from "@/features/editor/types/pagination";
 import { getProgressVariant } from "@/features/editor/types/progress";
 import {
+  canonicalConditionKey,
   STYLE_RULE_GROUP_KEYS,
   styleTargetKind,
   type StyleRule,
@@ -395,7 +396,7 @@ function compileRules(
     customProgress:
       node.tag === "progress" && getProgressVariant(node) === "custom",
   };
-  for (const rule of node.styleRules ?? []) {
+  for (const rule of orderedRules(node.styleRules ?? [])) {
     if (inactiveRules.has(rule.id)) continue;
     const selectors = targetSelectors(rule.target, node, input);
     if (typeof selectors === "string") {
@@ -499,6 +500,29 @@ function compileRules(
     }
   }
   return rules;
+}
+
+/**
+ * BC-17.5 — one element's rules in emission order (Report 1 §6.4): by rank
+ * bucket, and inside the compound bucket by the compound's highest-ranked
+ * atom, then its atom count, then lexically (canonical key). Rules of
+ * different targets keep their relative order otherwise (stable sort).
+ */
+export function orderedRules(rules: readonly StyleRule[]): StyleRule[] {
+  const key = (rule: StyleRule) => {
+    const self = rule.condition.self ?? [];
+    const highest = self.reduce((max, atom) => Math.max(max, STYLE_BUCKET[atom]), 0);
+    return { bucket: conditionBucket(rule.condition), highest, count: self.length, text: canonicalConditionKey(rule.condition) };
+  };
+  return rules
+    .map((rule, index) => ({ rule, index, key: key(rule) }))
+    .sort(
+      (a, b) =>
+        a.key.bucket - b.key.bucket ||
+        (a.key.bucket === STYLE_BUCKET.compound ? a.key.highest - b.key.highest || a.key.count - b.key.count || (a.key.text < b.key.text ? -1 : a.key.text > b.key.text ? 1 : 0) : 0) ||
+        a.index - b.index,
+    )
+    .map((entry) => entry.rule);
 }
 
 /** Every document counter the node's styling references (its invalidation dependencies). */

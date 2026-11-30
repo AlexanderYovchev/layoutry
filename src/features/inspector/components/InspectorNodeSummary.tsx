@@ -29,6 +29,7 @@ import { InspectorLinkSection } from "@/features/inspector/components/InspectorL
 import { InspectorListSection } from "@/features/inspector/components/InspectorListSection";
 import { InspectorNavigationLinksSection } from "@/features/inspector/components/InspectorNavigationLinksSection";
 import { InspectorMediaSection } from "@/features/inspector/components/InspectorMediaSection";
+import { InspectorOutlineSection } from "@/features/inspector/components/InspectorOutlineSection";
 import { InspectorOptionSection } from "@/features/inspector/components/InspectorOptionSection";
 import { InspectorPositionSection } from "@/features/inspector/components/InspectorPositionSection";
 import { InspectorProgressSection } from "@/features/inspector/components/InspectorProgressSection";
@@ -64,7 +65,9 @@ import type { ContainerLayoutMode } from "@/features/editor/types/layout";
 import type { FlowDisplayMode } from "@/features/editor/types/flowLayout";
 import type { InspectorSubsectionId } from "@/features/inspector/types/inspectorCategories";
 import type { InspectorFieldDescriptor } from "@/features/inspector/utils/inspectorFieldIndex";
-import { fieldAvailability, subsectionApplicability } from "@/features/inspector/utils/stylingAvailability";
+import { fieldAvailability, stateSubsectionReason, subsectionApplicability } from "@/features/inspector/utils/stylingAvailability";
+import { projectNodeForCondition } from "@/features/editor/commands/stateStylingCommands";
+import { selectStylingCondition } from "@/features/editor/stores/useEditorStore";
 import { hasAuthoredStyleGroups } from "@/features/inspector/utils/authoredStyleGroups";
 
 interface InspectorNodeSummaryProps {
@@ -77,19 +80,20 @@ interface InspectorNodeSummaryProps {
 }
 
 /** The single-selection subsections, each an existing Inspector section, in category order. */
-const SUBSECTIONS: readonly { id: InspectorSubsectionId; groups: readonly StyleGroupKey[]; render: (node: EditorElementNode, isFreeChild: boolean) => ReactNode }[] = [
+const SUBSECTIONS: readonly { id: InspectorSubsectionId; groups: readonly StyleGroupKey[]; render: (node: EditorElementNode, isFreeChild: boolean, inState: boolean) => ReactNode }[] = [
   { id: "display", groups: ["display"], render: (node) => <InspectorDisplaySection node={node} /> },
   { id: "position", groups: ["position"], render: (node) => <InspectorPositionSection node={node} /> },
   { id: "layout", groups: ["layout"], render: (node) => <InspectorLayoutSection node={node} /> },
   { id: "flexChild", groups: ["flexChild"], render: (node) => <InspectorFlexChildSection node={node} /> },
   { id: "gridChild", groups: ["gridChild"], render: (node) => <InspectorGridChildSection node={node} /> },
-  { id: "size", groups: ["size"], render: (node, isFreeChild) => <InspectorSizeSection node={node} isFreeChild={isFreeChild} /> },
+  { id: "size", groups: ["size"], render: (node, isFreeChild, inState) => <InspectorSizeSection node={node} isFreeChild={isFreeChild} stateMode={inState} /> },
   { id: "media", groups: ["mediaFit"], render: (node) => <InspectorMediaSection node={node} /> },
   { id: "spacing", groups: ["spacing"], render: (node) => <InspectorSpacingSection node={node} /> },
   { id: "typography", groups: ["typography"], render: (node) => <InspectorTypographySection node={node} /> },
   { id: "background", groups: ["background"], render: (node) => <InspectorBackgroundSection node={node} /> },
   { id: "border", groups: ["border"], render: (node) => <InspectorBorderSection node={node} /> },
   { id: "borderRadius", groups: ["borderRadius"], render: (node) => <InspectorBorderRadiusSection node={node} /> },
+  { id: "outline", groups: ["outline"], render: (node) => <InspectorOutlineSection node={node} /> },
   { id: "boxShadow", groups: ["boxShadow"], render: (node) => <InspectorBoxShadowSection node={node} /> },
   { id: "filters", groups: ["filters"], render: (node) => <InspectorFiltersSection node={node} /> },
   { id: "shape", groups: ["shape"], render: (node) => <InspectorShapeSection node={node} /> },
@@ -144,21 +148,28 @@ export function InspectorNodeSummary({ node, parentId, parentLayoutMode, parentF
   const capabilities = getElementCapabilities(node.tag);
   const isRoot = node.id === documentModel.id;
 
+  // BC-17.5: the styling sections show (and write) the active state's rule; component properties stay on the real node.
+  const condition = useEditorStore(selectStylingCondition);
+  const inState = condition !== null;
+  const viewNode = useMemo(() => (condition ? projectNodeForCondition(node, condition) : node), [node, condition]);
   const subsections: StylingSubsection[] = useMemo(
     () =>
-      SUBSECTIONS.filter((entry) => subsectionApplicability(entry.id, node, parent).status === "applicable").map((entry) => ({
+      SUBSECTIONS.filter((entry) => subsectionApplicability(entry.id, node, parent).status === "applicable" && !stateSubsectionReason(entry.id, !inState)).map((entry) => ({
         id: entry.id,
         groups: entry.groups,
-        render: () => entry.render(node, isFreeChild),
+        render: () => entry.render(viewNode, isFreeChild, inState),
       })),
-    [node, parent, isFreeChild],
+    [node, viewNode, parent, isFreeChild, inState],
   );
   const shown = useMemo(() => new Set(subsections.map((subsection) => subsection.id)), [subsections]);
   const entries = useMemo(() => [{ node, parent }], [node, parent]);
-  const availabilityOf = useCallback((field: InspectorFieldDescriptor) => fieldAvailability(field, entries, shown), [entries, shown]);
+  const availabilityOf = useCallback(
+    (field: InspectorFieldDescriptor) => fieldAvailability(field, entries, shown, stateSubsectionReason(field.subsection, !inState)),
+    [entries, shown, inState],
+  );
   const modifiedOf = useCallback(
-    (groups: readonly StyleGroupKey[]) => (hasAuthoredStyleGroups(node, groups, isFreeChild) ? "all" : "none"),
-    [node, isFreeChild],
+    (groups: readonly StyleGroupKey[]) => (hasAuthoredStyleGroups(viewNode, groups, isFreeChild) ? "all" : "none"),
+    [viewNode, isFreeChild],
   );
 
   return (
