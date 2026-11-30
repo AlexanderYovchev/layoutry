@@ -15,8 +15,17 @@ export function escapeCssString(value: string): string {
   for (const char of value) {
     const code = char.codePointAt(0) ?? 0;
     if (char === "\\" || char === '"') escaped += `\\${char}`;
-    else if (code < 0x20 || code === 0x7f || char === "<")
+    // BC-17.6 (Report 1 §11): U+2028/U+2029 are escaped too, and a lone
+    // surrogate (malformed UTF-16) becomes U+FFFD, so no output carries it.
+    else if (
+      code < 0x20 ||
+      code === 0x7f ||
+      char === "<" ||
+      code === 0x2028 ||
+      code === 0x2029
+    )
       escaped += `\\${code.toString(16)} `;
+    else if (code >= 0xd800 && code <= 0xdfff) escaped += "\\fffd ";
     else escaped += char;
   }
   return `"${escaped}"`;

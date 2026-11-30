@@ -88,12 +88,19 @@ describe("frame organization", () => {
     // Shape & Mask is container-only; Advanced has no implemented control yet; Flex/Grid item don't apply under a block parent.
     expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
     expect(screen.queryByText("Flex item")).toBeNull();
-    // Element / Default are the only authorable target and state.
+    // BC-17.6: Element and the paragraph's pseudo-element targets (text: before, after, selection, first line, first letter).
     expect(
       within(screen.getByLabelText("Styling target"))
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["Element"]);
+    ).toEqual([
+      "Element",
+      "Before (::before)",
+      "After (::after)",
+      "Selection (::selection)",
+      "First Line (::first-line)",
+      "First Letter (::first-letter)",
+    ]);
     expect(
       within(screen.getByLabelText("Styling state"))
         .getAllByRole("option")
@@ -101,7 +108,9 @@ describe("frame organization", () => {
         .slice(0, 3),
     ).toEqual(["Default", "Hover", "Active"]);
     // BC-17.5: a paragraph's own states and its ancestors' states; never states it can't have, never deferred runtime states.
-    const states = within(screen.getByLabelText("Styling state")).getAllByRole("option").map((option) => option.textContent);
+    const states = within(screen.getByLabelText("Styling state"))
+      .getAllByRole("option")
+      .map((option) => option.textContent);
     expect(states).toContain("Parent hover");
     expect(states).not.toContain("Checked");
     expect(states).not.toContain("Expanded");

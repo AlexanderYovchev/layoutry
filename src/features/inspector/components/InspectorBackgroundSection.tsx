@@ -1,5 +1,7 @@
 "use client";
 
+import { useFieldAllowed } from "@/features/inspector/components/InspectorFieldAllowList";
+
 import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useState } from "react";
 import { InspectorBackgroundImageControls } from "@/features/inspector/components/InspectorBackgroundImageControls";
@@ -25,12 +27,16 @@ interface InspectorBackgroundSectionProps {
 }
 
 const SOURCE_OPTIONS = ["None", "Image", "Gradient"];
-const SOURCE_LABEL_TO_VALUE: Record<string, BackgroundSourceType | undefined> = {
-  None: undefined,
-  Image: "image",
-  Gradient: "gradient",
+const SOURCE_LABEL_TO_VALUE: Record<string, BackgroundSourceType | undefined> =
+  {
+    None: undefined,
+    Image: "image",
+    Gradient: "gradient",
+  };
+const SOURCE_VALUE_TO_LABEL: Record<BackgroundSourceType, string> = {
+  image: "Image",
+  gradient: "Gradient",
 };
-const SOURCE_VALUE_TO_LABEL: Record<BackgroundSourceType, string> = { image: "Image", gradient: "Gradient" };
 
 /**
  * The Background Foundation section (Checkpoint 4.3), extended in
@@ -43,8 +49,13 @@ const SOURCE_VALUE_TO_LABEL: Record<BackgroundSourceType, string> = { image: "Im
  * active (see getActiveBackgroundSource, the single place that decision
  * is made, shared with the Canvas resolver so they can never disagree).
  */
-export function InspectorBackgroundSection({ node }: InspectorBackgroundSectionProps) {
-  const setElementBackground = useFanOutSetter("background", useEditorStore((state) => state.setElementBackground));
+export function InspectorBackgroundSection({
+  node,
+}: InspectorBackgroundSectionProps) {
+  const setElementBackground = useFanOutSetter(
+    "background",
+    useEditorStore((state) => state.setElementBackground),
+  );
   const background = getBackgroundSettings(node);
   const activeSource = getActiveBackgroundSource(background);
 
@@ -62,7 +73,10 @@ export function InspectorBackgroundSection({ node }: InspectorBackgroundSectionP
       return;
     }
     setColorError(undefined);
-    setElementBackground(node.id, withBackgroundField(background, "color", text));
+    setElementBackground(
+      node.id,
+      withBackgroundField(background, "color", text),
+    );
   }
 
   function handleSourceSelect(option: string) {
@@ -72,42 +86,67 @@ export function InspectorBackgroundSection({ node }: InspectorBackgroundSectionP
       // Gradient and — only the first time, when nothing is stored yet —
       // filling in the default two-stop gradient happen in this single
       // commit, never as separate history entries.
-      const nextGradient = background.gradient ?? createDefaultGradientSettings("linear");
-      setElementBackground(node.id, withBackgroundGradientSource(background, nextGradient));
+      const nextGradient =
+        background.gradient ?? createDefaultGradientSettings("linear");
+      setElementBackground(
+        node.id,
+        withBackgroundGradientSource(background, nextGradient),
+      );
       return;
     }
-    setElementBackground(node.id, withBackgroundField(background, "sourceType", nextSource));
+    setElementBackground(
+      node.id,
+      withBackgroundField(background, "sourceType", nextSource),
+    );
   }
+
+  const allowed = useFieldAllowed("background");
 
   return (
     <InspectorSection cssGroup="background" label="Background" defaultOpen>
-      <InspectorPropertyRow
-        label="Color"
-        state={colorError ? "invalid" : background.color ? "set" : "unset"}
-        error={colorError}
-      >
-        <InspectorColorFieldShell
-          label="Background color"
-          value={background.color ?? null}
-          onCommit={handleColorCommit}
-          onEditCancel={() => setColorError(undefined)}
-          onReset={() => {
-            setColorError(undefined);
-            setElementBackground(node.id, withBackgroundField(background, "color", undefined));
-          }}
+      {allowed("color") && (
+        <InspectorPropertyRow
+          label="Color"
+          state={colorError ? "invalid" : background.color ? "set" : "unset"}
           error={colorError}
-        />
-      </InspectorPropertyRow>
+        >
+          <InspectorColorFieldShell
+            label="Background color"
+            value={background.color ?? null}
+            onCommit={handleColorCommit}
+            onEditCancel={() => setColorError(undefined)}
+            onReset={() => {
+              setColorError(undefined);
+              setElementBackground(
+                node.id,
+                withBackgroundField(background, "color", undefined),
+              );
+            }}
+            error={colorError}
+          />
+        </InspectorPropertyRow>
+      )}
 
-      <InspectorSegmentedRow
-        label="Source"
-        options={SOURCE_OPTIONS}
-        activeOption={activeSource ? SOURCE_VALUE_TO_LABEL[activeSource] : "None"}
-        onSelect={handleSourceSelect}
-      />
+      {/* BC-17.6: a target that takes only the background colour (::selection) shows no image/gradient source. */}
+      {allowed("sourceType") && (
+        <>
+          <InspectorSegmentedRow
+            label="Source"
+            options={SOURCE_OPTIONS}
+            activeOption={
+              activeSource ? SOURCE_VALUE_TO_LABEL[activeSource] : "None"
+            }
+            onSelect={handleSourceSelect}
+          />
 
-      {activeSource === "image" && <InspectorBackgroundImageControls node={node} />}
-      {activeSource === "gradient" && <InspectorGradientSection node={node} />}
+          {activeSource === "image" && (
+            <InspectorBackgroundImageControls node={node} />
+          )}
+          {activeSource === "gradient" && (
+            <InspectorGradientSection node={node} />
+          )}
+        </>
+      )}
     </InspectorSection>
   );
 }

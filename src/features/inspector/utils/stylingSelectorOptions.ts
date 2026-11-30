@@ -3,8 +3,14 @@ import {
   DEFERRED_STATE_ATOMS,
   describeCondition,
   STATE_LABELS,
+  AUTHORABLE_PSEUDO_TARGETS,
+  TARGET_LABELS,
+  targetAuthorability,
 } from "@/features/editor/commands/stateStylingCommands";
-import { componentRootsAround, resolveAncestorScope } from "@/features/editor/rules/inactiveStyling";
+import {
+  componentRootsAround,
+  resolveAncestorScope,
+} from "@/features/editor/rules/inactiveStyling";
 import { COMPONENT_MARKER_LABELS } from "@/features/editor/types/accessibility";
 import {
   ANCESTOR_ATOMS,
@@ -41,7 +47,7 @@ import { getElementDisplayName } from "@/features/editor/utils/elementDisplayNam
  */
 
 export interface StylingOption {
-  id: string;
+  id: StyleTargetId;
   label: string;
   authorable: boolean;
 }
@@ -64,20 +70,50 @@ export interface StateOption {
  * (form, label, dialog…). Never a raw marker key.
  */
 export function componentRootName(root: EditorElementNode): string {
-  return root.component ? COMPONENT_MARKER_LABELS[root.component] : getElementDisplayName(root);
+  return root.component
+    ? COMPONENT_MARKER_LABELS[root.component]
+    : getElementDisplayName(root);
 }
 
-const TARGET_LABELS: Partial<Record<StyleTargetId, string>> = { element: "Element" };
-
-export function stylingTargetOptions(nodes: readonly EditorElementNode[]): StylingOption[] {
-  const sets = nodes.map((node) => getStylingCapabilities(node)?.targets);
-  if (sets.length === 0 || sets.some((targets) => targets === undefined)) return [];
+/**
+ * BC-17.6 — the targets every selected element offers: Element and the
+ * eight pseudo-elements where the registry offers them AND their context
+ * applies (targetAuthorability: first-line/first-letter need a block
+ * container). Other registered targets (parts, structural, role groups)
+ * are listed but not authorable yet.
+ */
+export function stylingTargetOptions(
+  entries: readonly {
+    node: EditorElementNode;
+    ancestorsRootFirst: readonly EditorElementNode[];
+  }[],
+): StylingOption[] {
+  const sets = entries.map(({ node }) => getStylingCapabilities(node)?.targets);
+  if (sets.length === 0 || sets.some((targets) => targets === undefined))
+    return [];
   const [first, ...rest] = sets;
-  const shared = [...(first?.keys() ?? [])].filter((target) => rest.every((targets) => targets?.has(target)));
-  return shared.map((target) => ({ id: target, label: TARGET_LABELS[target] ?? target, authorable: target === "element" }));
+  const shared = [...(first?.keys() ?? [])].filter((target) =>
+    rest.every((targets) => targets?.has(target)),
+  );
+  return shared.map((target) => ({
+    id: target,
+    label: TARGET_LABELS[target] ?? target,
+    authorable:
+      target === "element" ||
+      (AUTHORABLE_PSEUDO_TARGETS.has(target) &&
+        entries.every(
+          ({ node, ancestorsRootFirst }) =>
+            targetAuthorability(node, ancestorsRootFirst.at(-1), target).ok,
+        )),
+  }));
 }
 
-export const DEFAULT_STATE_OPTION: StateOption = { key: "", condition: {}, label: "Default", group: "default" };
+export const DEFAULT_STATE_OPTION: StateOption = {
+  key: "",
+  condition: {},
+  label: "Default",
+  group: "default",
+};
 
 const PROFILE_LABELS: Partial<Record<StylingProfileId, string>> = {
   container: "Container",
@@ -98,7 +134,9 @@ const PROFILE_LABELS: Partial<Record<StylingProfileId, string>> = {
   "toggle-radio": "Radio button",
 };
 
-function ancestorScopes(ancestorsRootFirst: readonly EditorElementNode[]): AncestorScope[] {
+function ancestorScopes(
+  ancestorsRootFirst: readonly EditorElementNode[],
+): AncestorScope[] {
   const scopes: AncestorScope[] = [{ kind: "parent" }, { kind: "component" }];
   const seen = new Set<StylingProfileId>();
   for (const ancestor of [...ancestorsRootFirst].reverse()) {
@@ -112,35 +150,60 @@ function ancestorScopes(ancestorsRootFirst: readonly EditorElementNode[]): Ances
 }
 
 function ancestorLabel(scope: AncestorScope, atom: StateAtom): string {
-  const who = scope.kind === "parent" ? "Parent" : scope.kind === "component" ? "Component" : `${PROFILE_LABELS[scope.profile] ?? scope.profile} ancestor`;
+  const who =
+    scope.kind === "parent"
+      ? "Parent"
+      : scope.kind === "component"
+        ? "Component"
+        : `${PROFILE_LABELS[scope.profile] ?? scope.profile} ancestor`;
   return `${who} ${STATE_LABELS[atom].toLowerCase()}`;
 }
 
 /** The state options for one element. */
-function elementStateOptions(node: EditorElementNode, ancestorsRootFirst: readonly EditorElementNode[]): StateOption[] {
+function elementStateOptions(
+  node: EditorElementNode,
+  ancestorsRootFirst: readonly EditorElementNode[],
+): StateOption[] {
   const target = getStylingCapabilities(node)?.targets.get("element");
   if (!target) return [DEFAULT_STATE_OPTION];
   const options: StateOption[] = [DEFAULT_STATE_OPTION];
   for (const atom of target.atoms) {
     if (DEFERRED_STATE_ATOMS.has(atom)) continue;
     const condition = { self: [atom] };
-    if (!conditionAuthorability(node, ancestorsRootFirst, condition).ok) continue;
-    options.push({ key: canonicalConditionKey(condition), condition, label: describeCondition(condition), group: "state" });
+    if (!conditionAuthorability(node, ancestorsRootFirst, condition).ok)
+      continue;
+    options.push({
+      key: canonicalConditionKey(condition),
+      condition,
+      label: describeCondition(condition),
+      group: "state",
+    });
   }
   for (const compound of target.compounds) {
     if (compound.some((atom) => DEFERRED_STATE_ATOMS.has(atom))) continue;
     const condition = { self: [...compound] };
-    if (!conditionAuthorability(node, ancestorsRootFirst, condition).ok) continue;
-    options.push({ key: canonicalConditionKey(condition), condition, label: describeCondition(condition), group: "compound" });
+    if (!conditionAuthorability(node, ancestorsRootFirst, condition).ok)
+      continue;
+    options.push({
+      key: canonicalConditionKey(condition),
+      condition,
+      label: describeCondition(condition),
+      group: "compound",
+    });
   }
   for (const scope of ancestorScopes(ancestorsRootFirst)) {
     const resolved = resolveAncestorScope(scope, ancestorsRootFirst);
     const profile = resolved ? resolveStylingProfile(resolved) : undefined;
     if (!resolved || !profile) continue;
     for (const atom of ANCESTOR_ATOMS) {
-      if (DEFERRED_STATE_ATOMS.has(atom) || !profileAtoms(profile).includes(atom)) continue;
+      if (
+        DEFERRED_STATE_ATOMS.has(atom) ||
+        !profileAtoms(profile).includes(atom)
+      )
+        continue;
       const condition: StyleCondition = { ancestor: { scope, atom } };
-      if (!conditionAuthorability(node, ancestorsRootFirst, condition).ok) continue;
+      if (!conditionAuthorability(node, ancestorsRootFirst, condition).ok)
+        continue;
       options.push({
         key: canonicalConditionKey(condition),
         condition,
@@ -165,21 +228,42 @@ function elementStateOptions(node: EditorElementNode, ancestorsRootFirst: readon
  * ancestor; otherwise they say each element uses its own.
  */
 export function stylingStateOptions(
-  entries: readonly { node: EditorElementNode; ancestorsRootFirst: readonly EditorElementNode[] }[],
+  entries: readonly {
+    node: EditorElementNode;
+    ancestorsRootFirst: readonly EditorElementNode[];
+  }[],
 ): StateOption[] {
   if (entries.length === 0) return [DEFAULT_STATE_OPTION];
-  const lists = entries.map((entry) => elementStateOptions(entry.node, entry.ancestorsRootFirst));
+  const lists = entries.map((entry) =>
+    elementStateOptions(entry.node, entry.ancestorsRootFirst),
+  );
   const [first, ...rest] = lists;
   return first
-    .filter((option) => rest.every((list) => list.some((other) => other.key === option.key)))
+    .filter((option) =>
+      rest.every((list) => list.some((other) => other.key === option.key)),
+    )
     .map((option) => {
       if (option.group !== "ancestor") return option;
-      const others = rest.map((list) => list.find((other) => other.key === option.key));
-      const names = new Set([option.resolvedName, ...others.map((other) => other?.resolvedName)]);
-      const resolved = names.size === 1 ? option : { ...option, resolvedName: "each element's own" };
+      const others = rest.map((list) =>
+        list.find((other) => other.key === option.key),
+      );
+      const names = new Set([
+        option.resolvedName,
+        ...others.map((other) => other?.resolvedName),
+      ]);
+      const resolved =
+        names.size === 1
+          ? option
+          : { ...option, resolvedName: "each element's own" };
       if (option.componentName === undefined) return resolved;
       // BC-17.5.2: "Component hover — Card"; "— each element's own" when the selection resolves to different components.
-      const components = new Set([option.componentName, ...others.map((other) => other?.componentName)]);
-      return { ...resolved, label: `${option.label} — ${components.size === 1 ? option.componentName : "each element's own"}` };
+      const components = new Set([
+        option.componentName,
+        ...others.map((other) => other?.componentName),
+      ]);
+      return {
+        ...resolved,
+        label: `${option.label} — ${components.size === 1 ? option.componentName : "each element's own"}`,
+      };
     });
 }

@@ -9,13 +9,13 @@ serves browser storage (PROJECT-1.2, see
 - **Code:** `src/features/project/`. Public API: `src/features/project/index.ts`.
 - **Document schema:** `src/features/editor/schemas/editorDocumentSchema.ts`.
 
-## Structure (format version 4, revision 1)
+## Structure (format version 4, revision 2)
 
 ```json
 {
   "format": "layoutry-project",
   "formatVersion": 4,
-  "formatRevision": 1,
+  "formatRevision": 2,
   "project": {
     "id": "0b7f1c2e-5c1a-4c8e-9a51-2f4d6f0d9e11",
     "name": "Untitled Project",
@@ -162,6 +162,17 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   states keep working; their Component-scope rules stay inactive).
   Revision 0 files are migrated in memory and protected on save like any
   older format (Save As / Overwrite / Cancel).
+- **Revision 2 (BC-17.6): the ::first-letter drop cap.** Two optional
+  fields, both authorable only in a `first-letter` style rule (the
+  registry's per-target field allow-list): `display.float`
+  (`left` | `right` | `inline-start` | `inline-end`) and
+  `typography.initialLetter` (`{ lines: 2–10, sink?: 1–lines }`,
+  integers; a sink deeper than the line count is refused). The
+  (4,1) → (4,2) step changes no content: no revision 1 file can contain
+  either field. Generated content (`StyleRule.content`), counters and
+  the other seven pseudo-element targets were already part of revision
+  0 (BC-17.2) and are unchanged; BC-17.6 only makes them authorable.
+  Frozen fixture: `project-4.2-pseudo-elements.layoutry`.
 - **Format 4 vs 3 (BC-17.2): the styling foundation.** Format 4 revision 0
   only adds optional data, so every format 3 document means exactly the
   same in format 4. New element fields: `styleRules` (typed per-target,
@@ -214,7 +225,7 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   (v1 → v2 → …), each step a `FormatMigration` in
   `PROJECT_FORMAT_MIGRATIONS`. Today it has three steps, 1 → 2 (BC-05.3),
   2 → 3 (BC-09.2) and 3 → 4 (BC-17.2), then the format 4 revision steps
-  ((4,0) → (4,1), BC-17.5.2).
+  ((4,0) → (4,1), BC-17.5.2; (4,1) → (4,2), BC-17.6).
 
 ### Migration contract
 

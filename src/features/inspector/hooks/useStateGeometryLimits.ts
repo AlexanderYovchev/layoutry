@@ -8,6 +8,7 @@ import {
 } from "@/features/editor/commands/stateStylingCommands";
 import {
   selectStylingCondition,
+  selectStylingTarget,
   useEditorStore,
 } from "@/features/editor/stores/useEditorStore";
 import {
@@ -34,7 +35,8 @@ export function useStateGeometryLimits(
   const joined = ids.join("|");
   const key = useEditorStore((state) => {
     const condition = selectStylingCondition(state);
-    if (!condition) return "";
+    const target = selectStylingTarget(state);
+    if (!condition && target === "element") return "";
     const found = new Set<StateGeometryLimit>();
     for (const id of joined.split("|")) {
       const node = findNodeById(state.document, id);
@@ -44,7 +46,7 @@ export function useStateGeometryLimits(
         ? findNodeById(state.document, parentId)
         : undefined;
       for (const limit of LIMIT_KEYS)
-        if (stateGeometryLimits(node, parent, condition)[limit])
+        if (stateGeometryLimits(node, parent, condition, target)[limit])
           found.add(limit);
     }
     return LIMIT_KEYS.filter((limit) => found.has(limit)).join(",");

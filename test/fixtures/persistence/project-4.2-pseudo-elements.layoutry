@@ -1,0 +1,431 @@
+{
+  "format": "layoutry-project",
+  "formatVersion": 4,
+  "formatRevision": 2,
+  "project": {
+    "createdAt": "2026-11-30T00:00:00.000Z",
+    "id": "00000000-0000-4000-8000-000000000462",
+    "name": "BC-17.6 pseudo-elements",
+    "updatedAt": "2026-11-30T00:00:00.000Z"
+  },
+  "document": {
+    "children": [
+      {
+        "id": "cta",
+        "styleRules": [
+          {
+            "condition": {},
+            "content": {
+              "altText": "",
+              "kind": "parts",
+              "parts": [
+                {
+                  "glyph": "arrow-right",
+                  "kind": "glyph"
+                }
+              ]
+            },
+            "groups": {
+              "spacing": {
+                "margin": {
+                  "left": 6
+                }
+              }
+            },
+            "id": "cta-a",
+            "target": "after"
+          },
+          {
+            "condition": {
+              "self": [
+                "hover"
+              ]
+            },
+            "groups": {
+              "transform": {
+                "translateX": 4
+              }
+            },
+            "id": "cta-ah",
+            "target": "after"
+          }
+        ],
+        "tag": "button",
+        "text": "Next"
+      },
+      {
+        "id": "badge",
+        "styleRules": [
+          {
+            "condition": {},
+            "content": {
+              "altText": "Featured item",
+              "kind": "parts",
+              "parts": [
+                {
+                  "glyph": "star",
+                  "kind": "glyph"
+                },
+                {
+                  "kind": "text",
+                  "text": " "
+                }
+              ]
+            },
+            "groups": {
+              "typography": {
+                "color": "#b45309"
+              }
+            },
+            "id": "badge-b",
+            "target": "before"
+          },
+          {
+            "condition": {},
+            "content": {
+              "kind": "empty"
+            },
+            "groups": {
+              "background": {
+                "color": "#e0f2fe"
+              }
+            },
+            "id": "badge-a",
+            "target": "after"
+          }
+        ],
+        "tag": "p",
+        "text": "Featured"
+      },
+      {
+        "id": "name",
+        "inputType": "text",
+        "placeholder": "Your name",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "typography": {
+                "color": "#16a34a",
+                "fontStyle": "italic"
+              }
+            },
+            "id": "name-p",
+            "target": "placeholder"
+          }
+        ],
+        "tag": "input"
+      },
+      {
+        "children": [
+          {
+            "id": "li",
+            "styleRules": [
+              {
+                "condition": {},
+                "groups": {
+                  "typography": {
+                    "color": "#dc2626",
+                    "fontWeight": 700
+                  }
+                },
+                "id": "li-m",
+                "target": "marker"
+              }
+            ],
+            "tag": "li",
+            "text": "First"
+          }
+        ],
+        "id": "list",
+        "tag": "ul"
+      },
+      {
+        "id": "quote",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "background": {
+                "color": "#7c3aed"
+              },
+              "typography": {
+                "color": "#ffffff"
+              }
+            },
+            "id": "quote-s",
+            "target": "selection"
+          }
+        ],
+        "tag": "p",
+        "text": "Selectable text."
+      },
+      {
+        "id": "lead",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "typography": {
+                "color": "#1d4ed8",
+                "fontWeight": 700
+              }
+            },
+            "id": "lead-l",
+            "target": "first-line"
+          }
+        ],
+        "tag": "p",
+        "text": "A long first line styled natively by the browser."
+      },
+      {
+        "id": "float-cap",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "display": {
+                "float": "inline-start"
+              },
+              "spacing": {
+                "margin": {
+                  "right": 6
+                }
+              },
+              "typography": {
+                "fontSize": {
+                  "unit": "px",
+                  "value": 64
+                },
+                "lineHeight": {
+                  "unit": "unitless",
+                  "value": 1
+                }
+              }
+            },
+            "id": "fc-l",
+            "target": "first-letter"
+          }
+        ],
+        "tag": "p",
+        "text": "Floated drop cap."
+      },
+      {
+        "id": "initial-cap",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "typography": {
+                "color": "#7c3aed",
+                "initialLetter": {
+                  "lines": 3,
+                  "sink": 2
+                }
+              }
+            },
+            "id": "ic-l",
+            "target": "first-letter"
+          }
+        ],
+        "tag": "p",
+        "text": "Initial letter drop cap."
+      },
+      {
+        "children": [
+          {
+            "counters": {
+              "increment": [
+                {
+                  "counter": {
+                    "id": "counter-steps",
+                    "kind": "document"
+                  }
+                }
+              ]
+            },
+            "id": "s1",
+            "styleRules": [
+              {
+                "condition": {},
+                "content": {
+                  "kind": "parts",
+                  "parts": [
+                    {
+                      "kind": "text",
+                      "text": "Step "
+                    },
+                    {
+                      "counter": {
+                        "id": "counter-steps",
+                        "kind": "document"
+                      },
+                      "kind": "counter",
+                      "style": {
+                        "kind": "predefined",
+                        "style": "decimal-leading-zero"
+                      }
+                    },
+                    {
+                      "kind": "text",
+                      "text": " · "
+                    }
+                  ]
+                },
+                "groups": {},
+                "id": "s1-b",
+                "target": "before"
+              }
+            ],
+            "tag": "h3",
+            "text": "Plan"
+          },
+          {
+            "counters": {
+              "set": [
+                {
+                  "counter": {
+                    "id": "counter-steps",
+                    "kind": "document"
+                  },
+                  "value": 10
+                }
+              ]
+            },
+            "id": "s2",
+            "styleRules": [
+              {
+                "condition": {},
+                "content": {
+                  "kind": "parts",
+                  "parts": [
+                    {
+                      "counter": {
+                        "id": "counter-steps",
+                        "kind": "document"
+                      },
+                      "kind": "counter",
+                      "style": {
+                        "kind": "predefined",
+                        "style": "upper-roman"
+                      }
+                    },
+                    {
+                      "kind": "text",
+                      "text": ". "
+                    }
+                  ]
+                },
+                "groups": {},
+                "id": "s2-b",
+                "target": "before"
+              }
+            ],
+            "tag": "h3",
+            "text": "Ship"
+          },
+          {
+            "counters": {
+              "increment": [
+                {
+                  "counter": {
+                    "id": "counter-outline",
+                    "kind": "document"
+                  },
+                  "value": 2
+                }
+              ]
+            },
+            "id": "s3",
+            "styleRules": [
+              {
+                "condition": {},
+                "content": {
+                  "kind": "parts",
+                  "parts": [
+                    {
+                      "counter": {
+                        "id": "counter-outline",
+                        "kind": "document"
+                      },
+                      "kind": "counters",
+                      "separator": ".",
+                      "style": {
+                        "kind": "predefined",
+                        "style": "decimal"
+                      }
+                    },
+                    {
+                      "kind": "text",
+                      "text": " "
+                    }
+                  ]
+                },
+                "groups": {},
+                "id": "s3-b",
+                "target": "before"
+              }
+            ],
+            "tag": "h4",
+            "text": "Nested"
+          }
+        ],
+        "counters": {
+          "reset": [
+            {
+              "counter": {
+                "id": "counter-steps",
+                "kind": "document"
+              }
+            },
+            {
+              "counter": {
+                "id": "counter-outline",
+                "kind": "document"
+              }
+            }
+          ]
+        },
+        "id": "steps",
+        "tag": "section"
+      },
+      {
+        "children": [
+          {
+            "id": "dlg-p",
+            "tag": "p",
+            "text": "Dialog"
+          }
+        ],
+        "id": "dlg",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "background": {
+                "color": "rgba(124, 58, 237, 0.5)"
+              }
+            },
+            "id": "dlg-b",
+            "target": "backdrop"
+          }
+        ],
+        "tag": "dialog"
+      }
+    ],
+    "id": "page-root",
+    "styleAssets": {
+      "counters": [
+        {
+          "id": "counter-steps",
+          "name": "Steps"
+        },
+        {
+          "id": "counter-outline",
+          "name": "Outline"
+        }
+      ]
+    },
+    "tag": "page"
+  }
+}

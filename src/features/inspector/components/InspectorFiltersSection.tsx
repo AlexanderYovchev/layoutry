@@ -1,8 +1,13 @@
 "use client";
 
+import { useFieldAllowed } from "@/features/inspector/components/InspectorFieldAllowList";
+
 import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useState } from "react";
-import { InspectorNumericValueControl, type NumericOrAuto } from "@/features/inspector/components/InspectorNumericValueControl";
+import {
+  InspectorNumericValueControl,
+  type NumericOrAuto,
+} from "@/features/inspector/components/InspectorNumericValueControl";
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { InspectorSection } from "@/features/inspector/components/InspectorSection";
@@ -29,7 +34,14 @@ interface InspectorFiltersSectionProps {
   node: EditorElementNode;
 }
 
-type PercentField = "opacity" | "brightness" | "contrast" | "saturate" | "grayscale" | "invert" | "sepia";
+type PercentField =
+  | "opacity"
+  | "brightness"
+  | "contrast"
+  | "saturate"
+  | "grayscale"
+  | "invert"
+  | "sepia";
 
 interface PercentFieldConfig {
   field: PercentField;
@@ -62,15 +74,51 @@ interface PercentFieldConfig {
  * label, validator, error message, and neutral fallback differ per field.
  */
 const COLOR_PERCENT_FIELDS: readonly PercentFieldConfig[] = [
-  { field: "brightness", label: "Brightness", isValid: isValidBrightnessValue, errorMessage: "Brightness can't be negative.", neutralValue: 100 },
-  { field: "contrast", label: "Contrast", isValid: isValidContrastValue, errorMessage: "Contrast can't be negative.", neutralValue: 100 },
-  { field: "saturate", label: "Saturation", isValid: isValidSaturateValue, errorMessage: "Saturation can't be negative.", neutralValue: 100 },
+  {
+    field: "brightness",
+    label: "Brightness",
+    isValid: isValidBrightnessValue,
+    errorMessage: "Brightness can't be negative.",
+    neutralValue: 100,
+  },
+  {
+    field: "contrast",
+    label: "Contrast",
+    isValid: isValidContrastValue,
+    errorMessage: "Contrast can't be negative.",
+    neutralValue: 100,
+  },
+  {
+    field: "saturate",
+    label: "Saturation",
+    isValid: isValidSaturateValue,
+    errorMessage: "Saturation can't be negative.",
+    neutralValue: 100,
+  },
 ];
 
 const SPECIAL_EFFECTS_FIELDS: readonly PercentFieldConfig[] = [
-  { field: "grayscale", label: "Grayscale", isValid: isValidGrayscaleValue, errorMessage: "Enter a value between 0 and 100.", neutralValue: 0 },
-  { field: "invert", label: "Invert", isValid: isValidInvertValue, errorMessage: "Enter a value between 0 and 100.", neutralValue: 0 },
-  { field: "sepia", label: "Sepia", isValid: isValidSepiaValue, errorMessage: "Enter a value between 0 and 100.", neutralValue: 0 },
+  {
+    field: "grayscale",
+    label: "Grayscale",
+    isValid: isValidGrayscaleValue,
+    errorMessage: "Enter a value between 0 and 100.",
+    neutralValue: 0,
+  },
+  {
+    field: "invert",
+    label: "Invert",
+    isValid: isValidInvertValue,
+    errorMessage: "Enter a value between 0 and 100.",
+    neutralValue: 0,
+  },
+  {
+    field: "sepia",
+    label: "Sepia",
+    isValid: isValidSepiaValue,
+    errorMessage: "Enter a value between 0 and 100.",
+    neutralValue: 0,
+  },
 ];
 
 /**
@@ -93,12 +141,23 @@ const SPECIAL_EFFECTS_FIELDS: readonly PercentFieldConfig[] = [
  * *adjustment* (rotating around the existing hue wheel) rather than a
  * stylistic transform.
  */
-export function InspectorFiltersSection({ node }: InspectorFiltersSectionProps) {
-  const setElementFilters = useFanOutSetter("filters", useEditorStore((state) => state.setElementFilters));
-  const setElementFiltersLive = useFanOutSetter("filters", useEditorStore((state) => state.setElementFiltersLive), { live: true });
+export function InspectorFiltersSection({
+  node,
+}: InspectorFiltersSectionProps) {
+  const setElementFilters = useFanOutSetter(
+    "filters",
+    useEditorStore((state) => state.setElementFilters),
+  );
+  const setElementFiltersLive = useFanOutSetter(
+    "filters",
+    useEditorStore((state) => state.setElementFiltersLive),
+    { live: true },
+  );
   const filters = getFilterSettings(node);
 
-  const [errors, setErrors] = useState<Partial<Record<PercentField | "blur", string>>>({});
+  const [errors, setErrors] = useState<
+    Partial<Record<PercentField | "blur", string>>
+  >({});
 
   const [lastNodeId, setLastNodeId] = useState(node.id);
   if (node.id !== lastNodeId) {
@@ -118,7 +177,10 @@ export function InspectorFiltersSection({ node }: InspectorFiltersSectionProps) 
     });
   }
 
-  function commitField<K extends keyof FilterSettings>(field: K, value: FilterSettings[K]) {
+  function commitField<K extends keyof FilterSettings>(
+    field: K,
+    value: FilterSettings[K],
+  ) {
     setElementFilters(node.id, withFilterField(filters, field, value));
   }
 
@@ -127,7 +189,10 @@ export function InspectorFiltersSection({ node }: InspectorFiltersSectionProps) 
     commitField(field, undefined);
   }
 
-  function handlePercentCommit(config: PercentFieldConfig, next: NumericOrAuto) {
+  function handlePercentCommit(
+    config: PercentFieldConfig,
+    next: NumericOrAuto,
+  ) {
     if (typeof next !== "number") return;
     if (!config.isValid(next)) {
       setError(config.field, config.errorMessage);
@@ -193,11 +258,22 @@ export function InspectorFiltersSection({ node }: InspectorFiltersSectionProps) 
 
   const hasAnyFilter = Object.keys(filters).length > 0;
 
+  // BC-17.6: a target that takes only opacity (::placeholder) shows no filter list.
+  const allowed = useFieldAllowed("filters");
+  const onlyOpacity = !allowed("blur");
+
   return (
-    <InspectorSection cssGroup="filters"
+    <InspectorSection
+      cssGroup="filters"
       label="Visual Effects"
       defaultOpen
-      actions={<InspectorResetButton onReset={handleResetEffects} disabled={!hasAnyFilter} label="Reset effects" />}
+      actions={
+        <InspectorResetButton
+          onReset={handleResetEffects}
+          disabled={!hasAnyFilter}
+          label="Reset effects"
+        />
+      }
     >
       <div className="flex flex-col gap-1.5 text-xs">
         <span className="text-zinc-500 dark:text-zinc-400">Transparency</span>
@@ -227,63 +303,80 @@ export function InspectorFiltersSection({ node }: InspectorFiltersSectionProps) 
             min={0}
             max={100}
             unit="%"
-            onLiveChange={(value) => setElementFiltersLive(node.id, withFilterField(filters, "opacity", value))}
+            onLiveChange={(value) =>
+              setElementFiltersLive(
+                node.id,
+                withFilterField(filters, "opacity", value),
+              )
+            }
             onCommit={(value) => commitField("opacity", value)}
           />
         </InspectorPropertyRow>
       </div>
 
-      <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-2 text-xs dark:border-zinc-800">
-        <span className="text-zinc-500 dark:text-zinc-400">Color</span>
-        {COLOR_PERCENT_FIELDS.map(renderPercentRow)}
-        <InspectorPropertyRow
-          label="Hue Rotate"
-          variant="stack"
-          help="0° leaves hue unchanged; 360° is a full rotation back to the start."
-          state={filters.hueRotate !== undefined ? "set" : "unset"}
-          reset={
-            <InspectorResetButton
-              onReset={() => resetField("hueRotate")}
-              disabled={filters.hueRotate === undefined}
-              label="Reset hue rotate"
-            />
-          }
-        >
-          <InspectorNumericValueControl
-            ariaLabel="Hue Rotate"
-            value={filters.hueRotate ?? 0}
-            unit="deg"
-            allowedUnits={["deg"]}
-            onCommit={handleHueRotateCommit}
-          />
-        </InspectorPropertyRow>
-      </div>
+      {!onlyOpacity && (
+        <>
+          <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-2 text-xs dark:border-zinc-800">
+            <span className="text-zinc-500 dark:text-zinc-400">Color</span>
+            {COLOR_PERCENT_FIELDS.map(renderPercentRow)}
+            <InspectorPropertyRow
+              label="Hue Rotate"
+              variant="stack"
+              help="0° leaves hue unchanged; 360° is a full rotation back to the start."
+              state={filters.hueRotate !== undefined ? "set" : "unset"}
+              reset={
+                <InspectorResetButton
+                  onReset={() => resetField("hueRotate")}
+                  disabled={filters.hueRotate === undefined}
+                  label="Reset hue rotate"
+                />
+              }
+            >
+              <InspectorNumericValueControl
+                ariaLabel="Hue Rotate"
+                value={filters.hueRotate ?? 0}
+                unit="deg"
+                allowedUnits={["deg"]}
+                onCommit={handleHueRotateCommit}
+              />
+            </InspectorPropertyRow>
+          </div>
 
-      <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-2 text-xs dark:border-zinc-800">
-        <span className="text-zinc-500 dark:text-zinc-400">Blur</span>
-        <InspectorPropertyRow
-          label="Blur"
-          variant="stack"
-          state={errors.blur ? "invalid" : filters.blur ? "set" : "unset"}
-          error={errors.blur}
-          reset={<InspectorResetButton onReset={() => resetField("blur")} disabled={!filters.blur} label="Reset blur" />}
-        >
-          <InspectorNumericValueControl
-            ariaLabel="Blur"
-            value={filters.blur?.value ?? 0}
-            unit={filters.blur?.unit ?? "px"}
-            allowedUnits={FILTER_BLUR_UNITS}
-            onUnitChange={handleBlurUnitChange}
-            onCommit={handleBlurCommit}
-            onEditCancel={() => setError("blur", undefined)}
-          />
-        </InspectorPropertyRow>
-      </div>
+          <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-2 text-xs dark:border-zinc-800">
+            <span className="text-zinc-500 dark:text-zinc-400">Blur</span>
+            <InspectorPropertyRow
+              label="Blur"
+              variant="stack"
+              state={errors.blur ? "invalid" : filters.blur ? "set" : "unset"}
+              error={errors.blur}
+              reset={
+                <InspectorResetButton
+                  onReset={() => resetField("blur")}
+                  disabled={!filters.blur}
+                  label="Reset blur"
+                />
+              }
+            >
+              <InspectorNumericValueControl
+                ariaLabel="Blur"
+                value={filters.blur?.value ?? 0}
+                unit={filters.blur?.unit ?? "px"}
+                allowedUnits={FILTER_BLUR_UNITS}
+                onUnitChange={handleBlurUnitChange}
+                onCommit={handleBlurCommit}
+                onEditCancel={() => setError("blur", undefined)}
+              />
+            </InspectorPropertyRow>
+          </div>
 
-      <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-2 text-xs dark:border-zinc-800">
-        <span className="text-zinc-500 dark:text-zinc-400">Special Effects</span>
-        {SPECIAL_EFFECTS_FIELDS.map(renderPercentRow)}
-      </div>
+          <div className="flex flex-col gap-1.5 border-t border-zinc-200 pt-2 text-xs dark:border-zinc-800">
+            <span className="text-zinc-500 dark:text-zinc-400">
+              Special Effects
+            </span>
+            {SPECIAL_EFFECTS_FIELDS.map(renderPercentRow)}
+          </div>
+        </>
+      )}
     </InspectorSection>
   );
 }

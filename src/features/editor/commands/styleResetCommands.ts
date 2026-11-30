@@ -16,8 +16,19 @@ import {
   findParentId,
 } from "@/features/editor/utils/findNodeById";
 import { isStructurallyEqual } from "@/features/editor/utils/isStructurallyEqual";
-import { conditionGroups, withConditionGroups } from "@/features/editor/commands/stateStylingCommands";
-import { isDefaultCondition, STYLE_RULE_GROUP_KEYS, type StyleCondition, type StyleRuleGroupKey, type StyleRuleGroups } from "@/features/editor/types/styleRules";
+import {
+  conditionGroups,
+  withConditionGroups,
+} from "@/features/editor/commands/stateStylingCommands";
+import {
+  canonicalConditionKey,
+  isDefaultCondition,
+  STYLE_RULE_GROUP_KEYS,
+  type StyleCondition,
+  type StyleRuleGroupKey,
+  type StyleRuleGroups,
+  type StyleTargetId,
+} from "@/features/editor/types/styleRules";
 
 /**
  * BC-17.4 — the shared reset levels (BC-17.1.3 Report 1 §4.7, §7.3e) for
@@ -133,17 +144,30 @@ function resetGroupsOnNode(
 }
 
 export type StylingResetScope =
-  /** One Inspector category: its CSS groups for the Element target, in Default or (BC-17.5) in one state. */
-  | { kind: "groups"; groups: readonly StyleGroupKey[]; condition?: StyleCondition | null }
-  /** BC-17.5: everything authored for one state (its rule); Default and other states are kept. */
-  | { kind: "state"; condition: StyleCondition }
-  /** BC-17.5: the Element target — its Default styling and every Element rule (other targets' rules are kept). */
-  | { kind: "target"; target: "element" }
+  /** One Inspector category: its CSS groups for the Element target (or, BC-17.6, a pseudo target), in Default or (BC-17.5) in one state. */
+  | {
+      kind: "groups";
+      groups: readonly StyleGroupKey[];
+      condition?: StyleCondition | null;
+      target?: StyleTargetId;
+    }
+  /** BC-17.5: everything authored for one state (its rule); Default and other states are kept. BC-17.6: of one target (its content too). */
+  | { kind: "state"; condition: StyleCondition; target?: StyleTargetId }
+  /** BC-17.5: the Element target — its Default styling and every Element rule; BC-17.6: or one pseudo target — every rule of it (other targets' rules are kept). */
+  | { kind: "target"; target: StyleTargetId }
+  /** BC-17.6: the generated content of one (target, condition) rule only; its styling stays. */
+  | {
+      kind: "content";
+      target: StyleTargetId;
+      condition?: StyleCondition | null;
+    }
   /** Everything: every base group, the outline group, and every style rule (active and inactive). */
   | { kind: "all" };
 
 /** The StyleRule groups each CSS-clipboard group holds (non-rule groups — content layout, Flex/Grid item, SVG paint — have none). */
-export const RULE_GROUPS_OF: Partial<Record<StyleGroupKey, readonly StyleRuleGroupKey[]>> = {
+export const RULE_GROUPS_OF: Partial<
+  Record<StyleGroupKey, readonly StyleRuleGroupKey[]>
+> = {
   typography: ["typography"],
   background: ["background"],
   border: ["border"],
@@ -197,18 +221,100 @@ export function resetStyling(
   scope: StylingResetScope,
 ): EditorElementNode {
   let next = document;
-  // BC-17.5: a category or a whole state, inside one state's rule only.
-  const condition = scope.kind === "state" ? scope.condition : scope.kind === "groups" ? scope.condition : null;
-  if (condition && !isDefaultCondition(condition)) {
+  // BC-17.6: one pseudo target, or its generated content only.
+  if (scope.kind === "target" && scope.target !== "element") {
+    const target = scope.target;
     for (const id of new Set(ids)) {
       if (id === document.id) continue;
       next = replaceOwn(next, id, (node) => {
-        const current = conditionGroups(node, condition);
-        if (scope.kind === "state") return withConditionGroups(node, condition, {});
-        const remove = new Set(scope.kind === "groups" ? scope.groups.flatMap((group) => RULE_GROUPS_OF[group] ?? []) : []);
+        const rules = (node.styleRules ?? []).filter(
+          (rule) => rule.target !== target,
+        );
+        if (rules.length === (node.styleRules ?? []).length) return node;
+        const own = { ...node };
+        if (rules.length > 0) own.styleRules = rules;
+        else delete own.styleRules;
+        return own;
+      });
+    }
+    return isStructurallyEqual(next, document) ? document : next;
+  }
+  if (scope.kind === "content") {
+    const key = canonicalConditionKey(scope.condition ?? {});
+    for (const id of new Set(ids)) {
+      if (id === document.id) continue;
+      next = replaceOwn(next, id, (node) => {
+        const rules = node.styleRules ?? [];
+        const index = rules.findIndex(
+          (rule) =>
+            rule.target === scope.target &&
+            canonicalConditionKey(rule.condition) === key &&
+            rule.content !== undefined,
+        );
+        if (index < 0) return node;
+        const { content: _removed, ...rest } = rules[index];
+        void _removed;
+        const kept =
+          Object.keys(rest.groups).length > 0
+            ? rules.map((rule, at) => (at === index ? rest : rule))
+            : rules.filter((_rule, at) => at !== index);
+        const own = { ...node };
+        if (kept.length > 0) own.styleRules = kept;
+        else delete own.styleRules;
+        return own;
+      });
+    }
+    return isStructurallyEqual(next, document) ? document : next;
+  }
+  // BC-17.5: a category or a whole state, inside one state's rule only (BC-17.6: of the scope's target).
+  const condition =
+    scope.kind === "state"
+      ? scope.condition
+      : scope.kind === "groups"
+        ? scope.condition
+        : null;
+  const target: StyleTargetId =
+    (scope.kind === "state" || scope.kind === "groups"
+      ? scope.target
+      : undefined) ?? "element";
+  if ((condition && !isDefaultCondition(condition)) || target !== "element") {
+    const ruleCondition = condition ?? {};
+    for (const id of new Set(ids)) {
+      if (id === document.id) continue;
+      next = replaceOwn(next, id, (node) => {
+        const current = conditionGroups(node, ruleCondition, target);
+        if (scope.kind === "state") {
+          // The whole (target, condition) rule goes, its generated content too.
+          const key = canonicalConditionKey(ruleCondition);
+          const rules = (node.styleRules ?? []).filter(
+            (rule) =>
+              !(
+                rule.target === target &&
+                canonicalConditionKey(rule.condition) === key
+              ),
+          );
+          if (rules.length === (node.styleRules ?? []).length) return node;
+          const own = { ...node };
+          if (rules.length > 0) own.styleRules = rules;
+          else delete own.styleRules;
+          return own;
+        }
+        const remove = new Set(
+          scope.kind === "groups"
+            ? scope.groups.flatMap((group) => RULE_GROUPS_OF[group] ?? [])
+            : [],
+        );
         const kept: StyleRuleGroups = {};
-        for (const key of STYLE_RULE_GROUP_KEYS) if (current[key] !== undefined && !remove.has(key)) Object.assign(kept, { [key]: current[key] });
-        return withConditionGroups(node, condition, kept);
+        for (const key of STYLE_RULE_GROUP_KEYS)
+          if (current[key] !== undefined && !remove.has(key))
+            Object.assign(kept, { [key]: current[key] });
+        return withConditionGroups(
+          node,
+          ruleCondition,
+          kept,
+          new Set(),
+          target,
+        );
       });
     }
     return isStructurallyEqual(next, document) ? document : next;
@@ -219,8 +325,14 @@ export function resetStyling(
     next = resetGroupsOnNode(next, id, groups);
     if (scope.kind === "target")
       next = replaceOwn(next, id, (node) => {
-        const rules = (node.styleRules ?? []).filter((rule) => rule.target !== "element");
-        if (rules.length === (node.styleRules ?? []).length && node.outline === undefined) return node;
+        const rules = (node.styleRules ?? []).filter(
+          (rule) => rule.target !== "element",
+        );
+        if (
+          rules.length === (node.styleRules ?? []).length &&
+          node.outline === undefined
+        )
+          return node;
         const own = { ...node };
         if (rules.length > 0) own.styleRules = rules;
         else delete own.styleRules;

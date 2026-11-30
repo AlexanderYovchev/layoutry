@@ -3,13 +3,24 @@ import type { BackgroundSettings } from "@/features/editor/types/background";
 import type { BorderSettings } from "@/features/editor/types/border";
 import type { BorderRadiusSettings } from "@/features/editor/types/borderRadius";
 import type { BoxShadowSettings } from "@/features/editor/types/boxShadow";
-import type { CopiedCounterContext, CounterOperations } from "@/features/editor/types/counters";
+import type {
+  CopiedCounterContext,
+  CounterOperations,
+} from "@/features/editor/types/counters";
 import type { LogicalSizeSettings } from "@/features/editor/types/logicalProperties";
 import type { OutlineSettings } from "@/features/editor/types/outline";
-import type { StyleCondition, StyleRule } from "@/features/editor/types/styleRules";
+import type {
+  StyleCondition,
+  StyleRule,
+  StyleTargetId,
+} from "@/features/editor/types/styleRules";
 import type { DisplaySettings } from "@/features/editor/types/display";
 import type { FilterSettings } from "@/features/editor/types/filters";
-import type { FlexChildSettings, FlowLayoutSettings, GridChildSettings } from "@/features/editor/types/flowLayout";
+import type {
+  FlexChildSettings,
+  FlowLayoutSettings,
+  GridChildSettings,
+} from "@/features/editor/types/flowLayout";
 import type { ChildResizePolicy } from "@/features/editor/types/layout";
 import type { MediaFitSettings } from "@/features/editor/types/mediaFit";
 import type { PositionSettings } from "@/features/editor/types/position";
@@ -42,12 +53,19 @@ export interface StyleSnapshot {
   position?: PositionSettings;
   spacing?: ElementSpacing;
   /** Width/height (as the source authored them: its Flow size, or its Free box's size), min/max and aspect ratio. */
-  size?: { box?: { width: number; height: number }; constraints?: SizeConstraints; aspectRatio?: AspectRatioValue; logical?: LogicalSizeSettings };
+  size?: {
+    box?: { width: number; height: number };
+    constraints?: SizeConstraints;
+    aspectRatio?: AspectRatioValue;
+    logical?: LogicalSizeSettings;
+  };
   mediaFit?: MediaFitSettings;
   /** SVG fill/stroke presentation (not its primitive, viewBox or drawn content). */
   svgPaint?: { fill?: string; stroke?: string; strokeWidth?: number };
   /** The source container's own content layout: Flow (block/Flex/Grid and their settings) or Free (child resize policy). */
-  layout?: { mode: "flow"; flowLayout: FlowLayoutSettings } | { mode: "free"; childResizePolicy?: ChildResizePolicy };
+  layout?:
+    | { mode: "flow"; flowLayout: FlowLayoutSettings }
+    | { mode: "free"; childResizePolicy?: ChildResizePolicy };
   flexChild?: FlexChildSettings;
   gridChild?: GridChildSettings;
   /** BC-17.4 (P-4): counter-reset / -increment / -set (Default state). The referenced definitions ride in StyleClipboard.counterContext. */
@@ -71,6 +89,10 @@ export interface StyleClipboard {
   counterContext?: CopiedCounterContext;
   /** BC-17.5: a section/category copy made while editing a state: `groups` are that state's groups, pasted into the same state. */
   condition?: StyleCondition;
-  /** BC-17.5: a whole-element copy's active Element state rules (typed conditions; ancestor scopes stay typed, resolved at the destination). */
+  /** BC-17.6: a section/category copy made while editing a pseudo-element target: pasted into the same target. */
+  target?: StyleTargetId;
+  /** BC-17.5: a whole-element copy's active state rules; BC-17.6: and its active pseudo-element rules (with their generated content). */
   rules?: StyleRule[];
+  /** BC-17.6: the counter definitions the copied rules' content and operations reference (same contract as counterContext). */
+  rulesCounterContext?: CopiedCounterContext;
 }

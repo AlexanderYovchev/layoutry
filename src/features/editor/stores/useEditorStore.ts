@@ -1,7 +1,11 @@
 import { create } from "zustand";
 import { evaluateContextCapability } from "@/features/editor/rules/stylingContextPredicates";
 import { canActivateInteractions } from "@/features/editor/rules/accessibilityAttributes";
-import { isPaginationNode, withoutCopiedCurrentState, type PaginationControlRole } from "@/features/editor/types/pagination";
+import {
+  isPaginationNode,
+  withoutCopiedCurrentState,
+  type PaginationControlRole,
+} from "@/features/editor/types/pagination";
 import {
   applySectionSettings,
   logicalWriteCapability,
@@ -94,7 +98,10 @@ import {
   setGridChildSettings as setGridChildSettingsCommand,
   setGridContainerSettings as setGridContainerSettingsCommand,
 } from "@/features/editor/commands/flowLayoutCommands";
-import { setElementMargin as setElementMarginCommand, setElementPadding as setElementPaddingCommand } from "@/features/editor/commands/spacingCommands";
+import {
+  setElementMargin as setElementMarginCommand,
+  setElementPadding as setElementPaddingCommand,
+} from "@/features/editor/commands/spacingCommands";
 import { setMediaFitSettings as setMediaFitSettingsCommand } from "@/features/editor/commands/mediaFitCommands";
 import { setTypographySettings as setTypographySettingsCommand } from "@/features/editor/commands/typographyCommands";
 import { setBackgroundSettings as setBackgroundSettingsCommand } from "@/features/editor/commands/backgroundCommands";
@@ -164,22 +171,55 @@ import {
   selectRange as selectRangeOf,
   type EditorSelection,
 } from "@/features/editor/types/selection";
-import { describeStyleLockNotice, getReadableNodeName, getStyleProtection, type StyleProtectionResult } from "@/features/editor/rules/styleProtection";
-import { applyStyleSnapshot, captureStyleSnapshot, isEmptyStyleSnapshot, STYLE_GROUP_KEYS, styleGroupLabel } from "@/features/editor/commands/styleClipboardCommands";
+import {
+  describeStyleLockNotice,
+  getReadableNodeName,
+  getStyleProtection,
+  type StyleProtectionResult,
+} from "@/features/editor/rules/styleProtection";
+import {
+  applyStyleSnapshot,
+  captureStyleSnapshot,
+  isEmptyStyleSnapshot,
+  STYLE_GROUP_KEYS,
+  styleGroupLabel,
+} from "@/features/editor/commands/styleClipboardCommands";
 import {
   applyInCondition,
+  applyPseudoContent,
+  AUTHORABLE_PSEUDO_TARGETS,
   canonicalCondition,
   conditionAuthorability,
   describeCondition,
   projectNodeForCondition,
+  TARGET_LABELS,
   snapshotOfRuleGroups,
   STATE_CLIPBOARD_GROUPS,
   stateSnapshotOf,
 } from "@/features/editor/commands/stateStylingCommands";
 import { computeInactiveStyling } from "@/features/editor/rules/inactiveStyling";
-import { canonicalConditionKey, isDefaultCondition, type StyleCondition } from "@/features/editor/types/styleRules";
-import { resetStyling as resetStylingCommand, type StylingResetScope } from "@/features/editor/commands/styleResetCommands";
-import { convertSectionForNodes, type ConversionDirection, type LogicalSection } from "@/features/editor/commands/logicalConversionCommands";
+import {
+  setDropCapCommand,
+  type DropCapMode,
+} from "@/features/editor/commands/dropCapCommands";
+import { pseudoContentSchema } from "@/features/editor/schemas/stylingFoundationSchemas";
+import {
+  canonicalConditionKey,
+  isDefaultCondition,
+  type PseudoContent,
+  type StyleCondition,
+  type StyleRule,
+  type StyleTargetId,
+} from "@/features/editor/types/styleRules";
+import {
+  resetStyling as resetStylingCommand,
+  type StylingResetScope,
+} from "@/features/editor/commands/styleResetCommands";
+import {
+  convertSectionForNodes,
+  type ConversionDirection,
+  type LogicalSection,
+} from "@/features/editor/commands/logicalConversionCommands";
 import {
   counterUsage,
   createCounterDefinition as createCounterDefinitionCommand,
@@ -187,24 +227,52 @@ import {
   removeUnusedCounterDefinitions,
   renameCounterDefinition as renameCounterDefinitionCommand,
 } from "@/features/editor/commands/counterDefinitionCommands";
-import { remapCounterOperations, resolveCounterReferences } from "@/features/editor/commands/counterReferenceCommands";
+import {
+  referencedCounterIds,
+  remapCounterOperations,
+  remapStyleRuleCounters,
+  resolveCounterReferences,
+} from "@/features/editor/commands/counterReferenceCommands";
 import { counterOperationRefs } from "@/features/editor/types/counters";
 import type { HtmlDirValue } from "@/features/editor/types/logicalProperties";
-import { isValidAriaLabel, type AriaCurrentValue } from "@/features/editor/types/accessibility";
+import {
+  isValidAriaLabel,
+  type AriaCurrentValue,
+} from "@/features/editor/types/accessibility";
 import { canHaveAccessibilityField } from "@/features/editor/rules/accessibilityAttributes";
 import { editorElementNodeSchema } from "@/features/editor/schemas/editorDocumentSchema";
-import type { StyleClipboard, StyleGroupKey } from "@/features/editor/types/styleClipboard";
-import { documentFitsSaveLimit, subtreeHasEmbeddedData } from "@/features/editor/rules/documentSaveLimitGuard";
+import type {
+  StyleClipboard,
+  StyleGroupKey,
+} from "@/features/editor/types/styleClipboard";
+import {
+  documentFitsSaveLimit,
+  subtreeHasEmbeddedData,
+} from "@/features/editor/rules/documentSaveLimitGuard";
 import { clampGridChildPlacement } from "@/features/editor/utils/clampGridChildPlacement";
 import { fixtureDocument } from "@/features/editor/fixtureDocument";
 import { cloneNodeWithFreshIds } from "@/features/editor/utils/cloneNodeWithFreshIds";
-import { COUNTER_LIMIT_PASTE_NOTICE, copiedCounterContext, exceedsCounterDefinitionLimit, reconcilePastedCounters } from "@/features/editor/commands/counterReferenceCommands";
+import {
+  COUNTER_LIMIT_PASTE_NOTICE,
+  copiedCounterContext,
+  exceedsCounterDefinitionLimit,
+  reconcilePastedCounters,
+} from "@/features/editor/commands/counterReferenceCommands";
 import { isStructurallyEqual } from "@/features/editor/utils/isStructurallyEqual";
 import { collectNodeIds } from "@/features/editor/utils/collectNodeIds";
-import { findAncestorChain, findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
+import {
+  findAncestorChain,
+  findNodeById,
+  findParentId,
+} from "@/features/editor/utils/findNodeById";
 import { interruptActiveInteraction } from "@/features/editor/utils/activeInteraction";
 import { resolveFreeDestinationPlacement } from "@/features/editor/utils/resolveFreeDestinationPlacement";
-import { moveBatchRejectedMessage, moveRejectedMessage, planMove, type MoveOutcome } from "@/features/editor/commands/moveCommands";
+import {
+  moveBatchRejectedMessage,
+  moveRejectedMessage,
+  planMove,
+  type MoveOutcome,
+} from "@/features/editor/commands/moveCommands";
 import { planMultiMove } from "@/features/editor/commands/multiMoveCommands";
 import { getElementDisplayName } from "@/features/editor/utils/elementDisplayName";
 import { writeSnapPreference } from "@/features/editor/utils/snapPreference";
@@ -212,13 +280,26 @@ import { resolveDeletionFallbackSelection } from "@/features/editor/utils/resolv
 import { resolveDestinationParent } from "@/features/editor/utils/resolveDestinationParent";
 import { getGridContainerSettings } from "@/features/editor/types/flowLayout";
 import type { EditorClipboard } from "@/features/editor/types/clipboard";
-import { duplicateRootsInPlace, exceedsNavigationLinkLimit, existingSelectedIds, orderedSelectionRoots, pasteCopiesInto, type CopiesRejection } from "@/features/editor/commands/multiClipboardCommands";
+import {
+  duplicateRootsInPlace,
+  exceedsNavigationLinkLimit,
+  existingSelectedIds,
+  orderedSelectionRoots,
+  pasteCopiesInto,
+  type CopiesRejection,
+} from "@/features/editor/commands/multiClipboardCommands";
 import { withUniqueHtmlIdsForCopies } from "@/features/editor/utils/uniqueHtmlIdsForCopies";
 import type { DropZone } from "@/features/editor/utils/resolveDropZone";
 import type { HistoryEntry } from "@/features/editor/types/history";
 import type { LiveGestureSlice } from "@/features/editor/types/liveGesture";
-import type { ElementDimensions, EditorElementNode } from "@/features/editor/types/document";
-import type { ChildResizePolicy, FreeLayoutGeometry } from "@/features/editor/types/layout";
+import type {
+  ElementDimensions,
+  EditorElementNode,
+} from "@/features/editor/types/document";
+import type {
+  ChildResizePolicy,
+  FreeLayoutGeometry,
+} from "@/features/editor/types/layout";
 import type {
   FlexChildSettings,
   FlexContainerSettings,
@@ -228,17 +309,36 @@ import type {
 } from "@/features/editor/types/flowLayout";
 import type { EdgeValues } from "@/features/editor/types/spacing";
 import type { MediaFitSettings } from "@/features/editor/types/mediaFit";
-import type { CssLengthValue, TypographySettings } from "@/features/editor/types/typography";
+import type {
+  CssLengthValue,
+  TypographySettings,
+} from "@/features/editor/types/typography";
 import type { BackgroundSettings } from "@/features/editor/types/background";
-import type { BorderSettings, BorderSideSettings } from "@/features/editor/types/border";
+import type {
+  BorderSettings,
+  BorderSideSettings,
+} from "@/features/editor/types/border";
 import type { BorderRadiusSettings } from "@/features/editor/types/borderRadius";
 import type { ShapePreset } from "@/features/editor/types/shape";
 import type { SvgPrimitiveKind, SvgViewBox } from "@/features/editor/types/svg";
-import type { SvgDrawingTool, SvgDraft } from "@/features/editor/types/svgEditMode";
-import type { ActiveSnapGuides, FreeInsertionPreview } from "@/features/editor/types/snap";
+import type {
+  SvgDrawingTool,
+  SvgDraft,
+} from "@/features/editor/types/svgEditMode";
+import type {
+  ActiveSnapGuides,
+  FreeInsertionPreview,
+} from "@/features/editor/types/snap";
 import { hasSvgScene } from "@/features/editor/types/svgScene";
-import type { SvgPathCommand, SvgVectorObject, SvgVectorPoint } from "@/features/editor/types/svgScene";
-import { isValidSvgPath, isValidSvgPolygon } from "@/features/editor/utils/svgObjectGeometry";
+import type {
+  SvgPathCommand,
+  SvgVectorObject,
+  SvgVectorPoint,
+} from "@/features/editor/types/svgScene";
+import {
+  isValidSvgPath,
+  isValidSvgPolygon,
+} from "@/features/editor/utils/svgObjectGeometry";
 import type { SvgObjectBounds } from "@/features/editor/utils/svgObjectGeometry";
 import type { BoxShadowSettings } from "@/features/editor/types/boxShadow";
 import type { FilterSettings } from "@/features/editor/types/filters";
@@ -248,9 +348,18 @@ import type { DisplaySettings } from "@/features/editor/types/display";
 import type { PositionSettings } from "@/features/editor/types/position";
 import type { AspectRatioValue } from "@/features/editor/types/aspectRatio";
 import type { SizeConstraints } from "@/features/editor/types/sizeConstraints";
-import { DEFAULT_EDITOR_MODE, type EditorMode } from "@/features/editor/types/editorMode";
-import { getInteractions, type InteractionAction } from "@/features/editor/types/interactions";
-import { getInitialPreviewVisibility, type InitialPreviewVisibility } from "@/features/editor/types/previewVisibility";
+import {
+  DEFAULT_EDITOR_MODE,
+  type EditorMode,
+} from "@/features/editor/types/editorMode";
+import {
+  getInteractions,
+  type InteractionAction,
+} from "@/features/editor/types/interactions";
+import {
+  getInitialPreviewVisibility,
+  type InitialPreviewVisibility,
+} from "@/features/editor/types/previewVisibility";
 
 interface EditorState {
   document: EditorElementNode;
@@ -291,9 +400,26 @@ interface EditorState {
    * Editor UI state only: never saved, never in history, never exported;
    * a different selection reads as Default (selectStylingCondition).
    */
-  stylingCondition: { condition: StyleCondition; selectionKey: string } | null;
+  stylingCondition: {
+    condition: StyleCondition;
+    target?: StyleTargetId;
+    selectionKey: string;
+  } | null;
   /** Chooses the styling condition (null / {} = Default). No document change, no history, nothing dirty. */
   setStylingCondition: (condition: StyleCondition | null) => void;
+  /** BC-17.6 — chooses the styling target (Element or a pseudo-element). Editor UI state only, like the condition. */
+  setStylingTarget: (target: StyleTargetId) => void;
+  /**
+   * BC-17.6 — sets (undefined removes) the generated content of the active
+   * target and condition on `ids` (Before, After, Marker). Typed parts
+   * only; guarded; one history entry; nothing for a no-op.
+   */
+  setPseudoContent: (
+    ids: readonly string[],
+    content: PseudoContent | undefined,
+  ) => void;
+  /** BC-17.6 — the ::first-letter drop cap (inline, initial-letter or floated), routed into the active target; one history entry. */
+  setDropCap: (ids: readonly string[], dropCap: DropCapMode) => void;
   past: HistoryEntry[];
   future: HistoryEntry[];
   /** Non-null while a continuous interaction (currently: resize) is mid-drag — see beginResizeTransaction. */
@@ -419,7 +545,12 @@ interface EditorState {
    * otherwise (Canvas drag, Alt+Arrow) the moved element is the only
    * selection, as before.
    */
-  moveElement: (nodeId: string, targetId: string, zone: DropZone, options?: { keepSelection?: boolean; primaryId?: string }) => MoveOutcome;
+  moveElement: (
+    nodeId: string,
+    targetId: string,
+    zone: DropZone,
+    options?: { keepSelection?: boolean; primaryId?: string },
+  ) => MoveOutcome;
   /**
    * BC-12.4: moves the minimal roots of `ids` (document order) together to
    * one destination — the Structure multi-drag. All or nothing through
@@ -428,7 +559,12 @@ interface EditorState {
    * stays selected; `primaryId` (the dragged row) becomes primary. One
    * root is exactly moveElement with keepSelection.
    */
-  moveElements: (ids: readonly string[], targetId: string, zone: DropZone, primaryId: string) => MoveOutcome;
+  moveElements: (
+    ids: readonly string[],
+    targetId: string,
+    zone: DropZone,
+    primaryId: string,
+  ) => MoveOutcome;
   resizeElement: (nodeId: string, dimensions: ElementDimensions) => void;
   beginResizeTransaction: () => void;
   commitResizeTransaction: () => void;
@@ -437,16 +573,24 @@ interface EditorState {
   /** One-shot Free-layout geometry edit (e.g. the Inspector's X/Y/Width/Height fields) — pushes its own history entry, same shape as resizeElement vs. a resize drag. */
   setFreeChildGeometry: (nodeId: string, geometry: FreeLayoutGeometry) => void;
   /** Per-frame Free-layout geometry write during a live drag/resize session — no history push; wrap in begin/commitResizeTransaction, same convention resize already established. */
-  setFreeChildGeometryLive: (nodeId: string, geometry: FreeLayoutGeometry) => void;
+  setFreeChildGeometryLive: (
+    nodeId: string,
+    geometry: FreeLayoutGeometry,
+  ) => void;
   /** BC-13.5: rolls back an uncommitted drag/resize — only the given nodes' freeLayout is put back (no history, no other change). */
-  restoreFreeLayoutsLive: (originals: ReadonlyMap<string, FreeLayoutGeometry | undefined>) => void;
+  restoreFreeLayoutsLive: (
+    originals: ReadonlyMap<string, FreeLayoutGeometry | undefined>,
+  ) => void;
   /**
    * BC-13.5: the same node-scoped rollback applied to the history entries
    * pushed since index `fromIndex` (an external edit such as a deletion
    * recorded while a drag/resize was live), so undoing that edit can never
    * bring back the uncommitted geometry.
    */
-  restoreFreeLayoutsInHistory: (originals: ReadonlyMap<string, FreeLayoutGeometry | undefined>, fromIndex: number) => void;
+  restoreFreeLayoutsInHistory: (
+    originals: ReadonlyMap<string, FreeLayoutGeometry | undefined>,
+    fromIndex: number,
+  ) => void;
   /** Free-layout Snap on/off toggle (Checkpoint 1.15.6.1.1) — plain editor preference, no history, no document mutation. */
   setSnapEnabled: (enabled: boolean) => void;
   /** Sets/replaces the live snap guide(s) during an in-progress Free-child drag — no history, ephemeral (see types/snap.ts). */
@@ -469,9 +613,16 @@ interface EditorState {
   exitPreview: () => void;
 
   /** Adds one new click interaction binding to nodeId (Checkpoint 1.15.6.8, Part G) — one history entry, never guarded by Parent Style Protection (this is semantic/behavioral data, not style — section 34). */
-  addInteraction: (nodeId: string, binding: { trigger: "click"; action: InteractionAction; targetId: string }) => void;
+  addInteraction: (
+    nodeId: string,
+    binding: { trigger: "click"; action: InteractionAction; targetId: string },
+  ) => void;
   /** Patches one existing binding's action/target by its own id — one history entry, no-op if nothing actually changes. */
-  updateInteraction: (nodeId: string, interactionId: string, patch: { action?: InteractionAction; targetId?: string }) => void;
+  updateInteraction: (
+    nodeId: string,
+    interactionId: string,
+    patch: { action?: InteractionAction; targetId?: string },
+  ) => void;
   /** Removes one binding by its own id — one history entry, no-op if already gone. */
   removeInteraction: (nodeId: string, interactionId: string) => void;
   /**
@@ -480,7 +631,10 @@ interface EditorState {
    * by Parent Style Protection (behavior metadata, not CSS). `undefined`
    * clears back to the default "visible."
    */
-  setInitialPreviewVisibility: (nodeId: string, value: InitialPreviewVisibility | undefined) => void;
+  setInitialPreviewVisibility: (
+    nodeId: string,
+    value: InitialPreviewVisibility | undefined,
+  ) => void;
   /**
    * Fires every one of nodeId's own bindings matching `trigger` (Preview
    * click execution) — mutates ONLY `runtimeVisibility`, never the
@@ -508,7 +662,10 @@ interface EditorState {
     selfUpdate: FreeContainerSelfUpdate,
     childGeometries: Record<string, FreeLayoutGeometry>,
   ) => void;
-  setChildResizePolicy: (containerId: string, policy: ChildResizePolicy) => void;
+  setChildResizePolicy: (
+    containerId: string,
+    policy: ChildResizePolicy,
+  ) => void;
   /** Flow -> Free conversion — one atomic, one-history-entry write (see useConvertContainerToFreeLayout for the DOM measurement step that produces childGeometries and selfUpdate, the container's own measured size). */
   convertToFreeLayout: (
     containerId: string,
@@ -520,28 +677,58 @@ interface EditorState {
 
   /** Block/Flex/Grid — retains previously-set flex/grid sub-settings across switches (Checkpoint 3.5). */
   setFlowDisplayMode: (containerId: string, display: FlowDisplayMode) => void;
-  setFlexContainerSettings: (containerId: string, settings: FlexContainerSettings) => void;
+  setFlexContainerSettings: (
+    containerId: string,
+    settings: FlexContainerSettings,
+  ) => void;
   /** Live (no-history) counterpart of setFlexContainerSettings — Checkpoint 1.15.6.1.1's Gap slider wraps a whole drag in beginTransaction()/commitTransaction() and calls this on every tick in between, matching setElementBoxShadowLive's exact shape. */
-  setFlexContainerSettingsLive: (containerId: string, settings: FlexContainerSettings) => void;
-  setGridContainerSettings: (containerId: string, settings: GridContainerSettings) => void;
+  setFlexContainerSettingsLive: (
+    containerId: string,
+    settings: FlexContainerSettings,
+  ) => void;
+  setGridContainerSettings: (
+    containerId: string,
+    settings: GridContainerSettings,
+  ) => void;
   /** Live (no-history) counterpart of setGridContainerSettings — same reasoning as setFlexContainerSettingsLive. */
-  setGridContainerSettingsLive: (containerId: string, settings: GridContainerSettings) => void;
+  setGridContainerSettingsLive: (
+    containerId: string,
+    settings: GridContainerSettings,
+  ) => void;
   /** Margin never affects Free content bounds — a plain field set, no side effects. */
   setElementMargin: (nodeId: string, margin: EdgeValues | undefined) => void;
   /** The containment-critical one: re-normalizes a Free container's direct children into its new (padding-adjusted) content bounds in the same atomic write — see spacingCommands.setElementPadding. */
   setElementPadding: (nodeId: string, padding: EdgeValues | undefined) => void;
   /** `undefined` removes the record (BC-05.2 "Reset flex item"). */
-  setFlexChildSettings: (nodeId: string, settings: FlexChildSettings | undefined) => void;
+  setFlexChildSettings: (
+    nodeId: string,
+    settings: FlexChildSettings | undefined,
+  ) => void;
   /** Column/row start+span are clamped to the parent's current Grid track counts before being applied — see the implementation for why that happens here rather than in the pure command. */
-  setGridChildSettings: (nodeId: string, settings: GridChildSettings | undefined) => void;
+  setGridChildSettings: (
+    nodeId: string,
+    settings: GridChildSettings | undefined,
+  ) => void;
   /** A node's own object-fit/object-position for intrinsic media (Checkpoint 3.5.1, restructured in Checkpoint 5.6 — see types/mediaFit.ts's own doc comment). `undefined` clears it entirely (see withMediaFitField/withMediaFitPosition/clearMediaFitPosition). */
-  setMediaFitSettings: (nodeId: string, settings: MediaFitSettings | undefined) => void;
+  setMediaFitSettings: (
+    nodeId: string,
+    settings: MediaFitSettings | undefined,
+  ) => void;
   /** A node's own text styling (Checkpoint 4.2) — see resolveTypographyStyle. `undefined` clears it entirely (see withTypographyField). */
-  setElementTypography: (nodeId: string, typography: TypographySettings | undefined) => void;
+  setElementTypography: (
+    nodeId: string,
+    typography: TypographySettings | undefined,
+  ) => void;
   /** A node's own background styling (Checkpoint 4.3) — see resolveBackgroundStyle. `undefined` clears it entirely (see withBackgroundField/withBackgroundSize). */
-  setElementBackground: (nodeId: string, background: BackgroundSettings | undefined) => void;
+  setElementBackground: (
+    nodeId: string,
+    background: BackgroundSettings | undefined,
+  ) => void;
   /** Per-frame background write during a live drag session (Checkpoint 4.3.1 — gradient stop dragging) — no history push; wrap in begin/commitTransaction, same convention setFreeChildGeometryLive already established. */
-  setElementBackgroundLive: (nodeId: string, background: BackgroundSettings | undefined) => void;
+  setElementBackgroundLive: (
+    nodeId: string,
+    background: BackgroundSettings | undefined,
+  ) => void;
   /**
    * BC-17.3.1: rolls back an uncommitted live background gesture (a
    * gradient-stop drag cancelled with Escape or a cancelled pointer) —
@@ -552,8 +739,14 @@ interface EditorState {
    * after it.
    */
   restoreLiveBackgrounds: () => void;
-  setElementBorder: (nodeId: string, border: BorderSettings | undefined) => void;
-  setElementBorderRadius: (nodeId: string, borderRadius: BorderRadiusSettings | undefined) => void;
+  setElementBorder: (
+    nodeId: string,
+    border: BorderSettings | undefined,
+  ) => void;
+  setElementBorderRadius: (
+    nodeId: string,
+    borderRadius: BorderRadiusSettings | undefined,
+  ) => void;
   /** This node's own Advanced Container Shape preset (Checkpoint 1.15.4) — see resolveShapeStyle. `"none"` clears it back to a plain rectangle (see setElementShape's own doc comment); never mutates the independently-stored `borderRadius` field. */
   setElementShape: (nodeId: string, shape: ShapePreset) => void;
   /** SVG's own starter Primitive (Checkpoint 1.15.5) — vector CONTENT, not styling; deliberately NOT guarded by Parent Style Protection (see setSvgKind's own doc comment). */
@@ -567,27 +760,60 @@ interface EditorState {
   /** SVG's own `stroke-width` presentation attribute (Checkpoint 1.15.5) — guarded like setSvgFill/setSvgStroke. */
   setSvgStrokeWidth: (nodeId: string, strokeWidth: number) => void;
   /** This node's own box-shadow layer stack (Checkpoint 4.6) — see resolveBoxShadowStyle. `undefined` clears it entirely. */
-  setElementBoxShadow: (nodeId: string, boxShadow: BoxShadowSettings | undefined) => void;
+  setElementBoxShadow: (
+    nodeId: string,
+    boxShadow: BoxShadowSettings | undefined,
+  ) => void;
   /** Per-frame box-shadow write during a live drag-reorder session (Checkpoint 4.6) — no history push; wrap in begin/commitTransaction, the same convention setElementBackgroundLive established for gradient stop dragging. */
-  setElementBoxShadowLive: (nodeId: string, boxShadow: BoxShadowSettings | undefined) => void;
+  setElementBoxShadowLive: (
+    nodeId: string,
+    boxShadow: BoxShadowSettings | undefined,
+  ) => void;
   /** This node's own visual effects (Checkpoint 4.7) — see resolveFilterStyle. `undefined` clears it entirely. No continuous-drag variant: every filter field is a discrete numeric commit, like Typography, not a draggable gesture. */
-  setElementFilters: (nodeId: string, filters: FilterSettings | undefined) => void;
+  setElementFilters: (
+    nodeId: string,
+    filters: FilterSettings | undefined,
+  ) => void;
   /** Live (no-history) counterpart of setElementFilters — Checkpoint 1.15.6.1.1's Opacity slider wraps a whole drag in beginTransaction()/commitTransaction() and calls this on every tick in between, matching setElementBoxShadowLive's exact shape. */
-  setElementFiltersLive: (nodeId: string, filters: FilterSettings | undefined) => void;
+  setElementFiltersLive: (
+    nodeId: string,
+    filters: FilterSettings | undefined,
+  ) => void;
   /** This node's own CSS Transition (Checkpoint 1.15.6.14.1) — see resolveTransitionStyle. `undefined` clears it entirely. No Live/transaction variant: this checkpoint deliberately ships ordinary numeric Inspector fields, not sliders (see setElementTransition's own doc comment). */
-  setElementTransition: (nodeId: string, transition: TransitionSettings | undefined) => void;
+  setElementTransition: (
+    nodeId: string,
+    transition: TransitionSettings | undefined,
+  ) => void;
   /** This node's own CSS Transform (Checkpoint 1.15.6.14.3) — see resolveTransformStyle. `undefined` clears it entirely. No Live/transaction variant: ordinary numeric Inspector fields, not sliders, same as setElementTransition's own reasoning. */
-  setElementTransform: (nodeId: string, transform: TransformSettings | undefined) => void;
+  setElementTransform: (
+    nodeId: string,
+    transform: TransformSettings | undefined,
+  ) => void;
   /** This node's own display/visibility/overflow/interaction settings (Checkpoint 4.8) — see resolveDisplayStyle. `undefined` clears it entirely. No continuous-drag variant: every field here is a discrete enum commit, like Filters, not a draggable gesture. */
-  setElementDisplay: (nodeId: string, display: DisplaySettings | undefined) => void;
+  setElementDisplay: (
+    nodeId: string,
+    display: DisplaySettings | undefined,
+  ) => void;
   /** This node's own CSS `position` (Checkpoint 5.1) — see resolvePositionStyle. `undefined` clears it entirely. No continuous-drag variant: a single enum commit, like Display. */
-  setElementPosition: (nodeId: string, position: PositionSettings | undefined) => void;
+  setElementPosition: (
+    nodeId: string,
+    position: PositionSettings | undefined,
+  ) => void;
   /** This node's own CSS `aspect-ratio` (Checkpoint 5.5) — see resolveAspectRatioStyle. `undefined` clears it entirely (distinct from an explicit `{ mode: "auto" }` — see types/aspectRatio.ts's own doc comment). No continuous-drag variant: a single preset/custom-value commit, like Position/Display. Not to be confused with the pre-existing `aspectRatioLocked` resize-interaction flag, which this action never touches. */
-  setElementAspectRatio: (nodeId: string, aspectRatio: AspectRatioValue | undefined) => void;
+  setElementAspectRatio: (
+    nodeId: string,
+    aspectRatio: AspectRatioValue | undefined,
+  ) => void;
   /** This node's own CSS min/max sizing constraints (Checkpoint 5.7) — see resolveSizeConstraintsStyle. `undefined` clears them entirely (see withSizeConstraintField). */
-  setSizeConstraints: (nodeId: string, constraints: SizeConstraints | undefined) => void;
+  setSizeConstraints: (
+    nodeId: string,
+    constraints: SizeConstraints | undefined,
+  ) => void;
   /** One-shot Flow Width/Height edit (Checkpoint 5.7 — the Inspector's own Size section, as opposed to resizeElement's per-frame pointer-drag writes) — pushes its own single history entry. `undefined` clears both axes back to natural Flow sizing (ElementDimensions stays atomic — see setElementDimensions's own doc comment). */
-  setElementDimensions: (nodeId: string, dimensions: ElementDimensions | undefined) => void;
+  setElementDimensions: (
+    nodeId: string,
+    dimensions: ElementDimensions | undefined,
+  ) => void;
   /** Overrides the tag-based default resize-proportion-lock behavior (Checkpoint 5.7 — see EditorElementNode.aspectRatioLocked's own doc comment, and getEffectiveAspectRatioLocked for how `undefined` resolves). Only meaningful for a Free child's corner resize handles today — see useFreeChildResizeSession. `undefined` clears the override and returns to the tag's own capability-derived default. */
   setAspectRatioLocked: (nodeId: string, locked: boolean | undefined) => void;
   /**
@@ -636,7 +862,10 @@ interface EditorState {
   /** One-shot `name` attribute edit (Checkpoint 1.10 — the Form Control Inspector's Name field). Same action-level no-op guard as setElementValue. */
   setElementName: (nodeId: string, name: string | undefined) => void;
   /** One-shot `placeholder` attribute edit (Checkpoint 1.10 — the Form Control Inspector's Placeholder field). Same action-level no-op guard as setElementValue. */
-  setElementPlaceholder: (nodeId: string, placeholder: string | undefined) => void;
+  setElementPlaceholder: (
+    nodeId: string,
+    placeholder: string | undefined,
+  ) => void;
   /** One-shot Input Type edit (Checkpoint 1.11 — the Form Control Inspector's Type selector). Same action-level no-op guard as setElementValue/setElementTag. */
   setElementInputType: (nodeId: string, inputType: InputType) => void;
   /** One-shot authored checked-state edit (Checkpoint 1.12 — the Form Control Inspector's Checked toggle for checkbox/radio). Same action-level no-op guard as setElementValue/setElementInputType. */
@@ -646,7 +875,10 @@ interface EditorState {
   /** One-shot option count edit (Checkpoint 1.13 — the Select Inspector's Options field). Same action-level no-op guard as setListItemCount. */
   setOptionCount: (selectId: string, count: number) => void;
   /** One-shot single-select authored-selection change (Checkpoint 1.13 — the Option Inspector's Selected toggle). Rewrites the whole affected Select subtree in one call so at most one Option is ever selected; pass undefined to clear the authored selection entirely. Same action-level no-op guard as every other one-shot field command. */
-  setSelectSelectedOption: (selectId: string, optionId: string | undefined) => void;
+  setSelectSelectedOption: (
+    selectId: string,
+    optionId: string | undefined,
+  ) => void;
   /** One-shot table column-count edit (Checkpoint 1.14 — the Table Inspector's Columns field). Normalizes every row across thead/tbody/tfoot to the requested count. Same action-level no-op guard as every other one-shot count command. */
   setTableColumnCount: (tableId: string, count: number) => void;
   /** One-shot table body-row-count edit (Checkpoint 1.14 — the Table Inspector's Body Rows field). Header/Footer rows are untouched. */
@@ -660,16 +892,28 @@ interface EditorState {
   /** Removes exactly this direct link of the nav, and every interaction that targeted it, as one history entry (BC-06.2). */
   removeNavigationLink: (navId: string, linkId: string) => void;
   /** Swaps this link with its neighbouring link (non-link children keep their slots). One history entry; no-op at either end (BC-06.2). */
-  moveNavigationLink: (navId: string, linkId: string, direction: NavigationLinkMoveDirection) => void;
+  moveNavigationLink: (
+    navId: string,
+    linkId: string,
+    direction: NavigationLinkMoveDirection,
+  ) => void;
   /** Pagination management (BC-09.3, paginationCommands.ts). Each is one history entry, a no-op on anything but a marked Pagination, and keeps exactly one current page. */
   addPaginationPage: (navId: string) => void;
   /** Removes exactly this page (refused at one page) and every interaction that targeted it. */
   removePaginationPage: (navId: string, pageId: string) => void;
   setPaginationCurrentPage: (navId: string, pageId: string) => void;
-  setPaginationPageLabel: (navId: string, pageId: string, label: string) => void;
+  setPaginationPageLabel: (
+    navId: string,
+    pageId: string,
+    label: string,
+  ) => void;
   setPaginationPageHref: (navId: string, pageId: string, href: string) => void;
   /** Shows (inserts) or hides (removes) First, Previous, Next, Last or the ellipsis. */
-  setPaginationControlVisible: (navId: string, role: PaginationControlRole, visible: boolean) => void;
+  setPaginationControlVisible: (
+    navId: string,
+    role: PaginationControlRole,
+    visible: boolean,
+  ) => void;
   /** One-shot table Caption toggle (Checkpoint 1.15.6.12.2) — creates/removes the entire `<caption>` in one step, always as the table's first child. A new Table has no Caption by default; this is the only way one is created. */
   setTableCaptionEnabled: (tableId: string, enabled: boolean) => void;
 
@@ -678,7 +922,10 @@ interface EditorState {
   /** One-shot Progress Max edit (Checkpoint 1.15.6.12.4) — clamped to a minimum of 1; atomically re-clamps a determinate Value that would otherwise exceed the new Max, in the same history step. */
   setElementProgressMax: (nodeId: string, max: number) => void;
   /** The Inspector's own Indeterminate toggle (Checkpoint 1.15.6.12.4) — ON clears Value entirely, OFF restores `effective Max / 2`. */
-  setElementProgressIndeterminate: (nodeId: string, indeterminate: boolean) => void;
+  setElementProgressIndeterminate: (
+    nodeId: string,
+    indeterminate: boolean,
+  ) => void;
 
   /** One-shot media/embed source URL edit (Checkpoint 1.15 — Video's and Iframe's own Source URL field). Same action-level no-op guard as every other one-shot field command. */
   setElementSrc: (nodeId: string, src: string | undefined) => void;
@@ -706,7 +953,10 @@ interface EditorState {
    * itself subject to the style-protection guard — see
    * setElementLockChildStyles's own doc comment in documentCommands.ts.
    */
-  setElementLockChildStyles: (nodeId: string, lockChildStyles: boolean | undefined) => void;
+  setElementLockChildStyles: (
+    nodeId: string,
+    lockChildStyles: boolean | undefined,
+  ) => void;
 
   /**
    * Shows one transient, non-modal editor notice (Checkpoint 1.15.3) —
@@ -728,7 +978,11 @@ interface EditorState {
    * wrapper every action below uses) at most one history entry — never
    * one entry per targeted node.
    */
-  setElementsTypographyField: <K extends keyof TypographySettings>(ids: readonly string[], field: K, value: TypographySettings[K]) => void;
+  setElementsTypographyField: <K extends keyof TypographySettings>(
+    ids: readonly string[],
+    field: K,
+    value: TypographySettings[K],
+  ) => void;
   /**
    * BC-10.4: one single-selection section's whole settings written to every
    * element in `ids` (sectionSettingsCommands), for a multi-selection whose
@@ -742,38 +996,103 @@ interface EditorState {
     value: SectionSettingsValues[K],
     options?: { live?: boolean },
   ) => void;
-  setElementsBackgroundField: <K extends Exclude<keyof BackgroundSettings, "size" | "customSize" | "gradient">>(
+  setElementsBackgroundField: <
+    K extends Exclude<
+      keyof BackgroundSettings,
+      "size" | "customSize" | "gradient"
+    >,
+  >(
     ids: readonly string[],
     field: K,
     value: BackgroundSettings[K],
   ) => void;
   /** "All Sides" bulk Border mode (Checkpoint 1.15.2) — per-individual-side bulk editing is deferred, see this checkpoint's report. */
-  setElementsBorderAllSidesField: <K extends keyof BorderSideSettings>(ids: readonly string[], field: K, value: BorderSideSettings[K]) => void;
-  setElementsBorderRadiusAllCorners: (ids: readonly string[], value: CssLengthValue | undefined) => void;
+  setElementsBorderAllSidesField: <K extends keyof BorderSideSettings>(
+    ids: readonly string[],
+    field: K,
+    value: BorderSideSettings[K],
+  ) => void;
+  setElementsBorderRadiusAllCorners: (
+    ids: readonly string[],
+    value: CssLengthValue | undefined,
+  ) => void;
   /** Bulk Advanced Container Shape (Checkpoint 1.15.4) — one atomic, one-history-entry commit across every targeted node; see setElementsShape's own doc comment. */
   setElementsShape: (ids: readonly string[], shape: ShapePreset) => void;
   /** Bulk SVG Primitive (Checkpoint 1.15.5) — vector content, never guarded by Parent Style Protection; see setElementsSvgKind's own doc comment. */
   setElementsSvgKind: (ids: readonly string[], kind: SvgPrimitiveKind) => void;
   /** Bulk SVG Fill (Checkpoint 1.15.5) — visual styling, atomic and guarded exactly like every other bulk CSS command. */
-  setElementsSvgFill: (ids: readonly string[], fill: string | undefined) => void;
+  setElementsSvgFill: (
+    ids: readonly string[],
+    fill: string | undefined,
+  ) => void;
   /** Bulk SVG Stroke (Checkpoint 1.15.5) — guarded like setElementsSvgFill. */
-  setElementsSvgStroke: (ids: readonly string[], stroke: string | undefined) => void;
+  setElementsSvgStroke: (
+    ids: readonly string[],
+    stroke: string | undefined,
+  ) => void;
   /** Bulk SVG Stroke Width (Checkpoint 1.15.5) — guarded like setElementsSvgFill/setElementsSvgStroke. */
-  setElementsSvgStrokeWidth: (ids: readonly string[], strokeWidth: number) => void;
-  setElementsDisplayField: <K extends keyof DisplaySettings>(ids: readonly string[], field: K, value: DisplaySettings[K]) => void;
-  setElementsFilterField: <K extends keyof FilterSettings>(ids: readonly string[], field: K, value: FilterSettings[K]) => void;
-  setElementsTransitionField: <K extends keyof TransitionSettings>(ids: readonly string[], field: K, value: TransitionSettings[K]) => void;
+  setElementsSvgStrokeWidth: (
+    ids: readonly string[],
+    strokeWidth: number,
+  ) => void;
+  setElementsDisplayField: <K extends keyof DisplaySettings>(
+    ids: readonly string[],
+    field: K,
+    value: DisplaySettings[K],
+  ) => void;
+  setElementsFilterField: <K extends keyof FilterSettings>(
+    ids: readonly string[],
+    field: K,
+    value: FilterSettings[K],
+  ) => void;
+  setElementsTransitionField: <K extends keyof TransitionSettings>(
+    ids: readonly string[],
+    field: K,
+    value: TransitionSettings[K],
+  ) => void;
   /** Bulk whole-value Transition overwrite/clear (Checkpoint 1.15.6.14.1) — one atomic, one-history-entry commit; see setElementsTransition's own doc comment. */
-  setElementsTransition: (ids: readonly string[], transition: TransitionSettings | undefined) => void;
-  setElementsTransformField: <K extends keyof TransformSettings>(ids: readonly string[], field: K, value: TransformSettings[K]) => void;
+  setElementsTransition: (
+    ids: readonly string[],
+    transition: TransitionSettings | undefined,
+  ) => void;
+  setElementsTransformField: <K extends keyof TransformSettings>(
+    ids: readonly string[],
+    field: K,
+    value: TransformSettings[K],
+  ) => void;
   /** Bulk whole-value Transform overwrite/clear (Checkpoint 1.15.6.14.3) — one atomic, one-history-entry commit; see setElementsTransform's own doc comment. */
-  setElementsTransform: (ids: readonly string[], transform: TransformSettings | undefined) => void;
-  setElementsPositionField: <K extends keyof PositionSettings>(ids: readonly string[], field: K, value: PositionSettings[K]) => void;
-  setElementsMediaFitField: <K extends keyof MediaFitSettings>(ids: readonly string[], field: K, value: MediaFitSettings[K]) => void;
-  setElementsSizeConstraintField: <K extends keyof SizeConstraints>(ids: readonly string[], field: K, value: SizeConstraints[K]) => void;
-  setElementsSpacingAllSides: (ids: readonly string[], box: "margin" | "padding", value: number) => void;
-  setElementsAspectRatio: (ids: readonly string[], aspectRatio: AspectRatioValue | undefined) => void;
-  setElementsDimensions: (ids: readonly string[], dimensions: ElementDimensions | undefined) => void;
+  setElementsTransform: (
+    ids: readonly string[],
+    transform: TransformSettings | undefined,
+  ) => void;
+  setElementsPositionField: <K extends keyof PositionSettings>(
+    ids: readonly string[],
+    field: K,
+    value: PositionSettings[K],
+  ) => void;
+  setElementsMediaFitField: <K extends keyof MediaFitSettings>(
+    ids: readonly string[],
+    field: K,
+    value: MediaFitSettings[K],
+  ) => void;
+  setElementsSizeConstraintField: <K extends keyof SizeConstraints>(
+    ids: readonly string[],
+    field: K,
+    value: SizeConstraints[K],
+  ) => void;
+  setElementsSpacingAllSides: (
+    ids: readonly string[],
+    box: "margin" | "padding",
+    value: number,
+  ) => void;
+  setElementsAspectRatio: (
+    ids: readonly string[],
+    aspectRatio: AspectRatioValue | undefined,
+  ) => void;
+  setElementsDimensions: (
+    ids: readonly string[],
+    dimensions: ElementDimensions | undefined,
+  ) => void;
 
   /**
    * Generic continuous-interaction transaction (Checkpoint 4.3.1) — the
@@ -841,19 +1160,52 @@ interface EditorState {
   /** Deletes every one of the given vector object ids and clears them from SVG-local selection in the same commit — the Delete-key path inside SVG Edit Mode (never the outer document's own deleteSelection). Vector content, unguarded, one history entry, no-op-safe for an already-stale id. */
   removeSvgObjects: (svgNodeId: string, objectIds: readonly string[]) => void;
   /** One-shot translate (vector content, unguarded) — one history entry. */
-  translateSvgObjects: (svgNodeId: string, objectIds: readonly string[], dx: number, dy: number) => void;
+  translateSvgObjects: (
+    svgNodeId: string,
+    objectIds: readonly string[],
+    dx: number,
+    dy: number,
+  ) => void;
   /** Per-frame translate during a live Select-tool move drag — no history push; wrap in begin/commitTransaction, the same convention every other continuous drag in this store already established. */
-  translateSvgObjectsLive: (svgNodeId: string, objectIds: readonly string[], dx: number, dy: number) => void;
+  translateSvgObjectsLive: (
+    svgNodeId: string,
+    objectIds: readonly string[],
+    dx: number,
+    dy: number,
+  ) => void;
   /** One-shot resize (Rectangle/Ellipse only — see resizeSvgObject's own doc comment) — one history entry. */
-  resizeSvgObject: (svgNodeId: string, objectId: string, bounds: SvgObjectBounds) => void;
+  resizeSvgObject: (
+    svgNodeId: string,
+    objectId: string,
+    bounds: SvgObjectBounds,
+  ) => void;
   /** Per-frame resize during a live Select-tool resize drag — no history push; wrap in begin/commitTransaction. */
-  resizeSvgObjectLive: (svgNodeId: string, objectId: string, bounds: SvgObjectBounds) => void;
+  resizeSvgObjectLive: (
+    svgNodeId: string,
+    objectId: string,
+    bounds: SvgObjectBounds,
+  ) => void;
   /** Per-frame Line endpoint write during drawing or post-creation endpoint editing — no history push; wrap in begin/commitTransaction. */
-  setSvgLineEndpointLive: (svgNodeId: string, objectId: string, x2: number, y2: number) => void;
+  setSvgLineEndpointLive: (
+    svgNodeId: string,
+    objectId: string,
+    x2: number,
+    y2: number,
+  ) => void;
   /** One-shot Line second-endpoint write — the Vector Inspector's own X2/Y2 fields. One history entry. */
-  setSvgLineEndpoint: (svgNodeId: string, objectId: string, x2: number, y2: number) => void;
+  setSvgLineEndpoint: (
+    svgNodeId: string,
+    objectId: string,
+    x2: number,
+    y2: number,
+  ) => void;
   /** One-shot Line first-endpoint write — the Vector Inspector's own X1/Y1 fields. One history entry. */
-  setSvgLineStart: (svgNodeId: string, objectId: string, x1: number, y1: number) => void;
+  setSvgLineStart: (
+    svgNodeId: string,
+    objectId: string,
+    x1: number,
+    y1: number,
+  ) => void;
   /**
    * Vector STYLING (Checkpoint 1.15.6, section 33/34 of its own brief) —
    * guarded by Parent Style Protection exactly like every other CSS
@@ -865,9 +1217,21 @@ interface EditorState {
    * blocked atomically, matching every other bulk CSS command's own
    * atomicity guarantee.
    */
-  setSvgObjectsFill: (svgNodeId: string, objectIds: readonly string[], fill: string | undefined) => void;
-  setSvgObjectsStroke: (svgNodeId: string, objectIds: readonly string[], stroke: string | undefined) => void;
-  setSvgObjectsStrokeWidth: (svgNodeId: string, objectIds: readonly string[], strokeWidth: number) => void;
+  setSvgObjectsFill: (
+    svgNodeId: string,
+    objectIds: readonly string[],
+    fill: string | undefined,
+  ) => void;
+  setSvgObjectsStroke: (
+    svgNodeId: string,
+    objectIds: readonly string[],
+    stroke: string | undefined,
+  ) => void;
+  setSvgObjectsStrokeWidth: (
+    svgNodeId: string,
+    objectIds: readonly string[],
+    strokeWidth: number,
+  ) => void;
 
   /**
    * One selected element: copies it, as before. Two or more (BC-10.5): copies
@@ -946,20 +1310,29 @@ interface EditorState {
    * command (P-2): validated for every element first, then one history
    * entry; a refusal changes nothing and explains why (notice).
    */
-  convertLogicalSection: (ids: readonly string[], section: LogicalSection, direction: ConversionDirection) => void;
+  convertLogicalSection: (
+    ids: readonly string[],
+    section: LogicalSection,
+    direction: ConversionDirection,
+  ) => void;
   /** BC-17.4 — the HTML dir attribute (content semantics, not styling: never style-locked, never on the CSS clipboard). undefined = inherit. */
   setElementDir: (nodeId: string, dir: HtmlDirValue | undefined) => void;
   /** BC-17.4 — the format-3 accessibility fields (Component properties → Accessibility). Invalid values change nothing. */
   setElementAriaLabel: (nodeId: string, label: string | undefined) => void;
   setElementDisabled: (nodeId: string, disabled: boolean) => void;
-  setElementAriaCurrent: (nodeId: string, value: AriaCurrentValue | undefined) => void;
+  setElementAriaCurrent: (
+    nodeId: string,
+    value: AriaCurrentValue | undefined,
+  ) => void;
   /**
    * BC-17.4 — counter definitions (P-4). Each is one history entry.
    * Create/rename return a validation message (nothing changes) or null.
    * Delete removes every reference with the definition; it is refused
    * (notice) when a referencing element is style-locked.
    */
-  createCounterDefinition: (name: string) => { id: string } | { message: string };
+  createCounterDefinition: (
+    name: string,
+  ) => { id: string } | { message: string };
   renameCounterDefinition: (id: string, name: string) => string | null;
   deleteCounterDefinition: (id: string) => void;
   removeUnusedCounterDefinitions: () => void;
@@ -985,7 +1358,11 @@ interface EditorState {
   /** Closes the confirmation; the document, history and selection are untouched. */
   cancelPendingDeletion: () => void;
   /** Structure panel Shift+click (BC-10.2): selects the visible range from the anchor to targetId; additive (Ctrl/Cmd+Shift) keeps the existing selection. */
-  selectRange: (targetId: string, visibleIds: readonly string[], additive: boolean) => void;
+  selectRange: (
+    targetId: string,
+    visibleIds: readonly string[],
+    additive: boolean,
+  ) => void;
   undo: () => void;
   redo: () => void;
 
@@ -1014,13 +1391,22 @@ export interface LiveGestureState {
 }
 
 /** The live gesture, only while its own transaction is the open one. */
-export function selectActiveLiveGesture(state: Pick<EditorState, "liveGesture" | "transactionSnapshot">): LiveGestureState | null {
+export function selectActiveLiveGesture(
+  state: Pick<EditorState, "liveGesture" | "transactionSnapshot">,
+): LiveGestureState | null {
   const gesture = state.liveGesture;
-  return gesture !== null && state.transactionSnapshot !== null && gesture.snapshot === state.transactionSnapshot ? gesture : null;
+  return gesture !== null &&
+    state.transactionSnapshot !== null &&
+    gesture.snapshot === state.transactionSnapshot
+    ? gesture
+    : null;
 }
 
 /** The slice a node is painting live right now, or undefined. */
-export function selectLiveGestureSlice(state: Pick<EditorState, "liveGesture" | "transactionSnapshot">, nodeId: string): LiveGestureSlice | undefined {
+export function selectLiveGestureSlice(
+  state: Pick<EditorState, "liveGesture" | "transactionSnapshot">,
+  nodeId: string,
+): LiveGestureSlice | undefined {
   return selectActiveLiveGesture(state)?.slices[nodeId];
 }
 
@@ -1030,18 +1416,26 @@ export function selectLiveGestureSlice(state: Pick<EditorState, "liveGesture" | 
  * is nothing to record. Returns no change when every slice is already
  * recorded, so per-frame writes don't churn the state.
  */
-function recordLiveGesture(state: EditorState, entries: readonly (readonly [string, LiveGestureSlice])[]): Partial<EditorState> {
+function recordLiveGesture(
+  state: EditorState,
+  entries: readonly (readonly [string, LiveGestureSlice])[],
+): Partial<EditorState> {
   const snapshot = state.transactionSnapshot;
   if (!snapshot || entries.length === 0) return {};
   const current = selectActiveLiveGesture(state);
-  if (current && entries.every(([id, slice]) => current.slices[id] === slice)) return {};
-  const slices: Record<string, LiveGestureSlice> = { ...(current?.slices ?? {}) };
+  if (current && entries.every(([id, slice]) => current.slices[id] === slice))
+    return {};
+  const slices: Record<string, LiveGestureSlice> = {
+    ...(current?.slices ?? {}),
+  };
   for (const [id, slice] of entries) slices[id] = slice;
   return { liveGesture: { snapshot, slices } };
 }
 
 /** Whether the authored document differs from the last loaded/saved one. Ignores selection, Preview, panels and other session state. */
-export function selectHasUnsavedChanges(state: Pick<EditorState, "document" | "persistedDocument">): boolean {
+export function selectHasUnsavedChanges(
+  state: Pick<EditorState, "document" | "persistedDocument">,
+): boolean {
   return state.document !== state.persistedDocument;
 }
 
@@ -1058,7 +1452,10 @@ function snapshot(state: EditorState): HistoryEntry {
 let mergedWriteDepth = 0;
 
 /** Every one-shot (non-transactional) mutation pushes the pre-mutation snapshot and clears redo. */
-function pushHistory(state: EditorState): Pick<EditorState, "past" | "future"> & Partial<Pick<EditorState, "transactionSnapshot" | "historyMergeSnapshot">> {
+function pushHistory(
+  state: EditorState,
+): Pick<EditorState, "past" | "future"> &
+  Partial<Pick<EditorState, "transactionSnapshot" | "historyMergeSnapshot">> {
   const open = state.transactionSnapshot;
   if (open !== null && open === state.historyMergeSnapshot) {
     // The owning edit's own write: the pre-transaction snapshot already
@@ -1068,8 +1465,15 @@ function pushHistory(state: EditorState): Pick<EditorState, "past" | "future"> &
     // that edit's undo step, nor be undone by the edit's own Escape/revert
     // restoring its pre-edit snapshot. So it closes the edit first — its
     // own entry, unless it changed nothing — then records itself.
-    const editEntry = isStructurallyEqual(state.document, open.document) ? [] : [open];
-    return { past: [...state.past, ...editEntry, snapshot(state)], future: [], transactionSnapshot: null, historyMergeSnapshot: null };
+    const editEntry = isStructurallyEqual(state.document, open.document)
+      ? []
+      : [open];
+    return {
+      past: [...state.past, ...editEntry, snapshot(state)],
+      future: [],
+      transactionSnapshot: null,
+      historyMergeSnapshot: null,
+    };
   }
   return { past: [...state.past, snapshot(state)], future: [] };
 }
@@ -1082,14 +1486,22 @@ function pushHistory(state: EditorState): Pick<EditorState, "past" | "future"> &
  * and stays saveable. If a removed node was selected, the selection falls
  * back to `fallbackSelectionId`. One history entry; `{}` for a no-op.
  */
-function commitStructuralEdit(state: EditorState, edited: EditorElementNode, fallbackSelectionId: string): Partial<EditorState> {
+function commitStructuralEdit(
+  state: EditorState,
+  edited: EditorElementNode,
+  fallbackSelectionId: string,
+): Partial<EditorState> {
   if (edited === state.document) return {};
   const document = removeInteractionsForRemovedNodes(state.document, edited);
-  const selectionIsStale = state.selection.ids.some((id) => !findNodeById(document, id));
+  const selectionIsStale = state.selection.ids.some(
+    (id) => !findNodeById(document, id),
+  );
   return {
     ...pushHistory(state),
     document,
-    ...(selectionIsStale ? { selection: selectionFromSingle(fallbackSelectionId) } : {}),
+    ...(selectionIsStale
+      ? { selection: selectionFromSingle(fallbackSelectionId) }
+      : {}),
   };
 }
 
@@ -1104,14 +1516,22 @@ function commitStructuralEdit(state: EditorState, edited: EditorElementNode, fal
 function withPaginationInvariants(
   before: EditorElementNode,
   after: EditorElementNode,
-  options?: { preferredCurrentId?: string; ordinaryLookIds?: ReadonlySet<string> },
+  options?: {
+    preferredCurrentId?: string;
+    ordinaryLookIds?: ReadonlySet<string>;
+  },
 ): EditorElementNode {
   const normalized = normalizePaginationsAfterEdit(before, after, options);
-  return normalized === after ? after : removeInteractionsForRemovedNodes(after, normalized);
+  return normalized === after
+    ? after
+    : removeInteractionsForRemovedNodes(after, normalized);
 }
 
 /** The document with `nodeId` no longer marked aria-current (BC-09.5, a current page moved out of its Pagination). */
-function setElementAriaCurrentRemoved(root: EditorElementNode, nodeId: string): EditorElementNode {
+function setElementAriaCurrentRemoved(
+  root: EditorElementNode,
+  nodeId: string,
+): EditorElementNode {
   if (root.id === nodeId) return withoutCopiedCurrentState(root);
   if (!root.children) return root;
   let changed = false;
@@ -1123,8 +1543,13 @@ function setElementAriaCurrentRemoved(root: EditorElementNode, nodeId: string): 
   return changed ? { ...root, children } : root;
 }
 
-function isMergingHistory(state: Pick<EditorState, "transactionSnapshot" | "historyMergeSnapshot">): boolean {
-  return state.transactionSnapshot !== null && state.transactionSnapshot === state.historyMergeSnapshot;
+function isMergingHistory(
+  state: Pick<EditorState, "transactionSnapshot" | "historyMergeSnapshot">,
+): boolean {
+  return (
+    state.transactionSnapshot !== null &&
+    state.transactionSnapshot === state.historyMergeSnapshot
+  );
 }
 
 /**
@@ -1150,12 +1575,22 @@ function guardedStyleMutation(
 ): Partial<EditorState> {
   const protection = getStyleProtection(state.document, nodeId);
   if (protection.protected) {
-    return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
+    return nextEditorNoticeState(
+      state,
+      describeStyleLockNotice([protection], false),
+    );
   }
 
   // BC-17.5: a styling write made while the Inspector edits a state goes to that state's rule.
-  const routed = applyInCondition(state.document, [nodeId], activeStylingCondition(state, [nodeId]), mutate);
-  if (routed.status === "refused") return nextEditorNoticeState(state, routed.message);
+  const routed = applyInCondition(
+    state.document,
+    [nodeId],
+    activeStylingCondition(state, [nodeId]),
+    mutate,
+    activeStylingTarget(state, [nodeId]),
+  );
+  if (routed.status === "refused")
+    return nextEditorNoticeState(state, routed.message);
   if (routed.status === "unchanged") return {};
   return { ...pushHistory(state), document: routed.document };
 }
@@ -1175,13 +1610,25 @@ function guardedBulkStyleMutation(
   ids: readonly string[],
   mutate: (document: EditorElementNode) => EditorElementNode,
 ): Partial<EditorState> {
-  const protections: StyleProtectionResult[] = ids.map((id) => getStyleProtection(state.document, id));
+  const protections: StyleProtectionResult[] = ids.map((id) =>
+    getStyleProtection(state.document, id),
+  );
   if (protections.some((result) => result.protected)) {
-    return nextEditorNoticeState(state, describeStyleLockNotice(protections, true));
+    return nextEditorNoticeState(
+      state,
+      describeStyleLockNotice(protections, true),
+    );
   }
 
-  const routed = applyInCondition(state.document, ids, activeStylingCondition(state, ids), mutate);
-  if (routed.status === "refused") return nextEditorNoticeState(state, routed.message);
+  const routed = applyInCondition(
+    state.document,
+    ids,
+    activeStylingCondition(state, ids),
+    mutate,
+    activeStylingTarget(state, ids),
+  );
+  if (routed.status === "refused")
+    return nextEditorNoticeState(state, routed.message);
   if (routed.status === "unchanged") return {};
   return { ...pushHistory(state), document: routed.document };
 }
@@ -1191,27 +1638,65 @@ function guardedBulkStyleMutation(
  * the elements being written (they are the selection it was chosen for).
  * null = Default (writes go to the top-level groups as always).
  */
-export function selectStylingCondition(state: Pick<EditorState, "stylingCondition" | "selection">): StyleCondition | null {
+export function selectStylingCondition(
+  state: Pick<EditorState, "stylingCondition" | "selection">,
+): StyleCondition | null {
   const current = state.stylingCondition;
-  if (!current || current.selectionKey !== selectionKeyOf(state.selection.ids)) return null;
-  return current.condition;
+  if (!current || current.selectionKey !== selectionKeyOf(state.selection.ids))
+    return null;
+  return isDefaultCondition(current.condition) ? null : current.condition;
+}
+
+/** BC-17.6 — the Inspector's styling target for the current selection ("element" unless a pseudo-element was chosen for it). */
+export function selectStylingTarget(
+  state: Pick<EditorState, "stylingCondition" | "selection">,
+): StyleTargetId {
+  const current = state.stylingCondition;
+  if (!current || current.selectionKey !== selectionKeyOf(state.selection.ids))
+    return "element";
+  return current.target ?? "element";
 }
 
 function selectionKeyOf(ids: readonly string[]): string {
   return [...ids].sort().join("|");
 }
 
-function activeStylingCondition(state: Pick<EditorState, "stylingCondition" | "selection">, ids: readonly string[]): StyleCondition | null {
+function activeStylingCondition(
+  state: Pick<EditorState, "stylingCondition" | "selection">,
+  ids: readonly string[],
+): StyleCondition | null {
   const condition = selectStylingCondition(state);
   if (!condition) return null;
   const selected = new Set(state.selection.ids);
   return ids.every((id) => selected.has(id)) ? condition : null;
 }
 
+/** BC-17.6 — the active styling target for a write to exactly `ids` (a write to other elements is an Element write). */
+function activeStylingTarget(
+  state: Pick<EditorState, "stylingCondition" | "selection">,
+  ids: readonly string[],
+): StyleTargetId {
+  const target = selectStylingTarget(state);
+  if (target === "element") return target;
+  const selected = new Set(state.selection.ids);
+  return ids.every((id) => selected.has(id)) ? target : "element";
+}
+
 /** A live (no history) styling write, routed like a committed one. */
-function routedLiveWrite(state: EditorState, ids: readonly string[], mutate: (document: EditorElementNode) => EditorElementNode): Partial<EditorState> | EditorElementNode {
-  const routed = applyInCondition(state.document, ids, activeStylingCondition(state, ids), mutate);
-  if (routed.status === "refused") return nextEditorNoticeState(state, routed.message);
+function routedLiveWrite(
+  state: EditorState,
+  ids: readonly string[],
+  mutate: (document: EditorElementNode) => EditorElementNode,
+): Partial<EditorState> | EditorElementNode {
+  const routed = applyInCondition(
+    state.document,
+    ids,
+    activeStylingCondition(state, ids),
+    mutate,
+    activeStylingTarget(state, ids),
+  );
+  if (routed.status === "refused")
+    return nextEditorNoticeState(state, routed.message);
   return routed.status === "applied" ? routed.document : state.document;
 }
 
@@ -1222,8 +1707,17 @@ function routedLiveWrite(state: EditorState, ids: readonly string[], mutate: (do
  * switch can roll it back); in Default, `defaultSlice` (or nothing — the
  * sheet already compiles unrecorded nodes live).
  */
-function liveStyleEntries(state: EditorState, ids: readonly string[], defaultSlice?: LiveGestureSlice): (readonly [string, LiveGestureSlice])[] {
-  if (activeStylingCondition(state, ids)) return ids.map((id) => [id, "style-rule"] as const);
+function liveStyleEntries(
+  state: EditorState,
+  ids: readonly string[],
+  defaultSlice?: LiveGestureSlice,
+): (readonly [string, LiveGestureSlice])[] {
+  // BC-17.6: a pseudo-element write is a rule write too (its value can't be painted inline on the element).
+  if (
+    activeStylingCondition(state, ids) ||
+    activeStylingTarget(state, ids) !== "element"
+  )
+    return ids.map((id) => [id, "style-rule"] as const);
   return defaultSlice ? ids.map((id) => [id, defaultSlice] as const) : [];
 }
 
@@ -1239,9 +1733,18 @@ function restoredLiveStyling(state: EditorState): EditorElementNode {
   if (!gesture || !open) return state.document;
   let document = state.document;
   for (const [nodeId, slice] of Object.entries(gesture.slices)) {
-    if ((slice !== "background-image" && slice !== "style-rule") || !findNodeById(document, nodeId)) continue;
+    if (
+      (slice !== "background-image" && slice !== "style-rule") ||
+      !findNodeById(document, nodeId)
+    )
+      continue;
     const before = findNodeById(open.document, nodeId);
-    if (slice === "background-image") document = setBackgroundSettingsCommand(document, nodeId, before?.background);
+    if (slice === "background-image")
+      document = setBackgroundSettingsCommand(
+        document,
+        nodeId,
+        before?.background,
+      );
     document = replaceStyleRules(document, nodeId, before?.styleRules);
   }
   if (isStructurallyEqual(document, open.document)) return open.document;
@@ -1261,24 +1764,37 @@ function restoredLiveStyling(state: EditorState): EditorElementNode {
  * the project too large to save (BC-07.2): no document change, no history,
  * this notice instead. Checked only when the copy carries inline data.
  */
-export const COPY_TOO_LARGE_NOTICE = "This copy would make the project too large to save. Remove unused images, or use an image URL instead of an uploaded image.";
+export const COPY_TOO_LARGE_NOTICE =
+  "This copy would make the project too large to save. Remove unused images, or use an image URL instead of an uploaded image.";
 
-function isDocumentNode(value: Partial<EditorState> | EditorElementNode): value is EditorElementNode {
+function isDocumentNode(
+  value: Partial<EditorState> | EditorElementNode,
+): value is EditorElementNode {
   return "id" in value && "tag" in value;
 }
 
 /** BC-17.5: one node's styleRules restored to `rules` (undefined removes them). */
-function replaceStyleRules(root: EditorElementNode, nodeId: string, rules: EditorElementNode["styleRules"]): EditorElementNode {
+function replaceStyleRules(
+  root: EditorElementNode,
+  nodeId: string,
+  rules: EditorElementNode["styleRules"],
+): EditorElementNode {
   const node = findNodeById(root, nodeId);
   if (!node || node.styleRules === rules) return root;
   return replaceNodeFields(root, nodeId, { styleRules: rules });
 }
 
 /** BC-17.4: `fields` written onto one node (undefined removes a field), without touching its children. */
-function replaceNodeFields(root: EditorElementNode, nodeId: string, fields: Partial<EditorElementNode>): EditorElementNode {
+function replaceNodeFields(
+  root: EditorElementNode,
+  nodeId: string,
+  fields: Partial<EditorElementNode>,
+): EditorElementNode {
   if (root.id === nodeId) {
     const next: EditorElementNode = { ...root, ...fields };
-    for (const key of Object.keys(fields)) if (Reflect.get(fields, key) === undefined) Reflect.deleteProperty(next, key);
+    for (const key of Object.keys(fields))
+      if (Reflect.get(fields, key) === undefined)
+        Reflect.deleteProperty(next, key);
     return next;
   }
   if (!root.children) return root;
@@ -1292,13 +1808,19 @@ function replaceNodeFields(root: EditorElementNode, nodeId: string, fields: Part
 }
 
 /** BC-17.4: a marked Pagination owns its links' current/disabled state (BC-09 invariants); the generic accessibility controls never write them. */
-export function isManagedByPagination(document: EditorElementNode, nodeId: string): boolean {
+export function isManagedByPagination(
+  document: EditorElementNode,
+  nodeId: string,
+): boolean {
   const parentId = findParentId(document, nodeId);
   const parent = parentId ? findNodeById(document, parentId) : undefined;
   return parent !== undefined && isPaginationNode(parent);
 }
 
-function nextEditorNoticeState(state: EditorState, message: string): Partial<EditorState> {
+function nextEditorNoticeState(
+  state: EditorState,
+  message: string,
+): Partial<EditorState> {
   if (state.editorNotice?.message === message) return {};
   return { editorNotice: { message, id: (state.editorNotice?.id ?? 0) + 1 } };
 }
@@ -1337,24 +1859,43 @@ export interface PendingDeletion {
   nestedCount: number;
 }
 
-function planDeletion(document: EditorElementNode, ids: readonly string[], kind: PendingDeletion["kind"] = "delete"): PendingDeletion {
-  const selectedIds = ids.filter((id) => id !== document.id && findNodeById(document, id) !== undefined);
+function planDeletion(
+  document: EditorElementNode,
+  ids: readonly string[],
+  kind: PendingDeletion["kind"] = "delete",
+): PendingDeletion {
+  const selectedIds = ids.filter(
+    (id) => id !== document.id && findNodeById(document, id) !== undefined,
+  );
   const rootIds = normalizeSelectionRoots(document, selectedIds);
   const totalCount = collectDeletedIds(document, rootIds).size;
-  return { kind, selectedIds, rootIds, totalCount, nestedCount: totalCount - selectedIds.length };
+  return {
+    kind,
+    selectedIds,
+    rootIds,
+    totalCount,
+    nestedCount: totalCount - selectedIds.length,
+  };
 }
 
-const STALE_DELETION_NOTICE = "The selection changed before you confirmed, so nothing was deleted.";
-const STALE_CUT_NOTICE = "The selection changed before you confirmed, so nothing was cut.";
+const STALE_DELETION_NOTICE =
+  "The selection changed before you confirmed, so nothing was deleted.";
+const STALE_CUT_NOTICE =
+  "The selection changed before you confirmed, so nothing was cut.";
 /** BC-10.5: a multi-paste whose destination can't take every copied element. */
-export const MULTI_PASTE_REJECTED_NOTICE = "These elements can't all go in the selected container, so nothing was pasted. Select a container that accepts them.";
+export const MULTI_PASTE_REJECTED_NOTICE =
+  "These elements can't all go in the selected container, so nothing was pasted. Select a container that accepts them.";
 /** BC-10.5: a multi-duplicate that can't place every copy. */
-export const MULTI_DUPLICATE_REJECTED_NOTICE = "These elements can't all be duplicated where they are, so nothing was duplicated.";
+export const MULTI_DUPLICATE_REJECTED_NOTICE =
+  "These elements can't all be duplicated where they are, so nothing was duplicated.";
 /** BC-10.5.1: copies going into a Free container whose arrangement doesn't fit there at their sizes. */
-export const FREE_GROUP_PASTE_REJECTED_NOTICE = "These elements don't fit in this container at their size and arrangement, so nothing was pasted.";
-export const FREE_GROUP_DUPLICATE_REJECTED_NOTICE = "The copies don't fit in their container at their size and arrangement, so nothing was duplicated.";
+export const FREE_GROUP_PASTE_REJECTED_NOTICE =
+  "These elements don't fit in this container at their size and arrangement, so nothing was pasted.";
+export const FREE_GROUP_DUPLICATE_REJECTED_NOTICE =
+  "The copies don't fit in their container at their size and arrangement, so nothing was duplicated.";
 /** BC-12.4: a multi-move took a form control out of the Label that names it (allowed, D9). */
-export const MOVED_GROUP_OUT_OF_LABEL_NOTICE = "A moved form control left its label, so that label no longer names it.";
+export const MOVED_GROUP_OUT_OF_LABEL_NOTICE =
+  "A moved form control left its label, so that label no longer names it.";
 
 /** BC-12.2: a form control moved out of the Label that names it (allowed, D9; the label no longer names it). */
 export function movedOutOfLabelNotice(name: string): string {
@@ -1368,18 +1909,29 @@ export const NAVIGATION_LINK_LIMIT_DUPLICATE_NOTICE = `A navigation bar can have
 /** BC-11.2 Copy/Paste CSS feedback. */
 export const STYLE_COPY_NO_SOURCE_NOTICE = "Select an element to copy its CSS.";
 export const styleCopiedNotice = (name: string) => `CSS copied from ${name}.`;
-export const styleCopyEmptyNotice = (name: string) => `${name} has no CSS settings of its own, so nothing was copied.`;
-export const STYLE_PASTE_EMPTY_CLIPBOARD_NOTICE = "Copy CSS from an element first.";
-export const STYLE_PASTE_NO_DESTINATION_NOTICE = "Select the elements to paste CSS onto.";
-export const STYLE_PASTE_NOTHING_COMPATIBLE_NOTICE = "No compatible CSS settings to paste.";
-export const STYLE_PASTE_UNCHANGED_NOTICE = "The selected elements already have these CSS settings.";
-export const STYLE_PASTE_FREE_SIZE_NOTICE = "The copied size doesn't fit inside a Free container it would apply to, so nothing was pasted.";
-export const STYLE_PASTE_INVALID_NOTICE = "These CSS settings can't be applied here, so nothing was pasted.";
-export const stylePastedWithSkipsNotice = (labels: readonly string[]) => `CSS pasted. Skipped: ${labels.join(", ")}.`;
+export const styleCopyEmptyNotice = (name: string) =>
+  `${name} has no CSS settings of its own, so nothing was copied.`;
+export const STYLE_PASTE_EMPTY_CLIPBOARD_NOTICE =
+  "Copy CSS from an element first.";
+export const STYLE_PASTE_NO_DESTINATION_NOTICE =
+  "Select the elements to paste CSS onto.";
+export const STYLE_PASTE_NOTHING_COMPATIBLE_NOTICE =
+  "No compatible CSS settings to paste.";
+export const STYLE_PASTE_UNCHANGED_NOTICE =
+  "The selected elements already have these CSS settings.";
+export const STYLE_PASTE_FREE_SIZE_NOTICE =
+  "The copied size doesn't fit inside a Free container it would apply to, so nothing was pasted.";
+export const STYLE_PASTE_INVALID_NOTICE =
+  "These CSS settings can't be applied here, so nothing was pasted.";
+export const stylePastedWithSkipsNotice = (labels: readonly string[]) =>
+  `CSS pasted. Skipped: ${labels.join(", ")}.`;
 /** BC-11.3 section-level feedback. */
-export const styleSectionCopiedNotice = (label: string, name: string) => `${label} CSS copied from ${name}.`;
-export const styleSectionCopyEmptyNotice = (label: string, name: string) => `${name} has no ${label} CSS of its own, so nothing was copied.`;
-export const styleSectionMissingNotice = (label: string) => `The copied CSS has no ${label} settings to paste.`;
+export const styleSectionCopiedNotice = (label: string, name: string) =>
+  `${label} CSS copied from ${name}.`;
+export const styleSectionCopyEmptyNotice = (label: string, name: string) =>
+  `${name} has no ${label} CSS of its own, so nothing was copied.`;
+export const styleSectionMissingNotice = (label: string) =>
+  `The copied CSS has no ${label} settings to paste.`;
 
 /**
  * The one Paste CSS write (BC-11.2), for the whole snapshot (global) or one
@@ -1388,13 +1940,22 @@ export const styleSectionMissingNotice = (label: string) => `The copied CSS has 
  * refused whole on an invalid write or the save limit; one history entry,
  * none for a no-op.
  */
-function pasteStyleIntoSelection(state: EditorState, clipboard: StyleClipboard, groups: readonly StyleGroupKey[]): Partial<EditorState> {
+function pasteStyleIntoSelection(
+  state: EditorState,
+  clipboard: StyleClipboard,
+  groups: readonly StyleGroupKey[],
+): Partial<EditorState> {
   if (state.pendingDeletion) return {};
   const ids = existingSelectedIds(state.document, state.selection.ids);
-  if (ids.length === 0) return nextEditorNoticeState(state, STYLE_PASTE_NO_DESTINATION_NOTICE);
+  if (ids.length === 0)
+    return nextEditorNoticeState(state, STYLE_PASTE_NO_DESTINATION_NOTICE);
   // BC-10 contract: a style lock on any destination blocks the whole paste.
   const protections = ids.map((id) => getStyleProtection(state.document, id));
-  if (protections.some((result) => result.protected)) return nextEditorNoticeState(state, describeStyleLockNotice(protections, ids.length > 1));
+  if (protections.some((result) => result.protected))
+    return nextEditorNoticeState(
+      state,
+      describeStyleLockNotice(protections, ids.length > 1),
+    );
   // BC-17.4: the copied counter operations' references are resolved first
   // (same document: kept; foreign: mapped by name or created), inside the
   // same write, so the paste can never leave a dangling reference.
@@ -1402,112 +1963,331 @@ function pasteStyleIntoSelection(state: EditorState, clipboard: StyleClipboard, 
   let snapshot = clipboard.groups;
   let reusedCounterNames: string[] = [];
   if (groups.includes("counters") && clipboard.groups.counters) {
-    const referenced = new Set(counterOperationRefs(clipboard.groups.counters).flatMap((ref) => (ref.kind === "document" ? [ref.id] : [])));
-    const resolved = resolveCounterReferences(base, referenced, clipboard.counterContext, state.documentSessionId);
+    const referenced = new Set(
+      counterOperationRefs(clipboard.groups.counters).flatMap((ref) =>
+        ref.kind === "document" ? [ref.id] : [],
+      ),
+    );
+    const resolved = resolveCounterReferences(
+      base,
+      referenced,
+      clipboard.counterContext,
+      state.documentSessionId,
+    );
     base = resolved.document;
     reusedCounterNames = resolved.reusedNames;
-    snapshot = { ...snapshot, counters: remapCounterOperations(clipboard.groups.counters, resolved.map) };
+    snapshot = {
+      ...snapshot,
+      counters: remapCounterOperations(clipboard.groups.counters, resolved.map),
+    };
   }
   // BC-17.5: a copy made in a state pastes into the same state on each
   // destination that can take it; destinations that can't are skipped and named.
   const stateSkips: string[] = [];
   let result: ReturnType<typeof applyStyleSnapshot>;
-  if (clipboard.condition) {
-    const pasteCondition = clipboard.condition;
+  if (clipboard.condition || clipboard.target) {
+    const pasteCondition = clipboard.condition ?? {};
+    const pasteTarget = clipboard.target ?? "element";
+    const where = [
+      pasteTarget !== "element"
+        ? (TARGET_LABELS[pasteTarget] ?? pasteTarget)
+        : "",
+      clipboard.condition ? describeCondition(pasteCondition) : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
     const compatible = ids.filter((id) => {
       const node = findNodeById(base, id);
-      return node !== undefined && conditionAuthorability(node, findAncestorChain(base, id).reverse(), pasteCondition).ok;
+      return (
+        node !== undefined &&
+        conditionAuthorability(
+          node,
+          findAncestorChain(base, id).reverse(),
+          pasteCondition,
+          pasteTarget,
+        ).ok
+      );
     });
-    if (compatible.length === 0) return nextEditorNoticeState(state, `Nothing was pasted: ${describeCondition(pasteCondition)} isn't available on the selected element${ids.length > 1 ? "s" : ""}.`);
-    if (compatible.length < ids.length) stateSkips.push(`${describeCondition(pasteCondition)} on ${ids.length - compatible.length} element${ids.length - compatible.length > 1 ? "s" : ""}`);
-    const captured: { value: ReturnType<typeof applyStyleSnapshot> } = { value: { status: "nothing-compatible" } };
-    const routed = applyInCondition(base, compatible, pasteCondition, (document) => {
-      captured.value = applyStyleSnapshot(document, compatible, snapshot, groups);
-      return captured.value.status === "pasted" ? captured.value.document : document;
-    });
-    if (routed.status === "refused") return nextEditorNoticeState(state, routed.message);
+    if (compatible.length === 0)
+      return nextEditorNoticeState(
+        state,
+        `Nothing was pasted: ${where} isn't available on the selected element${ids.length > 1 ? "s" : ""}.`,
+      );
+    if (compatible.length < ids.length)
+      stateSkips.push(
+        `${where} on ${ids.length - compatible.length} element${ids.length - compatible.length > 1 ? "s" : ""}`,
+      );
+    const captured: { value: ReturnType<typeof applyStyleSnapshot> } = {
+      value: { status: "nothing-compatible" },
+    };
+    const routed = applyInCondition(
+      base,
+      compatible,
+      pasteCondition,
+      (document) => {
+        captured.value = applyStyleSnapshot(
+          document,
+          compatible,
+          snapshot,
+          groups,
+        );
+        return captured.value.status === "pasted"
+          ? captured.value.document
+          : document;
+      },
+      pasteTarget,
+    );
+    if (routed.status === "refused")
+      return nextEditorNoticeState(state, routed.message);
     const inner = captured.value;
-    result = inner.status !== "pasted" ? inner : routed.status === "applied" ? { ...inner, document: routed.document } : { status: "unchanged", skipped: inner.skipped };
+    result =
+      inner.status !== "pasted"
+        ? inner
+        : routed.status === "applied"
+          ? { ...inner, document: routed.document }
+          : { status: "unchanged", skipped: inner.skipped };
   } else {
     result = applyStyleSnapshot(base, ids, snapshot, groups);
   }
   // BC-17.5: a whole-element copy's state rules merge into each destination's
   // rule for the same canonical condition (fresh ids for new rules).
-  if (clipboard.rules && clipboard.rules.length > 0 && groups.length === STYLE_GROUP_KEYS.length) {
+  if (
+    clipboard.rules &&
+    clipboard.rules.length > 0 &&
+    groups.length === STYLE_GROUP_KEYS.length
+  ) {
     let document = result.status === "pasted" ? result.document : base;
     let any = result.status === "pasted";
-    for (const rule of clipboard.rules) {
+    // BC-17.6: counter references inside the copied rules (content parts, pseudo counter operations) resolve first.
+    let copiedRules = clipboard.rules;
+    const ruleRefs = referencedCounterIds([
+      { id: "clipboard-rules", tag: "div", styleRules: copiedRules },
+    ]);
+    if (ruleRefs.size > 0) {
+      const resolved = resolveCounterReferences(
+        document,
+        ruleRefs,
+        clipboard.rulesCounterContext,
+        state.documentSessionId,
+      );
+      if (resolved.document !== document) {
+        document = resolved.document;
+        any = true;
+      }
+      reusedCounterNames = [
+        ...new Set([...reusedCounterNames, ...resolved.reusedNames]),
+      ];
+      if (resolved.map.size > 0)
+        copiedRules = copiedRules.map((rule) =>
+          remapStyleRuleCounters(rule, resolved.map),
+        );
+    }
+    for (const rule of copiedRules) {
       const ruleSnapshot = snapshotOfRuleGroups(rule.groups);
+      const label = [
+        rule.target !== "element"
+          ? (TARGET_LABELS[rule.target] ?? rule.target)
+          : "",
+        isDefaultCondition(rule.condition)
+          ? ""
+          : describeCondition(rule.condition),
+      ]
+        .filter(Boolean)
+        .join(", ");
       const compatible = ids.filter((id) => {
         const node = findNodeById(document, id);
-        return node !== undefined && conditionAuthorability(node, findAncestorChain(document, id).reverse(), rule.condition).ok;
+        return (
+          node !== undefined &&
+          conditionAuthorability(
+            node,
+            findAncestorChain(document, id).reverse(),
+            rule.condition,
+            rule.target,
+          ).ok
+        );
       });
-      if (compatible.length < ids.length) stateSkips.push(describeCondition(rule.condition));
+      if (compatible.length < ids.length) stateSkips.push(label);
       if (compatible.length === 0) continue;
-      const routed = applyInCondition(document, compatible, rule.condition, (current) => {
-        const applied = applyStyleSnapshot(current, compatible, ruleSnapshot, STATE_CLIPBOARD_GROUPS);
-        return applied.status === "pasted" ? applied.document : current;
-      });
-      if (routed.status === "refused") return nextEditorNoticeState(state, routed.message);
+      const routed = applyInCondition(
+        document,
+        compatible,
+        rule.condition,
+        (current) => {
+          const applied = applyStyleSnapshot(
+            current,
+            compatible,
+            ruleSnapshot,
+            rule.target === "element"
+              ? STATE_CLIPBOARD_GROUPS
+              : STYLE_GROUP_KEYS,
+          );
+          return applied.status === "pasted" ? applied.document : current;
+        },
+        rule.target,
+      );
+      if (routed.status === "refused")
+        return nextEditorNoticeState(state, routed.message);
       if (routed.status === "applied") {
         document = routed.document;
         any = true;
       }
+      if (rule.content !== undefined) {
+        const content = applyPseudoContent(
+          document,
+          compatible,
+          rule.target,
+          rule.condition,
+          rule.content,
+        );
+        if (content.status === "refused")
+          return nextEditorNoticeState(state, content.message);
+        if (content.status === "applied") {
+          document = content.document;
+          any = true;
+        }
+      }
     }
-    if (any && document !== base) result = { status: "pasted", document, skipped: result.status === "pasted" || result.status === "unchanged" ? result.skipped : [] };
+    if (any && document !== base)
+      result = {
+        status: "pasted",
+        document,
+        skipped:
+          result.status === "pasted" || result.status === "unchanged"
+            ? result.skipped
+            : [],
+      };
   }
-  if (result.status === "nothing-compatible") return nextEditorNoticeState(state, STYLE_PASTE_NOTHING_COMPATIBLE_NOTICE);
-  if (result.status === "unchanged") return nextEditorNoticeState(state, STYLE_PASTE_UNCHANGED_NOTICE);
-  if (result.status === "invalid") return nextEditorNoticeState(state, result.reason === "free-size" ? STYLE_PASTE_FREE_SIZE_NOTICE : STYLE_PASTE_INVALID_NOTICE);
+  if (result.status === "nothing-compatible")
+    return nextEditorNoticeState(state, STYLE_PASTE_NOTHING_COMPATIBLE_NOTICE);
+  if (result.status === "unchanged")
+    return nextEditorNoticeState(state, STYLE_PASTE_UNCHANGED_NOTICE);
+  if (result.status === "invalid")
+    return nextEditorNoticeState(
+      state,
+      result.reason === "free-size"
+        ? STYLE_PASTE_FREE_SIZE_NOTICE
+        : STYLE_PASTE_INVALID_NOTICE,
+    );
   // A copied uploaded background image on several elements must still fit the save limit (BC-07.2).
-  const image = groups.includes("background") ? clipboard.groups.background?.image : undefined;
-  if (image !== undefined && /^\s*data:/i.test(image) && !documentFitsSaveLimit(result.document)) return nextEditorNoticeState(state, COPY_TOO_LARGE_NOTICE);
-  if (exceedsCounterDefinitionLimit(result.document)) return nextEditorNoticeState(state, COUNTER_LIMIT_PASTE_NOTICE);
-  const reuse = reusedCounterNames.length > 0 ? ` Uses the existing counter${reusedCounterNames.length > 1 ? "s" : ""} ${reusedCounterNames.map((name) => `"${name}"`).join(", ")}.` : "";
+  const image = groups.includes("background")
+    ? clipboard.groups.background?.image
+    : undefined;
+  if (
+    image !== undefined &&
+    /^\s*data:/i.test(image) &&
+    !documentFitsSaveLimit(result.document)
+  )
+    return nextEditorNoticeState(state, COPY_TOO_LARGE_NOTICE);
+  if (exceedsCounterDefinitionLimit(result.document))
+    return nextEditorNoticeState(state, COUNTER_LIMIT_PASTE_NOTICE);
+  const reuse =
+    reusedCounterNames.length > 0
+      ? ` Uses the existing counter${reusedCounterNames.length > 1 ? "s" : ""} ${reusedCounterNames.map((name) => `"${name}"`).join(", ")}.`
+      : "";
   const skippedLabels = [...result.skipped, ...new Set(stateSkips)];
-  const message = skippedLabels.length > 0 ? stylePastedWithSkipsNotice(skippedLabels) + reuse : reuse.trim();
+  const message =
+    skippedLabels.length > 0
+      ? stylePastedWithSkipsNotice(skippedLabels) + reuse
+      : reuse.trim();
   const notice = message ? nextEditorNoticeState(state, message) : {};
   return { ...pushHistory(state), document: result.document, ...notice };
 }
 
 /** BC-17.5: a section/category copy in the active styling condition: that state's groups (per-state groups only) and the condition. */
-function captureInStylingCondition(state: EditorState, source: EditorElementNode, groups: readonly StyleGroupKey[]): Pick<StyleClipboard, "groups" | "condition"> {
+function captureInStylingCondition(
+  state: EditorState,
+  source: EditorElementNode,
+  groups: readonly StyleGroupKey[],
+): Pick<StyleClipboard, "groups" | "condition" | "target"> {
   const condition = selectStylingCondition(state);
-  if (!condition) return { groups: captureStyleSnapshot(state.document, source, groups, { onlyOffered: true }) };
-  const snapshot = stateSnapshotOf(captureStyleSnapshot(state.document, projectNodeForCondition(source, condition), groups, { onlyOffered: true }));
-  return { groups: snapshot, condition };
+  const target = selectStylingTarget(state);
+  if (!condition && target === "element")
+    return {
+      groups: captureStyleSnapshot(state.document, source, groups, {
+        onlyOffered: true,
+      }),
+    };
+  // BC-17.6: a pseudo-element target's groups (all of its groups; only state rules drop element-only ones).
+  const projected = captureStyleSnapshot(
+    state.document,
+    projectNodeForCondition(source, condition ?? {}, target),
+    groups,
+    { onlyOffered: target === "element" },
+  );
+  const snapshot =
+    target === "element" ? stateSnapshotOf(projected) : projected;
+  return {
+    groups: snapshot,
+    ...(condition ? { condition } : {}),
+    ...(target !== "element" ? { target } : {}),
+  };
 }
 
 /** BC-17.4: the counter definitions a CSS snapshot references, so a paste can resolve them (same document: ids kept; foreign: mapped). */
-function styleCounterContext(state: Pick<EditorState, "document" | "documentSessionId">, groups: StyleClipboard["groups"]): Pick<StyleClipboard, "counterContext"> {
+function styleCounterContext(
+  state: Pick<EditorState, "document" | "documentSessionId">,
+  groups: StyleClipboard["groups"],
+): Pick<StyleClipboard, "counterContext"> {
   if (!groups.counters) return {};
-  const ids = new Set(counterOperationRefs(groups.counters).flatMap((ref) => (ref.kind === "document" ? [ref.id] : [])));
+  const ids = new Set(
+    counterOperationRefs(groups.counters).flatMap((ref) =>
+      ref.kind === "document" ? [ref.id] : [],
+    ),
+  );
   if (ids.size === 0) return {};
   return {
     counterContext: {
       sourceDocumentSessionId: state.documentSessionId,
-      counters: (state.document.styleAssets?.counters ?? []).filter((definition) => ids.has(definition.id)),
+      counters: (state.document.styleAssets?.counters ?? []).filter(
+        (definition) => ids.has(definition.id),
+      ),
     },
   };
 }
 
 /** BC-11.3: whether "Copy <section> CSS" would copy something: a valid primary that offers the section and authored values in it. */
-export function canCopyStyleSection(state: Pick<EditorState, "document" | "selection"> & Partial<Pick<EditorState, "stylingCondition">>, group: StyleGroupKey): boolean {
+export function canCopyStyleSection(
+  state: Pick<EditorState, "document" | "selection"> &
+    Partial<Pick<EditorState, "stylingCondition">>,
+  group: StyleGroupKey,
+): boolean {
   const id = state.selection.primaryId;
-  const source = id && id !== state.document.id ? findNodeById(state.document, id) : undefined;
+  const source =
+    id && id !== state.document.id
+      ? findNodeById(state.document, id)
+      : undefined;
   if (!source) return false;
-  const condition = selectStylingCondition({ stylingCondition: state.stylingCondition ?? null, selection: state.selection });
-  const node = condition ? projectNodeForCondition(source, condition) : source;
-  const snapshot = captureStyleSnapshot(state.document, node, [group], { onlyOffered: true });
-  return !isEmptyStyleSnapshot(condition ? stateSnapshotOf(snapshot) : snapshot);
+  const context = {
+    stylingCondition: state.stylingCondition ?? null,
+    selection: state.selection,
+  };
+  const condition = selectStylingCondition(context);
+  const target = selectStylingTarget(context);
+  const node =
+    condition || target !== "element"
+      ? projectNodeForCondition(source, condition ?? {}, target)
+      : source;
+  const snapshot = captureStyleSnapshot(state.document, node, [group], {
+    onlyOffered: target === "element",
+  });
+  return !isEmptyStyleSnapshot(
+    condition && target === "element" ? stateSnapshotOf(snapshot) : snapshot,
+  );
 }
 
 /** BC-11.3: whether "Paste <section> CSS" could apply something: the CSS clipboard has this group and at least one selected element supports it. */
-export function canPasteStyleSection(state: Pick<EditorState, "document" | "selection" | "styleClipboard">, group: StyleGroupKey): boolean {
+export function canPasteStyleSection(
+  state: Pick<EditorState, "document" | "selection" | "styleClipboard">,
+  group: StyleGroupKey,
+): boolean {
   const clipboard = state.styleClipboard;
   if (!clipboard || clipboard.groups[group] === undefined) return false;
   const ids = existingSelectedIds(state.document, state.selection.ids);
-  return ids.length > 0 && applyStyleSnapshot(state.document, ids, clipboard.groups, [group]).status !== "nothing-compatible";
+  return (
+    ids.length > 0 &&
+    applyStyleSnapshot(state.document, ids, clipboard.groups, [group])
+      .status !== "nothing-compatible"
+  );
 }
 
 const PASTE_REJECTION_NOTICES: Record<CopiesRejection, string> = {
@@ -1522,14 +2302,33 @@ const DUPLICATE_REJECTION_NOTICES: Record<CopiesRejection, string> = {
 };
 
 /** Each root's parent, aligned with `roots` (BC-10.5.1, see EditorClipboard.sourceParentIds). */
-function multiClipboard(state: Pick<EditorState, "document" | "documentSessionId">, operation: EditorClipboard["operation"], roots: EditorElementNode[]): EditorClipboard {
-  const sourceParentIds = roots.map((root) => findParentId(state.document, root.id));
-  return { operation, nodes: roots, sourceParentId: sourceParentIds[0] ?? null, sourceParentIds, ...counterContextFor(state, roots) };
+function multiClipboard(
+  state: Pick<EditorState, "document" | "documentSessionId">,
+  operation: EditorClipboard["operation"],
+  roots: EditorElementNode[],
+): EditorClipboard {
+  const sourceParentIds = roots.map((root) =>
+    findParentId(state.document, root.id),
+  );
+  return {
+    operation,
+    nodes: roots,
+    sourceParentId: sourceParentIds[0] ?? null,
+    sourceParentIds,
+    ...counterContextFor(state, roots),
+  };
 }
 
 /** BC-17.2: the counter definitions the copied roots reference, with the session document token (counterReferenceCommands). */
-function counterContextFor(state: Pick<EditorState, "document" | "documentSessionId">, roots: readonly EditorElementNode[]): Pick<EditorClipboard, "counterContext"> {
-  const context = copiedCounterContext(state.document, roots, state.documentSessionId);
+function counterContextFor(
+  state: Pick<EditorState, "document" | "documentSessionId">,
+  roots: readonly EditorElementNode[],
+): Pick<EditorClipboard, "counterContext"> {
+  const context = copiedCounterContext(
+    state.document,
+    roots,
+    state.documentSessionId,
+  );
   return context.counters.length > 0 ? { counterContext: context } : {};
 }
 
@@ -1540,7 +2339,10 @@ function counterContextFor(state: Pick<EditorState, "document" | "documentSessio
  * so a failed cut never replaces the clipboard and nothing disappears that
  * can't be pasted.
  */
-function cutNodesById(state: EditorState, ids: readonly string[]): Partial<EditorState> {
+function cutNodesById(
+  state: EditorState,
+  ids: readonly string[],
+): Partial<EditorState> {
   const roots = orderedSelectionRoots(state.document, ids);
   if (roots.length === 0) return {};
   const removed = deleteNodesById(state, ids);
@@ -1554,15 +2356,27 @@ function cutNodesById(state: EditorState, ids: readonly string[]): Partial<Edito
  * interactions targeting anything removed are removed in the same write;
  * Pagination invariants hold; one history entry.
  */
-function deleteNodesById(state: EditorState, ids: readonly string[]): Partial<EditorState> {
-  const roots = normalizeSelectionRoots(state.document, ids.filter((id) => id !== state.document.id));
+function deleteNodesById(
+  state: EditorState,
+  ids: readonly string[],
+): Partial<EditorState> {
+  const roots = normalizeSelectionRoots(
+    state.document,
+    ids.filter((id) => id !== state.document.id),
+  );
   if (roots.length === 0) return {};
   const parentId = findParentId(state.document, roots[0]);
   const deletedIds = collectDeletedIds(state.document, roots);
   const afterRemoval = removeNodesByIds(state.document, new Set(roots));
   if (afterRemoval === state.document) return {};
-  const document = withPaginationInvariants(state.document, removeInteractionsTargeting(afterRemoval, deletedIds));
-  const fallback = resolveDeletionFallbackSelection(parentId, state.document.id);
+  const document = withPaginationInvariants(
+    state.document,
+    removeInteractionsTargeting(afterRemoval, deletedIds),
+  );
+  const fallback = resolveDeletionFallbackSelection(
+    parentId,
+    state.document.id,
+  );
   return {
     ...pushHistory(state),
     document,
@@ -1571,7 +2385,10 @@ function deleteNodesById(state: EditorState, ids: readonly string[]): Partial<Ed
   };
 }
 
-function collectDeletedIds(document: EditorElementNode, rootIds: readonly string[]): Set<string> {
+function collectDeletedIds(
+  document: EditorElementNode,
+  rootIds: readonly string[],
+): Set<string> {
   const ids = new Set<string>();
   for (const rootId of rootIds) {
     const node = findNodeById(document, rootId);
@@ -1591,10 +2408,13 @@ function collectDeletedIds(document: EditorElementNode, rootIds: readonly string
  * absent entry already means visible, so there is nothing to gain by
  * also writing `true` for every other node).
  */
-function buildInitialRuntimeVisibility(document: EditorElementNode): Record<string, boolean> {
+function buildInitialRuntimeVisibility(
+  document: EditorElementNode,
+): Record<string, boolean> {
   const visibility: Record<string, boolean> = {};
   function visit(node: EditorElementNode) {
-    if (getInitialPreviewVisibility(node) === "hidden") visibility[node.id] = false;
+    if (getInitialPreviewVisibility(node) === "hidden")
+      visibility[node.id] = false;
     node.children?.forEach(visit);
   }
   visit(document);
@@ -1606,24 +2426,60 @@ function buildInitialRuntimeVisibility(document: EditorElementNode): Record<stri
  * set, into the one destination the single paste would use. Bindings aimed
  * at elements deleted since the copy are dropped, as for one element.
  */
-function pasteMany(state: EditorState, clipboard: EditorClipboard): Partial<EditorState> {
-  const destinationParentId = resolveDestinationParent(state.document, state.selection.primaryId ?? null, clipboard.sourceParentId);
-  const result = pasteCopiesInto(state.document, destinationParentId, clipboard.nodes, {
-    sourceParentIds: clipboard.sourceParentIds,
-    cut: clipboard.operation === "cut",
-  });
-  if (!result.ok) return nextEditorNoticeState(state, PASTE_REJECTION_NOTICES[result.reason]);
-  const inserted = reconcilePastedCounters(result.document, result.rootIds, clipboard.counterContext, state.documentSessionId);
-  if (exceedsCounterDefinitionLimit(inserted)) return nextEditorNoticeState(state, COUNTER_LIMIT_PASTE_NOTICE);
-  return commitCopies(state, inserted, result.rootIds, result.formerCurrentPageIds, true, result.keptCurrentPageId);
+function pasteMany(
+  state: EditorState,
+  clipboard: EditorClipboard,
+): Partial<EditorState> {
+  const destinationParentId = resolveDestinationParent(
+    state.document,
+    state.selection.primaryId ?? null,
+    clipboard.sourceParentId,
+  );
+  const result = pasteCopiesInto(
+    state.document,
+    destinationParentId,
+    clipboard.nodes,
+    {
+      sourceParentIds: clipboard.sourceParentIds,
+      cut: clipboard.operation === "cut",
+    },
+  );
+  if (!result.ok)
+    return nextEditorNoticeState(state, PASTE_REJECTION_NOTICES[result.reason]);
+  const inserted = reconcilePastedCounters(
+    result.document,
+    result.rootIds,
+    clipboard.counterContext,
+    state.documentSessionId,
+  );
+  if (exceedsCounterDefinitionLimit(inserted))
+    return nextEditorNoticeState(state, COUNTER_LIMIT_PASTE_NOTICE);
+  return commitCopies(
+    state,
+    inserted,
+    result.rootIds,
+    result.formerCurrentPageIds,
+    true,
+    result.keptCurrentPageId,
+  );
 }
 
 /** Multi-duplicate (BC-10.5): each selected subtree's copy right after its original. */
 function duplicateMany(state: EditorState): Partial<EditorState> {
   const roots = orderedSelectionRoots(state.document, state.selection.ids);
   const result = duplicateRootsInPlace(state.document, roots);
-  if (!result.ok) return nextEditorNoticeState(state, DUPLICATE_REJECTION_NOTICES[result.reason]);
-  return commitCopies(state, result.document, result.rootIds, result.formerCurrentPageIds, false);
+  if (!result.ok)
+    return nextEditorNoticeState(
+      state,
+      DUPLICATE_REJECTION_NOTICES[result.reason],
+    );
+  return commitCopies(
+    state,
+    result.document,
+    result.rootIds,
+    result.formerCurrentPageIds,
+    false,
+  );
 }
 
 function commitCopies(
@@ -1634,22 +2490,40 @@ function commitCopies(
   dropMissingTargets: boolean,
   keptCurrentPageId?: string,
 ): Partial<EditorState> {
-  const document = withPaginationInvariants(state.document, dropMissingTargets ? removeInteractionsWithMissingTargets(inserted) : inserted, {
-    ...(formerCurrentPageIds.size > 0 ? { ordinaryLookIds: formerCurrentPageIds } : {}),
-    ...(keptCurrentPageId ? { preferredCurrentId: keptCurrentPageId } : {}),
-  });
+  const document = withPaginationInvariants(
+    state.document,
+    dropMissingTargets
+      ? removeInteractionsWithMissingTargets(inserted)
+      : inserted,
+    {
+      ...(formerCurrentPageIds.size > 0
+        ? { ordinaryLookIds: formerCurrentPageIds }
+        : {}),
+      ...(keptCurrentPageId ? { preferredCurrentId: keptCurrentPageId } : {}),
+    },
+  );
   const hasEmbeddedData = rootIds.some((id) => {
     const node = findNodeById(document, id);
     return node !== undefined && subtreeHasEmbeddedData(node);
   });
-  if (hasEmbeddedData && !documentFitsSaveLimit(document)) return nextEditorNoticeState(state, COPY_TOO_LARGE_NOTICE);
+  if (hasEmbeddedData && !documentFitsSaveLimit(document))
+    return nextEditorNoticeState(state, COPY_TOO_LARGE_NOTICE);
   const primaryId = rootIds[rootIds.length - 1];
-  return { ...pushHistory(state), document, selection: createSelection(rootIds, primaryId), selectionAnchorId: primaryId };
+  return {
+    ...pushHistory(state),
+    document,
+    selection: createSelection(rootIds, primaryId),
+    selectionAnchorId: primaryId,
+  };
 }
 
 /** BC-13.5.1: a selection a clipboard/duplicate/delete command would actually act on (an existing, non-root element). */
 function hasActionableSelection(state: EditorState): boolean {
-  return state.selection.ids.some((id) => id !== state.document.id && findNodeById(state.document, id) !== undefined);
+  return state.selection.ids.some(
+    (id) =>
+      id !== state.document.id &&
+      findNodeById(state.document, id) !== undefined,
+  );
 }
 
 /**
@@ -1662,7 +2536,9 @@ function interruptBeforeCommand(eligible: boolean): void {
   if (eligible) interruptActiveInteraction();
 }
 
-function eligibleSelectedNode(state: EditorState): EditorElementNode | undefined {
+function eligibleSelectedNode(
+  state: EditorState,
+): EditorElementNode | undefined {
   const id = state.selection.primaryId;
   if (!id || id === state.document.id) {
     return undefined;
@@ -1697,17 +2573,128 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   stylingCondition: null,
   setStylingCondition: (condition) =>
     set((state) => {
-      const next = condition && !isDefaultCondition(condition) ? canonicalCondition(condition) : null;
+      const next =
+        condition && !isDefaultCondition(condition)
+          ? canonicalCondition(condition)
+          : null;
       const current = selectStylingCondition(state);
-      const sameState = (next ? canonicalConditionKey(next) : "") === (current ? canonicalConditionKey(current) : "");
+      const sameState =
+        (next ? canonicalConditionKey(next) : "") ===
+        (current ? canonicalConditionKey(current) : "");
       // BC-17.5.1: switching the edited state abandons an open live styling gesture exactly (its writes belong to the old state).
       const gesture = selectActiveLiveGesture(state);
       const abandoned =
-        !sameState && gesture && Object.values(gesture.slices).some((slice) => slice === "style-rule" || slice === "background-image")
-          ? { document: restoredLiveStyling(state), transactionSnapshot: null, historyMergeSnapshot: null, liveGesture: null }
+        !sameState &&
+        gesture &&
+        Object.values(gesture.slices).some(
+          (slice) => slice === "style-rule" || slice === "background-image",
+        )
+          ? {
+              document: restoredLiveStyling(state),
+              transactionSnapshot: null,
+              historyMergeSnapshot: null,
+              liveGesture: null,
+            }
           : {};
-      if (!next) return state.stylingCondition === null ? abandoned : { ...abandoned, stylingCondition: null };
-      return { ...abandoned, stylingCondition: { condition: next, selectionKey: selectionKeyOf(state.selection.ids) } };
+      // BC-17.6: the chosen target is kept when the state changes.
+      const target = selectStylingTarget(state);
+      if (!next && target === "element")
+        return state.stylingCondition === null
+          ? abandoned
+          : { ...abandoned, stylingCondition: null };
+      return {
+        ...abandoned,
+        stylingCondition: {
+          condition: next ?? {},
+          ...(target !== "element" ? { target } : {}),
+          selectionKey: selectionKeyOf(state.selection.ids),
+        },
+      };
+    }),
+  setStylingTarget: (target) =>
+    set((state) => {
+      const current = selectStylingTarget(state);
+      if (current === target) return {};
+      const condition = selectStylingCondition(state);
+      // Switching the edited target abandons an open live styling gesture exactly (its writes belong to the old target).
+      const gesture = selectActiveLiveGesture(state);
+      const abandoned =
+        gesture &&
+        Object.values(gesture.slices).some(
+          (slice) => slice === "style-rule" || slice === "background-image",
+        )
+          ? {
+              document: restoredLiveStyling(state),
+              transactionSnapshot: null,
+              historyMergeSnapshot: null,
+              liveGesture: null,
+            }
+          : {};
+      if (target === "element" && !condition)
+        return { ...abandoned, stylingCondition: null };
+      return {
+        ...abandoned,
+        stylingCondition: {
+          condition: condition ?? {},
+          ...(target !== "element" ? { target } : {}),
+          selectionKey: selectionKeyOf(state.selection.ids),
+        },
+      };
+    }),
+  setDropCap: (ids, dropCap) =>
+    set((state) =>
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setDropCapCommand(document, new Set(ids), dropCap),
+      ),
+    ),
+  setPseudoContent: (ids, content) =>
+    set((state) => {
+      const protections = ids.map((id) =>
+        getStyleProtection(state.document, id),
+      );
+      if (protections.some((result) => result.protected))
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice(protections, ids.length > 1),
+        );
+      // Typed and bounded like a saved file (parts, glyph ids, 200 characters); every counter must exist here.
+      if (content !== undefined) {
+        if (!pseudoContentSchema.safeParse(content).success)
+          return nextEditorNoticeState(
+            state,
+            "That generated content isn't valid, so nothing changed.",
+          );
+        const known = new Set(
+          (state.document.styleAssets?.counters ?? []).map(
+            (definition) => definition.id,
+          ),
+        );
+        const dangling =
+          content.kind === "parts" &&
+          content.parts.some(
+            (part) =>
+              (part.kind === "counter" || part.kind === "counters") &&
+              part.counter.kind === "document" &&
+              !known.has(part.counter.id),
+          );
+        if (dangling)
+          return nextEditorNoticeState(
+            state,
+            "That counter no longer exists, so nothing changed.",
+          );
+      }
+      const target = activeStylingTarget(state, ids);
+      const routed = applyPseudoContent(
+        state.document,
+        ids,
+        target,
+        activeStylingCondition(state, ids),
+        content,
+      );
+      if (routed.status === "refused")
+        return nextEditorNoticeState(state, routed.message);
+      if (routed.status === "unchanged") return {};
+      return { ...pushHistory(state), document: routed.document };
     }),
   past: [],
   future: [],
@@ -1728,20 +2715,40 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   freeInsertionPreview: null,
   persistedDocument: fixtureDocument,
 
-  selectElement: (id) => set({ selection: selectionFromSingle(id), selectionAnchorId: id }),
-  selectOnly: (id) => set({ selection: selectionFromSingle(id), selectionAnchorId: id }),
-  toggleSelection: (id) => set((state) => ({ selection: toggleSelectionId(state.selection, id), selectionAnchorId: id })),
-  addToSelection: (id) => set((state) => ({ selection: addSelectionId(state.selection, id), selectionAnchorId: id })),
+  selectElement: (id) =>
+    set({ selection: selectionFromSingle(id), selectionAnchorId: id }),
+  selectOnly: (id) =>
+    set({ selection: selectionFromSingle(id), selectionAnchorId: id }),
+  toggleSelection: (id) =>
+    set((state) => ({
+      selection: toggleSelectionId(state.selection, id),
+      selectionAnchorId: id,
+    })),
+  addToSelection: (id) =>
+    set((state) => ({
+      selection: addSelectionId(state.selection, id),
+      selectionAnchorId: id,
+    })),
   setSelection: (ids, primaryId) =>
     set(() => {
       const selection = createSelection(ids, primaryId);
       return { selection, selectionAnchorId: selection.primaryId ?? null };
     }),
-  clearSelection: () => set({ selection: EMPTY_SELECTION, selectionAnchorId: null }),
+  clearSelection: () =>
+    set({ selection: EMPTY_SELECTION, selectionAnchorId: null }),
   selectRange: (targetId, visibleIds, additive) =>
     set((state) => {
-      const result = selectRangeOf(state.selection, state.selectionAnchorId, targetId, visibleIds, additive);
-      return { selection: result.selection, selectionAnchorId: result.anchorId };
+      const result = selectRangeOf(
+        state.selection,
+        state.selectionAnchorId,
+        targetId,
+        visibleIds,
+        additive,
+      );
+      return {
+        selection: result.selection,
+        selectionAnchorId: result.anchorId,
+      };
     }),
 
   // Insertion and selecting the newly inserted node are one atomic
@@ -1758,9 +2765,16 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // (insertNode could never reject anything before Checkpoint 1.6).
   insertElement: (parentId, node, position) =>
     set((state) => {
-      const document = withPaginationInvariants(state.document, insertNode(state.document, parentId, node, position));
+      const document = withPaginationInvariants(
+        state.document,
+        insertNode(state.document, parentId, node, position),
+      );
       if (document === state.document) return {};
-      return { ...pushHistory(state), document, selection: selectionFromSingle(node.id) };
+      return {
+        ...pushHistory(state),
+        document,
+        selection: selectionFromSingle(node.id),
+      };
     }),
 
   // BC-12.2: planMove (commands/moveCommands.ts) is the one rule set for
@@ -1775,23 +2789,46 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       if (plan.status === "rejected") {
         outcome = plan;
         const node = findNodeById(state.document, nodeId);
-        return nextEditorNoticeState(state, moveRejectedMessage(node ? getElementDisplayName(node) : "The element", plan.reason));
+        return nextEditorNoticeState(
+          state,
+          moveRejectedMessage(
+            node ? getElementDisplayName(node) : "The element",
+            plan.reason,
+          ),
+        );
       }
       const moved = plan.document;
       // BC-09.5: a current page dragged out of its Pagination is no longer
       // its current page (exactly like a pasted copy), so it can never
       // replace another Pagination's current page; it takes that
       // Pagination's ordinary look. Its old Pagination promotes a new one.
-      const leftItsParent = findNodeById(state.document, nodeId)?.ariaCurrent === "page" && findParentId(state.document, nodeId) !== findParentId(moved, nodeId);
+      const leftItsParent =
+        findNodeById(state.document, nodeId)?.ariaCurrent === "page" &&
+        findParentId(state.document, nodeId) !== findParentId(moved, nodeId);
       const document = leftItsParent
-        ? withPaginationInvariants(state.document, setElementAriaCurrentRemoved(moved, nodeId), { ordinaryLookIds: new Set([nodeId]) })
+        ? withPaginationInvariants(
+            state.document,
+            setElementAriaCurrentRemoved(moved, nodeId),
+            { ordinaryLookIds: new Set([nodeId]) },
+          )
         : withPaginationInvariants(state.document, moved);
       outcome = { status: "moved", leftLabel: plan.leftLabel };
       const movedNode = findNodeById(document, nodeId);
-      const notice = plan.leftLabel && movedNode ? nextEditorNoticeState(state, movedOutOfLabelNotice(getElementDisplayName(movedNode))) : {};
+      const notice =
+        plan.leftLabel && movedNode
+          ? nextEditorNoticeState(
+              state,
+              movedOutOfLabelNotice(getElementDisplayName(movedNode)),
+            )
+          : {};
       const primaryId = options?.primaryId ?? nodeId;
       const selection = options?.keepSelection
-        ? createSelection([...state.selection.ids, nodeId].filter((id) => findNodeById(document, id) !== undefined), primaryId)
+        ? createSelection(
+            [...state.selection.ids, nodeId].filter(
+              (id) => findNodeById(document, id) !== undefined,
+            ),
+            primaryId,
+          )
         : selectionFromSingle(nodeId);
       return { ...pushHistory(state), ...notice, document, selection };
     });
@@ -1800,19 +2837,35 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
 
   moveElements: (ids, targetId, zone, primaryId) => {
     const roots = orderedSelectionRoots(get().document, ids);
-    if (roots.length === 1) return get().moveElement(roots[0].id, targetId, zone, { keepSelection: true, primaryId });
+    if (roots.length === 1)
+      return get().moveElement(roots[0].id, targetId, zone, {
+        keepSelection: true,
+        primaryId,
+      });
     let outcome: MoveOutcome = { status: "unchanged" };
     set((state) => {
       const plan = planMultiMove(state.document, ids, targetId, zone);
       if (plan.status === "unchanged") return {};
       if (plan.status === "rejected") {
         outcome = plan;
-        return nextEditorNoticeState(state, moveBatchRejectedMessage(roots.length, plan.reason));
+        return nextEditorNoticeState(
+          state,
+          moveBatchRejectedMessage(roots.length, plan.reason),
+        );
       }
-      const document = withPaginationInvariants(state.document, plan.document, { ordinaryLookIds: plan.formerCurrentPageIds });
+      const document = withPaginationInvariants(state.document, plan.document, {
+        ordinaryLookIds: plan.formerCurrentPageIds,
+      });
       outcome = { status: "moved", leftLabel: plan.leftLabel };
-      const notice = plan.leftLabel ? nextEditorNoticeState(state, MOVED_GROUP_OUT_OF_LABEL_NOTICE) : {};
-      const selection = createSelection([...state.selection.ids, ...plan.rootIds].filter((id) => findNodeById(document, id) !== undefined), primaryId);
+      const notice = plan.leftLabel
+        ? nextEditorNoticeState(state, MOVED_GROUP_OUT_OF_LABEL_NOTICE)
+        : {};
+      const selection = createSelection(
+        [...state.selection.ids, ...plan.rootIds].filter(
+          (id) => findNodeById(document, id) !== undefined,
+        ),
+        primaryId,
+      );
       return { ...pushHistory(state), ...notice, document, selection };
     });
     return outcome;
@@ -1837,16 +2890,27 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   resizeElement: (nodeId, dimensions) =>
     set((state) => {
       if (getStyleProtection(state.document, nodeId).protected) return {};
-      return { document: resizeNode(state.document, nodeId, dimensions), ...recordLiveGesture(state, [[nodeId, "flow-size"]]) };
+      return {
+        document: resizeNode(state.document, nodeId, dimensions),
+        ...recordLiveGesture(state, [[nodeId, "flow-size"]]),
+      };
     }),
 
   beginResizeTransaction: () =>
-    set((state) => (state.transactionSnapshot ? {} : { transactionSnapshot: snapshot(state) })),
+    set((state) =>
+      state.transactionSnapshot ? {} : { transactionSnapshot: snapshot(state) },
+    ),
 
   commitResizeTransaction: () =>
     set((state) => {
       if (!state.transactionSnapshot) return {};
-      return { past: [...state.past, state.transactionSnapshot], future: [], transactionSnapshot: null, historyMergeSnapshot: null, liveGesture: null };
+      return {
+        past: [...state.past, state.transactionSnapshot],
+        future: [],
+        transactionSnapshot: null,
+        historyMergeSnapshot: null,
+        liveGesture: null,
+      };
     }),
 
   // Discards the in-progress transaction without recording it — used
@@ -1854,18 +2918,34 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // caller is responsible for restoring state.document to the snapshot
   // itself before calling this, since cancellation needs to revert the
   // live document too, not just skip the history push.
-  cancelResizeTransaction: () => set({ transactionSnapshot: null, historyMergeSnapshot: null, liveGesture: null }),
+  cancelResizeTransaction: () =>
+    set({
+      transactionSnapshot: null,
+      historyMergeSnapshot: null,
+      liveGesture: null,
+    }),
 
   // Free-layout movement authors CSS position (section 30) — guarded the
   // same way every other one-shot style command is.
   setFreeChildGeometry: (nodeId, geometry) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setFreeChildGeometryCommand(document, nodeId, geometry))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setFreeChildGeometryCommand(document, nodeId, geometry),
+      ),
+    ),
 
   setFreeChildGeometryLive: (nodeId, geometry) =>
     set((state) => {
       const protection = getStyleProtection(state.document, nodeId);
-      if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
-      return { document: setFreeChildGeometryCommand(state.document, nodeId, geometry), ...recordLiveGesture(state, [[nodeId, "free-geometry"]]) };
+      if (protection.protected)
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice([protection], false),
+        );
+      return {
+        document: setFreeChildGeometryCommand(state.document, nodeId, geometry),
+        ...recordLiveGesture(state, [[nodeId, "free-geometry"]]),
+      };
     }),
 
   restoreFreeLayoutsLive: (originals) =>
@@ -1875,7 +2955,10 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       // from → that very document object, so nothing reads as changed (the
       // unsaved-changes check compares document identity).
       const open = state.transactionSnapshot;
-      const document = open && isStructurallyEqual(restored, open.document) ? open.document : restored;
+      const document =
+        open && isStructurallyEqual(restored, open.document)
+          ? open.document
+          : restored;
       return document === state.document ? {} : { document };
     }),
 
@@ -1930,21 +3013,34 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
 
   updateInteraction: (nodeId, interactionId, patch) =>
     set((state) => {
-      const document = updateInteractionCommand(state.document, nodeId, interactionId, patch);
+      const document = updateInteractionCommand(
+        state.document,
+        nodeId,
+        interactionId,
+        patch,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   removeInteraction: (nodeId, interactionId) =>
     set((state) => {
-      const document = removeInteractionCommand(state.document, nodeId, interactionId);
+      const document = removeInteractionCommand(
+        state.document,
+        nodeId,
+        interactionId,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   setInitialPreviewVisibility: (nodeId, value) =>
     set((state) => {
-      const document = setInitialPreviewVisibilityCommand(state.document, nodeId, value);
+      const document = setInitialPreviewVisibilityCommand(
+        state.document,
+        nodeId,
+        value,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
@@ -1961,8 +3057,17 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       const node = findNodeById(state.document, nodeId);
       // A disabled control, and a Pagination current page or ellipsis, never run their interactions (BC-09.2.1, BC-09.3).
       const parentId = node ? findParentId(state.document, nodeId) : null;
-      if (!node || !canActivateInteractions(node, parentId ? findNodeById(state.document, parentId) : undefined)) return {};
-      const bindings = getInteractions(node).filter((binding) => binding.trigger === trigger);
+      if (
+        !node ||
+        !canActivateInteractions(
+          node,
+          parentId ? findNodeById(state.document, parentId) : undefined,
+        )
+      )
+        return {};
+      const bindings = getInteractions(node).filter(
+        (binding) => binding.trigger === trigger,
+      );
       if (bindings.length === 0) return {};
 
       const existingIds = collectNodeIds(state.document);
@@ -1971,9 +3076,14 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
         if (!existingIds.has(binding.targetId)) continue;
         const currentlyVisible = nextVisibility[binding.targetId] ?? true;
         const nextVisible =
-          binding.action === "show" ? true : binding.action === "hide" ? false : !currentlyVisible;
+          binding.action === "show"
+            ? true
+            : binding.action === "hide"
+              ? false
+              : !currentlyVisible;
         if (nextVisible === currentlyVisible) continue;
-        if (nextVisibility === state.runtimeVisibility) nextVisibility = { ...state.runtimeVisibility };
+        if (nextVisibility === state.runtimeVisibility)
+          nextVisibility = { ...state.runtimeVisibility };
         nextVisibility[binding.targetId] = nextVisible;
       }
       if (nextVisibility === state.runtimeVisibility) return {};
@@ -1983,7 +3093,9 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   dismissRuntimeTarget: (targetId) =>
     set((state) => {
       if (state.runtimeVisibility[targetId] === false) return {};
-      return { runtimeVisibility: { ...state.runtimeVisibility, [targetId]: false } };
+      return {
+        runtimeVisibility: { ...state.runtimeVisibility, [targetId]: false },
+      };
     }),
 
   // Guarded on containerId itself (Checkpoint 1.15.3 closure fix) — a
@@ -1997,22 +3109,43 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // is never unsafe (section 7). No pushHistory here (mirrors
   // resizeElement/setFreeChildGeometryLive) — this fires once per
   // animation frame under an already-open begin/commitResizeTransaction.
-  applyFreeContainerChildGeometriesLive: (containerId, selfUpdate, childGeometries) =>
+  applyFreeContainerChildGeometriesLive: (
+    containerId,
+    selfUpdate,
+    childGeometries,
+  ) =>
     set((state) => {
       const protection = getStyleProtection(state.document, containerId);
-      if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
+      if (protection.protected)
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice([protection], false),
+        );
       return {
-        document: applyFreeContainerChildGeometries(state.document, containerId, selfUpdate, childGeometries),
+        document: applyFreeContainerChildGeometries(
+          state.document,
+          containerId,
+          selfUpdate,
+          childGeometries,
+        ),
         ...recordLiveGesture(state, [
-          ...(selfUpdate.freeLayout ? [[containerId, "free-geometry"] as const] : selfUpdate.dimensions ? [[containerId, "flow-size"] as const] : []),
-          ...Object.keys(childGeometries).map((id) => [id, "free-geometry"] as const),
+          ...(selfUpdate.freeLayout
+            ? [[containerId, "free-geometry"] as const]
+            : selfUpdate.dimensions
+              ? [[containerId, "flow-size"] as const]
+              : []),
+          ...Object.keys(childGeometries).map(
+            (id) => [id, "free-geometry"] as const,
+          ),
         ]),
       };
     }),
 
   setChildResizePolicy: (containerId, policy) =>
     set((state) =>
-      guardedStyleMutation(state, containerId, (document) => setChildResizePolicyForNode(document, containerId, policy)),
+      guardedStyleMutation(state, containerId, (document) =>
+        setChildResizePolicyForNode(document, containerId, policy),
+      ),
     ),
 
   // Guarded on containerId itself (Checkpoint 1.15.3 closure fix, sections
@@ -2038,7 +3171,9 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
 
   convertToFlowLayout: (containerId) =>
     set((state) =>
-      guardedStyleMutation(state, containerId, (document) => convertToFlowLayout(document, containerId)),
+      guardedStyleMutation(state, containerId, (document) =>
+        convertToFlowLayout(document, containerId),
+      ),
     ),
 
   // Display/gap/justify/align/grid-template are authored CSS on the
@@ -2048,40 +3183,80 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // but a container that is itself protected by some ancestor further up
   // stays blocked here too, exactly like any other style field on it.
   setFlowDisplayMode: (containerId, display) =>
-    set((state) => guardedStyleMutation(state, containerId, (document) => setFlowDisplayModeCommand(document, containerId, display))),
+    set((state) =>
+      guardedStyleMutation(state, containerId, (document) =>
+        setFlowDisplayModeCommand(document, containerId, display),
+      ),
+    ),
 
   setFlexContainerSettings: (containerId, settings) =>
     set((state) =>
-      guardedStyleMutation(state, containerId, (document) => setFlexContainerSettingsCommand(document, containerId, settings)),
+      guardedStyleMutation(state, containerId, (document) =>
+        setFlexContainerSettingsCommand(document, containerId, settings),
+      ),
     ),
 
   setFlexContainerSettingsLive: (containerId, settings) =>
     set((state) => {
       const protection = getStyleProtection(state.document, containerId);
-      if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
-      return { document: setFlexContainerSettingsCommand(state.document, containerId, settings) };
+      if (protection.protected)
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice([protection], false),
+        );
+      return {
+        document: setFlexContainerSettingsCommand(
+          state.document,
+          containerId,
+          settings,
+        ),
+      };
     }),
 
   setGridContainerSettings: (containerId, settings) =>
     set((state) =>
-      guardedStyleMutation(state, containerId, (document) => setGridContainerSettingsCommand(document, containerId, settings)),
+      guardedStyleMutation(state, containerId, (document) =>
+        setGridContainerSettingsCommand(document, containerId, settings),
+      ),
     ),
 
   setGridContainerSettingsLive: (containerId, settings) =>
     set((state) => {
       const protection = getStyleProtection(state.document, containerId);
-      if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
-      return { document: setGridContainerSettingsCommand(state.document, containerId, settings) };
+      if (protection.protected)
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice([protection], false),
+        );
+      return {
+        document: setGridContainerSettingsCommand(
+          state.document,
+          containerId,
+          settings,
+        ),
+      };
     }),
 
   setElementMargin: (nodeId, margin) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setElementMarginCommand(document, nodeId, margin))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setElementMarginCommand(document, nodeId, margin),
+      ),
+    ),
 
   setElementPadding: (nodeId, padding) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setElementPaddingCommand(document, nodeId, padding))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setElementPaddingCommand(document, nodeId, padding),
+      ),
+    ),
 
   setFlexChildSettings: (nodeId, settings) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setFlexChildSettingsCommand(document, nodeId, settings))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setFlexChildSettingsCommand(document, nodeId, settings),
+      ),
+    ),
 
   // Grid track bounds are only cheaply known here (the parent is one
   // findParentId/findNodeById lookup away), so the clamp lives at this
@@ -2091,30 +3266,59 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   setGridChildSettings: (nodeId, settings) =>
     set((state) => {
       const parentId = findParentId(state.document, nodeId);
-      const parent = parentId ? findNodeById(state.document, parentId) : undefined;
+      const parent = parentId
+        ? findNodeById(state.document, parentId)
+        : undefined;
       const grid = parent ? getGridContainerSettings(parent) : undefined;
 
-      const clamped: GridChildSettings | undefined = settings && grid ? clampGridChildPlacement(settings, grid) : settings;
+      const clamped: GridChildSettings | undefined =
+        settings && grid ? clampGridChildPlacement(settings, grid) : settings;
 
-      return guardedStyleMutation(state, nodeId, (document) => setGridChildSettingsCommand(document, nodeId, clamped));
+      return guardedStyleMutation(state, nodeId, (document) =>
+        setGridChildSettingsCommand(document, nodeId, clamped),
+      );
     }),
 
   setMediaFitSettings: (nodeId, settings) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setMediaFitSettingsCommand(document, nodeId, settings))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setMediaFitSettingsCommand(document, nodeId, settings),
+      ),
+    ),
 
   setElementTypography: (nodeId, typography) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setTypographySettingsCommand(document, nodeId, typography))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setTypographySettingsCommand(document, nodeId, typography),
+      ),
+    ),
 
   setElementBackground: (nodeId, background) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setBackgroundSettingsCommand(document, nodeId, background))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setBackgroundSettingsCommand(document, nodeId, background),
+      ),
+    ),
 
   setElementBackgroundLive: (nodeId, background) =>
     set((state) => {
       const protection = getStyleProtection(state.document, nodeId);
-      if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
-      const document = routedLiveWrite(state, [nodeId], (current) => setBackgroundSettingsCommand(current, nodeId, background));
+      if (protection.protected)
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice([protection], false),
+        );
+      const document = routedLiveWrite(state, [nodeId], (current) =>
+        setBackgroundSettingsCommand(current, nodeId, background),
+      );
       if (!isDocumentNode(document)) return document;
-      return { document, ...recordLiveGesture(state, liveStyleEntries(state, [nodeId], "background-image")) };
+      return {
+        document,
+        ...recordLiveGesture(
+          state,
+          liveStyleEntries(state, [nodeId], "background-image"),
+        ),
+      };
     }),
 
   restoreLiveBackgrounds: () =>
@@ -2124,14 +3328,24 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     }),
 
   setElementBorder: (nodeId, border) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setBorderSettingsCommand(document, nodeId, border))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setBorderSettingsCommand(document, nodeId, border),
+      ),
+    ),
 
   setElementBorderRadius: (nodeId, borderRadius) =>
     set((state) =>
-      guardedStyleMutation(state, nodeId, (document) => setBorderRadiusSettingsCommand(document, nodeId, borderRadius)),
+      guardedStyleMutation(state, nodeId, (document) =>
+        setBorderRadiusSettingsCommand(document, nodeId, borderRadius),
+      ),
     ),
   setElementShape: (nodeId, shape) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setElementShapeCommand(document, nodeId, shape))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setElementShapeCommand(document, nodeId, shape),
+      ),
+    ),
 
   // Primitive/ViewBox are vector CONTENT (Checkpoint 1.15.5, section 36
   // of this checkpoint's own brief) — deliberately unguarded, the plain
@@ -2155,59 +3369,131 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // (no document change, no history, existing notice) while its own
   // Primitive/ViewBox above stay unaffected.
   setSvgFill: (nodeId, fill) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setSvgFillCommand(document, nodeId, fill))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setSvgFillCommand(document, nodeId, fill),
+      ),
+    ),
   setSvgStroke: (nodeId, stroke) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setSvgStrokeCommand(document, nodeId, stroke))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setSvgStrokeCommand(document, nodeId, stroke),
+      ),
+    ),
   setSvgStrokeWidth: (nodeId, strokeWidth) =>
     set((state) =>
-      guardedStyleMutation(state, nodeId, (document) => setSvgStrokeWidthCommand(document, nodeId, strokeWidth)),
+      guardedStyleMutation(state, nodeId, (document) =>
+        setSvgStrokeWidthCommand(document, nodeId, strokeWidth),
+      ),
     ),
 
   setElementBoxShadow: (nodeId, boxShadow) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setBoxShadowSettingsCommand(document, nodeId, boxShadow))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setBoxShadowSettingsCommand(document, nodeId, boxShadow),
+      ),
+    ),
 
   setElementBoxShadowLive: (nodeId, boxShadow) =>
     set((state) => {
       const protection = getStyleProtection(state.document, nodeId);
-      if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
-      const document = routedLiveWrite(state, [nodeId], (current) => setBoxShadowSettingsCommand(current, nodeId, boxShadow));
-      return isDocumentNode(document) ? { document, ...recordLiveGesture(state, liveStyleEntries(state, [nodeId])) } : document;
+      if (protection.protected)
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice([protection], false),
+        );
+      const document = routedLiveWrite(state, [nodeId], (current) =>
+        setBoxShadowSettingsCommand(current, nodeId, boxShadow),
+      );
+      return isDocumentNode(document)
+        ? {
+            document,
+            ...recordLiveGesture(state, liveStyleEntries(state, [nodeId])),
+          }
+        : document;
     }),
 
   setElementFilters: (nodeId, filters) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setFilterSettingsCommand(document, nodeId, filters))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setFilterSettingsCommand(document, nodeId, filters),
+      ),
+    ),
 
   setElementTransition: (nodeId, transition) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setElementTransitionCommand(document, nodeId, transition))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setElementTransitionCommand(document, nodeId, transition),
+      ),
+    ),
 
   setElementTransform: (nodeId, transform) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setElementTransformCommand(document, nodeId, transform))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setElementTransformCommand(document, nodeId, transform),
+      ),
+    ),
 
   setElementFiltersLive: (nodeId, filters) =>
     set((state) => {
       const protection = getStyleProtection(state.document, nodeId);
-      if (protection.protected) return nextEditorNoticeState(state, describeStyleLockNotice([protection], false));
-      const document = routedLiveWrite(state, [nodeId], (current) => setFilterSettingsCommand(current, nodeId, filters));
-      return isDocumentNode(document) ? { document, ...recordLiveGesture(state, liveStyleEntries(state, [nodeId])) } : document;
+      if (protection.protected)
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice([protection], false),
+        );
+      const document = routedLiveWrite(state, [nodeId], (current) =>
+        setFilterSettingsCommand(current, nodeId, filters),
+      );
+      return isDocumentNode(document)
+        ? {
+            document,
+            ...recordLiveGesture(state, liveStyleEntries(state, [nodeId])),
+          }
+        : document;
     }),
 
   setElementDisplay: (nodeId, display) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setDisplaySettingsCommand(document, nodeId, display))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setDisplaySettingsCommand(document, nodeId, display),
+      ),
+    ),
 
   setElementPosition: (nodeId, position) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setPositionSettingsCommand(document, nodeId, position))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setPositionSettingsCommand(document, nodeId, position),
+      ),
+    ),
 
   setElementAspectRatio: (nodeId, aspectRatio) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setAspectRatioCommand(document, nodeId, aspectRatio))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setAspectRatioCommand(document, nodeId, aspectRatio),
+      ),
+    ),
 
   setSizeConstraints: (nodeId, constraints) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setSizeConstraintsCommand(document, nodeId, constraints))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setSizeConstraintsCommand(document, nodeId, constraints),
+      ),
+    ),
 
   setElementDimensions: (nodeId, dimensions) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setElementDimensionsCommand(document, nodeId, dimensions))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setElementDimensionsCommand(document, nodeId, dimensions),
+      ),
+    ),
 
   setAspectRatioLocked: (nodeId, locked) =>
-    set((state) => guardedStyleMutation(state, nodeId, (document) => setAspectRatioLockedCommand(document, nodeId, locked))),
+    set((state) =>
+      guardedStyleMutation(state, nodeId, (document) =>
+        setAspectRatioLockedCommand(document, nodeId, locked),
+      ),
+    ),
 
   setElementText: (nodeId, text) =>
     set((state) => ({
@@ -2218,7 +3504,10 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   setElementHref: (nodeId, href) =>
     set((state) => ({
       ...pushHistory(state),
-      document: withPaginationInvariants(state.document, setElementHrefCommand(state.document, nodeId, href)),
+      document: withPaginationInvariants(
+        state.document,
+        setElementHrefCommand(state.document, nodeId, href),
+      ),
     })),
 
   setElementTag: (nodeId, tag) =>
@@ -2244,111 +3533,237 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
 
   setElementPlaceholder: (nodeId, placeholder) =>
     set((state) => {
-      const document = setElementPlaceholderCommand(state.document, nodeId, placeholder);
+      const document = setElementPlaceholderCommand(
+        state.document,
+        nodeId,
+        placeholder,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   setElementInputType: (nodeId, inputType) =>
     set((state) => {
-      const document = setElementInputTypeCommand(state.document, nodeId, inputType);
+      const document = setElementInputTypeCommand(
+        state.document,
+        nodeId,
+        inputType,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   setElementChecked: (nodeId, checked) =>
     set((state) => {
-      const document = setElementCheckedCommand(state.document, nodeId, checked);
+      const document = setElementCheckedCommand(
+        state.document,
+        nodeId,
+        checked,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   setListItemCount: (nodeId, count) =>
-    set((state) => commitStructuralEdit(state, setListItemCountCommand(state.document, nodeId, count), nodeId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        setListItemCountCommand(state.document, nodeId, count),
+        nodeId,
+      ),
+    ),
 
   setOptionCount: (selectId, count) =>
-    set((state) => commitStructuralEdit(state, setOptionCountCommand(state.document, selectId, count), selectId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        setOptionCountCommand(state.document, selectId, count),
+        selectId,
+      ),
+    ),
 
   setSelectSelectedOption: (selectId, optionId) =>
     set((state) => {
-      const document = setSelectSelectedOptionCommand(state.document, selectId, optionId);
+      const document = setSelectSelectedOptionCommand(
+        state.document,
+        selectId,
+        optionId,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   setTableColumnCount: (tableId, count) =>
-    set((state) => commitStructuralEdit(state, setTableColumnCountCommand(state.document, tableId, count), tableId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        setTableColumnCountCommand(state.document, tableId, count),
+        tableId,
+      ),
+    ),
 
   setTableBodyRowCount: (tableId, count) =>
-    set((state) => commitStructuralEdit(state, setTableBodyRowCountCommand(state.document, tableId, count), tableId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        setTableBodyRowCountCommand(state.document, tableId, count),
+        tableId,
+      ),
+    ),
 
   setTableHeaderEnabled: (tableId, enabled) =>
-    set((state) => commitStructuralEdit(state, setTableHeaderEnabledCommand(state.document, tableId, enabled), tableId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        setTableHeaderEnabledCommand(state.document, tableId, enabled),
+        tableId,
+      ),
+    ),
 
   setTableFooterEnabled: (tableId, enabled) =>
-    set((state) => commitStructuralEdit(state, setTableFooterEnabledCommand(state.document, tableId, enabled), tableId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        setTableFooterEnabledCommand(state.document, tableId, enabled),
+        tableId,
+      ),
+    ),
 
   setTableCaptionEnabled: (tableId, enabled) =>
-    set((state) => commitStructuralEdit(state, setTableCaptionEnabledCommand(state.document, tableId, enabled), tableId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        setTableCaptionEnabledCommand(state.document, tableId, enabled),
+        tableId,
+      ),
+    ),
 
   addNavigationLink: (navId) =>
     set((state) => {
       const nav = findNodeById(state.document, navId);
       if (!nav) return {};
       const links = getNavigationLinks(nav);
-      const link = resolveFreeDestinationPlacement(state.document, navId, createNavigationLink(links[links.length - 1]));
+      const link = resolveFreeDestinationPlacement(
+        state.document,
+        navId,
+        createNavigationLink(links[links.length - 1]),
+      );
       const document = insertNavigationLink(state.document, navId, link);
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   removeNavigationLink: (navId, linkId) =>
-    set((state) => commitStructuralEdit(state, removeNavigationLinkCommand(state.document, navId, linkId), navId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        removeNavigationLinkCommand(state.document, navId, linkId),
+        navId,
+      ),
+    ),
 
   moveNavigationLink: (navId, linkId, direction) =>
     set((state) => {
-      const document = moveNavigationLinkCommand(state.document, navId, linkId, direction);
+      const document = moveNavigationLinkCommand(
+        state.document,
+        navId,
+        linkId,
+        direction,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   addPaginationPage: (navId) =>
     set((state) =>
-      commitStructuralEdit(state, addPaginationPageCommand(state.document, navId, (page) => resolveFreeDestinationPlacement(state.document, navId, page)), navId),
+      commitStructuralEdit(
+        state,
+        addPaginationPageCommand(state.document, navId, (page) =>
+          resolveFreeDestinationPlacement(state.document, navId, page),
+        ),
+        navId,
+      ),
     ),
 
   removePaginationPage: (navId, pageId) =>
-    set((state) => commitStructuralEdit(state, removePaginationPageCommand(state.document, navId, pageId), navId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        removePaginationPageCommand(state.document, navId, pageId),
+        navId,
+      ),
+    ),
 
   setPaginationCurrentPage: (navId, pageId) =>
-    set((state) => commitStructuralEdit(state, setPaginationCurrentPageCommand(state.document, navId, pageId), navId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        setPaginationCurrentPageCommand(state.document, navId, pageId),
+        navId,
+      ),
+    ),
 
   setPaginationPageLabel: (navId, pageId, label) =>
-    set((state) => commitStructuralEdit(state, setPaginationPageLabelCommand(state.document, navId, pageId, label), navId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        setPaginationPageLabelCommand(state.document, navId, pageId, label),
+        navId,
+      ),
+    ),
 
   setPaginationPageHref: (navId, pageId, href) =>
-    set((state) => commitStructuralEdit(state, setPaginationPageHrefCommand(state.document, navId, pageId, href), navId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        setPaginationPageHrefCommand(state.document, navId, pageId, href),
+        navId,
+      ),
+    ),
 
   setPaginationControlVisible: (navId, role, visible) =>
-    set((state) => commitStructuralEdit(state, setPaginationControlVisibleCommand(state.document, navId, role, visible), navId)),
+    set((state) =>
+      commitStructuralEdit(
+        state,
+        setPaginationControlVisibleCommand(
+          state.document,
+          navId,
+          role,
+          visible,
+        ),
+        navId,
+      ),
+    ),
 
   setElementProgressValue: (nodeId, value) =>
     set((state) => {
-      const document = setElementProgressValueCommand(state.document, nodeId, value);
+      const document = setElementProgressValueCommand(
+        state.document,
+        nodeId,
+        value,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   setElementProgressMax: (nodeId, max) =>
     set((state) => {
-      const document = setElementProgressMaxCommand(state.document, nodeId, max);
+      const document = setElementProgressMaxCommand(
+        state.document,
+        nodeId,
+        max,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   setElementProgressIndeterminate: (nodeId, indeterminate) =>
     set((state) => {
-      const document = setElementProgressIndeterminateCommand(state.document, nodeId, indeterminate);
+      const document = setElementProgressIndeterminateCommand(
+        state.document,
+        nodeId,
+        indeterminate,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
@@ -2376,14 +3791,22 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
 
   setElementControls: (nodeId, controls) =>
     set((state) => {
-      const document = setElementControlsCommand(state.document, nodeId, controls);
+      const document = setElementControlsCommand(
+        state.document,
+        nodeId,
+        controls,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   setElementAutoplay: (nodeId, autoplay) =>
     set((state) => {
-      const document = setElementAutoplayCommand(state.document, nodeId, autoplay);
+      const document = setElementAutoplayCommand(
+        state.document,
+        nodeId,
+        autoplay,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
@@ -2418,7 +3841,11 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
 
   setElementClassName: (nodeId, className) =>
     set((state) => {
-      const document = setElementClassNameCommand(state.document, nodeId, className);
+      const document = setElementClassNameCommand(
+        state.document,
+        nodeId,
+        className,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
@@ -2429,31 +3856,60 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // documentCommands.ts and section 5 of this checkpoint's report).
   setElementLockChildStyles: (nodeId, lockChildStyles) =>
     set((state) => {
-      const document = setElementLockChildStylesCommand(state.document, nodeId, lockChildStyles);
+      const document = setElementLockChildStylesCommand(
+        state.document,
+        nodeId,
+        lockChildStyles,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
-  showEditorNotice: (message) => set((state) => nextEditorNoticeState(state, message)),
+  showEditorNotice: (message) =>
+    set((state) => nextEditorNoticeState(state, message)),
   dismissEditorNotice: () => set({ editorNotice: null }),
 
   beginTransaction: (options) =>
     set((state) => {
       if (state.transactionSnapshot) return {};
       const transactionSnapshot = snapshot(state);
-      return { transactionSnapshot, historyMergeSnapshot: options?.mergeHistory ? transactionSnapshot : null };
+      return {
+        transactionSnapshot,
+        historyMergeSnapshot: options?.mergeHistory
+          ? transactionSnapshot
+          : null,
+      };
     }),
 
   commitTransaction: () =>
     set((state) => {
       if (!state.transactionSnapshot) return {};
-      if (isMergingHistory(state) && isStructurallyEqual(state.document, state.transactionSnapshot.document)) {
-        return { document: state.transactionSnapshot.document, transactionSnapshot: null, historyMergeSnapshot: null, liveGesture: null };
+      if (
+        isMergingHistory(state) &&
+        isStructurallyEqual(state.document, state.transactionSnapshot.document)
+      ) {
+        return {
+          document: state.transactionSnapshot.document,
+          transactionSnapshot: null,
+          historyMergeSnapshot: null,
+          liveGesture: null,
+        };
       }
-      return { past: [...state.past, state.transactionSnapshot], future: [], transactionSnapshot: null, historyMergeSnapshot: null, liveGesture: null };
+      return {
+        past: [...state.past, state.transactionSnapshot],
+        future: [],
+        transactionSnapshot: null,
+        historyMergeSnapshot: null,
+        liveGesture: null,
+      };
     }),
 
-  cancelTransaction: () => set({ transactionSnapshot: null, historyMergeSnapshot: null, liveGesture: null }),
+  cancelTransaction: () =>
+    set({
+      transactionSnapshot: null,
+      historyMergeSnapshot: null,
+      liveGesture: null,
+    }),
 
   mergeTransactionWrite: (write) => {
     mergedWriteDepth++;
@@ -2469,7 +3925,9 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       const node = findNodeById(state.document, svgNodeId);
       if (!node || node.tag !== "svg") return {};
 
-      const document = hasSvgScene(node) ? state.document : materializeSvgStarterIntoScene(state.document, svgNodeId);
+      const document = hasSvgScene(node)
+        ? state.document
+        : materializeSvgStarterIntoScene(state.document, svgNodeId);
       const materialized = document !== state.document;
 
       return {
@@ -2492,7 +3950,13 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     }),
 
   exitSvgEditMode: () =>
-    set({ svgEditingNodeId: null, selectedSvgObjectIds: [], primarySvgObjectId: null, activeSvgTool: "select", svgDraft: null }),
+    set({
+      svgEditingNodeId: null,
+      selectedSvgObjectIds: [],
+      primarySvgObjectId: null,
+      activeSvgTool: "select",
+      svgDraft: null,
+    }),
 
   // Switching tools mid-Polygon/Pen cancels that in-progress draft
   // (section 20/56 of this checkpoint's own brief) — a half-built shape
@@ -2500,7 +3964,8 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // dead UI state.
   setActiveSvgTool: (tool) => set({ activeSvgTool: tool, svgDraft: null }),
 
-  selectSvgObjectOnly: (objectId) => set({ selectedSvgObjectIds: [objectId], primarySvgObjectId: objectId }),
+  selectSvgObjectOnly: (objectId) =>
+    set({ selectedSvgObjectIds: [objectId], primarySvgObjectId: objectId }),
 
   toggleSvgObjectSelection: (objectId) =>
     set((state) => {
@@ -2520,15 +3985,28 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     set((state) =>
       state.selectedSvgObjectIds.includes(objectId)
         ? { primarySvgObjectId: objectId }
-        : { selectedSvgObjectIds: [...state.selectedSvgObjectIds, objectId], primarySvgObjectId: objectId },
+        : {
+            selectedSvgObjectIds: [...state.selectedSvgObjectIds, objectId],
+            primarySvgObjectId: objectId,
+          },
     ),
 
-  clearSvgObjectSelection: () => set({ selectedSvgObjectIds: [], primarySvgObjectId: null }),
+  clearSvgObjectSelection: () =>
+    set({ selectedSvgObjectIds: [], primarySvgObjectId: null }),
 
   startSvgDraft: (tool, point) => set({ svgDraft: { tool, points: [point] } }),
 
   addSvgDraftPoint: (point) =>
-    set((state) => (state.svgDraft ? { svgDraft: { ...state.svgDraft, points: [...state.svgDraft.points, point] } } : {})),
+    set((state) =>
+      state.svgDraft
+        ? {
+            svgDraft: {
+              ...state.svgDraft,
+              points: [...state.svgDraft.points, point],
+            },
+          }
+        : {},
+    ),
 
   commitSvgDraft: () =>
     set((state) => {
@@ -2588,31 +4066,50 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       return { ...pushHistory(state), document };
     }),
 
-  addSvgObjectLive: (svgNodeId, object) => set((state) => ({ document: addSvgObjectCommand(state.document, svgNodeId, object) })),
+  addSvgObjectLive: (svgNodeId, object) =>
+    set((state) => ({
+      document: addSvgObjectCommand(state.document, svgNodeId, object),
+    })),
 
   removeSvgObjects: (svgNodeId, objectIds) =>
     set((state) => {
-      const document = removeSvgObjectsCommand(state.document, svgNodeId, new Set(objectIds));
+      const document = removeSvgObjectsCommand(
+        state.document,
+        svgNodeId,
+        new Set(objectIds),
+      );
       const idSet = new Set(objectIds);
-      const remainingSelection = state.selectedSvgObjectIds.filter((id) => !idSet.has(id));
+      const remainingSelection = state.selectedSvgObjectIds.filter(
+        (id) => !idSet.has(id),
+      );
       if (document === state.document) {
-        if (remainingSelection.length === state.selectedSvgObjectIds.length) return {};
+        if (remainingSelection.length === state.selectedSvgObjectIds.length)
+          return {};
         return {
           selectedSvgObjectIds: remainingSelection,
-          primarySvgObjectId: idSet.has(state.primarySvgObjectId ?? "") ? (remainingSelection[remainingSelection.length - 1] ?? null) : state.primarySvgObjectId,
+          primarySvgObjectId: idSet.has(state.primarySvgObjectId ?? "")
+            ? (remainingSelection[remainingSelection.length - 1] ?? null)
+            : state.primarySvgObjectId,
         };
       }
       return {
         ...pushHistory(state),
         document,
         selectedSvgObjectIds: remainingSelection,
-        primarySvgObjectId: remainingSelection[remainingSelection.length - 1] ?? null,
+        primarySvgObjectId:
+          remainingSelection[remainingSelection.length - 1] ?? null,
       };
     }),
 
   translateSvgObjects: (svgNodeId, objectIds, dx, dy) =>
     set((state) => {
-      const document = translateSvgObjectsCommand(state.document, svgNodeId, new Set(objectIds), dx, dy);
+      const document = translateSvgObjectsCommand(
+        state.document,
+        svgNodeId,
+        new Set(objectIds),
+        dx,
+        dy,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
@@ -2621,86 +4118,178 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // setFreeChildGeometryLive's identical per-frame-write shape); wrap in
   // begin/commitTransaction so the whole drag becomes one history entry.
   translateSvgObjectsLive: (svgNodeId, objectIds, dx, dy) =>
-    set((state) => ({ document: translateSvgObjectsCommand(state.document, svgNodeId, new Set(objectIds), dx, dy) })),
+    set((state) => ({
+      document: translateSvgObjectsCommand(
+        state.document,
+        svgNodeId,
+        new Set(objectIds),
+        dx,
+        dy,
+      ),
+    })),
 
   resizeSvgObject: (svgNodeId, objectId, bounds) =>
     set((state) => {
-      const document = resizeSvgObjectCommand(state.document, svgNodeId, objectId, bounds);
+      const document = resizeSvgObjectCommand(
+        state.document,
+        svgNodeId,
+        objectId,
+        bounds,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   resizeSvgObjectLive: (svgNodeId, objectId, bounds) =>
-    set((state) => ({ document: resizeSvgObjectCommand(state.document, svgNodeId, objectId, bounds) })),
+    set((state) => ({
+      document: resizeSvgObjectCommand(
+        state.document,
+        svgNodeId,
+        objectId,
+        bounds,
+      ),
+    })),
 
   setSvgLineEndpointLive: (svgNodeId, objectId, x2, y2) =>
-    set((state) => ({ document: setSvgLineEndpointCommand(state.document, svgNodeId, objectId, x2, y2) })),
+    set((state) => ({
+      document: setSvgLineEndpointCommand(
+        state.document,
+        svgNodeId,
+        objectId,
+        x2,
+        y2,
+      ),
+    })),
 
   setSvgLineEndpoint: (svgNodeId, objectId, x2, y2) =>
     set((state) => {
-      const document = setSvgLineEndpointCommand(state.document, svgNodeId, objectId, x2, y2);
+      const document = setSvgLineEndpointCommand(
+        state.document,
+        svgNodeId,
+        objectId,
+        x2,
+        y2,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   setSvgLineStart: (svgNodeId, objectId, x1, y1) =>
     set((state) => {
-      const document = setSvgLineStartCommand(state.document, svgNodeId, objectId, x1, y1);
+      const document = setSvgLineStartCommand(
+        state.document,
+        svgNodeId,
+        objectId,
+        x1,
+        y1,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
 
   setSvgObjectsFill: (svgNodeId, objectIds, fill) =>
-    set((state) => guardedStyleMutation(state, svgNodeId, (document) => setSvgObjectsFillCommand(document, svgNodeId, new Set(objectIds), fill))),
+    set((state) =>
+      guardedStyleMutation(state, svgNodeId, (document) =>
+        setSvgObjectsFillCommand(document, svgNodeId, new Set(objectIds), fill),
+      ),
+    ),
 
   setSvgObjectsStroke: (svgNodeId, objectIds, stroke) =>
-    set((state) => guardedStyleMutation(state, svgNodeId, (document) => setSvgObjectsStrokeCommand(document, svgNodeId, new Set(objectIds), stroke))),
+    set((state) =>
+      guardedStyleMutation(state, svgNodeId, (document) =>
+        setSvgObjectsStrokeCommand(
+          document,
+          svgNodeId,
+          new Set(objectIds),
+          stroke,
+        ),
+      ),
+    ),
 
   setSvgObjectsStrokeWidth: (svgNodeId, objectIds, strokeWidth) =>
     set((state) =>
-      guardedStyleMutation(state, svgNodeId, (document) => setSvgObjectsStrokeWidthCommand(document, svgNodeId, new Set(objectIds), strokeWidth)),
+      guardedStyleMutation(state, svgNodeId, (document) =>
+        setSvgObjectsStrokeWidthCommand(
+          document,
+          svgNodeId,
+          new Set(objectIds),
+          strokeWidth,
+        ),
+      ),
     ),
 
   copySelection: () => {
     interruptBeforeCommand(hasActionableSelection(get()));
     set((state) => {
       if (existingSelectedIds(state.document, state.selection.ids).length > 1) {
-        const roots = orderedSelectionRoots(state.document, state.selection.ids);
+        const roots = orderedSelectionRoots(
+          state.document,
+          state.selection.ids,
+        );
         return { clipboard: multiClipboard(state, "copy", roots) };
       }
       const node = eligibleSelectedNode(state);
       if (!node) return {};
       const sourceParentId = findParentId(state.document, node.id);
-      return { clipboard: { operation: "copy", nodes: [node], sourceParentId, ...counterContextFor(state, [node]) } };
+      return {
+        clipboard: {
+          operation: "copy",
+          nodes: [node],
+          sourceParentId,
+          ...counterContextFor(state, [node]),
+        },
+      };
     });
   },
 
   cutSelection: () => {
-    interruptBeforeCommand(!get().pendingDeletion && hasActionableSelection(get()));
+    interruptBeforeCommand(
+      !get().pendingDeletion && hasActionableSelection(get()),
+    );
     set((state) => {
       if (state.pendingDeletion) return {};
       // Two or more selected elements: confirm first, like a multi-delete.
-      if (existingSelectedIds(state.document, state.selection.ids).length > 1) return { pendingDeletion: planDeletion(state.document, state.selection.ids, "cut") };
+      if (existingSelectedIds(state.document, state.selection.ids).length > 1)
+        return {
+          pendingDeletion: planDeletion(
+            state.document,
+            state.selection.ids,
+            "cut",
+          ),
+        };
       const node = eligibleSelectedNode(state);
       if (!node) return {};
       const sourceParentId = findParentId(state.document, node.id);
       const deletedIds = collectNodeIds(node);
       const afterRemoval = removeNode(state.document, node.id);
-      const document = withPaginationInvariants(state.document, removeInteractionsTargeting(afterRemoval, deletedIds));
+      const document = withPaginationInvariants(
+        state.document,
+        removeInteractionsTargeting(afterRemoval, deletedIds),
+      );
       return {
         ...pushHistory(state),
         document,
-        selection: selectionFromSingle(resolveDeletionFallbackSelection(sourceParentId, state.document.id)),
-        clipboard: { operation: "cut", nodes: [node], sourceParentId, ...counterContextFor(state, [node]) },
+        selection: selectionFromSingle(
+          resolveDeletionFallbackSelection(sourceParentId, state.document.id),
+        ),
+        clipboard: {
+          operation: "cut",
+          nodes: [node],
+          sourceParentId,
+          ...counterContextFor(state, [node]),
+        },
       };
     });
   },
 
   pasteClipboard: () => {
-    interruptBeforeCommand(!get().pendingDeletion && (get().clipboard?.nodes.length ?? 0) > 0);
+    interruptBeforeCommand(
+      !get().pendingDeletion && (get().clipboard?.nodes.length ?? 0) > 0,
+    );
     set((state) => {
       if (state.pendingDeletion) return {};
-      if (state.clipboard && state.clipboard.nodes.length > 1) return pasteMany(state, state.clipboard);
+      if (state.clipboard && state.clipboard.nodes.length > 1)
+        return pasteMany(state, state.clipboard);
       const sourceNode = state.clipboard?.nodes[0];
       if (!sourceNode) return {};
       const destinationParentId = resolveDestinationParent(
@@ -2712,9 +4301,14 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       // cut from is moved, so it stays the current page; any other paste of
       // a current page is an ordinary page (state and look).
       const wasCurrentPage = sourceNode.ariaCurrent === "page";
-      const movesCurrentPage = wasCurrentPage && state.clipboard?.operation === "cut" && destinationParentId === state.clipboard.sourceParentId;
+      const movesCurrentPage =
+        wasCurrentPage &&
+        state.clipboard?.operation === "cut" &&
+        destinationParentId === state.clipboard.sourceParentId;
       // BC-10.5.1: the copy's authored HTML id is made unique (kept if free).
-      const [fresh] = withUniqueHtmlIdsForCopies(state.document, [cloneNodeWithFreshIds(sourceNode)]);
+      const [fresh] = withUniqueHtmlIdsForCopies(state.document, [
+        cloneNodeWithFreshIds(sourceNode),
+      ]);
       const clone = resolveFreeDestinationPlacement(
         state.document,
         destinationParentId,
@@ -2726,16 +4320,25 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       const document = reconcilePastedCounters(
         withPaginationInvariants(
           state.document,
-          removeInteractionsWithMissingTargets(insertNode(state.document, destinationParentId, clone)),
-          movesCurrentPage ? { preferredCurrentId: clone.id } : wasCurrentPage ? { ordinaryLookIds: new Set([clone.id]) } : undefined,
+          removeInteractionsWithMissingTargets(
+            insertNode(state.document, destinationParentId, clone),
+          ),
+          movesCurrentPage
+            ? { preferredCurrentId: clone.id }
+            : wasCurrentPage
+              ? { ordinaryLookIds: new Set([clone.id]) }
+              : undefined,
         ),
         [clone.id],
         state.clipboard?.counterContext,
         state.documentSessionId,
       );
-      if (exceedsCounterDefinitionLimit(document)) return nextEditorNoticeState(state, COUNTER_LIMIT_PASTE_NOTICE);
-      if (exceedsNavigationLinkLimit(state.document, document)) return nextEditorNoticeState(state, NAVIGATION_LINK_LIMIT_PASTE_NOTICE);
-      if (subtreeHasEmbeddedData(clone) && !documentFitsSaveLimit(document)) return nextEditorNoticeState(state, COPY_TOO_LARGE_NOTICE);
+      if (exceedsCounterDefinitionLimit(document))
+        return nextEditorNoticeState(state, COUNTER_LIMIT_PASTE_NOTICE);
+      if (exceedsNavigationLinkLimit(state.document, document))
+        return nextEditorNoticeState(state, NAVIGATION_LINK_LIMIT_PASTE_NOTICE);
+      if (subtreeHasEmbeddedData(clone) && !documentFitsSaveLimit(document))
+        return nextEditorNoticeState(state, COPY_TOO_LARGE_NOTICE);
       return {
         ...pushHistory(state),
         document,
@@ -2745,24 +4348,47 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   },
 
   duplicateSelection: () => {
-    interruptBeforeCommand(!get().pendingDeletion && hasActionableSelection(get()));
+    interruptBeforeCommand(
+      !get().pendingDeletion && hasActionableSelection(get()),
+    );
     set((state) => {
       if (state.pendingDeletion) return {};
-      if (existingSelectedIds(state.document, state.selection.ids).length > 1) return duplicateMany(state);
+      if (existingSelectedIds(state.document, state.selection.ids).length > 1)
+        return duplicateMany(state);
       const node = eligibleSelectedNode(state);
       if (!node) return {};
       const parentId = findParentId(state.document, node.id);
       if (!parentId) return {};
-      const [fresh] = withUniqueHtmlIdsForCopies(state.document, [cloneNodeWithFreshIds(node)]);
-      const clone = resolveFreeDestinationPlacement(state.document, parentId, withoutCopiedCurrentState(fresh));
+      const [fresh] = withUniqueHtmlIdsForCopies(state.document, [
+        cloneNodeWithFreshIds(node),
+      ]);
+      const clone = resolveFreeDestinationPlacement(
+        state.document,
+        parentId,
+        withoutCopiedCurrentState(fresh),
+      );
       const document = withPaginationInvariants(
         state.document,
-        insertNode(state.document, parentId, clone, { referenceId: node.id, placement: "after" }),
-        node.ariaCurrent === "page" ? { ordinaryLookIds: new Set([clone.id]) } : undefined,
+        insertNode(state.document, parentId, clone, {
+          referenceId: node.id,
+          placement: "after",
+        }),
+        node.ariaCurrent === "page"
+          ? { ordinaryLookIds: new Set([clone.id]) }
+          : undefined,
       );
-      if (exceedsNavigationLinkLimit(state.document, document)) return nextEditorNoticeState(state, NAVIGATION_LINK_LIMIT_DUPLICATE_NOTICE);
-      if (subtreeHasEmbeddedData(clone) && !documentFitsSaveLimit(document)) return nextEditorNoticeState(state, COPY_TOO_LARGE_NOTICE);
-      return { ...pushHistory(state), document, selection: selectionFromSingle(clone.id) };
+      if (exceedsNavigationLinkLimit(state.document, document))
+        return nextEditorNoticeState(
+          state,
+          NAVIGATION_LINK_LIMIT_DUPLICATE_NOTICE,
+        );
+      if (subtreeHasEmbeddedData(clone) && !documentFitsSaveLimit(document))
+        return nextEditorNoticeState(state, COPY_TOO_LARGE_NOTICE);
+      return {
+        ...pushHistory(state),
+        document,
+        selection: selectionFromSingle(clone.id),
+      };
     });
   },
 
@@ -2770,72 +4396,157 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     interruptBeforeCommand(eligibleSelectedNode(get()) !== undefined);
     set((state) => {
       const source = eligibleSelectedNode(state);
-      if (!source) return nextEditorNoticeState(state, STYLE_COPY_NO_SOURCE_NOTICE);
+      if (!source)
+        return nextEditorNoticeState(state, STYLE_COPY_NO_SOURCE_NOTICE);
       const name = getReadableNodeName(source);
       // BC-11.4: only groups the source offers in its own Inspector — never a
       // stale value it no longer shows (a Flex item setting left from an
       // earlier Flex parent, Position on a Free child), which would paste
       // styles the user can't see on the source.
-      const groups = captureStyleSnapshot(state.document, source, STYLE_GROUP_KEYS, { onlyOffered: true });
+      const groups = captureStyleSnapshot(
+        state.document,
+        source,
+        STYLE_GROUP_KEYS,
+        { onlyOffered: true },
+      );
       // BC-17.5: the element's active Element state rules travel too (inactive ones don't: copy = what is visible).
-      const inactive = new Set(computeInactiveStyling(source, findAncestorChain(state.document, source.id).reverse()).rules.map((rule) => rule.ruleId));
-      const rules = (source.styleRules ?? []).filter((rule) => rule.target === "element" && !inactive.has(rule.id)).map((rule) => structuredClone(rule));
-      if (isEmptyStyleSnapshot(groups) && rules.length === 0) return { ...nextEditorNoticeState(state, styleCopyEmptyNotice(name)), styleClipboard: null };
+      const inactive = new Set(
+        computeInactiveStyling(
+          source,
+          findAncestorChain(state.document, source.id).reverse(),
+        ).rules.map((rule) => rule.ruleId),
+      );
+      // BC-17.6: and its active pseudo-element rules, generated content included.
+      const rules: StyleRule[] = (source.styleRules ?? [])
+        .filter(
+          (rule) =>
+            (rule.target === "element" ||
+              AUTHORABLE_PSEUDO_TARGETS.has(rule.target)) &&
+            !inactive.has(rule.id),
+        )
+        .map((rule) => structuredClone(rule));
+      if (isEmptyStyleSnapshot(groups) && rules.length === 0)
+        return {
+          ...nextEditorNoticeState(state, styleCopyEmptyNotice(name)),
+          styleClipboard: null,
+        };
+      const rulesCounterContext =
+        rules.length > 0
+          ? copiedCounterContext(
+              state.document,
+              [{ id: "clipboard-rules", tag: "div", styleRules: rules }],
+              state.documentSessionId,
+            )
+          : undefined;
       return {
         ...nextEditorNoticeState(state, styleCopiedNotice(name)),
-        styleClipboard: { version: 1, sourceName: name, groups, ...styleCounterContext(state, groups), ...(rules.length > 0 ? { rules } : {}) },
+        styleClipboard: {
+          version: 1,
+          sourceName: name,
+          groups,
+          ...styleCounterContext(state, groups),
+          ...(rules.length > 0 ? { rules } : {}),
+          ...(rulesCounterContext && rulesCounterContext.counters.length > 0
+            ? { rulesCounterContext }
+            : {}),
+        },
       };
     });
   },
 
   pasteStyle: () => {
-    interruptBeforeCommand(get().styleClipboard !== null && hasActionableSelection(get()));
+    interruptBeforeCommand(
+      get().styleClipboard !== null && hasActionableSelection(get()),
+    );
     set((state) => {
-      if (!state.styleClipboard) return nextEditorNoticeState(state, STYLE_PASTE_EMPTY_CLIPBOARD_NOTICE);
-      return pasteStyleIntoSelection(state, state.styleClipboard, STYLE_GROUP_KEYS);
+      if (!state.styleClipboard)
+        return nextEditorNoticeState(state, STYLE_PASTE_EMPTY_CLIPBOARD_NOTICE);
+      return pasteStyleIntoSelection(
+        state,
+        state.styleClipboard,
+        STYLE_GROUP_KEYS,
+      );
     });
   },
 
   copyStyleSection: (group) =>
     set((state) => {
       const source = eligibleSelectedNode(state);
-      if (!source) return nextEditorNoticeState(state, STYLE_COPY_NO_SOURCE_NOTICE);
+      if (!source)
+        return nextEditorNoticeState(state, STYLE_COPY_NO_SOURCE_NOTICE);
       const name = getReadableNodeName(source);
       const label = styleGroupLabel(group);
       const copied = captureInStylingCondition(state, source, [group]);
       // Like a global copy of an element with no CSS: never leave an older snapshot to be pasted by surprise.
-      if (isEmptyStyleSnapshot(copied.groups)) return { ...nextEditorNoticeState(state, styleSectionCopyEmptyNotice(label, name)), styleClipboard: null };
-      return { ...nextEditorNoticeState(state, styleSectionCopiedNotice(label, name)), styleClipboard: { version: 1, sourceName: name, ...copied, ...styleCounterContext(state, copied.groups) } };
+      if (isEmptyStyleSnapshot(copied.groups))
+        return {
+          ...nextEditorNoticeState(
+            state,
+            styleSectionCopyEmptyNotice(label, name),
+          ),
+          styleClipboard: null,
+        };
+      return {
+        ...nextEditorNoticeState(state, styleSectionCopiedNotice(label, name)),
+        styleClipboard: {
+          version: 1,
+          sourceName: name,
+          ...copied,
+          ...styleCounterContext(state, copied.groups),
+        },
+      };
     }),
 
   pasteStyleSection: (group) =>
     set((state) => {
       const clipboard = state.styleClipboard;
-      if (!clipboard) return nextEditorNoticeState(state, STYLE_PASTE_EMPTY_CLIPBOARD_NOTICE);
+      if (!clipboard)
+        return nextEditorNoticeState(state, STYLE_PASTE_EMPTY_CLIPBOARD_NOTICE);
       // Explicit group filtering: nothing from another group is reinterpreted as this one.
-      if (clipboard.groups[group] === undefined) return nextEditorNoticeState(state, styleSectionMissingNotice(styleGroupLabel(group)));
+      if (clipboard.groups[group] === undefined)
+        return nextEditorNoticeState(
+          state,
+          styleSectionMissingNotice(styleGroupLabel(group)),
+        );
       return pasteStyleIntoSelection(state, clipboard, [group]);
     }),
 
   copyStyleGroups: (groups, label) =>
     set((state) => {
       const source = eligibleSelectedNode(state);
-      if (!source) return nextEditorNoticeState(state, STYLE_COPY_NO_SOURCE_NOTICE);
+      if (!source)
+        return nextEditorNoticeState(state, STYLE_COPY_NO_SOURCE_NOTICE);
       const name = getReadableNodeName(source);
       const copied = captureInStylingCondition(state, source, groups);
-      if (isEmptyStyleSnapshot(copied.groups)) return { ...nextEditorNoticeState(state, styleSectionCopyEmptyNotice(label, name)), styleClipboard: null };
+      if (isEmptyStyleSnapshot(copied.groups))
+        return {
+          ...nextEditorNoticeState(
+            state,
+            styleSectionCopyEmptyNotice(label, name),
+          ),
+          styleClipboard: null,
+        };
       return {
         ...nextEditorNoticeState(state, styleSectionCopiedNotice(label, name)),
-        styleClipboard: { version: 1, sourceName: name, ...copied, ...styleCounterContext(state, copied.groups) },
+        styleClipboard: {
+          version: 1,
+          sourceName: name,
+          ...copied,
+          ...styleCounterContext(state, copied.groups),
+        },
       };
     }),
 
   pasteStyleGroups: (groups, label) =>
     set((state) => {
       const clipboard = state.styleClipboard;
-      if (!clipboard) return nextEditorNoticeState(state, STYLE_PASTE_EMPTY_CLIPBOARD_NOTICE);
-      const present = groups.filter((group) => clipboard.groups[group] !== undefined);
-      if (present.length === 0) return nextEditorNoticeState(state, styleSectionMissingNotice(label));
+      if (!clipboard)
+        return nextEditorNoticeState(state, STYLE_PASTE_EMPTY_CLIPBOARD_NOTICE);
+      const present = groups.filter(
+        (group) => clipboard.groups[group] !== undefined,
+      );
+      if (present.length === 0)
+        return nextEditorNoticeState(state, styleSectionMissingNotice(label));
       return pasteStyleIntoSelection(state, clipboard, present);
     }),
 
@@ -2843,18 +4554,39 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     set((state) => {
       const targets = existingSelectedIds(state.document, ids);
       if (targets.length === 0) return {};
-      return guardedBulkStyleMutation(state, targets, (document) => resetStylingCommand(document, targets, scope));
+      return guardedBulkStyleMutation(state, targets, (document) =>
+        resetStylingCommand(document, targets, scope),
+      );
     }),
 
   convertLogicalSection: (ids, section, direction) =>
     set((state) => {
       const targets = existingSelectedIds(state.document, ids);
       if (targets.length === 0) return {};
-      const protections = targets.map((id) => getStyleProtection(state.document, id));
-      if (protections.some((result) => result.protected)) return nextEditorNoticeState(state, describeStyleLockNotice(protections, targets.length > 1));
-      const result = convertSectionForNodes(state.document, targets, section, direction);
-      if (result.status !== "converted") return nextEditorNoticeState(state, result.message);
-      if (!targets.every((id) => editorElementNodeSchema.safeParse(findNodeById(result.document, id)).success)) return nextEditorNoticeState(state, STYLE_PASTE_INVALID_NOTICE);
+      const protections = targets.map((id) =>
+        getStyleProtection(state.document, id),
+      );
+      if (protections.some((result) => result.protected))
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice(protections, targets.length > 1),
+        );
+      const result = convertSectionForNodes(
+        state.document,
+        targets,
+        section,
+        direction,
+      );
+      if (result.status !== "converted")
+        return nextEditorNoticeState(state, result.message);
+      if (
+        !targets.every(
+          (id) =>
+            editorElementNodeSchema.safeParse(findNodeById(result.document, id))
+              .success,
+        )
+      )
+        return nextEditorNoticeState(state, STYLE_PASTE_INVALID_NOTICE);
       return { ...pushHistory(state), document: result.document };
     }),
 
@@ -2862,31 +4594,65 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     set((state) => {
       const node = findNodeById(state.document, nodeId);
       if (!node || nodeId === state.document.id || node.dir === dir) return {};
-      return { ...pushHistory(state), document: replaceNodeFields(state.document, nodeId, { dir }) };
+      return {
+        ...pushHistory(state),
+        document: replaceNodeFields(state.document, nodeId, { dir }),
+      };
     }),
 
   setElementAriaLabel: (nodeId, label) =>
     set((state) => {
       const node = findNodeById(state.document, nodeId);
-      const next = label === undefined || label.trim() === "" ? undefined : label;
-      if (!node || node.ariaLabel === next || (next !== undefined && !isValidAriaLabel(next))) return {};
+      const next =
+        label === undefined || label.trim() === "" ? undefined : label;
+      if (
+        !node ||
+        node.ariaLabel === next ||
+        (next !== undefined && !isValidAriaLabel(next))
+      )
+        return {};
       if (!canHaveAccessibilityField(node.tag, "ariaLabel")) return {};
-      return { ...pushHistory(state), document: replaceNodeFields(state.document, nodeId, { ariaLabel: next }) };
+      return {
+        ...pushHistory(state),
+        document: replaceNodeFields(state.document, nodeId, {
+          ariaLabel: next,
+        }),
+      };
     }),
 
   setElementDisabled: (nodeId, disabled) =>
     set((state) => {
       const node = findNodeById(state.document, nodeId);
       const next = disabled ? true : undefined;
-      if (!node || node.disabled === next || !canHaveAccessibilityField(node.tag, "disabled") || isManagedByPagination(state.document, nodeId)) return {};
-      return { ...pushHistory(state), document: replaceNodeFields(state.document, nodeId, { disabled: next }) };
+      if (
+        !node ||
+        node.disabled === next ||
+        !canHaveAccessibilityField(node.tag, "disabled") ||
+        isManagedByPagination(state.document, nodeId)
+      )
+        return {};
+      return {
+        ...pushHistory(state),
+        document: replaceNodeFields(state.document, nodeId, { disabled: next }),
+      };
     }),
 
   setElementAriaCurrent: (nodeId, value) =>
     set((state) => {
       const node = findNodeById(state.document, nodeId);
-      if (!node || node.ariaCurrent === value || !canHaveAccessibilityField(node.tag, "ariaCurrent") || isManagedByPagination(state.document, nodeId)) return {};
-      return { ...pushHistory(state), document: replaceNodeFields(state.document, nodeId, { ariaCurrent: value }) };
+      if (
+        !node ||
+        node.ariaCurrent === value ||
+        !canHaveAccessibilityField(node.tag, "ariaCurrent") ||
+        isManagedByPagination(state.document, nodeId)
+      )
+        return {};
+      return {
+        ...pushHistory(state),
+        document: replaceNodeFields(state.document, nodeId, {
+          ariaCurrent: value,
+        }),
+      };
     }),
 
   createCounterDefinition: (name) => {
@@ -2899,24 +4665,33 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   renameCounterDefinition: (id, name) => {
     const result = renameCounterDefinitionCommand(get().document, id, name);
     if (result.status === "invalid") return result.message;
-    if (result.document !== get().document) set((state) => ({ ...pushHistory(state), document: result.document }));
+    if (result.document !== get().document)
+      set((state) => ({ ...pushHistory(state), document: result.document }));
     return null;
   },
 
   deleteCounterDefinition: (id) =>
     set((state) => {
       const users = counterUsage(state.document, id);
-      const protections = users.map((user) => getStyleProtection(state.document, user));
-      if (protections.some((result) => result.protected)) return nextEditorNoticeState(state, describeStyleLockNotice(protections, users.length > 1));
+      const protections = users.map((user) =>
+        getStyleProtection(state.document, user),
+      );
+      if (protections.some((result) => result.protected))
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice(protections, users.length > 1),
+        );
       const result = deleteCounterDefinitionCommand(state.document, id);
-      if (result.status === "invalid") return nextEditorNoticeState(state, result.message);
+      if (result.status === "invalid")
+        return nextEditorNoticeState(state, result.message);
       return { ...pushHistory(state), document: result.document };
     }),
 
   removeUnusedCounterDefinitions: () =>
     set((state) => {
       const result = removeUnusedCounterDefinitions(state.document);
-      if (result.status === "invalid" || result.document === state.document) return {};
+      if (result.status === "invalid" || result.document === state.document)
+        return {};
       return { ...pushHistory(state), document: result.document };
     }),
 
@@ -2935,12 +4710,15 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   },
 
   requestDeleteSelection: () => {
-    interruptBeforeCommand(!get().pendingDeletion && hasActionableSelection(get()));
+    interruptBeforeCommand(
+      !get().pendingDeletion && hasActionableSelection(get()),
+    );
     set((state) => {
       if (state.pendingDeletion) return {};
       const plan = planDeletion(state.document, state.selection.ids);
       if (plan.selectedIds.length === 0) return {};
-      if (plan.selectedIds.length === 1) return deleteNodesById(state, plan.selectedIds);
+      if (plan.selectedIds.length === 1)
+        return deleteNodesById(state, plan.selectedIds);
       return { pendingDeletion: plan };
     });
   },
@@ -2958,12 +4736,25 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
         pending.selectedIds.every((id) => current.selectedIds.includes(id)) &&
         current.totalCount === pending.totalCount;
       const cut = pending.kind === "cut";
-      if (!unchanged) return { ...nextEditorNoticeState(state, cut ? STALE_CUT_NOTICE : STALE_DELETION_NOTICE), pendingDeletion: null };
-      return { ...(cut ? cutNodesById(state, pending.selectedIds) : deleteNodesById(state, pending.selectedIds)), pendingDeletion: null };
+      if (!unchanged)
+        return {
+          ...nextEditorNoticeState(
+            state,
+            cut ? STALE_CUT_NOTICE : STALE_DELETION_NOTICE,
+          ),
+          pendingDeletion: null,
+        };
+      return {
+        ...(cut
+          ? cutNodesById(state, pending.selectedIds)
+          : deleteNodesById(state, pending.selectedIds)),
+        pendingDeletion: null,
+      };
     });
   },
 
-  cancelPendingDeletion: () => set((state) => (state.pendingDeletion ? { pendingDeletion: null } : {})),
+  cancelPendingDeletion: () =>
+    set((state) => (state.pendingDeletion ? { pendingDeletion: null } : {})),
 
   // Every bulk command below is guarded atomically (Checkpoint 1.15.3,
   // sections 17-18): if ANY targeted id is style-protected, the WHOLE bulk
@@ -2977,40 +4768,78 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
         for (const id of ids) {
           const node = findNodeById(state.document, id);
           const parentId = node ? findParentId(state.document, id) : null;
-          const parent = parentId ? findNodeById(state.document, parentId) : undefined;
-          const applicability = node ? evaluateContextCapability(capability, node, parent) : undefined;
+          const parent = parentId
+            ? findNodeById(state.document, parentId)
+            : undefined;
+          const applicability = node
+            ? evaluateContextCapability(capability, node, parent)
+            : undefined;
           if (applicability && applicability.status !== "applicable")
-            return nextEditorNoticeState(state, `Nothing changed: this logical setting isn't offered for every selected element. ${applicability.reason}`);
+            return nextEditorNoticeState(
+              state,
+              `Nothing changed: this logical setting isn't offered for every selected element. ${applicability.reason}`,
+            );
         }
       }
-      if (!options?.live) return guardedBulkStyleMutation(state, ids, (document) => applySectionSettings(document, ids, key, value));
-      const protections = ids.map((id) => getStyleProtection(state.document, id));
-      if (protections.some((result) => result.protected)) return nextEditorNoticeState(state, describeStyleLockNotice(protections, true));
-      const document = routedLiveWrite(state, ids, (current) => applySectionSettings(current, ids, key, value));
+      if (!options?.live)
+        return guardedBulkStyleMutation(state, ids, (document) =>
+          applySectionSettings(document, ids, key, value),
+        );
+      const protections = ids.map((id) =>
+        getStyleProtection(state.document, id),
+      );
+      if (protections.some((result) => result.protected))
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice(protections, true),
+        );
+      const document = routedLiveWrite(state, ids, (current) =>
+        applySectionSettings(current, ids, key, value),
+      );
       if (!isDocumentNode(document)) return document;
-      return document === state.document ? {} : { document, ...recordLiveGesture(state, liveStyleEntries(state, ids)) };
+      return document === state.document
+        ? {}
+        : {
+            document,
+            ...recordLiveGesture(state, liveStyleEntries(state, ids)),
+          };
     }),
 
   setElementsTypographyField: (ids, field, value) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsTypographyFieldCommand(document, new Set(ids), field, value)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsTypographyFieldCommand(document, new Set(ids), field, value),
+      ),
     ),
   setElementsBackgroundField: (ids, field, value) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsBackgroundFieldCommand(document, new Set(ids), field, value)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsBackgroundFieldCommand(document, new Set(ids), field, value),
+      ),
     ),
   setElementsBorderAllSidesField: (ids, field, value) =>
     set((state) =>
       guardedBulkStyleMutation(state, ids, (document) =>
-        setElementsBorderAllSidesFieldCommand(document, new Set(ids), field, value),
+        setElementsBorderAllSidesFieldCommand(
+          document,
+          new Set(ids),
+          field,
+          value,
+        ),
       ),
     ),
   setElementsBorderRadiusAllCorners: (ids, value) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsBorderRadiusAllCornersCommand(document, new Set(ids), value)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsBorderRadiusAllCornersCommand(document, new Set(ids), value),
+      ),
     ),
   setElementsShape: (ids, shape) =>
-    set((state) => guardedBulkStyleMutation(state, ids, (document) => setElementsShapeCommand(document, new Set(ids), shape))),
+    set((state) =>
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsShapeCommand(document, new Set(ids), shape),
+      ),
+    ),
 
   // Bulk Primitive is vector CONTENT (see setSvgKind's own doc comment
   // above) — unguarded, same plain no-op-detecting shape every unguarded
@@ -3018,17 +4847,25 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // set rather than wrapped in guardedBulkStyleMutation.
   setElementsSvgKind: (ids, kind) =>
     set((state) => {
-      const document = setElementsSvgKindCommand(state.document, new Set(ids), kind);
+      const document = setElementsSvgKindCommand(
+        state.document,
+        new Set(ids),
+        kind,
+      );
       if (document === state.document) return {};
       return { ...pushHistory(state), document };
     }),
   setElementsSvgFill: (ids, fill) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsSvgFillCommand(document, new Set(ids), fill)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsSvgFillCommand(document, new Set(ids), fill),
+      ),
     ),
   setElementsSvgStroke: (ids, stroke) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsSvgStrokeCommand(document, new Set(ids), stroke)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsSvgStrokeCommand(document, new Set(ids), stroke),
+      ),
     ),
   setElementsSvgStrokeWidth: (ids, strokeWidth) =>
     set((state) =>
@@ -3039,56 +4876,85 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
 
   setElementsDisplayField: (ids, field, value) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsDisplayFieldCommand(document, new Set(ids), field, value)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsDisplayFieldCommand(document, new Set(ids), field, value),
+      ),
     ),
   setElementsTransitionField: (ids, field, value) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsTransitionFieldCommand(document, new Set(ids), field, value)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsTransitionFieldCommand(document, new Set(ids), field, value),
+      ),
     ),
 
   setElementsTransition: (ids, transition) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsTransitionCommand(document, new Set(ids), transition)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsTransitionCommand(document, new Set(ids), transition),
+      ),
     ),
 
   setElementsTransformField: (ids, field, value) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsTransformFieldCommand(document, new Set(ids), field, value)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsTransformFieldCommand(document, new Set(ids), field, value),
+      ),
     ),
 
   setElementsTransform: (ids, transform) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsTransformCommand(document, new Set(ids), transform)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsTransformCommand(document, new Set(ids), transform),
+      ),
     ),
 
   setElementsFilterField: (ids, field, value) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsFilterFieldCommand(document, new Set(ids), field, value)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsFilterFieldCommand(document, new Set(ids), field, value),
+      ),
     ),
   setElementsPositionField: (ids, field, value) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsPositionFieldCommand(document, new Set(ids), field, value)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsPositionFieldCommand(document, new Set(ids), field, value),
+      ),
     ),
   setElementsMediaFitField: (ids, field, value) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsMediaFitFieldCommand(document, new Set(ids), field, value)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsMediaFitFieldCommand(document, new Set(ids), field, value),
+      ),
     ),
   setElementsSizeConstraintField: (ids, field, value) =>
     set((state) =>
       guardedBulkStyleMutation(state, ids, (document) =>
-        setElementsSizeConstraintFieldCommand(document, new Set(ids), field, value),
+        setElementsSizeConstraintFieldCommand(
+          document,
+          new Set(ids),
+          field,
+          value,
+        ),
       ),
     ),
   setElementsSpacingAllSides: (ids, box, value) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsSpacingAllSidesCommand(document, new Set(ids), box, value)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsSpacingAllSidesCommand(document, new Set(ids), box, value),
+      ),
     ),
   setElementsAspectRatio: (ids, aspectRatio) =>
     set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) => setElementsAspectRatioCommand(document, new Set(ids), aspectRatio)),
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsAspectRatioCommand(document, new Set(ids), aspectRatio),
+      ),
     ),
   setElementsDimensions: (ids, dimensions) =>
-    set((state) => guardedBulkStyleMutation(state, ids, (document) => setElementsDimensionsCommand(document, new Set(ids), dimensions))),
+    set((state) =>
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsDimensionsCommand(document, new Set(ids), dimensions),
+      ),
+    ),
 
   undo: () => {
     interruptBeforeCommand(get().past.length > 0);

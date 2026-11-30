@@ -212,7 +212,9 @@ export interface RevisionMigration {
  * from structure, names or styling, so an old Card stays an ordinary
  * container (its Parent / Container-profile states keep working).
  */
-function migrateToComponentIdentity(file: Record<string, unknown>): Record<string, unknown> {
+function migrateToComponentIdentity(
+  file: Record<string, unknown>,
+): Record<string, unknown> {
   return { ...file, formatRevision: 1 };
 }
 
@@ -220,8 +222,20 @@ function migrateToComponentIdentity(file: Record<string, unknown>): Record<strin
  * Every format 4 revision step this build knows, oldest first. Later BC-17
  * checkpoints append (4,1)→(4,2), … here, each with its own frozen fixtures.
  */
+/**
+ * (4,1) → (4,2), BC-17.6: two optional typed fields for the ::first-letter
+ * drop cap (display.float, typography.initialLetter). No revision 1 file
+ * can contain them, so the step carries the document forward untouched.
+ */
+function migrateToDropCap(
+  file: Record<string, unknown>,
+): Record<string, unknown> {
+  return { ...file, formatRevision: 2 };
+}
+
 export const PROJECT_REVISION_MIGRATIONS: readonly RevisionMigration[] = [
   { from: 0, migrate: migrateToComponentIdentity },
+  { from: 1, migrate: migrateToDropCap },
 ];
 
 /** The oldest format this build still opens. */

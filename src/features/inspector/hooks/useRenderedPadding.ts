@@ -2,6 +2,10 @@
 
 import { useLayoutEffect, useState } from "react";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import {
+  useMeasuredTarget,
+  type MeasuredTarget,
+} from "@/features/inspector/hooks/useMeasuredTarget";
 import { useSimulationRevision } from "@/features/inspector/hooks/useSimulationRevision";
 import type { EdgeSide } from "@/features/editor/types/spacing";
 
@@ -11,12 +15,15 @@ function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-function measure(nodeId: string): RenderedPadding | null {
+function measure(
+  nodeId: string,
+  measured: MeasuredTarget,
+): RenderedPadding | null {
   const target = window.document.querySelector<HTMLElement>(
     `[data-document-surface] [data-node-id="${CSS.escape(nodeId)}"]`,
   );
-  if (!target) return null;
-  const style = window.getComputedStyle(target);
+  if (!target || measured.unmeasurable) return null;
+  const style = window.getComputedStyle(target, measured.pseudo);
   const sides = {
     top: Number.parseFloat(style.paddingTop),
     right: Number.parseFloat(style.paddingRight),
@@ -61,17 +68,19 @@ export function useRenderedPaddings(
 
   // BC-17.5.1: re-read once the Design state simulation changes (no document change).
   const simulationRevision = useSimulationRevision();
+  const measuredTarget = useMeasuredTarget();
   useLayoutEffect(() => {
     // Nothing to measure: no state update, so no extra render per edit.
     if (key === "") return;
     const paddings = new Map<string, RenderedPadding>();
     for (const nodeId of key.split("\u0000")) {
-      const padding = measure(nodeId);
+      const padding = measure(nodeId, measuredTarget);
       if (padding) paddings.set(nodeId, padding);
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a DOM measurement can only happen after the Canvas commits; same reason as useRenderedTypography
     setMeasured({ key, paddings });
-  }, [key, documentModel, simulationRevision]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- measuredTarget is captured by its key
+  }, [key, documentModel, simulationRevision, measuredTarget.key]);
 
   return measured && measured.key === key ? measured.paddings : null;
 }

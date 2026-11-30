@@ -96,8 +96,9 @@ export function InspectorCountersSection({
       <CounterDefinitionsEditor />
       <p className="text-fg-muted px-0.5 text-[11px]">
         Numbering follows the page: Design shows every element, so elements
-        hidden in Preview can make Preview&apos;s numbers differ. Showing
-        numbers with ::before/::after content arrives in a later version.
+        hidden in Preview can make Preview&apos;s numbers differ. To show a
+        number, choose Before or After as the styling target and add a counter
+        part in Generated Content.
       </p>
     </InspectorSection>
   );

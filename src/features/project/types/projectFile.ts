@@ -23,8 +23,11 @@ export const CURRENT_PROJECT_FORMAT_VERSION = 4;
  *   ComponentMarker vocabulary grows from "pagination" to every composed
  *   Resource Panel family (types/accessibility.ts). The step (4,0)→(4,1)
  *   changes no content: unmarked compositions stay unmarked.
+ * - 2 (BC-17.6): the ::first-letter drop cap — display.float and
+ *   typography.initialLetter (optional, typed). The step (4,1)→(4,2)
+ *   changes no content.
  */
-export const CURRENT_PROJECT_FORMAT_REVISION = 1;
+export const CURRENT_PROJECT_FORMAT_REVISION = 2;
 /** The first format version that carries formatRevision. */
 export const REVISIONED_FORMAT_VERSION = 4;
 export const PROJECT_FILE_EXTENSION = ".layoutry";

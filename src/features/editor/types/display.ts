@@ -36,20 +36,53 @@
  */
 
 export type DisplayValue = "block" | "inline" | "inline-block" | "none";
-export const DISPLAY_VALUES: readonly DisplayValue[] = ["block", "inline", "inline-block", "none"];
+export const DISPLAY_VALUES: readonly DisplayValue[] = [
+  "block",
+  "inline",
+  "inline-block",
+  "none",
+];
 
 export type VisibilityValue = "visible" | "hidden";
-export const VISIBILITY_VALUES: readonly VisibilityValue[] = ["visible", "hidden"];
+
+/** BC-17.6: physical and logical float sides (logical ones follow the element's direction). */
+export type FloatValue = "left" | "right" | "inline-start" | "inline-end";
+export const FLOAT_VALUES: readonly FloatValue[] = [
+  "left",
+  "right",
+  "inline-start",
+  "inline-end",
+];
+export const VISIBILITY_VALUES: readonly VisibilityValue[] = [
+  "visible",
+  "hidden",
+];
 
 /** Shared by the unified Overflow shorthand and both Overflow X/Overflow Y axes — the same five keywords apply to any of the three (Checkpoint 5.4 added "clip" to the original four). */
 export type OverflowValue = "visible" | "hidden" | "clip" | "auto" | "scroll";
-export const OVERFLOW_VALUES: readonly OverflowValue[] = ["visible", "hidden", "clip", "auto", "scroll"];
+export const OVERFLOW_VALUES: readonly OverflowValue[] = [
+  "visible",
+  "hidden",
+  "clip",
+  "auto",
+  "scroll",
+];
 
 export type PointerEventsValue = "auto" | "none";
-export const POINTER_EVENTS_VALUES: readonly PointerEventsValue[] = ["auto", "none"];
+export const POINTER_EVENTS_VALUES: readonly PointerEventsValue[] = [
+  "auto",
+  "none",
+];
 
 /** The brief's own suggested common set — extensible: adding a future keyword is one entry here plus one in resolveDisplayStyle's pass-through (no format function needed, unlike shadow/filter values, since a cursor keyword renders as its own literal CSS value). */
-export type CursorValue = "default" | "pointer" | "text" | "move" | "grab" | "not-allowed" | "crosshair";
+export type CursorValue =
+  | "default"
+  | "pointer"
+  | "text"
+  | "move"
+  | "grab"
+  | "not-allowed"
+  | "crosshair";
 export const CURSOR_VALUES: readonly CursorValue[] = [
   "default",
   "pointer",
@@ -61,7 +94,12 @@ export const CURSOR_VALUES: readonly CursorValue[] = [
 ];
 
 export type UserSelectValue = "auto" | "none" | "text" | "all";
-export const USER_SELECT_VALUES: readonly UserSelectValue[] = ["auto", "none", "text", "all"];
+export const USER_SELECT_VALUES: readonly UserSelectValue[] = [
+  "auto",
+  "none",
+  "text",
+  "all",
+];
 
 export interface DisplaySettings {
   display?: DisplayValue;
@@ -80,10 +118,19 @@ export interface DisplaySettings {
   pointerEvents?: PointerEventsValue;
   cursor?: CursorValue;
   userSelect?: UserSelectValue;
+  /**
+   * BC-17.6 (project format 4, revision 2): float. Authorable in BC-17.6
+   * only as the floated drop cap of ::first-letter (Report 1 §10.3; the
+   * paragraph contains it, §5.6). General element float/clear authoring is
+   * BC-17.7 and will reuse this field.
+   */
+  float?: FloatValue;
 }
 
 /** A node with no display settings renders with none of this checkpoint's CSS at all — the tag's own default rendering governs, exactly like filters/border. */
-export function getDisplaySettings(node: { display?: DisplaySettings }): DisplaySettings {
+export function getDisplaySettings(node: {
+  display?: DisplaySettings;
+}): DisplaySettings {
   return node.display ?? {};
 }
 
@@ -107,7 +154,9 @@ export function isValidDisplayValue(value: string): value is DisplayValue {
   return (DISPLAY_VALUES as readonly string[]).includes(value);
 }
 
-export function isValidVisibilityValue(value: string): value is VisibilityValue {
+export function isValidVisibilityValue(
+  value: string,
+): value is VisibilityValue {
   return (VISIBILITY_VALUES as readonly string[]).includes(value);
 }
 
@@ -115,7 +164,9 @@ export function isValidOverflowValue(value: string): value is OverflowValue {
   return (OVERFLOW_VALUES as readonly string[]).includes(value);
 }
 
-export function isValidPointerEventsValue(value: string): value is PointerEventsValue {
+export function isValidPointerEventsValue(
+  value: string,
+): value is PointerEventsValue {
   return (POINTER_EVENTS_VALUES as readonly string[]).includes(value);
 }
 
@@ -123,7 +174,9 @@ export function isValidCursorValue(value: string): value is CursorValue {
   return (CURSOR_VALUES as readonly string[]).includes(value);
 }
 
-export function isValidUserSelectValue(value: string): value is UserSelectValue {
+export function isValidUserSelectValue(
+  value: string,
+): value is UserSelectValue {
   return (USER_SELECT_VALUES as readonly string[]).includes(value);
 }
 
@@ -137,7 +190,10 @@ export function isValidUserSelectValue(value: string): value is UserSelectValue 
  * must not suppress every other, still-valid field. See
  * resolveDisplayStyle, which calls this once per field.
  */
-export function isValidDisplayFieldValue<K extends keyof DisplaySettings>(field: K, value: unknown): boolean {
+export function isValidDisplayFieldValue<K extends keyof DisplaySettings>(
+  field: K,
+  value: unknown,
+): boolean {
   if (typeof value !== "string") return false;
   switch (field) {
     case "display":
@@ -187,7 +243,10 @@ export function overflowAxesEqual(display: DisplaySettings): boolean {
  * per-axis value sitting alongside it. Preserves every other field on
  * the same shared DisplaySettings object.
  */
-export function withAllOverflow(current: DisplaySettings, value: OverflowValue | undefined): DisplaySettings | undefined {
+export function withAllOverflow(
+  current: DisplaySettings,
+  value: OverflowValue | undefined,
+): DisplaySettings | undefined {
   const next: DisplaySettings = { ...current };
   delete next.overflowX;
   delete next.overflowY;

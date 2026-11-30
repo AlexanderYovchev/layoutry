@@ -28,11 +28,25 @@ import {
   type FieldAvailability,
   type InspectorFieldDescriptor,
 } from "@/features/inspector/utils/inspectorFieldIndex";
-import { DEFAULT_STATE_OPTION, stylingStateOptions, stylingTargetOptions } from "@/features/inspector/utils/stylingSelectorOptions";
-import { describeCondition, findConditionRule } from "@/features/editor/commands/stateStylingCommands";
-import { selectStylingCondition } from "@/features/editor/stores/useEditorStore";
+import {
+  DEFAULT_STATE_OPTION,
+  stylingStateOptions,
+  stylingTargetOptions,
+} from "@/features/inspector/utils/stylingSelectorOptions";
+import {
+  describeCondition,
+  findConditionRule,
+  TARGET_LABELS,
+} from "@/features/editor/commands/stateStylingCommands";
+import {
+  selectStylingCondition,
+  selectStylingTarget,
+} from "@/features/editor/stores/useEditorStore";
 import { canonicalConditionKey } from "@/features/editor/types/styleRules";
-import { findAncestorChain, findNodeById } from "@/features/editor/utils/findNodeById";
+import {
+  findAncestorChain,
+  findNodeById,
+} from "@/features/editor/utils/findNodeById";
 
 /** One subsection the selection shows, in its category (a re-homed existing section, or Counters). */
 export interface StylingSubsection {
@@ -100,25 +114,73 @@ export function InspectorStylingFrame({
     () => searchInspectorFields(query, availabilityOf),
     [query, availabilityOf],
   );
-  const targets = useMemo(
-    () => stylingTargetOptions(nodes).filter((option) => option.authorable),
-    [nodes],
-  );
   // BC-17.5: the state selector (registry-driven, per element, intersected).
   const documentModel = useEditorStore((state) => state.document);
   const condition = useEditorStore(selectStylingCondition);
-  const setStylingCondition = useEditorStore((state) => state.setStylingCondition);
+  const setStylingCondition = useEditorStore(
+    (state) => state.setStylingCondition,
+  );
+  // BC-17.6: the target selector (Element and the applicable pseudo-elements, intersected).
+  const target = useEditorStore(selectStylingTarget);
+  const setStylingTarget = useEditorStore((state) => state.setStylingTarget);
   const realNodes = useMemo(
-    () => ids.map((id) => findNodeById(documentModel, id)).filter((node): node is EditorElementNode => node !== undefined),
+    () =>
+      ids
+        .map((id) => findNodeById(documentModel, id))
+        .filter((node): node is EditorElementNode => node !== undefined),
     [documentModel, ids],
   );
+  const targets = useMemo(
+    () =>
+      stylingTargetOptions(
+        realNodes.map((node) => ({
+          node,
+          ancestorsRootFirst: findAncestorChain(
+            documentModel,
+            node.id,
+          ).reverse(),
+        })),
+      ).filter((option) => option.authorable),
+    [documentModel, realNodes],
+  );
+  const targetUnavailable =
+    target !== "element" && !targets.some((option) => option.id === target);
+  const targetLabel = TARGET_LABELS[target] ?? target;
   const states = useMemo(
-    () => stylingStateOptions(realNodes.map((node) => ({ node, ancestorsRootFirst: findAncestorChain(documentModel, node.id).reverse() }))),
+    () =>
+      stylingStateOptions(
+        realNodes.map((node) => ({
+          node,
+          ancestorsRootFirst: findAncestorChain(
+            documentModel,
+            node.id,
+          ).reverse(),
+        })),
+      ),
     [documentModel, realNodes],
   );
   const conditionKey = condition ? canonicalConditionKey(condition) : "";
-  const activeState = states.find((option) => option.key === conditionKey) ?? (condition ? { ...DEFAULT_STATE_OPTION, key: conditionKey, condition, label: describeCondition(condition) } : DEFAULT_STATE_OPTION);
-  const hasStateRule = condition !== null && realNodes.some((node) => findConditionRule(node, condition) !== undefined);
+  const activeState =
+    states.find((option) => option.key === conditionKey) ??
+    (condition
+      ? {
+          ...DEFAULT_STATE_OPTION,
+          key: conditionKey,
+          condition,
+          label: describeCondition(condition),
+        }
+      : DEFAULT_STATE_OPTION);
+  const hasStateRule =
+    (condition !== null || target !== "element") &&
+    realNodes.some(
+      (node) => findConditionRule(node, condition ?? {}, target) !== undefined,
+    );
+  const editing = [
+    target !== "element" ? targetLabel : "",
+    condition ? activeState.label : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   function changeQuery(next: string) {
     setQuery(next);
@@ -179,8 +241,13 @@ export function InspectorStylingFrame({
             Target
             <select
               aria-label="Styling target"
-              value="element"
-              onChange={() => undefined}
+              value={target}
+              onChange={(event) => {
+                const next = targets.find(
+                  (option) => option.id === event.target.value,
+                );
+                if (next) setStylingTarget(next.id);
+              }}
               className="rounded-control-sm border-line bg-surface-panel text-fg-primary focus-visible:outline-accent h-7 min-w-0 border px-1.5 text-xs focus-visible:outline focus-visible:outline-2"
             >
               {targets.map((option) => (
@@ -188,6 +255,9 @@ export function InspectorStylingFrame({
                   {option.label}
                 </option>
               ))}
+              {targetUnavailable && (
+                <option value={target}>{targetLabel} (unavailable)</option>
+              )}
             </select>
           </label>
           <label className="text-fg-secondary flex min-w-0 flex-col gap-0.5 text-[11px]">
@@ -195,7 +265,12 @@ export function InspectorStylingFrame({
             <select
               aria-label="Styling state"
               value={activeState.key}
-              onChange={(event) => setStylingCondition(states.find((option) => option.key === event.target.value)?.condition ?? null)}
+              onChange={(event) =>
+                setStylingCondition(
+                  states.find((option) => option.key === event.target.value)
+                    ?.condition ?? null,
+                )
+              }
               className="rounded-control-sm border-line bg-surface-panel text-fg-primary focus-visible:outline-accent h-7 min-w-0 border px-1.5 text-xs focus-visible:outline focus-visible:outline-2"
             >
               <option value="">Default</option>
@@ -203,7 +278,16 @@ export function InspectorStylingFrame({
                 const list = states.filter((option) => option.group === group);
                 if (list.length === 0) return null;
                 return (
-                  <optgroup key={group} label={group === "state" ? "States" : group === "compound" ? "Combined states" : "Parent / ancestor states"}>
+                  <optgroup
+                    key={group}
+                    label={
+                      group === "state"
+                        ? "States"
+                        : group === "compound"
+                          ? "Combined states"
+                          : "Parent / ancestor states"
+                    }
+                  >
                     {list.map((option) => (
                       <option key={option.key} value={option.key}>
                         {option.label}
@@ -212,22 +296,51 @@ export function InspectorStylingFrame({
                   </optgroup>
                 );
               })}
-              {condition && !states.some((option) => option.key === conditionKey) && <option value={conditionKey}>{activeState.label} (unavailable)</option>}
+              {condition &&
+                !states.some((option) => option.key === conditionKey) && (
+                  <option value={conditionKey}>
+                    {activeState.label} (unavailable)
+                  </option>
+                )}
             </select>
           </label>
         </div>
-        {condition && (
-          <div role="status" className="flex items-start justify-between gap-2 rounded-control-sm bg-surface-selected px-2 py-1 text-[11px] text-fg-primary">
+        {(condition || target !== "element") && (
+          <div
+            role="status"
+            className="rounded-control-sm bg-surface-selected text-fg-primary flex items-start justify-between gap-2 px-2 py-1 text-[11px]"
+          >
             <p className="min-w-0">
-              Editing <span className="font-semibold">{activeState.label}</span>
-              {activeState.resolvedName ? <> — resolves to {activeState.resolvedName === "each element's own" ? activeState.resolvedName : (activeState.componentName ?? activeState.resolvedName)}</> : null}. The Canvas shows this state simulated; only settings changed here are stored for it.
+              Editing <span className="font-semibold">{editing}</span>
+              {condition && activeState.resolvedName ? (
+                <>
+                  {" "}
+                  — resolves to{" "}
+                  {activeState.resolvedName === "each element's own"
+                    ? activeState.resolvedName
+                    : (activeState.componentName ?? activeState.resolvedName)}
+                </>
+              ) : null}
+              .{" "}
+              {condition
+                ? "The Canvas shows this state simulated; only settings changed here are stored for it."
+                : "Only settings changed here are stored for this pseudo-element; the element's own styling is kept."}
+              {targetUnavailable
+                ? " This target doesn't apply to the current element, so its styling is kept but inactive."
+                : ""}
             </p>
             {!locked && (
               <InspectorResetButton
-                onReset={() => resetStyling(ids, { kind: "state", condition })}
+                onReset={() =>
+                  resetStyling(ids, {
+                    kind: "state",
+                    condition: condition ?? {},
+                    target,
+                  })
+                }
                 disabled={!hasStateRule}
-                label={`Reset ${activeState.label} styling`}
-                title={`Reset ${activeState.label} styling: removes everything set for this state (Default and other states are kept). One Undo step.`}
+                label={`Reset ${editing} styling`}
+                title={`Reset ${editing} styling: removes everything set here (other targets and states are kept). One Undo step.`}
               />
             )}
           </div>
@@ -355,9 +468,17 @@ export function InspectorStylingFrame({
               groups={groups}
               showCssMenu={groups.length > 1 || merged}
               condition={condition}
+              target={target}
               locked={locked}
             >
-              {condition && realNodes.length === 1 && <InspectorStateValueSources node={realNodes[0]} condition={condition} groups={groups} />}
+              {condition && realNodes.length === 1 && (
+                <InspectorStateValueSources
+                  node={realNodes[0]}
+                  condition={condition}
+                  groups={groups}
+                  target={target}
+                />
+              )}
               {wrapBody(
                 shown.map((subsection) => (
                   <SubsectionSlot key={subsection.id}>

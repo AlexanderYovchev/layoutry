@@ -5,7 +5,10 @@ import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import type { StyleGroupKey } from "@/features/editor/types/styleClipboard";
-import type { StyleCondition } from "@/features/editor/types/styleRules";
+import type {
+  StyleCondition,
+  StyleTargetId,
+} from "@/features/editor/types/styleRules";
 import { InspectorCategoryContext } from "@/features/inspector/components/InspectorCategoryContext";
 import { InspectorHelpButton } from "@/features/inspector/components/InspectorHelpButton";
 import { InspectorPropertyStateDot } from "@/features/inspector/components/InspectorPropertyStateDot";
@@ -39,6 +42,8 @@ interface InspectorCategoryProps {
   searching?: boolean;
   /** BC-17.5: the styling condition being edited (null = Default): the category Reset clears this state's groups only. */
   condition?: StyleCondition | null;
+  /** BC-17.6: the styling target being edited: the category Reset clears that target's groups only. */
+  target?: StyleTargetId;
   children: ReactNode;
 }
 
@@ -66,6 +71,7 @@ export function InspectorCategory({
   locked,
   searching = false,
   condition = null,
+  target = "element",
   children,
 }: InspectorCategoryProps) {
   const headerId = useId();
@@ -120,7 +126,9 @@ export function InspectorCategory({
           <InspectorHelpButton help={category.help} />
           {showActions && (
             <InspectorResetButton
-              onReset={() => resetStyling(ids, { kind: "groups", groups, condition })}
+              onReset={() =>
+                resetStyling(ids, { kind: "groups", groups, condition, target })
+              }
               disabled={modified === "none"}
               label={`Reset ${category.label}`}
               title={`Reset ${category.label}: removes this category's styling from the ${ids.length > 1 ? "selected elements" : "element"} (one Undo step).`}

@@ -2,10 +2,15 @@
 
 import { useLayoutEffect, useState } from "react";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import {
+  useMeasuredTarget,
+  type MeasuredTarget,
+} from "@/features/inspector/hooks/useMeasuredTarget";
 import { useSimulationRevision } from "@/features/inspector/hooks/useSimulationRevision";
 
 /** A computed CSS value that is either the `normal` keyword or a number. */
-export type RenderedKeywordOrNumber = { kind: "normal" } | { kind: "number"; value: number };
+export type RenderedKeywordOrNumber =
+  { kind: "normal" } | { kind: "number"; value: number };
 
 export interface RenderedTypography {
   /** Computed font-size, px. */
@@ -27,10 +32,15 @@ function readKeywordOrPx(computed: string): RenderedKeywordOrNumber | null {
   return Number.isFinite(px) ? { kind: "number", value: px } : null;
 }
 
-function measure(nodeId: string): RenderedTypography | null {
-  const target = window.document.querySelector<HTMLElement>(`[data-document-surface] [data-node-id="${CSS.escape(nodeId)}"]`);
-  if (!target) return null;
-  const style = window.getComputedStyle(target);
+function measure(
+  nodeId: string,
+  measured: MeasuredTarget,
+): RenderedTypography | null {
+  const target = window.document.querySelector<HTMLElement>(
+    `[data-document-surface] [data-node-id="${CSS.escape(nodeId)}"]`,
+  );
+  if (!target || measured.unmeasurable) return null;
+  const style = window.getComputedStyle(target, measured.pseudo);
   const fontSizePx = Number.parseFloat(style.fontSize);
   const lineHeight = readKeywordOrPx(style.lineHeight);
   const letterSpacing = readKeywordOrPx(style.letterSpacing);
@@ -40,8 +50,14 @@ function measure(nodeId: string): RenderedTypography | null {
     // Browsers resolve a unitless line-height to px; dividing by the same
     // element's font size recovers the multiple the defaults are written in
     // (H1: 36px / 30px = 1.2).
-    lineHeight: lineHeight?.kind === "number" ? { kind: "number", value: round(lineHeight.value / fontSizePx, 3) } : lineHeight,
-    letterSpacing: letterSpacing?.kind === "number" ? { kind: "number", value: round(letterSpacing.value, 3) } : letterSpacing,
+    lineHeight:
+      lineHeight?.kind === "number"
+        ? { kind: "number", value: round(lineHeight.value / fontSizePx, 3) }
+        : lineHeight,
+    letterSpacing:
+      letterSpacing?.kind === "number"
+        ? { kind: "number", value: round(letterSpacing.value, 3) }
+        : letterSpacing,
   };
 }
 
@@ -69,18 +85,25 @@ function measure(nodeId: string): RenderedTypography | null {
  * (everything authored). Null until measured, or when the node isn't
  * rendered.
  */
-export function useRenderedTypography(nodeId: string | null): RenderedTypography | null {
+export function useRenderedTypography(
+  nodeId: string | null,
+): RenderedTypography | null {
   const documentModel = useEditorStore((state) => state.document);
-  const [measured, setMeasured] = useState<{ nodeId: string; typography: RenderedTypography } | null>(null);
+  const [measured, setMeasured] = useState<{
+    nodeId: string;
+    typography: RenderedTypography;
+  } | null>(null);
 
   // BC-17.5.1: re-read once the Design state simulation changes (no document change).
   const simulationRevision = useSimulationRevision();
+  const measuredTarget = useMeasuredTarget();
   useLayoutEffect(() => {
     if (!nodeId) return;
-    const typography = measure(nodeId);
+    const typography = measure(nodeId, measuredTarget);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a DOM measurement can only happen after the Canvas commits; same reason as useRenderedNodeSize
     setMeasured(typography ? { nodeId, typography } : null);
-  }, [nodeId, documentModel, simulationRevision]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- measuredTarget is captured by its key
+  }, [nodeId, documentModel, simulationRevision, measuredTarget.key]);
 
   return measured && measured.nodeId === nodeId ? measured.typography : null;
 }

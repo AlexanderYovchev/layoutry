@@ -183,6 +183,34 @@ export function validatedFoundation(
   return out;
 }
 
+/**
+ * BC-17.6 (Report 1 §5.6): a block whose ::first-letter floats contains it
+ * (display: flow-root), so a tall drop cap never escapes a short paragraph.
+ * Only when its own display is block (or the default) and ::first-letter
+ * applies (a block container); every other display already contains floats
+ * or doesn't apply ::first-letter. Part of the base declarations, so every
+ * surface (Design, Preview, Export) gets it from the one compiler.
+ */
+function needsDropCapContainment(
+  node: EditorElementNode,
+  parent: EditorElementNode | undefined,
+): boolean {
+  const display = node.display?.display;
+  if (display !== undefined && display !== "block") return false;
+  if (
+    !(node.styleRules ?? []).some(
+      (rule) =>
+        rule.target === "first-letter" &&
+        rule.groups.display?.float !== undefined,
+    )
+  )
+    return false;
+  return (
+    evaluateContextCapability("firstLetter", node, parent).status ===
+    "applicable"
+  );
+}
+
 function hasFoundationData(node: EditorElementNode): boolean {
   return (
     node.styleRules !== undefined ||
@@ -535,10 +563,20 @@ export function compileBaseDeclarations(
   report: (diagnostic: StyleDiagnostic) => void,
   resolveUrl?: CompileNodeStyleInput["resolveUrl"],
 ): CssDeclaration[] {
-  const applicable = (capability: "logicalInsets" | "logicalSize" | "logicalMargin" | "logicalPadding" | "logicalBorder") =>
+  const applicable = (
+    capability:
+      | "logicalInsets"
+      | "logicalSize"
+      | "logicalMargin"
+      | "logicalPadding"
+      | "logicalBorder",
+  ) =>
     evaluateContextCapability(capability, node, parent).status === "applicable";
   return plain([
     ...validatedDeclarations(node.id, recipeStyle, report, resolveUrl),
+    ...(needsDropCapContainment(node, parent)
+      ? ([["display", "flow-root"]] as const)
+      : []),
     ...(hasFoundationData(node)
       ? validatedFoundation(
           node.id,
@@ -593,6 +631,7 @@ export function compileNodeStyle(input: CompileNodeStyleInput): NodeStyleIR {
         report,
         input.resolveUrl,
       );
+
       if (base.length > 0)
         rules.push({
           bucket: STYLE_BUCKET.base,

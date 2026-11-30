@@ -2,6 +2,7 @@ import { resolveAncestorScope } from "@/features/editor/rules/inactiveStyling";
 import { canHaveAccessibilityField } from "@/features/editor/rules/accessibilityAttributes";
 import {
   DEFAULT_STATE_ONLY_TYPOGRAPHY_FIELDS,
+  evaluateContextCapability,
   parentLayoutOf,
 } from "@/features/editor/rules/stylingContextPredicates";
 import {
@@ -25,6 +26,9 @@ import {
   type StyleRule,
   type StyleRuleGroupKey,
   type StyleRuleGroups,
+  type StyleTargetId,
+  type PseudoContent,
+  CONTENT_TARGETS,
 } from "@/features/editor/types/styleRules";
 import {
   findAncestorChain,
@@ -93,6 +97,71 @@ export function atomReality(
       "A checkbox is indeterminate only through script, which Layoutry doesn't author.",
     );
   return OK;
+}
+
+/** BC-17.6 — the user-facing name of a styling target ("Before (::before)"). */
+export const TARGET_LABELS: Readonly<Partial<Record<StyleTargetId, string>>> = {
+  element: "Element",
+  before: "Before (::before)",
+  after: "After (::after)",
+  placeholder: "Placeholder (::placeholder)",
+  marker: "Marker (::marker)",
+  selection: "Selection (::selection)",
+  backdrop: "Backdrop (::backdrop)",
+  "first-line": "First Line (::first-line)",
+  "first-letter": "First Letter (::first-letter)",
+};
+
+/** BC-17.6 — the pseudo-element targets authorable in this checkpoint (Report 1 §10). */
+export const AUTHORABLE_PSEUDO_TARGETS: ReadonlySet<StyleTargetId> = new Set([
+  "before",
+  "after",
+  "placeholder",
+  "marker",
+  "selection",
+  "backdrop",
+  "first-line",
+  "first-letter",
+]);
+
+/**
+ * BC-17.6 — whether `targetId` can be authored on this element now: the
+ * registry offers it for the element's profile, it is authorable in this
+ * checkpoint, and its context applies (first-line / first-letter need a
+ * block container: inline, flex and grid containers don't get them).
+ * The SAME predicate as inactive-rule detection (rules/inactiveStyling).
+ */
+export function targetAuthorability(
+  node: EditorElementNode,
+  parent: EditorElementNode | undefined,
+  targetId: StyleTargetId,
+): Applicability {
+  if (targetId === "element") return OK;
+  if (!AUTHORABLE_PSEUDO_TARGETS.has(targetId))
+    return no(`"${targetId}" styling arrives in a later checkpoint.`);
+  if (!getStylingCapabilities(node)?.targets.has(targetId))
+    return no(
+      `This element has no ${TARGET_LABELS[targetId] ?? targetId} target.`,
+    );
+  if (targetId === "first-line" || targetId === "first-letter") {
+    const context = evaluateContextCapability(
+      targetId === "first-line" ? "firstLine" : "firstLetter",
+      node,
+      parent,
+    );
+    if (context.status !== "applicable") return no(context.reason);
+  }
+  return OK;
+}
+
+/** BC-17.6 — the fields of `group` this target allows (undefined: every field). */
+export function targetFieldAllowList(
+  node: EditorElementNode,
+  targetId: StyleTargetId,
+  group: StyleRuleGroupKey,
+): readonly string[] | undefined {
+  if (targetId === "element") return undefined;
+  return getStylingCapabilities(node)?.targets.get(targetId)?.fields?.[group];
 }
 
 /** Groups authored only in Default: transition authoring per state belongs to BC-17.11; counters are Default-only (P-4 LIMIT). */
@@ -164,10 +233,20 @@ export function conditionAuthorability(
   node: EditorElementNode,
   ancestorsRootFirst: readonly EditorElementNode[],
   condition: StyleCondition,
+  targetId: StyleTargetId = "element",
 ): Applicability {
   const canonical = canonicalCondition(condition);
+  // BC-17.6: a pseudo target must exist on the element and fit its context.
+  if (targetId !== "element") {
+    const available = targetAuthorability(
+      node,
+      ancestorsRootFirst.at(-1),
+      targetId,
+    );
+    if (!available.ok) return available;
+  }
   if (isDefaultCondition(canonical)) return OK;
-  const target = getStylingCapabilities(node)?.targets.get("element");
+  const target = getStylingCapabilities(node)?.targets.get(targetId);
   if (!target) return no(`"${node.tag}" elements have no styling states.`);
   const self = canonical.self ?? [];
   for (const atom of self) {
@@ -213,17 +292,22 @@ export function groupAuthorability(
   node: EditorElementNode,
   condition: StyleCondition,
   group: StyleRuleGroupKey,
+  targetId: StyleTargetId = "element",
 ): Applicability {
-  if (isDefaultCondition(condition)) return OK;
-  if (DEFAULT_ONLY_GROUPS.has(group))
+  if (isDefaultCondition(condition) && targetId === "element") return OK;
+  if (!isDefaultCondition(condition) && DEFAULT_ONLY_GROUPS.has(group))
     return no(
       group === "counters"
         ? "Counters can only be changed in the Default state: changing them on hover or focus would renumber unrelated elements."
         : "Transitions per state arrive with motion authoring (BC-17.11); set the transition in Default.",
     );
-  const target = getStylingCapabilities(node)?.targets.get("element");
+  const target = getStylingCapabilities(node)?.targets.get(targetId);
   if (!target?.groups.has(group))
-    return no(`This element can't take ${group} styling.`);
+    return no(
+      targetId === "element"
+        ? `This element can't take ${group} styling.`
+        : `${TARGET_LABELS[targetId] ?? targetId} can't take ${group} styling.`,
+    );
   return OK;
 }
 
@@ -231,25 +315,26 @@ export function groupAuthorability(
 export function conditionGroups(
   node: EditorElementNode,
   condition: StyleCondition,
+  targetId: StyleTargetId = "element",
 ): StyleRuleGroups {
-  if (isDefaultCondition(condition)) {
+  if (isDefaultCondition(condition) && targetId === "element") {
     const groups: StyleRuleGroups = {};
     for (const key of STYLE_RULE_GROUP_KEYS)
       if (node[key] !== undefined) Object.assign(groups, { [key]: node[key] });
     return groups;
   }
-  return findConditionRule(node, condition)?.groups ?? {};
+  return findConditionRule(node, condition, targetId)?.groups ?? {};
 }
 
 export function findConditionRule(
   node: EditorElementNode,
   condition: StyleCondition,
+  targetId: StyleTargetId = "element",
 ): StyleRule | undefined {
   const key = canonicalConditionKey(condition);
   return node.styleRules?.find(
     (rule) =>
-      rule.target === "element" &&
-      canonicalConditionKey(rule.condition) === key,
+      rule.target === targetId && canonicalConditionKey(rule.condition) === key,
   );
 }
 
@@ -257,13 +342,14 @@ export function findConditionRule(
 export function projectNodeForCondition(
   node: EditorElementNode,
   condition: StyleCondition,
+  targetId: StyleTargetId = "element",
 ): EditorElementNode {
-  if (isDefaultCondition(condition)) return node;
+  if (isDefaultCondition(condition) && targetId === "element") return node;
   const projected: EditorElementNode = { ...node };
   for (const key of STYLE_RULE_GROUP_KEYS) delete projected[key];
   return Object.assign(
     projected,
-    findConditionRule(node, condition)?.groups ?? {},
+    findConditionRule(node, condition, targetId)?.groups ?? {},
   );
 }
 
@@ -296,19 +382,21 @@ export function withConditionGroups(
   condition: StyleCondition,
   groups: StyleRuleGroups,
   takenIds: ReadonlySet<string> = new Set(),
+  targetId: StyleTargetId = "element",
 ): EditorElementNode {
   const canonical = canonicalCondition(condition);
   const key = canonicalConditionKey(canonical);
   const rules = node.styleRules ?? [];
   const index = rules.findIndex(
     (rule) =>
-      rule.target === "element" &&
-      canonicalConditionKey(rule.condition) === key,
+      rule.target === targetId && canonicalConditionKey(rule.condition) === key,
   );
   const empty = Object.keys(groups).length === 0;
   let nextRules: StyleRule[];
   if (index >= 0) {
-    if (empty) nextRules = rules.filter((_rule, at) => at !== index);
+    // BC-17.6: a rule that still carries generated content is kept (an emptied rule with neither is deleted).
+    if (empty && rules[index].content === undefined)
+      nextRules = rules.filter((_rule, at) => at !== index);
     else {
       const current = rules[index];
       nextRules = rules.map((rule, at) =>
@@ -322,7 +410,7 @@ export function withConditionGroups(
       id = generateStyleRuleId();
     nextRules = [
       ...rules,
-      { id, target: "element", condition: canonical, groups },
+      { id, target: targetId, condition: canonical, groups },
     ];
   }
   const next = { ...node };
@@ -398,7 +486,10 @@ export function stateGeometryLimits(
   node: EditorElementNode,
   parent: EditorElementNode | undefined,
   condition: StyleCondition | null,
+  targetId: StyleTargetId = "element",
 ): Partial<Record<StateGeometryLimit, string>> {
+  // BC-17.6: a pseudo-element has no element geometry: only the format limit (no Width/Height in a rule) applies.
+  if (targetId !== "element") return { size: STATE_GEOMETRY_REASONS.size };
   if (!condition || isDefaultCondition(condition)) return {};
   const limits: Partial<Record<StateGeometryLimit, string>> = {
     size: STATE_GEOMETRY_REASONS.size,
@@ -491,10 +582,12 @@ export type ConditionWriteResult =
 export function applyInCondition(
   document: EditorElementNode,
   ids: readonly string[],
-  condition: StyleCondition | null,
+  conditionOrNull: StyleCondition | null,
   mutate: (document: EditorElementNode) => EditorElementNode,
+  targetId: StyleTargetId = "element",
 ): ConditionWriteResult {
-  if (!condition || isDefaultCondition(condition)) {
+  const condition: StyleCondition = conditionOrNull ?? {};
+  if (isDefaultCondition(condition) && targetId === "element") {
     const direct = mutate(document);
     return direct === document
       ? { status: "unchanged" }
@@ -510,7 +603,10 @@ export function applyInCondition(
   for (const id of targets) {
     const original = findNodeById(document, id);
     if (original)
-      probe = replaceNode(probe, projectNodeForCondition(original, condition));
+      probe = replaceNode(
+        probe,
+        projectNodeForCondition(original, condition, targetId),
+      );
   }
   const probed = mutate(probe);
   if (
@@ -532,13 +628,18 @@ export function applyInCondition(
     const node = findNodeById(document, id);
     if (!node) continue;
     const ancestors = findAncestorChain(document, id).reverse();
-    const authorable = conditionAuthorability(node, ancestors, condition);
+    const authorable = conditionAuthorability(
+      node,
+      ancestors,
+      condition,
+      targetId,
+    );
     if (!authorable.ok)
       return { status: "refused", message: authorable.reason };
     originals.set(id, node);
     projected = replaceNode(
       projected,
-      projectNodeForCondition(node, condition),
+      projectNodeForCondition(node, condition, targetId),
     );
   }
   const output = mutate(projected);
@@ -547,7 +648,7 @@ export function applyInCondition(
   for (const id of targets) {
     const original = originals.get(id);
     const before = original
-      ? projectNodeForCondition(original, condition)
+      ? projectNodeForCondition(original, condition, targetId)
       : undefined;
     const after = findNodeById(output, id);
     if (!original || !before || !after) continue;
@@ -560,9 +661,22 @@ export function applyInCondition(
     const beforeGroups = definedGroups(before);
     const afterGroups = definedGroups(after);
     for (const group of groupsChanged(before, after)) {
-      const allowed = groupAuthorability(original, condition, group);
+      const allowed = groupAuthorability(original, condition, group, targetId);
       if (!allowed.ok) return { status: "refused", message: allowed.reason };
+      // BC-17.6: a pseudo target takes only its allow-listed fields (Report 1 §10.3).
+      const fields = targetFieldAllowList(original, targetId, group);
+      if (fields) {
+        const outside = changedFields(beforeGroups, afterGroups, group).filter(
+          (field) => !fields.includes(field),
+        );
+        if (outside.length > 0)
+          return {
+            status: "refused",
+            message: `${TARGET_LABELS[targetId] ?? targetId} doesn't support that setting.`,
+          };
+      }
       if (
+        !isDefaultCondition(condition) &&
         group === "typography" &&
         changedFields(beforeGroups, afterGroups, "typography").some((field) =>
           DEFAULT_STATE_ONLY_TYPOGRAPHY_FIELDS.includes(field),
@@ -575,18 +689,18 @@ export function applyInCondition(
         };
     }
     const parent = findAncestorChain(document, id)[0];
-    const geometry = freeLayoutGeometryChange(
-      original,
-      parent,
-      beforeGroups,
-      afterGroups,
-    );
+    // Free-layout geometry belongs to the element; a pseudo-element has none.
+    const geometry =
+      targetId === "element"
+        ? freeLayoutGeometryChange(original, parent, beforeGroups, afterGroups)
+        : undefined;
     if (geometry) return { status: "refused", message: geometry };
     const updated = withConditionGroups(
       original,
       condition,
       afterGroups,
       taken,
+      targetId,
     );
     if ((updated.styleRules?.length ?? 0) > MAX_STYLE_RULES_PER_NODE)
       return {
@@ -608,6 +722,88 @@ export function applyInCondition(
         "That setting can't be set per state; switch to Default to change it.",
     };
   return isStructurallyEqual(next, document)
+    ? { status: "unchanged" }
+    : { status: "applied", document: next };
+}
+
+// --- Generated content (BC-17.6; Report 1 §4.4, §10.2) -----------------------
+
+/**
+ * Sets (or, with `content` undefined, removes) the generated content of each
+ * element's (target, condition) rule — per element, all or nothing. Only
+ * content targets (before, after, marker) take content. Removing content
+ * keeps the rule's styling; a rule left with neither is deleted. Content
+ * is typed (text, allow-listed glyphs, counters), never raw CSS.
+ */
+export function applyPseudoContent(
+  document: EditorElementNode,
+  ids: readonly string[],
+  targetId: StyleTargetId,
+  conditionOrNull: StyleCondition | null,
+  content: PseudoContent | undefined,
+): ConditionWriteResult {
+  if (!CONTENT_TARGETS.has(targetId))
+    return {
+      status: "refused",
+      message: `${TARGET_LABELS[targetId] ?? targetId} can't have generated content.`,
+    };
+  const condition = canonicalCondition(conditionOrNull ?? {});
+  let next = document;
+  const taken = new Set<string>();
+  for (const id of [...new Set(ids)]) {
+    const node = findNodeById(next, id);
+    if (!node) continue;
+    const ancestors = findAncestorChain(document, id).reverse();
+    const authorable = conditionAuthorability(
+      node,
+      ancestors,
+      condition,
+      targetId,
+    );
+    if (!authorable.ok)
+      return { status: "refused", message: authorable.reason };
+    const rules = node.styleRules ?? [];
+    const key = canonicalConditionKey(condition);
+    const index = rules.findIndex(
+      (rule) =>
+        rule.target === targetId &&
+        canonicalConditionKey(rule.condition) === key,
+    );
+    let nextRules: StyleRule[];
+    if (index >= 0) {
+      const current = rules[index];
+      if (isStructurallyEqual(current.content, content)) continue;
+      const updated: StyleRule = { ...current };
+      if (content === undefined) delete updated.content;
+      else updated.content = content;
+      const empty =
+        Object.keys(updated.groups).length === 0 &&
+        updated.content === undefined;
+      nextRules = empty
+        ? rules.filter((_rule, at) => at !== index)
+        : rules.map((rule, at) => (at === index ? updated : rule));
+    } else {
+      if (content === undefined) continue;
+      let ruleId = generateStyleRuleId();
+      while (taken.has(ruleId) || rules.some((rule) => rule.id === ruleId))
+        ruleId = generateStyleRuleId();
+      taken.add(ruleId);
+      nextRules = [
+        ...rules,
+        { id: ruleId, target: targetId, condition, groups: {}, content },
+      ];
+    }
+    if (nextRules.length > MAX_STYLE_RULES_PER_NODE)
+      return {
+        status: "refused",
+        message: "This element already has the maximum number of style rules.",
+      };
+    const updatedNode = { ...node };
+    if (nextRules.length > 0) updatedNode.styleRules = nextRules;
+    else delete updatedNode.styleRules;
+    next = replaceNode(next, updatedNode);
+  }
+  return next === document
     ? { status: "unchanged" }
     : { status: "applied", document: next };
 }

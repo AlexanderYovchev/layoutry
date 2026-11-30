@@ -1,3 +1,4 @@
+import { isValidInitialLetter } from "@/features/editor/types/initialLetter";
 import type { CSSProperties } from "react";
 import { resolveBackgroundStyle } from "@/features/canvas/utils/resolveBackgroundStyle";
 import { resolveBorderRadiusStyle } from "@/features/canvas/utils/resolveBorderRadiusStyle";
@@ -186,6 +187,7 @@ export function foundationDeclarations(
     | "typography"
     | "outline"
     | "counters"
+    | "display"
   >,
   context: GroupDeclarationContext,
   options: {
@@ -198,6 +200,15 @@ export function foundationDeclarations(
   },
 ): GeneratedDeclaration[] {
   const out: GeneratedDeclaration[] = [];
+  // BC-17.6: the ::first-letter drop cap — a float, or initial-letter (standard and the -webkit- form WebKit needs).
+  const float = groups.display?.float;
+  if (float) out.push(["float", float]);
+  const initial = groups.typography?.initialLetter;
+  if (initial && isValidInitialLetter(initial)) {
+    const value = `${initial.lines} ${initial.sink ?? initial.lines}`;
+    out.push(["initial-letter", value]);
+    out.push(["-webkit-initial-letter", value]);
+  }
   const outline = groups.outline;
   if (outline?.width) out.push(["outline-width", length(outline.width)]);
   if (outline?.style) out.push(["outline-style", outline.style]);
@@ -205,7 +216,11 @@ export function foundationDeclarations(
   if (outline?.offset) out.push(["outline-offset", length(outline.offset)]);
 
   for (const box of ["margin", "padding"] as const) {
-    if ((box === "margin" ? options.logicalMargin : options.logicalPadding) === false) continue;
+    if (
+      (box === "margin" ? options.logicalMargin : options.logicalPadding) ===
+      false
+    )
+      continue;
     const edges =
       groups.spacing?.[box === "margin" ? "marginLogical" : "paddingLogical"];
     for (const side of LOGICAL_SIDES) {
@@ -303,7 +318,10 @@ export function contentValue(
     }
   }
   const value = parts.join(" ");
-  return content.altText === undefined
+  // Report 1 §10.2 (BC-17.6): the alternative-text syntax is emitted only for
+  // decorative glyphs, as progressive enhancement.
+  return content.altText === undefined ||
+    !content.parts.some((part) => part.kind === "glyph")
     ? value
     : `${value} / ${escapeCssString(content.altText)}`;
 }

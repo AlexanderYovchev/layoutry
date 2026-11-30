@@ -1,17 +1,25 @@
 "use client";
 
+import { useFieldAllowed } from "@/features/inspector/components/InspectorFieldAllowList";
+
 import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight } from "lucide-react";
 import { useState } from "react";
 import { InspectorColorFieldShell } from "@/features/inspector/components/InspectorColorFieldShell";
 import { InspectorFontFamilyField } from "@/features/inspector/components/InspectorFontFamilyField";
-import { InspectorNumericValueControl, type NumericOrAuto } from "@/features/inspector/components/InspectorNumericValueControl";
+import {
+  InspectorNumericValueControl,
+  type NumericOrAuto,
+} from "@/features/inspector/components/InspectorNumericValueControl";
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { InspectorSection } from "@/features/inspector/components/InspectorSection";
 import { InspectorSegmentedRow } from "@/features/inspector/components/InspectorSegmentedRow";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
-import { useRenderedTypography, type RenderedKeywordOrNumber } from "@/features/inspector/hooks/useRenderedTypography";
+import {
+  useRenderedTypography,
+  type RenderedKeywordOrNumber,
+} from "@/features/inspector/hooks/useRenderedTypography";
 import {
   getTypographySettings,
   isValidCssColor,
@@ -67,10 +75,23 @@ const FONT_WEIGHT_VALUE_TO_LABEL = Object.fromEntries(
 ) as Record<FontWeight, string>;
 
 const FONT_STYLE_OPTIONS = ["Normal", "Italic", "Oblique"];
-const FONT_STYLE_LABEL_TO_VALUE: Record<string, FontStyleValue> = { Normal: "normal", Italic: "italic", Oblique: "oblique" };
-const FONT_STYLE_VALUE_TO_LABEL: Record<FontStyleValue, string> = { normal: "Normal", italic: "Italic", oblique: "Oblique" };
+const FONT_STYLE_LABEL_TO_VALUE: Record<string, FontStyleValue> = {
+  Normal: "normal",
+  Italic: "italic",
+  Oblique: "oblique",
+};
+const FONT_STYLE_VALUE_TO_LABEL: Record<FontStyleValue, string> = {
+  normal: "Normal",
+  italic: "Italic",
+  oblique: "Oblique",
+};
 
-const TEXT_DECORATION_OPTIONS = ["None", "Underline", "Overline", "Line Through"];
+const TEXT_DECORATION_OPTIONS = [
+  "None",
+  "Underline",
+  "Overline",
+  "Line Through",
+];
 const TEXT_DECORATION_LABEL_TO_VALUE: Record<string, TextDecorationLine> = {
   None: "none",
   Underline: "underline",
@@ -85,8 +106,18 @@ const TEXT_DECORATION_VALUE_TO_LABEL: Record<TextDecorationLine, string> = {
 };
 
 const TEXT_ALIGN_OPTIONS = ["Left", "Center", "Right", "Justify"];
-const TEXT_ALIGN_LABEL_TO_VALUE: Record<string, TextAlign> = { Left: "left", Center: "center", Right: "right", Justify: "justify" };
-const TEXT_ALIGN_VALUE_TO_LABEL: Record<TextAlign, string> = { left: "Left", center: "Center", right: "Right", justify: "Justify" };
+const TEXT_ALIGN_LABEL_TO_VALUE: Record<string, TextAlign> = {
+  Left: "left",
+  Center: "center",
+  Right: "right",
+  Justify: "justify",
+};
+const TEXT_ALIGN_VALUE_TO_LABEL: Record<TextAlign, string> = {
+  left: "Left",
+  center: "Center",
+  right: "Right",
+  justify: "Justify",
+};
 const TEXT_ALIGN_ICONS = {
   Left: <AlignLeft className="size-3.5" />,
   Center: <AlignCenter className="size-3.5" />,
@@ -121,23 +152,37 @@ const TEXT_ALIGN_ICONS = {
 const NORMAL_LINE_HEIGHT_STEP_BASE = 1.2;
 
 /** An unset line-height/letter-spacing for the numeric control: the rendered number, the control's keyword sentinel for a computed `normal`, or the fallback while unmeasured. */
-function renderedOrKeyword(rendered: RenderedKeywordOrNumber | null | undefined, fallback: number): NumericOrAuto {
+function renderedOrKeyword(
+  rendered: RenderedKeywordOrNumber | null | undefined,
+  fallback: number,
+): NumericOrAuto {
   if (!rendered) return fallback;
   return rendered.kind === "normal" ? "auto" : rendered.value;
 }
 
-export function InspectorTypographySection({ node }: InspectorTypographySectionProps) {
-  const setElementTypography = useFanOutSetter("typography", useEditorStore((state) => state.setElementTypography));
+export function InspectorTypographySection({
+  node,
+}: InspectorTypographySectionProps) {
+  const setElementTypography = useFanOutSetter(
+    "typography",
+    useEditorStore((state) => state.setElementTypography),
+  );
   const typography = getTypographySettings(node);
   // Unset font size, line height and letter spacing show (and step from)
   // what the Canvas actually renders — e.g. an H1's 30px / 1.2 / -0.75px
   // heading default — never a guessed 16 / 1.5 / 0 (BC-01.4, BC-01.5).
   // Displayed only; each property stays unset until edited.
-  const allAuthored = Boolean(typography.fontSize && typography.lineHeight && typography.letterSpacing);
+  const allAuthored = Boolean(
+    typography.fontSize && typography.lineHeight && typography.letterSpacing,
+  );
   const rendered = useRenderedTypography(allAuthored ? null : node.id);
 
-  const [fontSizeError, setFontSizeError] = useState<string | undefined>(undefined);
-  const [lineHeightError, setLineHeightError] = useState<string | undefined>(undefined);
+  const [fontSizeError, setFontSizeError] = useState<string | undefined>(
+    undefined,
+  );
+  const [lineHeightError, setLineHeightError] = useState<string | undefined>(
+    undefined,
+  );
   const [colorError, setColorError] = useState<string | undefined>(undefined);
 
   // Re-derives every local validation-error message the moment the
@@ -154,12 +199,21 @@ export function InspectorTypographySection({ node }: InspectorTypographySectionP
     setColorError(undefined);
   }
 
-  function commitField<K extends keyof TypographySettings>(field: K, value: TypographySettings[K]) {
-    setElementTypography(node.id, withTypographyField(typography, field, value));
+  function commitField<K extends keyof TypographySettings>(
+    field: K,
+    value: TypographySettings[K],
+  ) {
+    setElementTypography(
+      node.id,
+      withTypographyField(typography, field, value),
+    );
   }
 
   function resetField(field: keyof TypographySettings) {
-    setElementTypography(node.id, withTypographyField(typography, field, undefined));
+    setElementTypography(
+      node.id,
+      withTypographyField(typography, field, undefined),
+    );
   }
 
   function handleFontSizeCommit(next: NumericOrAuto) {
@@ -169,7 +223,10 @@ export function InspectorTypographySection({ node }: InspectorTypographySectionP
       return;
     }
     setFontSizeError(undefined);
-    commitField("fontSize", { value: next, unit: typography.fontSize?.unit ?? "px" });
+    commitField("fontSize", {
+      value: next,
+      unit: typography.fontSize?.unit ?? "px",
+    });
   }
 
   function handleLineHeightCommit(next: NumericOrAuto) {
@@ -179,12 +236,18 @@ export function InspectorTypographySection({ node }: InspectorTypographySectionP
       return;
     }
     setLineHeightError(undefined);
-    commitField("lineHeight", { value: next, unit: typography.lineHeight?.unit ?? "unitless" });
+    commitField("lineHeight", {
+      value: next,
+      unit: typography.lineHeight?.unit ?? "unitless",
+    });
   }
 
   function handleLetterSpacingCommit(next: NumericOrAuto) {
     if (typeof next !== "number" || !isValidLetterSpacing(next)) return;
-    commitField("letterSpacing", { value: next, unit: typography.letterSpacing?.unit ?? "px" });
+    commitField("letterSpacing", {
+      value: next,
+      unit: typography.letterSpacing?.unit ?? "px",
+    });
   }
 
   function handleColorCommit(text: string) {
@@ -196,146 +259,256 @@ export function InspectorTypographySection({ node }: InspectorTypographySectionP
     commitField("color", text);
   }
 
+  // BC-17.6: a pseudo-element target shows only its allow-listed typography fields.
+  const allowed = useFieldAllowed("typography");
+
   return (
     <InspectorSection cssGroup="typography" label="Typography" defaultOpen>
-      <InspectorPropertyRow
-        label="Font"
-        labelHtmlFor="typography-font-family"
-        state={typography.fontFamily ? "set" : "unset"}
-        reset={<InspectorResetButton onReset={() => resetField("fontFamily")} disabled={!typography.fontFamily} label="Reset font family" />}
-      >
-        <InspectorFontFamilyField
-          ariaLabel="Font"
-          value={typography.fontFamily}
-          onCommit={(value) => commitField("fontFamily", value)}
-        />
-      </InspectorPropertyRow>
-
-      <InspectorPropertyRow
-        label="Font size"
-        variant="stack"
-        state={fontSizeError ? "invalid" : typography.fontSize ? "set" : "unset"}
-        error={fontSizeError}
-        reset={<InspectorResetButton onReset={() => resetField("fontSize")} disabled={!typography.fontSize} label="Reset font size" />}
-      >
-        <InspectorNumericValueControl
-          ariaLabel="Font size"
-          value={typography.fontSize?.value ?? rendered?.fontSizePx ?? 16}
-          unit={typography.fontSize?.unit ?? "px"}
-          allowedUnits={FONT_SIZE_UNITS}
-          onUnitChange={(unit) => typography.fontSize && commitField("fontSize", { ...typography.fontSize, unit })}
-          onCommit={handleFontSizeCommit}
-          onEditCancel={() => setFontSizeError(undefined)}
-        />
-      </InspectorPropertyRow>
-
-      <InspectorSegmentedRow
-        label="Weight"
-        state={typography.fontWeight ? "set" : "unset"}
-        options={FONT_WEIGHT_LABELS}
-        activeOption={typography.fontWeight ? FONT_WEIGHT_VALUE_TO_LABEL[typography.fontWeight] : NO_ACTIVE_OPTION}
-        onSelect={(option) => commitField("fontWeight", FONT_WEIGHT_LABEL_TO_VALUE[option])}
-        reset={<InspectorResetButton onReset={() => resetField("fontWeight")} disabled={!typography.fontWeight} label="Reset font weight" />}
-      />
-
-      <InspectorSegmentedRow
-        label="Style"
-        state={typography.fontStyle ? "set" : "unset"}
-        options={FONT_STYLE_OPTIONS}
-        activeOption={typography.fontStyle ? FONT_STYLE_VALUE_TO_LABEL[typography.fontStyle] : NO_ACTIVE_OPTION}
-        onSelect={(option) => commitField("fontStyle", FONT_STYLE_LABEL_TO_VALUE[option])}
-        reset={<InspectorResetButton onReset={() => resetField("fontStyle")} disabled={!typography.fontStyle} label="Reset font style" />}
-      />
-
-      <InspectorSegmentedRow
-        label="Decoration"
-        state={typography.textDecorationLine ? "set" : "unset"}
-        options={TEXT_DECORATION_OPTIONS}
-        activeOption={typography.textDecorationLine ? TEXT_DECORATION_VALUE_TO_LABEL[typography.textDecorationLine] : NO_ACTIVE_OPTION}
-        onSelect={(option) => commitField("textDecorationLine", TEXT_DECORATION_LABEL_TO_VALUE[option])}
-        reset={
-          <InspectorResetButton
-            onReset={() => resetField("textDecorationLine")}
-            disabled={!typography.textDecorationLine}
-            label="Reset text decoration"
+      {allowed("fontFamily") && (
+        <InspectorPropertyRow
+          label="Font"
+          labelHtmlFor="typography-font-family"
+          state={typography.fontFamily ? "set" : "unset"}
+          reset={
+            <InspectorResetButton
+              onReset={() => resetField("fontFamily")}
+              disabled={!typography.fontFamily}
+              label="Reset font family"
+            />
+          }
+        >
+          <InspectorFontFamilyField
+            ariaLabel="Font"
+            value={typography.fontFamily}
+            onCommit={(value) => commitField("fontFamily", value)}
           />
-        }
-      />
+        </InspectorPropertyRow>
+      )}
 
-      <InspectorPropertyRow
-        label="Color"
-        state={colorError ? "invalid" : typography.color ? "set" : "unset"}
-        error={colorError}
-      >
-        <InspectorColorFieldShell
-          label="Text color"
-          value={typography.color ?? null}
-          onCommit={handleColorCommit}
-          onEditCancel={() => setColorError(undefined)}
-          onReset={() => {
-            setColorError(undefined);
-            resetField("color");
-          }}
+      {allowed("fontSize") && (
+        <InspectorPropertyRow
+          label="Font size"
+          variant="stack"
+          state={
+            fontSizeError ? "invalid" : typography.fontSize ? "set" : "unset"
+          }
+          error={fontSizeError}
+          reset={
+            <InspectorResetButton
+              onReset={() => resetField("fontSize")}
+              disabled={!typography.fontSize}
+              label="Reset font size"
+            />
+          }
+        >
+          <InspectorNumericValueControl
+            ariaLabel="Font size"
+            value={typography.fontSize?.value ?? rendered?.fontSizePx ?? 16}
+            unit={typography.fontSize?.unit ?? "px"}
+            allowedUnits={FONT_SIZE_UNITS}
+            onUnitChange={(unit) =>
+              typography.fontSize &&
+              commitField("fontSize", { ...typography.fontSize, unit })
+            }
+            onCommit={handleFontSizeCommit}
+            onEditCancel={() => setFontSizeError(undefined)}
+          />
+        </InspectorPropertyRow>
+      )}
+
+      {allowed("fontWeight") && (
+        <InspectorSegmentedRow
+          label="Weight"
+          state={typography.fontWeight ? "set" : "unset"}
+          options={FONT_WEIGHT_LABELS}
+          activeOption={
+            typography.fontWeight
+              ? FONT_WEIGHT_VALUE_TO_LABEL[typography.fontWeight]
+              : NO_ACTIVE_OPTION
+          }
+          onSelect={(option) =>
+            commitField("fontWeight", FONT_WEIGHT_LABEL_TO_VALUE[option])
+          }
+          reset={
+            <InspectorResetButton
+              onReset={() => resetField("fontWeight")}
+              disabled={!typography.fontWeight}
+              label="Reset font weight"
+            />
+          }
+        />
+      )}
+
+      {allowed("fontStyle") && (
+        <InspectorSegmentedRow
+          label="Style"
+          state={typography.fontStyle ? "set" : "unset"}
+          options={FONT_STYLE_OPTIONS}
+          activeOption={
+            typography.fontStyle
+              ? FONT_STYLE_VALUE_TO_LABEL[typography.fontStyle]
+              : NO_ACTIVE_OPTION
+          }
+          onSelect={(option) =>
+            commitField("fontStyle", FONT_STYLE_LABEL_TO_VALUE[option])
+          }
+          reset={
+            <InspectorResetButton
+              onReset={() => resetField("fontStyle")}
+              disabled={!typography.fontStyle}
+              label="Reset font style"
+            />
+          }
+        />
+      )}
+
+      {allowed("textDecorationLine") && (
+        <InspectorSegmentedRow
+          label="Decoration"
+          state={typography.textDecorationLine ? "set" : "unset"}
+          options={TEXT_DECORATION_OPTIONS}
+          activeOption={
+            typography.textDecorationLine
+              ? TEXT_DECORATION_VALUE_TO_LABEL[typography.textDecorationLine]
+              : NO_ACTIVE_OPTION
+          }
+          onSelect={(option) =>
+            commitField(
+              "textDecorationLine",
+              TEXT_DECORATION_LABEL_TO_VALUE[option],
+            )
+          }
+          reset={
+            <InspectorResetButton
+              onReset={() => resetField("textDecorationLine")}
+              disabled={!typography.textDecorationLine}
+              label="Reset text decoration"
+            />
+          }
+        />
+      )}
+
+      {allowed("color") && (
+        <InspectorPropertyRow
+          label="Color"
+          state={colorError ? "invalid" : typography.color ? "set" : "unset"}
           error={colorError}
-        />
-      </InspectorPropertyRow>
-
-      <InspectorSegmentedRow
-        label="Align"
-        state={typography.textAlign ? "set" : "unset"}
-        options={TEXT_ALIGN_OPTIONS}
-        optionIcons={TEXT_ALIGN_ICONS}
-        activeOption={typography.textAlign ? TEXT_ALIGN_VALUE_TO_LABEL[typography.textAlign] : NO_ACTIVE_OPTION}
-        onSelect={(option) => commitField("textAlign", TEXT_ALIGN_LABEL_TO_VALUE[option])}
-        reset={<InspectorResetButton onReset={() => resetField("textAlign")} disabled={!typography.textAlign} label="Reset text alignment" />}
-      />
-
-      <InspectorPropertyRow
-        label="Line height"
-        variant="stack"
-        help="Controls the spacing between lines of text."
-        state={lineHeightError ? "invalid" : typography.lineHeight ? "set" : "unset"}
-        error={lineHeightError}
-        reset={<InspectorResetButton onReset={() => resetField("lineHeight")} disabled={!typography.lineHeight} label="Reset line height" />}
-      >
-        <InspectorNumericValueControl
-          ariaLabel="Line height"
-          value={typography.lineHeight?.value ?? renderedOrKeyword(rendered?.lineHeight, 1.5)}
-          keywordPlaceholder="Normal"
-          keywordStepBase={NORMAL_LINE_HEIGHT_STEP_BASE}
-          step={0.1}
-          unit={typography.lineHeight?.unit ?? "unitless"}
-          allowedUnits={LINE_HEIGHT_UNITS}
-          onUnitChange={(unit) => typography.lineHeight && commitField("lineHeight", { ...typography.lineHeight, unit })}
-          onCommit={handleLineHeightCommit}
-          onEditCancel={() => setLineHeightError(undefined)}
-        />
-      </InspectorPropertyRow>
-
-      <InspectorPropertyRow
-        label="Letter spacing"
-        variant="stack"
-        help="Adjusts the space between individual letters."
-        state={typography.letterSpacing ? "set" : "unset"}
-        reset={
-          <InspectorResetButton
-            onReset={() => resetField("letterSpacing")}
-            disabled={!typography.letterSpacing}
-            label="Reset letter spacing"
+        >
+          <InspectorColorFieldShell
+            label="Text color"
+            value={typography.color ?? null}
+            onCommit={handleColorCommit}
+            onEditCancel={() => setColorError(undefined)}
+            onReset={() => {
+              setColorError(undefined);
+              resetField("color");
+            }}
+            error={colorError}
           />
-        }
-      >
-        <InspectorNumericValueControl
-          ariaLabel="Letter spacing"
-          value={typography.letterSpacing?.value ?? renderedOrKeyword(rendered?.letterSpacing, 0)}
-          keywordPlaceholder="Normal"
-          keywordStepBase={0}
-          unit={typography.letterSpacing?.unit ?? "px"}
-          allowedUnits={LETTER_SPACING_UNITS}
-          onUnitChange={(unit) => typography.letterSpacing && commitField("letterSpacing", { ...typography.letterSpacing, unit })}
-          onCommit={handleLetterSpacingCommit}
+        </InspectorPropertyRow>
+      )}
+
+      {allowed("textAlign") && (
+        <InspectorSegmentedRow
+          label="Align"
+          state={typography.textAlign ? "set" : "unset"}
+          options={TEXT_ALIGN_OPTIONS}
+          optionIcons={TEXT_ALIGN_ICONS}
+          activeOption={
+            typography.textAlign
+              ? TEXT_ALIGN_VALUE_TO_LABEL[typography.textAlign]
+              : NO_ACTIVE_OPTION
+          }
+          onSelect={(option) =>
+            commitField("textAlign", TEXT_ALIGN_LABEL_TO_VALUE[option])
+          }
+          reset={
+            <InspectorResetButton
+              onReset={() => resetField("textAlign")}
+              disabled={!typography.textAlign}
+              label="Reset text alignment"
+            />
+          }
         />
-      </InspectorPropertyRow>
+      )}
+
+      {allowed("lineHeight") && (
+        <InspectorPropertyRow
+          label="Line height"
+          variant="stack"
+          help="Controls the spacing between lines of text."
+          state={
+            lineHeightError
+              ? "invalid"
+              : typography.lineHeight
+                ? "set"
+                : "unset"
+          }
+          error={lineHeightError}
+          reset={
+            <InspectorResetButton
+              onReset={() => resetField("lineHeight")}
+              disabled={!typography.lineHeight}
+              label="Reset line height"
+            />
+          }
+        >
+          <InspectorNumericValueControl
+            ariaLabel="Line height"
+            value={
+              typography.lineHeight?.value ??
+              renderedOrKeyword(rendered?.lineHeight, 1.5)
+            }
+            keywordPlaceholder="Normal"
+            keywordStepBase={NORMAL_LINE_HEIGHT_STEP_BASE}
+            step={0.1}
+            unit={typography.lineHeight?.unit ?? "unitless"}
+            allowedUnits={LINE_HEIGHT_UNITS}
+            onUnitChange={(unit) =>
+              typography.lineHeight &&
+              commitField("lineHeight", { ...typography.lineHeight, unit })
+            }
+            onCommit={handleLineHeightCommit}
+            onEditCancel={() => setLineHeightError(undefined)}
+          />
+        </InspectorPropertyRow>
+      )}
+
+      {allowed("letterSpacing") && (
+        <InspectorPropertyRow
+          label="Letter spacing"
+          variant="stack"
+          help="Adjusts the space between individual letters."
+          state={typography.letterSpacing ? "set" : "unset"}
+          reset={
+            <InspectorResetButton
+              onReset={() => resetField("letterSpacing")}
+              disabled={!typography.letterSpacing}
+              label="Reset letter spacing"
+            />
+          }
+        >
+          <InspectorNumericValueControl
+            ariaLabel="Letter spacing"
+            value={
+              typography.letterSpacing?.value ??
+              renderedOrKeyword(rendered?.letterSpacing, 0)
+            }
+            keywordPlaceholder="Normal"
+            keywordStepBase={0}
+            unit={typography.letterSpacing?.unit ?? "px"}
+            allowedUnits={LETTER_SPACING_UNITS}
+            onUnitChange={(unit) =>
+              typography.letterSpacing &&
+              commitField("letterSpacing", {
+                ...typography.letterSpacing,
+                unit,
+              })
+            }
+            onCommit={handleLetterSpacingCommit}
+          />
+        </InspectorPropertyRow>
+      )}
     </InspectorSection>
   );
 }

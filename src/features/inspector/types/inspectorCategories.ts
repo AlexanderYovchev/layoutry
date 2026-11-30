@@ -115,7 +115,7 @@ export const INSPECTOR_CATEGORIES: readonly InspectorCategoryDescriptor[] = [
   {
     id: "counters",
     label: "Counters & Content",
-    help: "Named CSS counters: where a numbering sequence starts (reset), steps (increment) or jumps to a value (set). Showing the numbers as generated content arrives with ::before/::after styling.",
+    help: "Named CSS counters — where a numbering sequence starts (reset), steps (increment) or jumps to a value (set) — and the generated content of ::before, ::after and ::marker, which can show those numbers.",
     groups: ["counters"],
     defaultExpanded: false,
   },
@@ -160,7 +160,11 @@ export type InspectorSubsectionId =
   | "shape"
   | "transform"
   | "transition"
-  | "counters";
+  | "counters"
+  /** BC-17.6: generated content of ::before, ::after, ::marker. */
+  | "generatedContent"
+  /** BC-17.6: the ::first-letter drop-cap layout control. */
+  | "dropCap";
 
 export const SUBSECTION_CATEGORY: Readonly<
   Record<InspectorSubsectionId, InspectorCategoryId>
@@ -184,6 +188,8 @@ export const SUBSECTION_CATEGORY: Readonly<
   transform: "transform",
   transition: "motion",
   counters: "counters",
+  generatedContent: "counters",
+  dropCap: "typography",
 };
 
 export const SUBSECTION_LABELS: Readonly<
@@ -208,4 +214,6 @@ export const SUBSECTION_LABELS: Readonly<
   transform: "Transform",
   transition: "Transition",
   counters: "Counters",
+  generatedContent: "Generated Content",
+  dropCap: "Drop Cap",
 };

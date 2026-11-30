@@ -6,9 +6,16 @@ import { RULE_GROUPS_OF } from "@/features/editor/commands/styleResetCommands";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { StyleGroupKey } from "@/features/editor/types/styleClipboard";
-import type { StyleCondition, StyleRuleGroupKey } from "@/features/editor/types/styleRules";
+import type {
+  StyleCondition,
+  StyleRuleGroupKey,
+  StyleTargetId,
+} from "@/features/editor/types/styleRules";
 import { findAncestorChain } from "@/features/editor/utils/findNodeById";
-import { stateValueNote, type OverriddenField } from "@/features/inspector/utils/stateValueSources";
+import {
+  stateValueNote,
+  type OverriddenField,
+} from "@/features/inspector/utils/stateValueSources";
 
 /**
  * BC-17.5 / BC-17.5.1 — inside a category while a state is edited: what
@@ -23,22 +30,37 @@ export function InspectorStateValueSources({
   node,
   condition,
   groups,
+  target = "element",
 }: {
   node: EditorElementNode;
   condition: StyleCondition;
   groups: readonly StyleGroupKey[];
+  /** BC-17.6: the edited target (its own cascade is explained). */
+  target?: StyleTargetId;
 }) {
   const document = useEditorStore((state) => state.document);
   const note = useMemo(() => {
-    const keys: StyleRuleGroupKey[] = [...new Set(groups.flatMap((group) => RULE_GROUPS_OF[group] ?? []))];
+    const keys: StyleRuleGroupKey[] = [
+      ...new Set(groups.flatMap((group) => RULE_GROUPS_OF[group] ?? [])),
+    ];
     // resolveAncestorScope takes the chain root-first (as forcedStateTargets does).
     const ancestors = findAncestorChain(document, node.id).reverse();
-    return stateValueNote(node, ancestors, condition, keys);
-  }, [document, node, condition, groups]);
+    return stateValueNote(node, ancestors, condition, keys, target);
+  }, [document, node, condition, groups, target]);
   const { inherited, overridden, conditional, undecided } = note;
-  if (inherited.length + overridden.length + conditional.length + undecided.length === 0) return null;
+  if (
+    inherited.length +
+      overridden.length +
+      conditional.length +
+      undecided.length ===
+    0
+  )
+    return null;
   const state = describeCondition(condition);
-  const list = (entries: readonly OverriddenField[], text: (entry: OverriddenField) => string) => (
+  const list = (
+    entries: readonly OverriddenField[],
+    text: (entry: OverriddenField) => string,
+  ) => (
     <ul className="mt-0.5 flex flex-col gap-0.5">
       {entries.slice(0, 8).map((entry) => (
         <li key={`${entry.field}|${entry.by}`}>{text(entry)}</li>
@@ -53,7 +75,9 @@ export function InspectorStateValueSources({
     >
       {inherited.length > 0 && (
         <div>
-          <p className="text-fg-primary font-medium">Not set in {state} — rendered now from:</p>
+          <p className="text-fg-primary font-medium">
+            Not set in {state} — rendered now from:
+          </p>
           <ul className="mt-0.5 flex flex-col gap-0.5">
             {inherited.slice(0, 8).map((entry) => (
               <li key={entry.field} className="flex flex-col">
@@ -61,31 +85,55 @@ export function InspectorStateValueSources({
                   <span className="truncate italic">
                     {entry.field}: {entry.value}
                   </span>
-                  <span className="text-fg-muted shrink-0">from {entry.source}</span>
+                  <span className="text-fg-muted shrink-0">
+                    from {entry.source}
+                  </span>
                 </span>
-                {entry.qualified && <span className="text-fg-muted">Note: {entry.qualified}</span>}
+                {entry.qualified && (
+                  <span className="text-fg-muted">Note: {entry.qualified}</span>
+                )}
               </li>
             ))}
-            {inherited.length > 8 && <li className="text-fg-muted">…and {inherited.length - 8} more</li>}
+            {inherited.length > 8 && (
+              <li className="text-fg-muted">
+                …and {inherited.length - 8} more
+              </li>
+            )}
           </ul>
         </div>
       )}
       {overridden.length > 0 && (
         <div>
-          <p className="text-fg-primary font-medium">Set here, but overridden now:</p>
-          {list(overridden, (entry) => `${entry.field} — ${entry.by} applies and wins`)}
+          <p className="text-fg-primary font-medium">
+            Set here, but overridden now:
+          </p>
+          {list(
+            overridden,
+            (entry) => `${entry.field} — ${entry.by} applies and wins`,
+          )}
         </div>
       )}
       {conditional.length > 0 && (
         <div>
-          <p className="text-fg-primary font-medium">Set here; overridden only when another state applies:</p>
-          {list(conditional, (entry) => `${entry.field} — ${entry.by} overrides this when it applies`)}
+          <p className="text-fg-primary font-medium">
+            Set here; overridden only when another state applies:
+          </p>
+          {list(
+            conditional,
+            (entry) =>
+              `${entry.field} — ${entry.by} overrides this when it applies`,
+          )}
         </div>
       )}
       {undecided.length > 0 && (
         <div>
-          <p className="text-fg-primary font-medium">May be overridden, depending on the element&apos;s content:</p>
-          {list(undecided, (entry) => `${entry.field} — ${entry.by}, if it applies`)}
+          <p className="text-fg-primary font-medium">
+            May be overridden, depending on the element&apos;s content:
+          </p>
+          {list(
+            undecided,
+            (entry) => `${entry.field} — ${entry.by}, if it applies`,
+          )}
         </div>
       )}
     </div>

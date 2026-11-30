@@ -1,6 +1,15 @@
-import { canonicalConditionKey, isDefaultCondition, type StyleCondition, type StyleRuleGroupKey } from "@/features/editor/types/styleRules";
+import {
+  canonicalConditionKey,
+  isDefaultCondition,
+  type StyleCondition,
+  type StyleRuleGroupKey,
+  type StyleTargetId,
+} from "@/features/editor/types/styleRules";
 import type { EditorElementNode } from "@/features/editor/types/document";
-import { effectiveStateStyling, type EffectiveSource } from "@/features/inspector/utils/stateEffectiveStyling";
+import {
+  effectiveStateStyling,
+  type EffectiveSource,
+} from "@/features/inspector/utils/stateEffectiveStyling";
 
 /**
  * BC-17.5 / BC-17.5.1 (QA-03) — where the values of one Inspector category
@@ -56,7 +65,8 @@ const PHYSICAL_LOGICAL_TWINS: readonly (readonly [string, string])[] = [
   ["sizeConstraints.", "logicalSize."],
 ];
 
-const TWIN_NOTE = "a physical and a logical value are both set for this side; the one later in the cascade wins there.";
+const TWIN_NOTE =
+  "a physical and a logical value are both set for this side; the one later in the cascade wins there.";
 
 function humanize(unit: string): string {
   return unit
@@ -68,8 +78,14 @@ function humanize(unit: string): string {
 
 function format(value: unknown): string {
   if (value === null || value === undefined) return "";
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
-  if (Array.isArray(value)) return value.length === 1 ? format(value[0]) : `${value.length} values`;
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  )
+    return String(value);
+  if (Array.isArray(value))
+    return value.length === 1 ? format(value[0]) : `${value.length} values`;
   if (typeof value === "object" && "value" in value && "unit" in value)
     return `${String(Reflect.get(value, "value"))}${String(Reflect.get(value, "unit"))}`;
   return "set";
@@ -91,11 +107,18 @@ export function stateValueNote(
   ancestors: readonly EditorElementNode[],
   condition: StyleCondition,
   keys: readonly StyleRuleGroupKey[],
+  /** BC-17.6: the pseudo-element target whose cascade is explained. */
+  targetId: StyleTargetId = "element",
 ): StateValueNote {
-  const note: StateValueNote = { inherited: [], overridden: [], conditional: [], undecided: [] };
+  const note: StateValueNote = {
+    inherited: [],
+    overridden: [],
+    conditional: [],
+    undecided: [],
+  };
   if (isDefaultCondition(condition)) return note;
   const own = canonicalConditionKey(condition);
-  const { units } = effectiveStateStyling(node, ancestors, condition);
+  const { units } = effectiveStateStyling(node, ancestors, condition, targetId);
   const allUnits = [...units.keys()];
   const twinned = (unit: string) =>
     PHYSICAL_LOGICAL_TWINS.some(([physical, logical]) => {
@@ -103,7 +126,13 @@ export function stateValueNote(
       const isLogical = unit.startsWith(logical);
       if (!isPhysical && !isLogical) return false;
       const other = isPhysical ? logical : physical;
-      return allUnits.some((candidate) => candidate !== unit && candidate.startsWith(other) && (isPhysical || !candidate.startsWith(logical)) && units.get(candidate)?.winner);
+      return allUnits.some(
+        (candidate) =>
+          candidate !== unit &&
+          candidate.startsWith(other) &&
+          (isPhysical || !candidate.startsWith(logical)) &&
+          units.get(candidate)?.winner,
+      );
     });
   for (const [unit, entry] of units) {
     const group = groupOfUnit(unit);
@@ -120,9 +149,12 @@ export function stateValueNote(
         });
       continue;
     }
-    if (entry.winner && entry.winner.key !== own) note.overridden.push({ field, by: labelOf(entry.winner) });
-    if (entry.undecided && entry.undecided.key !== own) note.undecided.push({ field, by: labelOf(entry.undecided) });
-    for (const source of entry.conditional) note.conditional.push({ field, by: labelOf(source) });
+    if (entry.winner && entry.winner.key !== own)
+      note.overridden.push({ field, by: labelOf(entry.winner) });
+    if (entry.undecided && entry.undecided.key !== own)
+      note.undecided.push({ field, by: labelOf(entry.undecided) });
+    for (const source of entry.conditional)
+      note.conditional.push({ field, by: labelOf(source) });
   }
   return note;
 }

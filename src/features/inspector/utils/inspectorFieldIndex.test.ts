@@ -53,14 +53,19 @@ describe("inspector field index", () => {
     // BC-17.5: outline is implemented now (an indexed field, not scheduled).
     expect(found("outline")).toContain("outlineWidth");
     expect(searchInspectorFields("outline", everywhere)?.scheduled).toEqual([]);
-    expect(searchInspectorFields("animation", everywhere)?.scheduled[0].checkpoint).toBe("BC-17.11");
+    expect(
+      searchInspectorFields("animation", everywhere)?.scheduled[0].checkpoint,
+    ).toBe("BC-17.11");
     expect(
       searchInspectorFields("text-transform", everywhere)?.scheduled[0]
         .checkpoint,
     ).toBe("BC-17.7");
+    // BC-17.6: generated content and the drop cap are implemented fields now.
+    expect(found("generated content")).toContain("generatedContent");
+    expect(found("drop cap")).toContain("dropCap");
     expect(
-      searchInspectorFields("::before", everywhere)?.scheduled[0].checkpoint,
-    ).toBe("BC-17.6");
+      searchInspectorFields("generated content", everywhere)?.scheduled,
+    ).toEqual([]);
   });
 
   it("reports matches that don't apply with their reason, separately from unknown terms", () => {

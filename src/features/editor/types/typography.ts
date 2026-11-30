@@ -1,4 +1,10 @@
-import type { CssDirection, TextOrientationValue, UnicodeBidiValue, WritingModeValue } from "@/features/editor/types/logicalProperties";
+import type { InitialLetterValue } from "@/features/editor/types/initialLetter";
+import type {
+  CssDirection,
+  TextOrientationValue,
+  UnicodeBidiValue,
+  WritingModeValue,
+} from "@/features/editor/types/logicalProperties";
 /**
  * Text styling for any text-bearing node (Checkpoint 4.2) — one grouped,
  * fully-optional settings object (see EditorElementNode.typography),
@@ -30,7 +36,8 @@ import type { CssDirection, TextOrientationValue, UnicodeBidiValue, WritingModeV
  * gradient stop's position, since no property here ever offers a choice
  * of angle units.
  */
-export type CssUnit = "px" | "%" | "rem" | "em" | "vw" | "vh" | "unitless" | "deg";
+export type CssUnit =
+  "px" | "%" | "rem" | "em" | "vw" | "vh" | "unitless" | "deg";
 
 export type FontWeight = 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
 export type FontStyleValue = "normal" | "italic" | "oblique";
@@ -46,7 +53,8 @@ export type TextAlign = "left" | "center" | "right" | "justify";
  * consumer whose FACTORY stamps a starter value (createLinkNode) rather
  * than leaving it unset.
  */
-export type TextDecorationLine = "none" | "underline" | "overline" | "line-through";
+export type TextDecorationLine =
+  "none" | "underline" | "overline" | "line-through";
 
 export interface CssLengthValue {
   value: number;
@@ -69,10 +77,19 @@ export interface TypographySettings {
   unicodeBidi?: UnicodeBidiValue;
   writingMode?: WritingModeValue;
   textOrientation?: TextOrientationValue;
+  /**
+   * BC-17.6 (project format 4, revision 2): the ::first-letter
+   * "initial-letter" drop cap — `lines` the letter spans, `sink` how many
+   * of them it sinks (default = lines). Printed as initial-letter plus
+   * -webkit-initial-letter; only authorable on ::first-letter (O15).
+   */
+  initialLetter?: InitialLetterValue;
 }
 
 /** A node with no typography set renders using its own tag's default presentation (see resolveTypographyStyle) — there is no synthesized TypographySettings default here, unlike getMediaFitSettings. */
-export function getTypographySettings(node: { typography?: TypographySettings }): TypographySettings {
+export function getTypographySettings(node: {
+  typography?: TypographySettings;
+}): TypographySettings {
   return node.typography ?? {};
 }
 
@@ -98,7 +115,9 @@ export function withTypographyField<K extends keyof TypographySettings>(
 
 /** Renders a CssLengthValue into its CSS text form — "unitless" contributes no suffix at all (e.g. line-height: 1.5), every other unit appends its literal CSS suffix. Never converts between units; see InspectorUnitSelect. */
 export function formatCssLength(length: CssLengthValue): string {
-  return length.unit === "unitless" ? String(length.value) : `${length.value}${length.unit}`;
+  return length.unit === "unitless"
+    ? String(length.value)
+    : `${length.value}${length.unit}`;
 }
 
 /** Font size must be a positive, finite number — zero or negative renders nothing meaningful and is rejected outright rather than clamped to a guessed floor. */

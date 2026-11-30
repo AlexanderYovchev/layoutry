@@ -390,6 +390,26 @@ BC-17.6 — Pseudo-element styling
  13 Report.
  14 Escaping defect; an allow-list mismatch with a browser; a counter
     style included without O15 evidence.
+   ADDENDUM (BC-17.6 implementation, 2026-11-30). Delivered as above;
+   the following are recorded as out of BC-17.6 and scheduled:
+   - float/clear on ::before/::after (the B/A allow-list excludes float
+     and initial-letter) moves to BC-17.7 with general float/clear
+     (ARCH-Q1); BC-17.6 has float only on ::first-letter (drop cap),
+     with automatic display:flow-root containment on block paragraphs;
+   - text-shadow, text-transform, word-spacing and vertical-align on
+     pseudo targets arrive with their BC-17.7 typography fields;
+     backdrop-filter with BC-17.9 (effects); the per-target allow-lists
+     pick them up when the fields exist;
+   - extended counter styles (armenian, georgian, hebrew, cjk-decimal,
+     hiragana, katakana) were evaluated under O15 and are NOT enabled
+     (supported by all three engines, but rendering depends on locally
+     installed fonts; CJK/kana glyph widths were identical in two
+     engines, i.e. fallback glyphs). Owner decision for a later
+     checkpoint;
+   - project format 4 revision 2 (BC-17.6): display.float and
+     typography.initialLetter for the drop cap; (4,1) -> (4,2) is
+     content-neutral.
+
 
 BC-17.7 — Layout, dimensions, typography and border expansion
  1 Complete the existing families.

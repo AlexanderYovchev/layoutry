@@ -525,10 +525,34 @@ export const INSPECTOR_FIELDS: readonly InspectorFieldDescriptor[] = [
       ),
   ),
   // Outline (BC-17.5)
-  field("outlineWidth", "Outline width", "outline", ["outline", "outline-width"], ["focus ring", "focus indicator"]),
-  field("outlineStyle", "Outline style", "outline", ["outline-style"], ["focus ring"]),
-  field("outlineColor", "Outline color", "outline", ["outline-color"], ["focus ring colour"]),
-  field("outlineOffset", "Outline offset", "outline", ["outline-offset"], ["focus ring gap"]),
+  field(
+    "outlineWidth",
+    "Outline width",
+    "outline",
+    ["outline", "outline-width"],
+    ["focus ring", "focus indicator"],
+  ),
+  field(
+    "outlineStyle",
+    "Outline style",
+    "outline",
+    ["outline-style"],
+    ["focus ring"],
+  ),
+  field(
+    "outlineColor",
+    "Outline color",
+    "outline",
+    ["outline-color"],
+    ["focus ring colour"],
+  ),
+  field(
+    "outlineOffset",
+    "Outline offset",
+    "outline",
+    ["outline-offset"],
+    ["focus ring gap"],
+  ),
   // Effects
   field(
     "boxShadow",
@@ -640,6 +664,33 @@ export const INSPECTOR_FIELDS: readonly InspectorFieldDescriptor[] = [
     ["counter-set"],
     ["jump to number"],
   ),
+  // BC-17.6: generated content (::before / ::after / ::marker) and the ::first-letter drop cap.
+  field(
+    "generatedContent",
+    "Generated content",
+    "generatedContent",
+    ["content", "counter()", "counters()"],
+    [
+      "pseudo element",
+      "before",
+      "after",
+      "marker",
+      "generated text",
+      "decorative symbol",
+      "glyph",
+      "icon",
+      "counter display",
+      "numbering",
+      "step number",
+    ],
+  ),
+  field(
+    "dropCap",
+    "Drop cap",
+    "dropCap",
+    ["initial-letter", "float"],
+    ["first letter", "initial letter", "big first letter", "drop cap"],
+  ),
 ];
 
 /** A recognized property the editor doesn't offer yet (never an unfinished control). */
@@ -652,20 +703,6 @@ export interface ScheduledProperty {
 }
 
 export const SCHEDULED_PROPERTIES: readonly ScheduledProperty[] = [
-  {
-    label: "Generated content (::before / ::after)",
-    css: ["content", "::before", "::after", "counter()", "counters()"],
-    aliases: [
-      "pseudo element",
-      "before",
-      "after",
-      "generated content",
-      "counter display",
-      "list numbering",
-    ],
-    checkpoint: "BC-17.6",
-    note: "Showing text, glyphs and counter numbers with ::before/::after arrives in BC-17.6.",
-  },
   {
     label: "Float and clear",
     css: ["float", "clear"],

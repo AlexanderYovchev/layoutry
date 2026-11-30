@@ -21,6 +21,7 @@ import {
   type StyleCondition,
   type StyleRuleGroupKey,
   type StyleRuleGroups,
+  type StyleTargetId,
 } from "@/features/editor/types/styleRules";
 
 /**
@@ -67,7 +68,10 @@ const PER_SIDE_GROUPS: ReadonlySet<StyleRuleGroupKey> = new Set([
 function unitOf(group: StyleRuleGroupKey, field: string): string {
   if (WHOLE_GROUPS.has(group)) return group;
   if (group === "filters") return field === "opacity" ? "opacity" : "filter";
-  if (group === "background" && ["sourceType", "image", "gradient"].includes(field))
+  if (
+    group === "background" &&
+    ["sourceType", "image", "gradient"].includes(field)
+  )
     return "background-image";
   if (group === "background" && ["size", "customSize"].includes(field))
     return "background-size";
@@ -136,9 +140,7 @@ function atomMatch(
     case "disabled":
       return node.disabled === true ? "yes" : "no";
     case "current":
-      return node.ariaCurrent !== undefined
-        ? "yes"
-        : "no";
+      return node.ariaCurrent !== undefined ? "yes" : "no";
     case "checked":
       return node.checked === true ? "yes" : "no";
     case "indeterminate":
@@ -199,7 +201,8 @@ function assign(target: Record<string, unknown>, leaf: Leaf) {
     return;
   }
   const record = recordAt(target[leaf.group]);
-  if (leaf.path.length === 1) record[leaf.path[0]] = structuredClone(leaf.value);
+  if (leaf.path.length === 1)
+    record[leaf.path[0]] = structuredClone(leaf.value);
   else {
     const inner = recordAt(record[leaf.path[0]]);
     inner[leaf.path[1]] = structuredClone(leaf.value);
@@ -217,6 +220,8 @@ export function effectiveStateStyling(
   node: EditorElementNode,
   ancestors: readonly EditorElementNode[],
   condition: StyleCondition | null,
+  /** BC-17.6: a pseudo-element target cascades its own rules; its Default is its Default rule. */
+  targetId: StyleTargetId = "element",
 ): EffectiveStateStyling {
   const selfForced = new Set<StateAtom>(condition?.self ?? []);
   const forcedAncestor =
@@ -225,23 +230,31 @@ export function effectiveStateStyling(
   const sources: { source: EffectiveSource; leaves: Leaf[] }[] = [
     {
       source: { label: "Default", key: "", rank: 1, order: 0, match: "yes" },
-      leaves: leavesOf(conditionGroups(node, {})),
+      leaves: leavesOf(conditionGroups(node, {}, targetId)),
     },
   ];
   for (const rule of orderedRules(node.styleRules ?? [])) {
-    if (rule.target !== "element" || isDefaultCondition(rule.condition)) continue;
+    if (rule.target !== targetId || isDefaultCondition(rule.condition))
+      continue;
     const matches = (rule.condition.self ?? []).map((atom) =>
       atomMatch(node, atom, selfForced),
     );
     if (rule.condition.ancestor) {
-      const resolved = resolveAncestorScope(rule.condition.ancestor.scope, ancestors);
+      const resolved = resolveAncestorScope(
+        rule.condition.ancestor.scope,
+        ancestors,
+      );
       if (!resolved) continue; // inactive: never compiled
       const forcedOnIt = new Set<StateAtom>(
-        forcedAncestor && forcedAncestor.id === resolved.id && condition?.ancestor
+        forcedAncestor &&
+          forcedAncestor.id === resolved.id &&
+          condition?.ancestor
           ? [condition.ancestor.atom]
           : [],
       );
-      matches.push(atomMatch(resolved, rule.condition.ancestor.atom, forcedOnIt));
+      matches.push(
+        atomMatch(resolved, rule.condition.ancestor.atom, forcedOnIt),
+      );
     }
     sources.push({
       source: {
@@ -266,7 +279,8 @@ export function effectiveStateStyling(
   // Emission order: a later applicable source wins the whole unit.
   for (const { source, leaves } of sources) {
     const byUnit = new Map<string, Leaf[]>();
-    for (const leaf of leaves) byUnit.set(leaf.unit, [...(byUnit.get(leaf.unit) ?? []), leaf]);
+    for (const leaf of leaves)
+      byUnit.set(leaf.unit, [...(byUnit.get(leaf.unit) ?? []), leaf]);
     for (const [unit, unitLeaves] of byUnit) {
       const entry = unitFor(unit);
       if (source.match === "no") {
@@ -295,11 +309,13 @@ export function effectiveStateStyling(
       for (const leaf of leaves) unknownGroups.add(leaf.group);
     }
     if (entry.winner)
-      for (const leaf of entry.leaves.get(entry.winner.key) ?? []) assign(groups, leaf);
+      for (const leaf of entry.leaves.get(entry.winner.key) ?? [])
+        assign(groups, leaf);
   }
   const effective: StyleRuleGroups = {};
   for (const key of STYLE_RULE_GROUP_KEYS)
-    if (groups[key] !== undefined) Object.assign(effective, { [key]: groups[key] });
+    if (groups[key] !== undefined)
+      Object.assign(effective, { [key]: groups[key] });
   return { units, groups: effective, unknownGroups };
 }
 

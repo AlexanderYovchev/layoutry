@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { FLOAT_VALUES } from "@/features/editor/types/display";
+import {
+  INITIAL_LETTER_MAX,
+  INITIAL_LETTER_MIN,
+} from "@/features/editor/types/initialLetter";
 import { isKnownElementTag } from "@/features/editor/rules/knownElementTags";
 import {
   ARIA_CURRENT_VALUES,
@@ -262,6 +267,16 @@ const typographySchema = z.strictObject({
   unicodeBidi: unicodeBidiSchema.optional(),
   writingMode: writingModeSchema.optional(),
   textOrientation: textOrientationSchema.optional(),
+  // BC-17.6 (revision 2): the ::first-letter initial-letter drop cap.
+  initialLetter: z
+    .strictObject({
+      lines: z.number().int().min(INITIAL_LETTER_MIN).max(INITIAL_LETTER_MAX),
+      sink: z.number().int().min(1).max(INITIAL_LETTER_MAX).optional(),
+    })
+    .refine((value) => value.sink === undefined || value.sink <= value.lines, {
+      message: "sink can't exceed lines",
+    })
+    .optional(),
 });
 
 const gradientStopSchema = z.strictObject({
@@ -353,6 +368,8 @@ const displaySchema = z.strictObject({
   pointerEvents: z.enum(POINTER_EVENTS_VALUES).optional(),
   cursor: z.enum(CURSOR_VALUES).optional(),
   userSelect: z.enum(USER_SELECT_VALUES).optional(),
+  // BC-17.6 (revision 2): float (the ::first-letter floated drop cap; element float is BC-17.7).
+  float: z.enum(FLOAT_VALUES).optional(),
 });
 
 const positionSchema = z.strictObject({

@@ -120,7 +120,7 @@ function remapPart(
     : part;
 }
 
-function remapRule(
+export function remapStyleRuleCounters(
   rule: StyleRule,
   map: ReadonlyMap<string, string>,
 ): StyleRule {
@@ -148,7 +148,11 @@ function remapSubtree(
     ...node,
     ...(node.counters ? { counters: remapOperations(node.counters, map) } : {}),
     ...(node.styleRules
-      ? { styleRules: node.styleRules.map((rule) => remapRule(rule, map)) }
+      ? {
+          styleRules: node.styleRules.map((rule) =>
+            remapStyleRuleCounters(rule, map),
+          ),
+        }
       : {}),
     ...(node.children
       ? { children: node.children.map((child) => remapSubtree(child, map)) }
@@ -196,7 +200,11 @@ export function resolveCounterReferences(
   referenced: ReadonlySet<string>,
   context: CopiedCounterContext | undefined,
   destinationSessionId: number,
-): { document: EditorElementNode; map: ReadonlyMap<string, string>; reusedNames: string[] } {
+): {
+  document: EditorElementNode;
+  map: ReadonlyMap<string, string>;
+  reusedNames: string[];
+} {
   const existing = document.styleAssets?.counters ?? [];
   const existingIds = new Set(existing.map((definition) => definition.id));
   const taken = new Set(
@@ -276,6 +284,13 @@ export function reconcilePastedCounters(
   collect(document);
   const referenced = referencedCounterIds(pastedRoots);
   if (referenced.size === 0) return document;
-  const resolved = resolveCounterReferences(document, referenced, context, destinationSessionId);
-  return resolved.map.size > 0 ? remapPastedRoots(resolved.document, rootIds, resolved.map) : resolved.document;
+  const resolved = resolveCounterReferences(
+    document,
+    referenced,
+    context,
+    destinationSessionId,
+  );
+  return resolved.map.size > 0
+    ? remapPastedRoots(resolved.document, rootIds, resolved.map)
+    : resolved.document;
 }

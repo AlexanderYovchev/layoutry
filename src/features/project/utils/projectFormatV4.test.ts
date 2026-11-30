@@ -1,3 +1,4 @@
+import { CURRENT_PROJECT_FORMAT_REVISION } from "@/features/project/types/projectFile";
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { EditorElementNode } from "@/features/editor/types/document";
@@ -76,7 +77,7 @@ const hover = (extra: Partial<StyleRule> = {}): StyleRule => ({
 });
 const steps = { counters: [{ id: "counter-steps", name: "Steps" }] };
 
-describe("format 4 envelope (current revision: 1 since BC-17.5.2)", () => {
+describe("format 4 envelope (the current revision)", () => {
   it("is what this build writes, and round-trips a fully styled document exactly", () => {
     const document: EditorElementNode = {
       ...pageWith(
@@ -214,7 +215,7 @@ describe("format 4 envelope (current revision: 1 since BC-17.5.2)", () => {
     const text = serializeProject({ metadata, document });
     expect(JSON.parse(text)).toMatchObject({
       formatVersion: 4,
-      formatRevision: 1,
+      formatRevision: CURRENT_PROJECT_FORMAT_REVISION,
     });
     expect(Object.keys(JSON.parse(text))).toEqual([
       "format",
@@ -246,9 +247,15 @@ describe("format 4 envelope (current revision: 1 since BC-17.5.2)", () => {
 
   it("refuses a newer revision (never strips it) and a newer format version", () => {
     expect(
-      rejected(v4(pageWith(), { formatRevision: 2 }), "unsupported-version")
-        .message,
-    ).toMatch(/newer version of Layoutry \(format 4, revision 2\)/);
+      rejected(
+        v4(pageWith(), { formatRevision: CURRENT_PROJECT_FORMAT_REVISION + 1 }),
+        "unsupported-version",
+      ).message,
+    ).toMatch(
+      new RegExp(
+        `newer version of Layoutry \\(format 4, revision ${CURRENT_PROJECT_FORMAT_REVISION + 1}\\)`,
+      ),
+    );
     expect(
       rejected(v4(pageWith(), { formatVersion: 5 }), "unsupported-version")
         .message,
@@ -302,7 +309,7 @@ describe("format 3 → 4 migration (identity apart from version metadata)", () =
     expect(result.value).toEqual({
       ...raw,
       formatVersion: 4,
-      formatRevision: 1,
+      formatRevision: CURRENT_PROJECT_FORMAT_REVISION,
     });
     expect(raw.formatVersion).toBe(3);
     expect(accepted(older(document, 3))).toEqual(document);

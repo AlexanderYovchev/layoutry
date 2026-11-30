@@ -6,11 +6,18 @@ import { useState } from "react";
 import { InspectorBackgroundPositionGrid } from "@/features/inspector/components/InspectorBackgroundPositionGrid";
 import { InspectorColorFieldShell } from "@/features/inspector/components/InspectorColorFieldShell";
 import { InspectorGradientStopTrack } from "@/features/inspector/components/InspectorGradientStopTrack";
-import { InspectorNumericValueControl, type NumericOrAuto } from "@/features/inspector/components/InspectorNumericValueControl";
+import {
+  InspectorNumericValueControl,
+  type NumericOrAuto,
+} from "@/features/inspector/components/InspectorNumericValueControl";
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { InspectorSegmentedRow } from "@/features/inspector/components/InspectorSegmentedRow";
-import { selectStylingCondition, useEditorStore } from "@/features/editor/stores/useEditorStore";
+import {
+  selectStylingCondition,
+  selectStylingTarget,
+  useEditorStore,
+} from "@/features/editor/stores/useEditorStore";
 import { canonicalConditionKey } from "@/features/editor/types/styleRules";
 import { isValidCssColor } from "@/features/editor/utils/cssColor";
 import {
@@ -66,23 +73,37 @@ const SHAPE_OPTIONS = ["Ellipse", "Circle"];
  * Undo/Redo, switching Linear/Radial, removing the selected stop, or
  * switching away to Image and back.
  */
-export function InspectorGradientSection({ node }: InspectorGradientSectionProps) {
-  const setElementBackground = useFanOutSetter("background", useEditorStore((state) => state.setElementBackground));
-  const setElementBackgroundLive = useFanOutSetter("background", useEditorStore((state) => state.setElementBackgroundLive), { live: true });
+export function InspectorGradientSection({
+  node,
+}: InspectorGradientSectionProps) {
+  const setElementBackground = useFanOutSetter(
+    "background",
+    useEditorStore((state) => state.setElementBackground),
+  );
+  const setElementBackgroundLive = useFanOutSetter(
+    "background",
+    useEditorStore((state) => state.setElementBackgroundLive),
+    { live: true },
+  );
   const beginTransaction = useEditorStore((state) => state.beginTransaction);
   const commitTransaction = useEditorStore((state) => state.commitTransaction);
   const cancelTransaction = useEditorStore((state) => state.cancelTransaction);
-  const restoreLiveBackgrounds = useEditorStore((state) => state.restoreLiveBackgrounds);
+  const restoreLiveBackgrounds = useEditorStore(
+    (state) => state.restoreLiveBackgrounds,
+  );
   // BC-17.5.1: the track is keyed by element and edited state, so a selection or state change mid-drag unmounts it and its unmount guard abandons the drag exactly.
   const condition = useEditorStore(selectStylingCondition);
-  const trackKey = `${node.id}|${condition ? canonicalConditionKey(condition) : ""}`;
+  const stylingTarget = useEditorStore(selectStylingTarget);
+  const trackKey = `${node.id}|${stylingTarget}|${condition ? canonicalConditionKey(condition) : ""}`;
 
   const background = getBackgroundSettings(node);
   const gradient = background.gradient;
 
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [colorError, setColorError] = useState<string | undefined>(undefined);
-  const [positionError, setPositionError] = useState<string | undefined>(undefined);
+  const [positionError, setPositionError] = useState<string | undefined>(
+    undefined,
+  );
 
   const [lastNodeId, setLastNodeId] = useState(node.id);
   if (node.id !== lastNodeId) {
@@ -98,17 +119,26 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
   // withBackgroundGradientSource) — defensive, not an expected path.
   if (!gradient) return null;
 
-  const effectiveSelectedStopId = gradient.stops.some((stop) => stop.id === selectedStopId)
+  const effectiveSelectedStopId = gradient.stops.some(
+    (stop) => stop.id === selectedStopId,
+  )
     ? selectedStopId
-    : gradient.stops[0]?.id ?? null;
-  const selectedStop = gradient.stops.find((stop) => stop.id === effectiveSelectedStopId) ?? null;
+    : (gradient.stops[0]?.id ?? null);
+  const selectedStop =
+    gradient.stops.find((stop) => stop.id === effectiveSelectedStopId) ?? null;
 
   function commitGradient(next: GradientSettings) {
-    setElementBackground(node.id, withBackgroundGradientSource(background, next));
+    setElementBackground(
+      node.id,
+      withBackgroundGradientSource(background, next),
+    );
   }
 
   function liveGradient(next: GradientSettings) {
-    setElementBackgroundLive(node.id, withBackgroundGradientSource(background, next));
+    setElementBackgroundLive(
+      node.id,
+      withBackgroundGradientSource(background, next),
+    );
   }
 
   function handleTypeSelect(option: string) {
@@ -119,7 +149,8 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
 
   function handleShapeSelect(option: string) {
     if (!gradient || gradient.type !== "radial") return;
-    const shape: RadialGradientShape = option === "Circle" ? "circle" : "ellipse";
+    const shape: RadialGradientShape =
+      option === "Circle" ? "circle" : "ellipse";
     commitGradient({ ...gradient, shape });
   }
 
@@ -129,7 +160,8 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
   }
 
   function handleAngleCommit(next: NumericOrAuto) {
-    if (!gradient || gradient.type !== "linear" || typeof next !== "number") return;
+    if (!gradient || gradient.type !== "linear" || typeof next !== "number")
+      return;
     commitGradient({ ...gradient, angle: normalizeGradientAngle(next) });
   }
 
@@ -140,7 +172,9 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
     }
     setColorError(undefined);
     if (!gradient || !effectiveSelectedStopId) return;
-    commitGradient(updateGradientStop(gradient, effectiveSelectedStopId, { color: text }));
+    commitGradient(
+      updateGradientStop(gradient, effectiveSelectedStopId, { color: text }),
+    );
   }
 
   function handleStopPositionCommit(next: NumericOrAuto) {
@@ -151,12 +185,16 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
     }
     setPositionError(undefined);
     if (!gradient || !effectiveSelectedStopId) return;
-    commitGradient(updateGradientStop(gradient, effectiveSelectedStopId, { position: next }));
+    commitGradient(
+      updateGradientStop(gradient, effectiveSelectedStopId, { position: next }),
+    );
   }
 
   function handleAdjustStopPosition(stopId: string, nextPosition: number) {
     if (!gradient) return;
-    commitGradient(updateGradientStop(gradient, stopId, { position: nextPosition }));
+    commitGradient(
+      updateGradientStop(gradient, stopId, { position: nextPosition }),
+    );
   }
 
   function handleDragMove(stopId: string, position: number) {
@@ -187,12 +225,20 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
   }
 
   function handleRemoveSelectedStop() {
-    if (!gradient || !effectiveSelectedStopId || gradient.stops.length <= MIN_GRADIENT_STOPS) return;
-    const removedIndex = gradient.stops.findIndex((stop) => stop.id === effectiveSelectedStopId);
+    if (
+      !gradient ||
+      !effectiveSelectedStopId ||
+      gradient.stops.length <= MIN_GRADIENT_STOPS
+    )
+      return;
+    const removedIndex = gradient.stops.findIndex(
+      (stop) => stop.id === effectiveSelectedStopId,
+    );
     const next = removeGradientStop(gradient, effectiveSelectedStopId);
     if (next === gradient) return;
     commitGradient(next);
-    const nextSelected = next.stops[Math.min(removedIndex, next.stops.length - 1)];
+    const nextSelected =
+      next.stops[Math.min(removedIndex, next.stops.length - 1)];
     setSelectedStopId(nextSelected?.id ?? null);
     setColorError(undefined);
     setPositionError(undefined);
@@ -212,7 +258,12 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
         options={TYPE_OPTIONS}
         activeOption={gradient.type === "linear" ? "Linear" : "Radial"}
         onSelect={handleTypeSelect}
-        reset={<InspectorResetButton onReset={handleResetGradient} label="Reset gradient" />}
+        reset={
+          <InspectorResetButton
+            onReset={handleResetGradient}
+            label="Reset gradient"
+          />
+        }
       />
 
       <div className="relative h-10 w-full overflow-hidden rounded-md border border-zinc-200 dark:border-zinc-800">
@@ -221,21 +272,30 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
           className="absolute inset-0 bg-[linear-gradient(45deg,#d4d4d8_25%,transparent_25%),linear-gradient(-45deg,#d4d4d8_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#d4d4d8_75%),linear-gradient(-45deg,transparent_75%,#d4d4d8_75%)] bg-[length:8px_8px] bg-[position:0_0,0_4px,4px_-4px,-4px_0]"
         />
         {previewCss ? (
-          <span aria-hidden="true" className="absolute inset-0" style={{ backgroundImage: previewCss }} />
+          <span
+            aria-hidden="true"
+            className="absolute inset-0"
+            style={{ backgroundImage: previewCss }}
+          />
         ) : (
-          <span className="absolute inset-0 flex items-center justify-center text-[11px] text-fg-secondary">
+          <span className="text-fg-secondary absolute inset-0 flex items-center justify-center text-[11px]">
             No gradient
           </span>
         )}
       </div>
 
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="text-zinc-500 dark:text-zinc-400">Stops ({gradient.stops.length})</span>
+        <span className="text-zinc-500 dark:text-zinc-400">
+          Stops ({gradient.stops.length})
+        </span>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={handleRemoveSelectedStop}
-            disabled={!effectiveSelectedStopId || gradient.stops.length <= MIN_GRADIENT_STOPS}
+            disabled={
+              !effectiveSelectedStopId ||
+              gradient.stops.length <= MIN_GRADIENT_STOPS
+            }
             aria-label="Remove selected stop"
             title="Remove selected stop"
             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-400 transition-colors duration-150 hover:bg-zinc-100 hover:text-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500 disabled:pointer-events-none disabled:opacity-40 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
@@ -269,7 +329,11 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
 
       {selectedStop && (
         <>
-          <InspectorPropertyRow label="Stop color" state={colorError ? "invalid" : "set"} error={colorError}>
+          <InspectorPropertyRow
+            label="Stop color"
+            state={colorError ? "invalid" : "set"}
+            error={colorError}
+          >
             <InspectorColorFieldShell
               label="Gradient stop color"
               value={selectedStop.color}
@@ -279,7 +343,12 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
             />
           </InspectorPropertyRow>
 
-          <InspectorPropertyRow label="Stop position" variant="stack" state={positionError ? "invalid" : "set"} error={positionError}>
+          <InspectorPropertyRow
+            label="Stop position"
+            variant="stack"
+            state={positionError ? "invalid" : "set"}
+            error={positionError}
+          >
             <InspectorNumericValueControl
               ariaLabel="Stop position"
               value={selectedStop.position}
@@ -293,8 +362,18 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
       )}
 
       {gradient.type === "linear" ? (
-        <InspectorPropertyRow label="Angle" variant="stack" help="0° points up, 90° right, 180° down, 270° left.">
-          <InspectorNumericValueControl ariaLabel="Angle" value={gradient.angle} unit="deg" allowedUnits={["deg"]} onCommit={handleAngleCommit} />
+        <InspectorPropertyRow
+          label="Angle"
+          variant="stack"
+          help="0° points up, 90° right, 180° down, 270° left."
+        >
+          <InspectorNumericValueControl
+            ariaLabel="Angle"
+            value={gradient.angle}
+            unit="deg"
+            allowedUnits={["deg"]}
+            onCommit={handleAngleCommit}
+          />
         </InspectorPropertyRow>
       ) : (
         <>
@@ -304,7 +383,10 @@ export function InspectorGradientSection({ node }: InspectorGradientSectionProps
             activeOption={gradient.shape === "circle" ? "Circle" : "Ellipse"}
             onSelect={handleShapeSelect}
           />
-          <InspectorBackgroundPositionGrid value={gradient.position} onSelect={handlePositionSelect} />
+          <InspectorBackgroundPositionGrid
+            value={gradient.position}
+            onSelect={handlePositionSelect}
+          />
         </>
       )}
     </div>

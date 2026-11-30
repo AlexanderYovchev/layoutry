@@ -1,10 +1,17 @@
 "use client";
 
 import { useLayoutEffect, useState } from "react";
-import { selectStylingCondition, useEditorStore } from "@/features/editor/stores/useEditorStore";
+import {
+  selectStylingCondition,
+  useEditorStore,
+} from "@/features/editor/stores/useEditorStore";
 import { canonicalConditionKey } from "@/features/editor/types/styleRules";
 import { findNodeById } from "@/features/editor/utils/findNodeById";
-import { UNMEASURABLE_ROW, type MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
+import {
+  UNMEASURABLE_ROW,
+  type MeasuredStyles,
+} from "@/features/inspector/utils/effectiveCss";
+import { useMeasuredTarget } from "@/features/inspector/hooks/useMeasuredTarget";
 import { useSimulationRevision } from "@/features/inspector/hooks/useSimulationRevision";
 
 function sameMeasurements(a: MeasuredStyles, b: MeasuredStyles): boolean {
@@ -12,7 +19,8 @@ function sameMeasurements(a: MeasuredStyles, b: MeasuredStyles): boolean {
   for (const [id, row] of a) {
     const other = b.get(id);
     if (!other) return false;
-    for (const key of Object.keys(row)) if (row[key] !== other[key]) return false;
+    for (const key of Object.keys(row))
+      if (row[key] !== other[key]) return false;
   }
   return true;
 }
@@ -37,13 +45,21 @@ function sameMeasurements(a: MeasuredStyles, b: MeasuredStyles): boolean {
  *   doesn't re-render for nothing.
  * Display only: nothing measured is ever written to the document.
  */
-export function useRenderedStyles(nodeIds: readonly string[], cssProperties: readonly string[]): MeasuredStyles | null {
+export function useRenderedStyles(
+  nodeIds: readonly string[],
+  cssProperties: readonly string[],
+): MeasuredStyles | null {
   const documentModel = useEditorStore((state) => state.document);
   // BC-17.5.1: measurements belong to the edited state (the Design simulation changes computed values).
   const condition = useEditorStore(selectStylingCondition);
   const conditionKey = condition ? canonicalConditionKey(condition) : "";
-  const key = `${nodeIds.join("\u0000")}\u0001${cssProperties.join(",")}\u0001${conditionKey}`;
-  const [measured, setMeasured] = useState<{ key: string; styles: MeasuredStyles } | null>(null);
+  // BC-17.6: and to the edited target (a pseudo-element is read itself).
+  const measuredTarget = useMeasuredTarget();
+  const key = `${nodeIds.join("\u0000")}\u0001${cssProperties.join(",")}\u0001${conditionKey}\u0001${measuredTarget.key}`;
+  const [measured, setMeasured] = useState<{
+    key: string;
+    styles: MeasuredStyles;
+  } | null>(null);
   // Re-read after the simulation has applied (or removed) data-ly-force, never before it.
   const simulationRevision = useSimulationRevision();
 
@@ -51,20 +67,34 @@ export function useRenderedStyles(nodeIds: readonly string[], cssProperties: rea
     if (nodeIds.length === 0) return;
     const styles = new Map<string, Record<string, string>>();
     for (const nodeId of nodeIds) {
-      const target = window.document.querySelector<HTMLElement>(`[data-document-surface] [data-node-id="${CSS.escape(nodeId)}"]`);
-      if (!target) {
+      const target = window.document.querySelector<HTMLElement>(
+        `[data-document-surface] [data-node-id="${CSS.escape(nodeId)}"]`,
+      );
+      if (!target || measuredTarget.unmeasurable) {
         // BC-17.5.1 (O11): in a state, or for an element with state rules, its authored value isn't
         // demonstrably what renders, so an unreadable element is Unknown (no authored fallback).
-        if (conditionKey !== "" || (findNodeById(documentModel, nodeId)?.styleRules?.length ?? 0) > 0) styles.set(nodeId, UNMEASURABLE_ROW);
+        if (
+          measuredTarget.unmeasurable ||
+          conditionKey !== "" ||
+          (findNodeById(documentModel, nodeId)?.styleRules?.length ?? 0) > 0
+        )
+          styles.set(nodeId, UNMEASURABLE_ROW);
         continue;
       }
-      const computed = window.getComputedStyle(target);
+      const computed = window.getComputedStyle(target, measuredTarget.pseudo);
       const row: Record<string, string> = {};
-      for (const property of cssProperties) row[property] = computed.getPropertyValue(property);
+      for (const property of cssProperties)
+        row[property] = computed.getPropertyValue(property);
       styles.set(nodeId, row);
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a DOM measurement can only happen after the Canvas commits; same reason as useRenderedPaddings
-    setMeasured((previous) => (previous && previous.key === key && sameMeasurements(previous.styles, styles) ? previous : { key, styles }));
+    setMeasured((previous) =>
+      previous &&
+      previous.key === key &&
+      sameMeasurements(previous.styles, styles)
+        ? previous
+        : { key, styles },
+    );
     // nodeIds/cssProperties are captured by `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, documentModel, simulationRevision]);

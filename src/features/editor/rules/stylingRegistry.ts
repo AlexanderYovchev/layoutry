@@ -176,11 +176,44 @@ const FONT_FIELDS = [
   "fontStyle",
 ] as const;
 
+/**
+ * BC-17.6 — ::before/::after take every box group, but not the drop-cap
+ * fields: float/clear on them arrive with element float (BC-17.7, the
+ * shared §5.6 predicate), and initial-letter only applies to
+ * ::first-letter.
+ */
+const BOX_TYPOGRAPHY_FIELDS = [
+  ...FONT_FIELDS,
+  "color",
+  "textAlign",
+  "lineHeight",
+  "letterSpacing",
+  "textDecorationLine",
+  "direction",
+  "unicodeBidi",
+  "writingMode",
+  "textOrientation",
+] as const;
+const DISPLAY_FIELDS_NO_FLOAT = [
+  "display",
+  "visibility",
+  "overflow",
+  "overflowX",
+  "overflowY",
+  "pointerEvents",
+  "cursor",
+  "userSelect",
+] as const;
+const BEFORE_AFTER_FIELDS: FieldAllowList = {
+  typography: BOX_TYPOGRAPHY_FIELDS,
+  display: DISPLAY_FIELDS_NO_FLOAT,
+};
+
 const NON_ELEMENT_TARGET_GROUPS: Readonly<
   Record<Exclude<StyleTargetId, "element">, TargetGroups>
 > = {
-  before: { groups: BOX_GROUPS },
-  after: { groups: BOX_GROUPS },
+  before: { groups: BOX_GROUPS, fields: BEFORE_AFTER_FIELDS },
+  after: { groups: BOX_GROUPS, fields: BEFORE_AFTER_FIELDS },
   placeholder: {
     groups: ["typography", "filters"],
     fields: {
@@ -225,7 +258,20 @@ const NON_ELEMENT_TARGET_GROUPS: Readonly<
       "borderRadius",
       "boxShadow",
       "spacing",
+      // BC-17.6: the drop-cap layout control (float side); initial-letter lives in typography.
+      "display",
     ],
+    fields: {
+      typography: [
+        ...FONT_FIELDS,
+        "color",
+        "lineHeight",
+        "letterSpacing",
+        "textDecorationLine",
+        "initialLetter",
+      ],
+      display: ["float"],
+    },
   },
   "progress.track": {
     groups: ["background", "border", "borderRadius", "boxShadow", "filters"],
