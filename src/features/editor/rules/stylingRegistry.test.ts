@@ -214,10 +214,12 @@ describe("targets, states and compounds", () => {
 });
 
 describe("authoring availability", () => {
-  it("exposes nothing new in BC-17.2: every foundation feature is represented but not authorable", () => {
-    for (const feature of Object.keys(
-      STYLING_AUTHORING_AVAILABILITY,
-    ) as (keyof typeof STYLING_AUTHORING_AVAILABILITY)[])
-      expect(isStylingFeatureAuthorable(feature), feature).toBe(false);
+  it("BC-17.4 switches on exactly counters and the logical twins; every other foundation feature stays represented but not authorable", () => {
+    const authorable = (
+      Object.keys(
+        STYLING_AUTHORING_AVAILABILITY,
+      ) as (keyof typeof STYLING_AUTHORING_AVAILABILITY)[]
+    ).filter((feature) => isStylingFeatureAuthorable(feature));
+    expect(authorable).toEqual(["counters", "logicalProperties"]);
   });
 });

@@ -41,6 +41,7 @@ export function OptionElement({
     <option
       value={node.value}
       id={node.htmlId}
+      dir={node.dir}
       className={cn(nodeStyle.className, nodeStyle.authoredClassName)}
       {...documentNodeAttributes(node, parentId)}
       style={nodeStyle.style}

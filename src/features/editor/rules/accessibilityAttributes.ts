@@ -30,6 +30,12 @@ const COMPONENT_MARKER_TAGS: Readonly<Record<string, string>> = {
   pagination: "nav",
 };
 
+/** BC-17.4: whether a tag can store this accessibility field (the same table the integrity check uses). */
+export function canHaveAccessibilityField(tag: string, field: "ariaLabel" | "ariaCurrent" | "disabled"): boolean {
+  const tags = field === "ariaLabel" ? ARIA_LABEL_TAGS : field === "ariaCurrent" ? ARIA_CURRENT_TAGS : DISABLED_TAGS;
+  return tags.has(tag);
+}
+
 /**
  * The first accessibility field or component marker `node` carries on a
  * tag that can't have it, or null. Used by the project loader's integrity

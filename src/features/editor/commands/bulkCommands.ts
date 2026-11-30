@@ -225,7 +225,7 @@ export function setElementsBorderRadiusAllCorners(
     const current = getBorderRadiusSettings(node);
     const alreadyUniform = BORDER_RADIUS_CORNERS.every((corner) => cssLengthEqual(current[corner], value));
     if (alreadyUniform) return node;
-    return { ...node, borderRadius: withBorderRadiusAllCorners(value) };
+    return { ...node, borderRadius: withBorderRadiusAllCorners(value, node.borderRadius) };
   });
 }
 

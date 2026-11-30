@@ -43,6 +43,7 @@ export function ImageElement({ node, parentId, parentLayoutMode, parentFlowDispl
           src={node.src}
           alt={node.displayName ?? ""}
           id={node.htmlId}
+          dir={node.dir}
           className={cn(nodeStyle.innerClassName, nodeStyle.authoredClassName)}
         />
       ) : (

@@ -41,6 +41,7 @@ export function TableSectionElement({ node, parentId, parentLayoutMode, parentFl
   return (
     <Tag
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLElement>(dropRef, dragRef)}
       {...documentNodeAttributes(node, parentId)}
       className={cn(nodeStyle.className, isDragging && "opacity-40", nodeStyle.authoredClassName)}

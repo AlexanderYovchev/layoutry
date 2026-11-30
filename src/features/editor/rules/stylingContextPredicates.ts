@@ -36,6 +36,9 @@ export type ContextCapability =
   | "physicalInsets"
   | "logicalInsets"
   | "logicalSize"
+  | "logicalMargin"
+  | "logicalPadding"
+  | "logicalBorder"
   | "firstLine"
   | "firstLetter";
 
@@ -66,6 +69,11 @@ function isBlockContainer(node: EditorElementNode): boolean {
 
 const FREE_CHILD_GEOMETRY =
   "A Free-layout child is placed by its own geometry (left/top/width/height), which the Canvas owns.";
+/** BC-17.4: Free layout is a physical canvas (BC-13); its children's containment is computed from physical padding and borders. */
+const FREE_CONTAINER_PHYSICAL =
+  "A Free-layout container keeps its children inside it using its physical padding and borders, so logical sides aren't offered here.";
+const FREE_CHILD_MARGIN =
+  "A Free-layout child is placed by its own geometry, so logical margins aren't offered here.";
 
 export function evaluateContextCapability(
   capability: ContextCapability,
@@ -101,6 +109,11 @@ export function evaluateContextCapability(
     case "logicalInsets":
     case "logicalSize":
       return layout === "free" ? limitation(FREE_CHILD_GEOMETRY) : APPLICABLE;
+    case "logicalMargin":
+      return layout === "free" ? limitation(FREE_CHILD_MARGIN) : APPLICABLE;
+    case "logicalPadding":
+    case "logicalBorder":
+      return getLayoutMode(node) === "free" ? limitation(FREE_CONTAINER_PHYSICAL) : APPLICABLE;
     case "firstLine":
     case "firstLetter":
       return isBlockContainer(node)

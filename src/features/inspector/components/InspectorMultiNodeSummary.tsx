@@ -36,7 +36,15 @@ import { canContainChildren } from "@/features/editor/rules/insertionRules";
 import { getFlexContainerSettings, getFlowLayoutSettings, getGridContainerSettings } from "@/features/editor/types/flowLayout";
 import { getLayoutMode } from "@/features/editor/types/layout";
 import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, isValidElement, type ReactElement, type ReactNode } from "react";
+import { InspectorCountersSection } from "@/features/inspector/components/InspectorCountersSection";
+import { InspectorStylingFrame, type StylingSubsection } from "@/features/inspector/components/InspectorStylingFrame";
+import { hasAuthoredStyleGroups } from "@/features/inspector/utils/authoredStyleGroups";
+import type { StyleGroupKey } from "@/features/editor/types/styleClipboard";
+import type { InspectorSubsectionId } from "@/features/inspector/types/inspectorCategories";
+import type { InspectorFieldDescriptor } from "@/features/inspector/utils/inspectorFieldIndex";
+import { fieldAvailability, selectionSubsectionAvailability } from "@/features/inspector/utils/stylingAvailability";
+import { stableJson } from "@/features/inspector/utils/sectionUniformity";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { intersectElementCapabilities } from "@/features/editor/rules/elementCapabilities";
 import { describeStyleLockNotice, getStyleProtection } from "@/features/editor/rules/styleProtection";
@@ -92,6 +100,28 @@ function applyPrimaryLayout(ids: readonly string[], primary: EditorElementNode) 
   if (flow.display === "grid") store.setElementsSettings(ids, "gridContainer", getGridContainerSettings(primary), { live: true });
   store.commitTransaction();
 }
+
+/** BC-17.4: each multi-selection section element (by its React key) → its unified-Inspector subsection and CSS groups. */
+const SECTION_KEYS: Readonly<Record<string, readonly [InspectorSubsectionId, readonly StyleGroupKey[]]>> = {
+  typography: ["typography", ["typography"]],
+  background: ["background", ["background"]],
+  border: ["border", ["border"]],
+  borderRadius: ["borderRadius", ["borderRadius"]],
+  shape: ["shape", ["shape"]],
+  boxShadow: ["boxShadow", ["boxShadow"]],
+  mediaFit: ["media", ["mediaFit"]],
+  size: ["size", ["size"]],
+  display: ["display", ["display"]],
+  position: ["position", ["position"]],
+  filters: ["filters", ["filters"]],
+  transition: ["transition", ["transition"]],
+  transform: ["transform", ["transform"]],
+  flexChild: ["flexChild", ["flexChild"]],
+  gridChild: ["gridChild", ["gridChild"]],
+  spacing: ["spacing", ["spacing"]],
+  layout: ["layout", ["layout"]],
+  counters: ["counters", ["counters"]],
+};
 
 export function InspectorMultiNodeSummary({ nodes }: InspectorMultiNodeSummaryProps) {
   const primaryId = useEditorStore((state) => state.selection.primaryId);
@@ -265,6 +295,44 @@ export function InspectorMultiNodeSummary({ nodes }: InspectorMultiNodeSummaryPr
   // shared style controls" message.
   const hasAnySection = capabilityGatedSections.length > 0 || capabilities.supportsSvgSettings;
 
+  // BC-17.4 (P-4): counter operations, compared per operation list by
+  // definition id (Report 1 §4.11.5). Identical on every element: the real
+  // editor, fanned out; otherwise an explicit Mixed panel.
+  const countersOffered = selectionSubsectionAvailability("counters", nodes.map((node, index) => ({ node, parent: parents[index] }))).status === "applicable";
+  const countersUniform = nodes.every((node) => stableJson(node.counters) === stableJson(nodes[0].counters));
+  const countersSection =
+    countersOffered &&
+    (countersUniform ? (
+      fanOut("counters", <InspectorCountersSection node={primary} />)
+    ) : (
+      <InspectorMixedSectionPanel
+        key="counters"
+        label="Counters"
+        cssGroup="counters"
+        description="The selected elements have different counter operations."
+        actions={[
+          { label: `Use ${primaryName}'s counters on all`, onSelect: () => setElementsSettings(ids, "counters", primary.counters) },
+          { label: "Remove counter operations on all", onSelect: () => setElementsSettings(ids, "counters", undefined) },
+        ]}
+        note="Each element keeps its own counter operations until you choose one of these. Afterwards they can be edited together."
+      />
+    ));
+  const spacingSection = uniform("spacing") ? fanOut("spacing", <InspectorSpacingSection node={primary} />) : <InspectorBulkSpacingSection key="spacing" nodes={nodes} />;
+
+  // BC-17.4: the same sections, organized into the unified categories.
+  const entries = nodes.map((node, index) => ({ node, parent: parents[index] }));
+  const styleElements = [...capabilityGatedSections, spacingSection, layoutSection, countersSection].filter((element): element is ReactElement => isValidElement(element));
+  const subsections: StylingSubsection[] = styleElements.flatMap((element) => {
+    const mapping = SECTION_KEYS[String(element.key)];
+    return mapping ? [{ id: mapping[0], groups: mapping[1], render: () => element }] : [];
+  });
+  const shown = new Set(subsections.map((subsection) => subsection.id));
+  const availabilityOf = (field: InspectorFieldDescriptor) => fieldAvailability(field, entries, shown);
+  const modifiedOf = (groups: readonly StyleGroupKey[]) => {
+      const authored = nodes.filter((node, index) => hasAuthoredStyleGroups(node, groups, isFreeChild[index])).length;
+      return authored === 0 ? "none" : authored === nodes.length ? "all" : "some";
+    };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="flex flex-col gap-1.5 px-3 py-2">
@@ -284,11 +352,14 @@ export function InspectorMultiNodeSummary({ nodes }: InspectorMultiNodeSummaryPr
         </div>
       )}
       {capabilities.supportsSvgSettings && <InspectorBulkSvgSection nodes={nodes} protections={protections} />}
-      <InspectorProtectedStyleGroup protected={anyProtected}>
-        {capabilityGatedSections}
-        {uniform("spacing") ? fanOut("spacing", <InspectorSpacingSection node={primary} />) : <InspectorBulkSpacingSection nodes={nodes} />}
-        {layoutSection}
-      </InspectorProtectedStyleGroup>
+      <InspectorStylingFrame
+        nodes={nodes}
+        subsections={subsections}
+        availabilityOf={availabilityOf}
+        modifiedOf={modifiedOf}
+        locked={anyProtected}
+        wrapBody={(content) => <InspectorProtectedStyleGroup protected={anyProtected}>{content}</InspectorProtectedStyleGroup>}
+      />
     </div>
   );
 }

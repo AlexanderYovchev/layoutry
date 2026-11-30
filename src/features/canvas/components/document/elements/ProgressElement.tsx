@@ -53,6 +53,7 @@ export function ProgressElement({ node, parentId, parentLayoutMode, parentFlowDi
   return (
     <progress
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLElement>(dropRef, dragRef)}
       {...documentNodeAttributes(node, parentId)}
       value={getProgressValue(node)}

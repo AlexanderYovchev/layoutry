@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import {
+  INSPECTOR_FIELDS,
+  normalizeSearchText,
+  searchInspectorFields,
+} from "@/features/inspector/utils/inspectorFieldIndex";
+import { SUBSECTION_CATEGORY } from "@/features/inspector/types/inspectorCategories";
+
+/* BC-17.4 — the static property index (O3, Report 1 §7.3c): labels, CSS names, synonyms, logical names. */
+
+const everywhere = () => ({ status: "applicable" as const });
+const found = (query: string) => {
+  const result = searchInspectorFields(query, everywhere);
+  return result
+    ? [...result.available.values()].flat().map((field) => field.id)
+    : [];
+};
+
+describe("inspector field index", () => {
+  it("normalizes case, hyphens and spaces", () => {
+    expect(normalizeSearchText("  Margin-Inline_START ")).toBe(
+      "margin inline start",
+    );
+  });
+
+  it.each([
+    ["radius", "borderRadius"],
+    ["border-radius", "borderRadius"],
+    ["corner", "borderRadius"],
+    ["shadow", "boxShadow"],
+    ["font", "fontFamily"],
+    ["typography", "fontSize"],
+    ["padding", "padding"],
+    ["margin-inline-start", "margin-inline-start"],
+    ["start margin", "margin-inline-start"],
+    ["inline size", "inlineSize"],
+    ["width", "width"],
+    ["background", "backgroundColor"],
+    ["gradient", "gradient"],
+    ["counter", "counterIncrement"],
+    ["counter-reset", "counterReset"],
+    ["border-inline-end", "border-inline-end"],
+    ["z-index", "zIndex"],
+  ])("finds %s", (query, id) => {
+    expect(found(query)).toContain(id);
+  });
+
+  it("does not report a logical query as the physical field", () => {
+    expect(found("margin-inline-start")).not.toContain("margin");
+  });
+
+  it("explains instead of exposing scheduled properties", () => {
+    const result = searchInspectorFields("outline", everywhere);
+    expect(result?.scheduled.map((property) => property.checkpoint)).toContain(
+      "BC-17.5",
+    );
+    expect(
+      searchInspectorFields("text-transform", everywhere)?.scheduled[0]
+        .checkpoint,
+    ).toBe("BC-17.7");
+    expect(
+      searchInspectorFields("::before", everywhere)?.scheduled[0].checkpoint,
+    ).toBe("BC-17.6");
+  });
+
+  it("reports matches that don't apply with their reason, separately from unknown terms", () => {
+    const result = searchInspectorFields("flex grow", (field) =>
+      field.subsection === "flexChild"
+        ? { status: "inapplicable", reason: "Only Flexbox children." }
+        : { status: "applicable" },
+    );
+    expect(result?.available.size).toBe(0);
+    expect(result?.unavailable[0]).toMatchObject({
+      field: { id: "flexGrow" },
+      availability: { status: "inapplicable" },
+    });
+    const unknown = searchInspectorFields("qwertyzzz", everywhere);
+    expect(unknown?.available.size).toBe(0);
+    expect(unknown?.unavailable).toHaveLength(0);
+    expect(unknown?.scheduled).toHaveLength(0);
+  });
+
+  it("every field belongs to a known category and has a unique id", () => {
+    const ids = INSPECTOR_FIELDS.map((field) => field.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const field of INSPECTOR_FIELDS)
+      expect(SUBSECTION_CATEGORY[field.subsection]).toBeDefined();
+  });
+
+  it("an empty query is no search", () => {
+    expect(searchInspectorFields("  -- ", everywhere)).toBeNull();
+  });
+});

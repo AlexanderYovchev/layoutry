@@ -130,6 +130,7 @@ function VideoEmbedPlayerFrame({ config, node, innerClassName }: VideoEmbedPlaye
       referrerPolicy={config.referrerPolicy}
       loading={config.loading}
       id={node.htmlId}
+      dir={node.dir}
       className={innerClassName}
     />
   );

@@ -239,6 +239,8 @@ function identity(state: BuildState, node: EditorElementNode): { attributes: Exp
   }
   // BC-09.2: generic accessibility fields, exactly as the Preview renders them.
   for (const [name, value] of resolveAccessibilityAttributes(node, { nativeDisabled: true })) attributes.push({ name, value });
+  // BC-17.4: the HTML dir attribute (content semantics, P-2), exactly as the Canvas and Preview render it (not on svg: SVG text uses its own direction).
+  if (node.dir !== undefined && node.tag !== "svg") attributes.push({ name: "dir", value: node.dir });
   return { attributes, classNames };
 }
 

@@ -1,5 +1,8 @@
 "use client";
 
+import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
+import { InspectorLogicalSizeFields } from "@/features/inspector/components/InspectorLogicalFields";
+import { useFanOutIds } from "@/features/inspector/components/InspectorSectionFanOut";
 import { InspectorAspectRatioFields } from "@/features/inspector/components/InspectorAspectRatioFields";
 import { InspectorNumericValueControl, type NumericOrAuto } from "@/features/inspector/components/InspectorNumericValueControl";
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
@@ -77,6 +80,7 @@ const CONSTRAINT_TOLERANCE_PX = 1;
  * doesn't implement.
  */
 export function InspectorSizeSection({ node, isFreeChild }: InspectorSizeSectionProps) {
+  const fanOutIds = useFanOutIds();
   const setElementDimensions = useEditorStore((state) => state.setElementDimensions);
   const setFreeChildGeometry = useEditorStore((state) => state.setFreeChildGeometry);
   const setSizeConstraints = useEditorStore((state) => state.setSizeConstraints);
@@ -280,6 +284,9 @@ export function InspectorSizeSection({ node, isFreeChild }: InspectorSizeSection
           </div>
         </div>
       )}
+      <InspectorLogicalDisclosure section="size" node={node} ids={fanOutIds ?? [node.id]} hasLogicalValues={node.logicalSize !== undefined} subsections={["size"]}>
+        <InspectorLogicalSizeFields node={node} />
+      </InspectorLogicalDisclosure>
     </InspectorSection>
   );
 }

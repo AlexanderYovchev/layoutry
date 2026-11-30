@@ -1,5 +1,8 @@
 "use client";
 
+import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
+import { InspectorLogicalSpacingFields } from "@/features/inspector/components/InspectorLogicalFields";
+import { useFanOutIds } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useState } from "react";
 import { InspectorLinkToggle } from "@/features/inspector/components/InspectorLinkToggle";
@@ -237,6 +240,7 @@ const UNSET_MARGIN: DisplayedEdges = { top: 0, right: 0, bottom: 0, left: 0 };
  * the same atomic write this section's commit triggers.
  */
 export function InspectorSpacingSection({ node }: InspectorSpacingSectionProps) {
+  const fanOutIds = useFanOutIds();
   const setElementMargin = useFanOutSetter("margin", useEditorStore((state) => state.setElementMargin));
   const setElementPadding = useFanOutSetter("padding", useEditorStore((state) => state.setElementPadding));
   const spacing = getElementSpacing(node);
@@ -267,6 +271,15 @@ export function InspectorSpacingSection({ node }: InspectorSpacingSectionProps) 
         syncKey={`${node.id}:${paddingKnown}`}
         onCommit={(edges) => setElementPadding(node.id, edges)}
       />
+      <InspectorLogicalDisclosure
+        section="spacing"
+        node={node}
+        ids={fanOutIds ?? [node.id]}
+        hasLogicalValues={node.spacing?.marginLogical !== undefined || node.spacing?.paddingLogical !== undefined}
+        subsections={["spacing"]}
+      >
+        <InspectorLogicalSpacingFields node={node} />
+      </InspectorLogicalDisclosure>
     </InspectorSection>
   );
 }

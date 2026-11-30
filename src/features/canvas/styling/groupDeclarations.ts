@@ -188,7 +188,14 @@ export function foundationDeclarations(
     | "counters"
   >,
   context: GroupDeclarationContext,
-  options: { logicalInsets: boolean; logicalSize: boolean },
+  options: {
+    logicalInsets: boolean;
+    logicalSize: boolean;
+    /** BC-17.4: Free layout is physical — a Free child's logical margins and a Free container's logical padding/borders are not printed (context predicates). Default true. */
+    logicalMargin?: boolean;
+    logicalPadding?: boolean;
+    logicalBorder?: boolean;
+  },
 ): GeneratedDeclaration[] {
   const out: GeneratedDeclaration[] = [];
   const outline = groups.outline;
@@ -198,6 +205,7 @@ export function foundationDeclarations(
   if (outline?.offset) out.push(["outline-offset", length(outline.offset)]);
 
   for (const box of ["margin", "padding"] as const) {
+    if ((box === "margin" ? options.logicalMargin : options.logicalPadding) === false) continue;
     const edges =
       groups.spacing?.[box === "margin" ? "marginLogical" : "paddingLogical"];
     for (const side of LOGICAL_SIDES) {
@@ -213,7 +221,7 @@ export function foundationDeclarations(
         out.push([`inset-${LOGICAL_EDGE_PROPERTY[side]}`, offsetValue(value)]);
     }
   }
-  for (const side of LOGICAL_SIDES) {
+  for (const side of options.logicalBorder === false ? [] : LOGICAL_SIDES) {
     const border = groups.border?.borderLogical?.[side];
     if (!border) continue;
     const name = `border-${LOGICAL_EDGE_PROPERTY[side]}`;

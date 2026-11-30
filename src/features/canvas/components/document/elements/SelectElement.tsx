@@ -91,6 +91,7 @@ export function SelectElement({ node, parentId, parentLayoutMode, parentFlowDisp
       name={node.name}
       defaultValue={selectedValue}
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLSelectElement>(dropRef, dragRef, (element) => {
         selectRef.current = element;
       })}

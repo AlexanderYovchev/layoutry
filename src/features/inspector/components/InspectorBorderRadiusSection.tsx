@@ -77,7 +77,7 @@ export function InspectorBorderRadiusSection({ node }: InspectorBorderRadiusSect
   const hasAnyRadius = configuredCorners.size > 0;
 
   function commitCornerValue(value: CssLengthValue | undefined) {
-    const next = mode === "unified" ? withBorderRadiusAllCorners(value) : withBorderRadiusCorner(radius, selectedCorner, value);
+    const next = mode === "unified" ? withBorderRadiusAllCorners(value, radius) : withBorderRadiusCorner(radius, selectedCorner, value);
     setElementBorderRadius(node.id, next);
   }
 
@@ -101,7 +101,7 @@ export function InspectorBorderRadiusSection({ node }: InspectorBorderRadiusSect
   }
 
   function handlePresetSelect(preset: BorderRadiusPreset) {
-    setElementBorderRadius(node.id, applyBorderRadiusPreset(preset));
+    setElementBorderRadius(node.id, applyBorderRadiusPreset(preset, radius));
   }
 
   return (

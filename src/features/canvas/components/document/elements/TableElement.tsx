@@ -40,6 +40,7 @@ export function TableElement({ node, parentId, parentLayoutMode, parentFlowDispl
   return (
     <table
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLTableElement>(dropRef, dragRef)}
       {...documentNodeAttributes(node, parentId)}
       className={cn(

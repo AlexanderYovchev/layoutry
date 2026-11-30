@@ -49,6 +49,7 @@ export function DividerElement({ node, parentId, parentLayoutMode, parentFlowDis
   return (
     <hr
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLElement>(dropRef, dragRef)}
       {...documentNodeAttributes(node, parentId)}
       className={cn(

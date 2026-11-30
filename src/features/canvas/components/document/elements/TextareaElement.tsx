@@ -50,6 +50,7 @@ export function TextareaElement({ node, parentId, parentLayoutMode, parentFlowDi
       placeholder={node.placeholder}
       defaultValue={node.value}
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLTextAreaElement>(dropRef, dragRef, editable.elementRef)}
       {...documentNodeAttributes(node, parentId)}
       {...(isPreview ? undefined : editable.editableProps)}

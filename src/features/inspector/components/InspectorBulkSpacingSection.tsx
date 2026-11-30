@@ -10,6 +10,7 @@ import type { PropertyState } from "@/features/inspector/types/propertyState";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { EDGE_SIDES, getElementSpacing, hasAuthoredEdge, type EdgeValues } from "@/features/editor/types/spacing";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import { effectivePhysicalEdges, resolveFlowContext } from "@/features/editor/utils/flowContext";
 
 interface InspectorBulkSpacingSectionProps {
   nodes: readonly EditorElementNode[];
@@ -67,15 +68,26 @@ export function InspectorBulkSpacingSection({ nodes }: InspectorBulkSpacingSecti
   const setElementsSettings = useEditorStore((state) => state.setElementsSettings);
   const ids = nodes.map((node) => node.id);
 
+  const documentModel = useEditorStore((state) => state.document);
   const margins = nodes.map((node) => getElementSpacing(node).margin);
   const paddings = nodes.map((node) => getElementSpacing(node).padding);
-  // Measure only nodes with an unset padding side.
+  // BC-17.4 (O11, P-2): Mixed compares EFFECTIVE values. A logical margin
+  // wins over the physical side it maps to, so each element's effective
+  // margin comes from the model through its own flow context (measuring
+  // margin would also pick up the resize-anchor offset). With dir=auto the
+  // mapping is unknowable: "unresolved", never a guessed value.
+  const effectiveMargins = nodes.map((node, index) => effectivePhysicalEdges(margins[index], node.spacing?.marginLogical, resolveFlowContext(documentModel, node)));
+  // An element with logical padding is measured on every side: its computed padding already applies the mapping.
+  const effectivePaddings = nodes.map((node, index) => (node.spacing?.paddingLogical ? {} : paddings[index]));
+  // Measure only nodes with an unset (or logically mapped) padding side.
   const rendered = useRenderedPaddings(
-    nodes.filter((_node, index) => EDGE_SIDES.some((side) => paddings[index][side] === undefined)).map((node) => node.id),
+    nodes.filter((_node, index) => EDGE_SIDES.some((side) => effectivePaddings[index][side] === undefined)).map((node) => node.id),
   );
 
-  const margin = sharedEffectiveValue(margins, () => BASELINE);
-  const padding = sharedEffectiveValue(paddings, (index) => rendered?.get(nodes[index].id) ?? BASELINE);
+  const margin: SharedValue<number> = effectiveMargins.some((edges) => edges === "content-dependent")
+    ? { kind: "unresolved" }
+    : sharedEffectiveValue(effectiveMargins.map((edges) => (edges === "content-dependent" ? {} : edges)), () => BASELINE);
+  const padding = sharedEffectiveValue(effectivePaddings, (index) => rendered?.get(nodes[index].id) ?? BASELINE);
 
   return (
     <InspectorSection cssGroup="spacing" label="Spacing">
@@ -85,6 +97,11 @@ export function InspectorBulkSpacingSection({ nodes }: InspectorBulkSpacingSecti
       <InspectorPropertyRow label="Padding" state={rowState(padding, paddings)} reset={<InspectorResetButton onReset={() => setElementsSettings(ids, "padding", undefined)} disabled={!(paddings.some((box) => Object.keys(box ?? {}).length > 0))} label="Reset padding on all selected elements" />}>
         <InspectorBulkNumberField ariaLabel="Padding" shared={padding} onCommit={(value) => setElementsSpacingAllSides(ids, "padding", value)} />
       </InspectorPropertyRow>
+      {nodes.some((node) => node.spacing?.marginLogical || node.spacing?.paddingLogical) && (
+        <p className="px-0.5 text-[11px] text-fg-secondary">
+          Some selected elements have logical sides, which win over the physical side they map to. Logical sides can be edited together when the selected elements&apos; spacing matches.
+        </p>
+      )}
     </InspectorSection>
   );
 }

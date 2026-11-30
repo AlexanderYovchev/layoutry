@@ -129,7 +129,7 @@ export function computeInactiveStyling(
 }
 
 function nodeBaseGroups(node: EditorElementNode): StyleRuleGroups {
-  return { position: node.position, logicalSize: node.logicalSize };
+  return { position: node.position, logicalSize: node.logicalSize, spacing: node.spacing, border: node.border };
 }
 
 function ruleInactivity(
@@ -322,6 +322,14 @@ function contextFieldInactivity(
         evaluateContextCapability("logicalInsets", node, parent),
       ),
     );
+  // BC-17.4: Free layout is physical (logical margins on a Free child; logical padding and borders on a Free container).
+  for (const [present, group, field, capability] of [
+    [groups.spacing?.marginLogical !== undefined, "spacing", "marginLogical", "logicalMargin"],
+    [groups.spacing?.paddingLogical !== undefined, "spacing", "paddingLogical", "logicalPadding"],
+    [groups.border?.borderLogical !== undefined, "border", "borderLogical", "logicalBorder"],
+  ] as const) {
+    if (present) fields.push(...fromApplicability(source, group, field, evaluateContextCapability(capability, node, parent)));
+  }
   if (groups.logicalSize !== undefined)
     fields.push(
       ...fromApplicability(

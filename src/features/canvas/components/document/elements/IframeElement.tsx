@@ -91,6 +91,7 @@ export function IframeElement({ node, parentId, parentLayoutMode, parentFlowDisp
           src={policy.src}
           title={node.title}
           id={node.htmlId}
+          dir={node.dir}
           className={cn(nodeStyle.innerClassName, nodeStyle.authoredClassName)}
         />
       ) : null}

@@ -84,6 +84,7 @@ export function AudioElement({ node, parentId, parentLayoutMode, parentFlowDispl
         muted={node.muted}
         loop={node.loop}
         id={node.htmlId}
+        dir={node.dir}
         className={cn(nodeStyle.innerClassName, nodeStyle.authoredClassName)}
       />
       <MediaInteractionShield />

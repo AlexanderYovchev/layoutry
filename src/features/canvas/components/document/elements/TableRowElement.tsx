@@ -25,6 +25,7 @@ export function TableRowElement({ node, parentId, parentLayoutMode, parentFlowDi
   return (
     <tr
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLTableRowElement>(dropRef, dragRef)}
       {...documentNodeAttributes(node, parentId)}
       className={cn(nodeStyle.className, isDragging && "opacity-40", nodeStyle.authoredClassName)}

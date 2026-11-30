@@ -184,6 +184,79 @@ export function exceedsCounterDefinitionLimit(
 export const COUNTER_LIMIT_PASTE_NOTICE = `Nothing was pasted: the project would have more than ${MAX_COUNTER_DEFINITIONS} counters.`;
 
 /**
+ * BC-17.4: the reference-resolution step shared by the element paste and
+ * the CSS clipboard paste. For each referenced counter id it decides the
+ * destination id (same document: kept — recreated if deleted meanwhile;
+ * foreign: the destination definition with the same normalized name, or a
+ * new definition) and returns the document with any created definitions,
+ * the id map, and the names reused by name (for the paste notice).
+ */
+export function resolveCounterReferences(
+  document: EditorElementNode,
+  referenced: ReadonlySet<string>,
+  context: CopiedCounterContext | undefined,
+  destinationSessionId: number,
+): { document: EditorElementNode; map: ReadonlyMap<string, string>; reusedNames: string[] } {
+  const existing = document.styleAssets?.counters ?? [];
+  const existingIds = new Set(existing.map((definition) => definition.id));
+  const taken = new Set(
+    existing.map((definition) => normalizeAssetName(definition.name)),
+  );
+  const sameDocument =
+    context?.sourceDocumentSessionId === destinationSessionId;
+  const additions: CounterDefinition[] = [];
+  const map = new Map<string, string>();
+  const reusedNames: string[] = [];
+
+  for (const id of referenced) {
+    if (sameDocument && existingIds.has(id)) continue;
+    const copied = context?.counters.find(
+      (definition) => definition.id === id,
+    ) ?? { id, name: "Counter" };
+    if (!sameDocument) {
+      const match = existing.find(
+        (definition) =>
+          normalizeAssetName(definition.name) ===
+          normalizeAssetName(copied.name),
+      );
+      if (match) {
+        map.set(id, match.id);
+        reusedNames.push(match.name);
+        continue;
+      }
+    }
+    let freshId = sameDocument ? id : generateCounterId();
+    while (!sameDocument && existingIds.has(freshId))
+      freshId = generateCounterId();
+    const definition = { id: freshId, name: uniqueName(copied.name, taken) };
+    additions.push(definition);
+    existingIds.add(freshId);
+    taken.add(normalizeAssetName(definition.name));
+    map.set(id, freshId);
+  }
+  if (additions.length === 0) return { document, map, reusedNames };
+  return {
+    document: {
+      ...document,
+      styleAssets: {
+        ...document.styleAssets,
+        counters: [...existing, ...additions],
+      },
+    },
+    map,
+    reusedNames,
+  };
+}
+
+/** `operations` with every document reference remapped through `map` (BC-17.4: the CSS clipboard's counters group). */
+export function remapCounterOperations(
+  operations: CounterOperations,
+  map: ReadonlyMap<string, string>,
+): CounterOperations {
+  return remapOperations(operations, map) ?? operations;
+}
+
+/**
  * Makes every counter reference in the pasted roots resolve in `document`
  * (the document AFTER the pasted roots were inserted). Returns the same
  * object when nothing referenced a counter.
@@ -203,51 +276,6 @@ export function reconcilePastedCounters(
   collect(document);
   const referenced = referencedCounterIds(pastedRoots);
   if (referenced.size === 0) return document;
-
-  const existing = document.styleAssets?.counters ?? [];
-  const existingIds = new Set(existing.map((definition) => definition.id));
-  const taken = new Set(
-    existing.map((definition) => normalizeAssetName(definition.name)),
-  );
-  const sameDocument =
-    context?.sourceDocumentSessionId === destinationSessionId;
-  const additions: CounterDefinition[] = [];
-  const map = new Map<string, string>();
-
-  for (const id of referenced) {
-    if (sameDocument && existingIds.has(id)) continue;
-    const copied = context?.counters.find(
-      (definition) => definition.id === id,
-    ) ?? { id, name: "Counter" };
-    if (!sameDocument) {
-      const match = existing.find(
-        (definition) =>
-          normalizeAssetName(definition.name) ===
-          normalizeAssetName(copied.name),
-      );
-      if (match) {
-        map.set(id, match.id);
-        continue;
-      }
-    }
-    let freshId = sameDocument ? id : generateCounterId();
-    while (!sameDocument && existingIds.has(freshId))
-      freshId = generateCounterId();
-    const definition = { id: freshId, name: uniqueName(copied.name, taken) };
-    additions.push(definition);
-    existingIds.add(freshId);
-    taken.add(normalizeAssetName(definition.name));
-    map.set(id, freshId);
-  }
-
-  const remapped =
-    map.size > 0 ? remapPastedRoots(document, rootIds, map) : document;
-  if (additions.length === 0) return remapped;
-  return {
-    ...remapped,
-    styleAssets: {
-      ...remapped.styleAssets,
-      counters: [...existing, ...additions],
-    },
-  };
+  const resolved = resolveCounterReferences(document, referenced, context, destinationSessionId);
+  return resolved.map.size > 0 ? remapPastedRoots(resolved.document, rootIds, resolved.map) : resolved.document;
 }

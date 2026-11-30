@@ -27,6 +27,7 @@ export function ParagraphElement({ node, parentId, parentLayoutMode, parentFlowD
   return (
     <p
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLElement>(dropRef, dragRef, editable.elementRef)}
       {...documentNodeAttributes(node, parentId)}
       {...(ariaHidden ? { "aria-hidden": true } : undefined)}

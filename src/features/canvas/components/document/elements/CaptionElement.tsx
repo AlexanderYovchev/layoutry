@@ -32,6 +32,7 @@ export function CaptionElement({ node, parentId, parentLayoutMode }: DocumentEle
   return (
     <caption
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLElement>(dropRef, dragRef, editable.elementRef)}
       {...documentNodeAttributes(node, parentId)}
       {...editable.editableProps}

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { resetScopeProps } from "@/features/inspector/utils/inspectorResetScope";
 import { InspectorSectionCssMenu } from "@/features/inspector/components/InspectorSectionCssMenu";
 import type { StyleGroupKey } from "@/features/editor/types/styleClipboard";
+import { useInspectorCategoryContext } from "@/features/inspector/components/InspectorCategoryContext";
 
 interface InspectorSectionProps {
   label: string;
@@ -45,6 +46,8 @@ export function InspectorSection({
   const headerId = useId();
   const panelId = useId();
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  // BC-17.4: inside a unified-Inspector category this is a subsection.
+  const category = useInspectorCategoryContext();
 
   const isControlled = controlledOpen !== undefined;
   const isOpen = isControlled ? controlledOpen : internalOpen;
@@ -59,10 +62,29 @@ export function InspectorSection({
     event.stopPropagation();
   }
 
+  // The category's only subsection, with the category's own name: no second
+  // header (and so no second toggle); its actions sit in a small row, and
+  // the category header carries the same group's CSS menu.
+  if (category?.mergedLabel === label) {
+    if (disabled) return null;
+    return (
+      <div {...resetScopeProps} role="group" aria-label={label} className="flex flex-col gap-2.5 px-3 pt-0.5 pb-3.5">
+        {actions && (
+          <div onClick={stopActionsToggle} className="-mt-1 flex items-center justify-end gap-1">
+            {actions}
+          </div>
+        )}
+        {children}
+      </div>
+    );
+  }
+
+  const Heading = category ? "h4" : "h3";
+
   return (
-    <div {...resetScopeProps} className="border-b border-line-subtle">
-      {/* h3: nested beneath the Inspector's own h2 title. */}
-      <h3 className="flex items-center">
+    <div {...resetScopeProps} className={cn(category ? "border-t border-line-subtle first:border-t-0" : "border-b border-line-subtle")}>
+      {/* h3: nested beneath the Inspector's own h2 title; h4 inside a BC-17.4 category. */}
+      <Heading className="flex items-center">
         <button
           id={headerId}
           type="button"
@@ -71,7 +93,8 @@ export function InspectorSection({
           aria-expanded={isOpen}
           aria-controls={panelId}
           className={cn(
-            "group/section flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left text-[13px] font-semibold text-fg-primary transition-colors duration-150 ease-studio hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:bg-surface-selected disabled:pointer-events-none disabled:opacity-50",
+            "group/section flex min-w-0 flex-1 items-center gap-2 px-3 text-left font-semibold text-fg-primary transition-colors duration-150 ease-studio hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:bg-surface-selected disabled:pointer-events-none disabled:opacity-50",
+            category ? "py-2 text-xs text-fg-secondary" : "py-2.5 text-[13px]",
           )}
         >
           {/* Fixed at size-4 regardless of what the caller passes, so every future section (Typography, Border, ...) gets the same identity-icon weight as InspectorElementSummary's icon without each one remembering to size it. */}
@@ -96,7 +119,7 @@ export function InspectorSection({
             {cssGroup && !disabled && <InspectorSectionCssMenu group={cssGroup} />}
           </div>
         )}
-      </h3>
+      </Heading>
       {!disabled && (
         <div
           className={cn(

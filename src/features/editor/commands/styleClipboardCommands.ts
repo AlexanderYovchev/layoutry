@@ -8,9 +8,12 @@ import { setElementShape } from "@/features/editor/commands/shapeCommands";
 import { setSizeConstraints } from "@/features/editor/commands/sizeConstraintsCommands";
 import { setSvgFill, setSvgStroke, setSvgStrokeWidth } from "@/features/editor/commands/svgCommands";
 import { getElementCapabilities, type ElementCapabilities } from "@/features/editor/rules/elementCapabilities";
+import { evaluateContextCapability, type ContextCapability } from "@/features/editor/rules/stylingContextPredicates";
+import { getStylingCapabilities } from "@/features/editor/rules/stylingRegistry";
 import { canContainChildren } from "@/features/editor/rules/insertionRules";
 import { editorElementNodeSchema } from "@/features/editor/schemas/editorDocumentSchema";
 import type { BorderSettings } from "@/features/editor/types/border";
+import { LOGICAL_SIDES } from "@/features/editor/types/logicalProperties";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import { getFlowLayoutSettings, type FlowDisplayMode } from "@/features/editor/types/flowLayout";
 import { getLayoutMode } from "@/features/editor/types/layout";
@@ -38,6 +41,11 @@ import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById
  * and the parent, a Free child's x/y position (placement), and editor-only
  * resize preferences (aspectRatioLocked).
  */
+
+/** BC-17.4: whether the destination's context offers a logical twin (Free layout is physical). */
+function offers(destination: Destination, capability: ContextCapability): boolean {
+  return evaluateContextCapability(capability, destination.node, destination.parent).status === "applicable";
+}
 
 /** What a destination looks like to the group rules. */
 interface Destination {
@@ -106,12 +114,23 @@ const GROUPS: { [K in StyleGroupKey]: StyleGroup<K> } = {
         const value = authored(node.border[side]);
         if (value) sides[side] = value;
       }
+      // BC-17.4: the logical sides travel inside their group (Report 1 §4.10.6).
+      const logical = authored(node.border.borderLogical);
+      if (logical) sides.borderLogical = clone(logical);
       return Object.keys(sides).length > 0 ? sides : undefined;
     },
-    supports: (destination) => destination.capabilities.supportsBorder,
+    supports: (destination, value) => destination.capabilities.supportsBorder && (value.borderLogical === undefined || offers(destination, "logicalBorder")),
     apply: (root, { node }, value) => {
       const next: BorderSettings = { ...node.border };
       for (const side of BORDER_SIDES) if (value[side]) next[side] = { ...node.border?.[side], ...clone(value[side]) };
+      if (value.borderLogical) {
+        const logical = { ...node.border?.borderLogical };
+        for (const side of LOGICAL_SIDES) {
+          const copied = value.borderLogical[side];
+          if (copied) logical[side] = { ...logical[side], ...clone(copied) };
+        }
+        next.borderLogical = logical;
+      }
       return section(root, [node.id], "border", next);
     },
   },
@@ -119,7 +138,13 @@ const GROUPS: { [K in StyleGroupKey]: StyleGroup<K> } = {
     label: "Border Radius",
     capture: (_, node) => authored(node.borderRadius),
     supports: (destination) => destination.capabilities.supportsBorderRadius,
-    apply: (root, { node }, value) => section(root, [node.id], "borderRadius", { ...node.borderRadius, ...clone(value) }),
+    // BC-17.4: logical corners merge per corner, like the physical ones.
+    apply: (root, { node }, value) =>
+      section(root, [node.id], "borderRadius", {
+        ...node.borderRadius,
+        ...clone(value),
+        ...(value.radiusLogical ? { radiusLogical: { ...node.borderRadius?.radiusLogical, ...clone(value.radiusLogical) } } : {}),
+      }),
   },
   shape: {
     label: "Shape",
@@ -171,14 +196,25 @@ const GROUPS: { [K in StyleGroupKey]: StyleGroup<K> } = {
     capture: (_, node) => {
       const margin = authored(node.spacing?.margin);
       const padding = authored(node.spacing?.padding);
-      if (!margin && !padding) return undefined;
-      return { ...(margin ? { margin } : {}), ...(padding ? { padding } : {}) };
+      // BC-17.4: the logical twins travel inside their group (Report 1 §4.10.6).
+      const marginLogical = authored(node.spacing?.marginLogical);
+      const paddingLogical = authored(node.spacing?.paddingLogical);
+      if (!margin && !padding && !marginLogical && !paddingLogical) return undefined;
+      return {
+        ...(margin ? { margin } : {}),
+        ...(padding ? { padding } : {}),
+        ...(marginLogical ? { marginLogical } : {}),
+        ...(paddingLogical ? { paddingLogical } : {}),
+      };
     },
-    supports: () => true,
+    supports: (destination, value) =>
+      (value.marginLogical === undefined || offers(destination, "logicalMargin")) && (value.paddingLogical === undefined || offers(destination, "logicalPadding")),
     apply: (root, { node }, value) => {
       let next = root;
       if (value.margin) next = section(next, [node.id], "margin", { ...node.spacing?.margin, ...value.margin });
       if (value.padding) next = section(next, [node.id], "padding", { ...node.spacing?.padding, ...value.padding });
+      if (value.marginLogical) next = section(next, [node.id], "marginLogical", { ...node.spacing?.marginLogical, ...value.marginLogical });
+      if (value.paddingLogical) next = section(next, [node.id], "paddingLogical", { ...node.spacing?.paddingLogical, ...value.paddingLogical });
       return next;
     },
   },
@@ -193,10 +229,16 @@ const GROUPS: { [K in StyleGroupKey]: StyleGroup<K> } = {
         : node.dimensions && { width: node.dimensions.preferredWidth, height: node.dimensions.preferredHeight };
       const constraints = authored(node.sizeConstraints);
       const aspectRatio = node.aspectRatio && clone(node.aspectRatio);
-      if (!box && !constraints && !aspectRatio) return undefined;
-      return { ...(box ? { box } : {}), ...(constraints ? { constraints } : {}), ...(aspectRatio ? { aspectRatio } : {}) };
+      const logical = authored(node.logicalSize);
+      if (!box && !constraints && !aspectRatio && !logical) return undefined;
+      return {
+        ...(box ? { box } : {}),
+        ...(constraints ? { constraints } : {}),
+        ...(aspectRatio ? { aspectRatio } : {}),
+        ...(logical ? { logical } : {}),
+      };
     },
-    supports: (destination) => destination.capabilities.supportsAspectRatio,
+    supports: (destination, value) => destination.capabilities.supportsAspectRatio && (value.logical === undefined || offers(destination, "logicalSize")),
     apply: (root, destination, value) => {
       const { node, parent } = destination;
       let next = root;
@@ -219,6 +261,7 @@ const GROUPS: { [K in StyleGroupKey]: StyleGroup<K> } = {
       }
       if (value.constraints) next = setSizeConstraints(next, node.id, { ...node.sizeConstraints, ...value.constraints });
       if (value.aspectRatio) next = setAspectRatio(next, node.id, clone(value.aspectRatio));
+      if (value.logical) next = section(next, [node.id], "logicalSize", { ...node.logicalSize, ...clone(value.logical) });
       return next;
     },
   },
@@ -274,6 +317,17 @@ const GROUPS: { [K in StyleGroupKey]: StyleGroup<K> } = {
     // Clamped to the destination's own grid, as for one element.
     apply: (root, { node }, value) => section(root, [node.id], "gridChild", clone(value)),
   },
+  // BC-17.4 (P-4): counter operations (Default state). Each operation list
+  // (reset / increment / set) is one field: the source's lists replace the
+  // destination's lists of the same kind, the others are kept. References
+  // are resolved by the store before this runs (same document keeps ids;
+  // foreign maps by name or creates), so a paste never leaves one dangling.
+  counters: {
+    label: "Counters",
+    capture: (_, node) => authored(node.counters),
+    supports: (destination) => getStylingCapabilities(destination.node)?.targets.get("element")?.groups.has("counters") ?? false,
+    apply: (root, { node }, value) => section(root, [node.id], "counters", { ...node.counters, ...clone(value) }),
+  },
 };
 
 /** Registry order: the order of the Inspector sections, and of skipped groups in feedback. */
@@ -296,6 +350,7 @@ export const STYLE_GROUP_KEYS: readonly StyleGroupKey[] = [
   "position",
   "spacing",
   "layout",
+  "counters",
 ];
 
 export function styleGroupLabel(key: StyleGroupKey): string {

@@ -38,6 +38,8 @@ import type { EdgeValues } from "@/features/editor/types/spacing";
 import type { TransformSettings } from "@/features/editor/types/transform";
 import type { TransitionSettings } from "@/features/editor/types/transition";
 import type { TypographySettings } from "@/features/editor/types/typography";
+import type { CounterOperations } from "@/features/editor/types/counters";
+import type { LogicalBorderSides, LogicalEdgeValues, LogicalRadii, LogicalSizeSettings } from "@/features/editor/types/logicalProperties";
 import { clampGridChildPlacement } from "@/features/editor/utils/clampGridChildPlacement";
 import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
 
@@ -82,11 +84,37 @@ export interface SectionSettingsValues {
   flowDisplay: FlowDisplayMode;
   childResizePolicy: ChildResizePolicy;
   convertToFlow: null;
+  /** BC-17.4 (P-2): the logical twins, each written whole; undefined removes it. */
+  marginLogical: LogicalEdgeValues | undefined;
+  paddingLogical: LogicalEdgeValues | undefined;
+  logicalSize: LogicalSizeSettings | undefined;
+  borderLogical: LogicalBorderSides | undefined;
+  radiusLogical: LogicalRadii | undefined;
+  /** BC-17.4 (P-4): the element's counter operations (Default state); undefined removes them. */
+  counters: CounterOperations | undefined;
 }
 
 export type SectionSettingsKey = keyof SectionSettingsValues;
 
 type PerNode<K extends SectionSettingsKey> = (root: EditorElementNode, id: string, value: SectionSettingsValues[K]) => EditorElementNode;
+
+/** `node` with `update` applied, found by id; the same root when the id doesn't exist. */
+function updateNode(root: EditorElementNode, id: string, update: (node: EditorElementNode) => EditorElementNode): EditorElementNode {
+  if (root.id === id) return update(root);
+  if (!root.children) return root;
+  let changed = false;
+  const children = root.children.map((child) => {
+    const next = updateNode(child, id, update);
+    if (next !== child) changed = true;
+    return next;
+  });
+  return changed ? { ...root, children } : root;
+}
+
+/** `value` unless it has no defined field (then undefined): an emptied twin is removed, not stored as {}. */
+function nonEmpty<T extends object>(value: T | undefined): T | undefined {
+  return value !== undefined && Object.values(value).some((entry) => entry !== undefined) ? value : undefined;
+}
 
 const COMMANDS: { [K in SectionSettingsKey]: PerNode<K> } = {
   typography: setTypographySettings,
@@ -124,6 +152,63 @@ const COMMANDS: { [K in SectionSettingsKey]: PerNode<K> } = {
   flowDisplay: setFlowDisplayMode,
   childResizePolicy: setChildResizePolicyForNode,
   convertToFlow: (root, id) => convertToFlowLayout(root, id),
+  marginLogical: (root, id, value) =>
+    updateNode(root, id, (node) => {
+      const spacing = { ...node.spacing };
+      const edges = nonEmpty(value);
+      if (edges) spacing.marginLogical = edges;
+      else delete spacing.marginLogical;
+      return { ...node, spacing };
+    }),
+  paddingLogical: (root, id, value) =>
+    updateNode(root, id, (node) => {
+      const spacing = { ...node.spacing };
+      const edges = nonEmpty(value);
+      if (edges) spacing.paddingLogical = edges;
+      else delete spacing.paddingLogical;
+      return { ...node, spacing };
+    }),
+  logicalSize: (root, id, value) =>
+    updateNode(root, id, (node) => {
+      const next = { ...node };
+      const size = nonEmpty(value);
+      if (size) next.logicalSize = size;
+      else delete next.logicalSize;
+      return next;
+    }),
+  borderLogical: (root, id, value) =>
+    updateNode(root, id, (node) => {
+      const border: BorderSettings = { ...node.border };
+      const sides = nonEmpty(value);
+      if (sides) border.borderLogical = sides;
+      else delete border.borderLogical;
+      const next = { ...node };
+      if (Object.keys(border).length > 0) next.border = border;
+      else delete next.border;
+      return next;
+    }),
+  radiusLogical: (root, id, value) =>
+    updateNode(root, id, (node) => {
+      const radius: BorderRadiusSettings = { ...node.borderRadius };
+      const corners = nonEmpty(value);
+      if (corners) radius.radiusLogical = corners;
+      else delete radius.radiusLogical;
+      const next = { ...node };
+      if (Object.keys(radius).length > 0) next.borderRadius = radius;
+      else delete next.borderRadius;
+      return next;
+    }),
+  counters: (root, id, value) =>
+    updateNode(root, id, (node) => {
+      const next = { ...node };
+      const operations = value && (["reset", "increment", "set"] as const).some((kind) => (value[kind]?.length ?? 0) > 0) ? value : undefined;
+      if (operations) {
+        const cleaned: CounterOperations = {};
+        for (const kind of ["reset", "increment", "set"] as const) if (operations[kind]?.length) cleaned[kind] = operations[kind];
+        next.counters = cleaned;
+      } else delete next.counters;
+      return next;
+    }),
 };
 
 /** The section setting `key` written to every element in `ids` (each once, in order). Same root when nothing changed. */

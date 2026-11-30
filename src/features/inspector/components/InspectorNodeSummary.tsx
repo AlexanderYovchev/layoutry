@@ -1,8 +1,12 @@
+import { useCallback, useMemo, type ReactNode } from "react";
+import { InspectorAccessibilitySection, hasAccessibilityFields } from "@/features/inspector/components/InspectorAccessibilitySection";
 import { InspectorAudioSection } from "@/features/inspector/components/InspectorAudioSection";
 import { InspectorBackgroundSection } from "@/features/inspector/components/InspectorBackgroundSection";
 import { InspectorBorderRadiusSection } from "@/features/inspector/components/InspectorBorderRadiusSection";
 import { InspectorBorderSection } from "@/features/inspector/components/InspectorBorderSection";
 import { InspectorBoxShadowSection } from "@/features/inspector/components/InspectorBoxShadowSection";
+import { InspectorComponentProperties } from "@/features/inspector/components/InspectorComponentProperties";
+import { InspectorCountersSection } from "@/features/inspector/components/InspectorCountersSection";
 import { InspectorDisplaySection } from "@/features/inspector/components/InspectorDisplaySection";
 import { InspectorFiltersSection } from "@/features/inspector/components/InspectorFiltersSection";
 import { InspectorElementSummary } from "@/features/inspector/components/InspectorElementSummary";
@@ -14,6 +18,8 @@ import { InspectorGridChildSection } from "@/features/inspector/components/Inspe
 import { InspectorHeadingLevelSection } from "@/features/inspector/components/InspectorHeadingLevelSection";
 import { InspectorIdentitySection } from "@/features/inspector/components/InspectorIdentitySection";
 import { InspectorIframeSection } from "@/features/inspector/components/InspectorIframeSection";
+import { InspectorInactiveStylingNotice } from "@/features/inspector/components/InspectorInactiveStylingNotice";
+import { InspectorLanguageDirectionSection } from "@/features/inspector/components/InspectorLanguageDirectionSection";
 import { InspectorVideoEmbedSection } from "@/features/inspector/components/InspectorVideoEmbedSection";
 import { isVideoEmbedNode } from "@/features/editor/types/videoEmbed";
 import { InspectorImageSection } from "@/features/inspector/components/InspectorImageSection";
@@ -33,6 +39,7 @@ import { InspectorShapeSection } from "@/features/inspector/components/Inspector
 import { InspectorSizeSection } from "@/features/inspector/components/InspectorSizeSection";
 import { InspectorSpacingSection } from "@/features/inspector/components/InspectorSpacingSection";
 import { InspectorStyleProtectionNotice } from "@/features/inspector/components/InspectorStyleProtectionNotice";
+import { InspectorStylingFrame, type StylingSubsection } from "@/features/inspector/components/InspectorStylingFrame";
 import { InspectorSvgDrawingModeSection } from "@/features/inspector/components/InspectorSvgDrawingModeSection";
 import { InspectorSvgSection } from "@/features/inspector/components/InspectorSvgSection";
 import { InspectorTableSection } from "@/features/inspector/components/InspectorTableSection";
@@ -48,12 +55,17 @@ import { isPaginationNode } from "@/features/editor/types/pagination";
 import { InspectorPaginationSection } from "@/features/inspector/components/InspectorPaginationSection";
 import { InspectorPaginationChildNote } from "@/features/inspector/components/InspectorPaginationChildNote";
 import { getElementCapabilities } from "@/features/editor/rules/elementCapabilities";
-import { canContainChildren } from "@/features/editor/rules/insertionRules";
 import { canOwnStyleLock, getStyleProtection } from "@/features/editor/rules/styleProtection";
 import { getElementDisplayName } from "@/features/editor/utils/elementDisplayName";
+import { findNodeById } from "@/features/editor/utils/findNodeById";
 import type { EditorElementNode } from "@/features/editor/types/document";
-import { getLayoutMode, type ContainerLayoutMode } from "@/features/editor/types/layout";
+import type { StyleGroupKey } from "@/features/editor/types/styleClipboard";
+import type { ContainerLayoutMode } from "@/features/editor/types/layout";
 import type { FlowDisplayMode } from "@/features/editor/types/flowLayout";
+import type { InspectorSubsectionId } from "@/features/inspector/types/inspectorCategories";
+import type { InspectorFieldDescriptor } from "@/features/inspector/utils/inspectorFieldIndex";
+import { fieldAvailability, subsectionApplicability } from "@/features/inspector/utils/stylingAvailability";
+import { hasAuthoredStyleGroups } from "@/features/inspector/utils/authoredStyleGroups";
 
 interface InspectorNodeSummaryProps {
   node: EditorElementNode;
@@ -64,64 +76,90 @@ interface InspectorNodeSummaryProps {
   parentFlowDisplay: FlowDisplayMode;
 }
 
-/**
- * Read-only proof of the real selection data flow ahead of the CSS
- * Inspector (M6) — display name, tag, and ids only, no editable controls
- * at this level; Width/Height/Min/Max/Aspect Ratio/Resize Proportions
- * are all real, editable controls in InspectorSizeSection (Checkpoint
- * 5.7 consolidated what used to be read-only DimensionRows text plus a
- * separate Aspect-Ratio-only "Size" section into that one section — see
- * its own doc comment for the full architecture). A Free child
- * (Checkpoint 3.4.4) still gets its own X/Y fields here
- * (InspectorFreeGeometryFields) — a positioning concern, not sizing —
- * while its Width/Height live in InspectorSizeSection alongside Flow's.
- *
- * The "Size" section renders directly after Node ID/Parent ID/X/Y
- * regardless of Flow/Free, gated only by
- * getElementCapabilities().supportsAspectRatio — unlike Position, it
- * needs no Free-child/Free-container exclusion: Free's own x/y
- * ownership is untouched by CSS aspect-ratio or Width/Height editing
- * (see InspectorSizeSection/resolveAspectRatioStyle's own doc comments
- * for why the two coexist safely).
- */
-export function InspectorNodeSummary({
-  node,
-  parentId,
-  parentLayoutMode,
-  parentFlowDisplay,
-}: InspectorNodeSummaryProps) {
-  const isFreeChild = parentLayoutMode === "free";
-  // The Position section (Checkpoint 5.1) never renders for either role
-  // the pre-existing Free layout mechanism already owns CSS `position`
-  // for — a Free child (forced position: absolute) or a container that
-  // hosts its own Free children (forced position: relative) — see
-  // types/position.ts's own doc comment for the full ownership conflict.
-  const isFreeContainer = getLayoutMode(node) === "free";
+/** The single-selection subsections, each an existing Inspector section, in category order. */
+const SUBSECTIONS: readonly { id: InspectorSubsectionId; groups: readonly StyleGroupKey[]; render: (node: EditorElementNode, isFreeChild: boolean) => ReactNode }[] = [
+  { id: "display", groups: ["display"], render: (node) => <InspectorDisplaySection node={node} /> },
+  { id: "position", groups: ["position"], render: (node) => <InspectorPositionSection node={node} /> },
+  { id: "layout", groups: ["layout"], render: (node) => <InspectorLayoutSection node={node} /> },
+  { id: "flexChild", groups: ["flexChild"], render: (node) => <InspectorFlexChildSection node={node} /> },
+  { id: "gridChild", groups: ["gridChild"], render: (node) => <InspectorGridChildSection node={node} /> },
+  { id: "size", groups: ["size"], render: (node, isFreeChild) => <InspectorSizeSection node={node} isFreeChild={isFreeChild} /> },
+  { id: "media", groups: ["mediaFit"], render: (node) => <InspectorMediaSection node={node} /> },
+  { id: "spacing", groups: ["spacing"], render: (node) => <InspectorSpacingSection node={node} /> },
+  { id: "typography", groups: ["typography"], render: (node) => <InspectorTypographySection node={node} /> },
+  { id: "background", groups: ["background"], render: (node) => <InspectorBackgroundSection node={node} /> },
+  { id: "border", groups: ["border"], render: (node) => <InspectorBorderSection node={node} /> },
+  { id: "borderRadius", groups: ["borderRadius"], render: (node) => <InspectorBorderRadiusSection node={node} /> },
+  { id: "boxShadow", groups: ["boxShadow"], render: (node) => <InspectorBoxShadowSection node={node} /> },
+  { id: "filters", groups: ["filters"], render: (node) => <InspectorFiltersSection node={node} /> },
+  { id: "shape", groups: ["shape"], render: (node) => <InspectorShapeSection node={node} /> },
+  { id: "transform", groups: ["transform"], render: (node) => <InspectorTransformSection node={node} /> },
+  { id: "transition", groups: ["transition"], render: (node) => <InspectorTransitionSection node={node} /> },
+  { id: "counters", groups: ["counters"], render: (node) => <InspectorCountersSection node={node} /> },
+];
 
-  // Parent Style Protection (Checkpoint 1.15.3) — computed once per render
-  // and threaded through every STYLE-only section below via
-  // InspectorProtectedStyleGroup (visible-but-disabled, never hidden — see
-  // that component's own doc comment). Semantic/structural sections
-  // (Identity, Video, Iframe, Link, Heading Level, List, Navigation links, Table, Table
-  // Selection, Option, Form Control, Select Options) are deliberately left
-  // OUTSIDE any protected group — this is a STYLE lock, not a content lock
-  // (section 5).
+/**
+ * The single-selection Inspector (BC-17.4 unified frame, O3; BC-17.1.3
+ * Report 1 §7), in one scrolling panel:
+ *
+ * 1. Header: the element's name and type, its ids, a Free child's X/Y,
+ *    Protection (Lock child styles) and the style-lock notice.
+ * 2. Component properties: everything that is content, behaviour or
+ *    semantics — Identity, the component-specific sections (media, links,
+ *    headings, lists, navigation, Pagination, tables, options, form
+ *    controls, SVG), then Accessibility, Language & direction and
+ *    Interactions. None of these is CSS: none is on the CSS clipboard, in
+ *    a styling reset or under a style lock.
+ * 3. Styling (InspectorStylingFrame): target/state selectors, property
+ *    search, Reset all styling, the inactive-styling notice, and the CSS
+ *    categories, each holding the existing sections re-homed unchanged.
+ *
+ * Every section is shown under exactly the conditions it was before
+ * (subsectionApplicability is the same set of rules), and while a vector
+ * object is selected inside an SVG the styling block stays retracted (it
+ * would style the outer SVG box, not the selected shape — Checkpoint
+ * 1.15.6).
+ */
+export function InspectorNodeSummary({ node, parentId, parentLayoutMode, parentFlowDisplay }: InspectorNodeSummaryProps) {
+  const isFreeChild = parentLayoutMode === "free";
+
+  // Parent Style Protection (Checkpoint 1.15.3): STYLE sections render
+  // visible-but-disabled under a lock; component properties stay editable.
   const documentModel = useEditorStore((state) => state.document);
   const protection = getStyleProtection(documentModel, node.id);
+  // The parent as the props describe it (its layout mode and Flow display are this component's contract).
+  const storedParent = parentId ? findNodeById(documentModel, parentId) : undefined;
+  const parent: EditorElementNode | undefined = useMemo(
+    () =>
+      parentId
+        ? { ...(storedParent ?? { id: parentId, tag: "div" }), layoutMode: parentLayoutMode, flowLayout: { ...storedParent?.flowLayout, display: parentFlowDisplay } }
+        : undefined,
+    [parentId, storedParent, parentLayoutMode, parentFlowDisplay],
+  );
 
-  // Checkpoint 1.15.6 — SVG Drawing Mode's own Inspector hierarchy
-  // (section Q of its own brief): normal SVG selection shows Identity/SVG/
-  // CSS as before; entering Drawing Mode swaps InspectorSvgSection for
-  // InspectorSvgDrawingModeSection (Primitive/ViewBox/Fill/Stroke/Stroke
-  // Width on the OUTER node are moot once a vector scene exists), and
-  // selecting a vector object inside it additionally shows Vector Object,
-  // hiding the trailing CSS block (Typography through Layout) so a
-  // selected object's own Fill/Stroke controls are never shown alongside
-  // a second, unrelated set for the outer SVG box at the same time.
   const svgEditingNodeId = useEditorStore((state) => state.svgEditingNodeId);
   const selectedSvgObjectIds = useEditorStore((state) => state.selectedSvgObjectIds);
   const isEditingThisSvg = svgEditingNodeId === node.id;
   const hasVectorObjectSelection = isEditingThisSvg && selectedSvgObjectIds.length > 0;
+  const capabilities = getElementCapabilities(node.tag);
+  const isRoot = node.id === documentModel.id;
+
+  const subsections: StylingSubsection[] = useMemo(
+    () =>
+      SUBSECTIONS.filter((entry) => subsectionApplicability(entry.id, node, parent).status === "applicable").map((entry) => ({
+        id: entry.id,
+        groups: entry.groups,
+        render: () => entry.render(node, isFreeChild),
+      })),
+    [node, parent, isFreeChild],
+  );
+  const shown = useMemo(() => new Set(subsections.map((subsection) => subsection.id)), [subsections]);
+  const entries = useMemo(() => [{ node, parent }], [node, parent]);
+  const availabilityOf = useCallback((field: InspectorFieldDescriptor) => fieldAvailability(field, entries, shown), [entries, shown]);
+  const modifiedOf = useCallback(
+    (groups: readonly StyleGroupKey[]) => (hasAuthoredStyleGroups(node, groups, isFreeChild) ? "all" : "none"),
+    [node, isFreeChild],
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -135,83 +173,45 @@ export function InspectorNodeSummary({
           </InspectorProtectedStyleGroup>
         )}
       </div>
-      <InspectorIdentitySection node={node} />
       {canOwnStyleLock(node.tag) && <InspectorProtectionSection node={node} />}
-      {node.id !== documentModel.id && <InspectorInteractionsSection node={node} />}
       <InspectorStyleProtectionNotice protection={protection} />
-      {getElementCapabilities(node.tag).supportsAspectRatio && (
-        <InspectorProtectedStyleGroup protected={protection.protected}>
-          <InspectorSizeSection node={node} isFreeChild={isFreeChild} />
-        </InspectorProtectedStyleGroup>
-      )}
-      {!isFreeChild && parentFlowDisplay === "flex" && (
-        <InspectorProtectedStyleGroup protected={protection.protected}>
-          <InspectorFlexChildSection node={node} />
-        </InspectorProtectedStyleGroup>
-      )}
-      {!isFreeChild && parentFlowDisplay === "grid" && (
-        <InspectorProtectedStyleGroup protected={protection.protected}>
-          <InspectorGridChildSection node={node} />
-        </InspectorProtectedStyleGroup>
-      )}
-      {getElementCapabilities(node.tag).supportsMediaFit && (
-        <InspectorProtectedStyleGroup protected={protection.protected}>
-          <InspectorMediaSection node={node} />
-        </InspectorProtectedStyleGroup>
-      )}
-      {node.tag === "img" && <InspectorImageSection node={node} />}
-      {node.tag === "video" && <InspectorVideoSection node={node} />}
-      {node.tag === "audio" && <InspectorAudioSection node={node} />}
-      {node.tag === "progress" && <InspectorProgressSection node={node} />}
-      {node.tag === "iframe" && (isVideoEmbedNode(node) ? <InspectorVideoEmbedSection node={node} /> : <InspectorIframeSection node={node} />)}
-      {getElementCapabilities(node.tag).supportsSvgSettings && !isEditingThisSvg && (
-        <InspectorSvgSection node={node} protection={protection} />
-      )}
-      {getElementCapabilities(node.tag).supportsSvgSettings && isEditingThisSvg && <InspectorSvgDrawingModeSection />}
-      {hasVectorObjectSelection && (
-        <InspectorVectorObjectSection svgNode={node} objectIds={selectedSvgObjectIds} protection={protection} />
-      )}
-      <InspectorPaginationChildNote node={node} parentId={parentId} />
-      {getElementCapabilities(node.tag).supportsHref && <InspectorLinkSection node={node} />}
-      {getElementCapabilities(node.tag).supportsHeadingLevel && <InspectorHeadingLevelSection node={node} />}
-      {(node.tag === "ul" || node.tag === "ol") && <InspectorListSection node={node} />}
-      {isNavigationLinkContainer(node) && <InspectorNavigationLinksSection node={node} />}
-      {isPaginationNode(node) && <InspectorPaginationSection node={node} />}
-      {node.tag === "table" && <InspectorTableSection node={node} />}
-      {(node.tag === "table" || node.tag === "tr") && <InspectorTableSelectionSection node={node} />}
-      {node.tag === "option" && <InspectorOptionSection node={node} parentId={parentId} />}
-      {getElementCapabilities(node.tag).supportsFormControl && <InspectorFormControlSection node={node} />}
-      {node.tag === "select" && <InspectorSelectOptionsSection node={node} />}
-      {/*
-       * Retracted while a vector object is selected inside this SVG
-       * (Checkpoint 1.15.6) — every field in here styles the OUTER SVG
-       * box, not the selected shape, and showing both at once (e.g. this
-       * block's own Background/Border color fields next to Vector
-       * Object's Fill/Stroke) is exactly the "confusing users about what
-       * they're changing" InspectorVectorObjectSection's own doc comment
-       * warns against. Editing this SVG with nothing selected yet still
-       * shows the outer box's own CSS normally.
-       */}
+
+      <InspectorComponentProperties>
+        <InspectorIdentitySection node={node} />
+        {node.tag === "img" && <InspectorImageSection node={node} />}
+        {node.tag === "video" && <InspectorVideoSection node={node} />}
+        {node.tag === "audio" && <InspectorAudioSection node={node} />}
+        {node.tag === "progress" && <InspectorProgressSection node={node} />}
+        {node.tag === "iframe" && (isVideoEmbedNode(node) ? <InspectorVideoEmbedSection node={node} /> : <InspectorIframeSection node={node} />)}
+        {capabilities.supportsSvgSettings && !isEditingThisSvg && <InspectorSvgSection node={node} protection={protection} />}
+        {capabilities.supportsSvgSettings && isEditingThisSvg && <InspectorSvgDrawingModeSection />}
+        {hasVectorObjectSelection && <InspectorVectorObjectSection svgNode={node} objectIds={selectedSvgObjectIds} protection={protection} />}
+        <InspectorPaginationChildNote node={node} parentId={parentId} />
+        {capabilities.supportsHref && <InspectorLinkSection node={node} />}
+        {capabilities.supportsHeadingLevel && <InspectorHeadingLevelSection node={node} />}
+        {(node.tag === "ul" || node.tag === "ol") && <InspectorListSection node={node} />}
+        {isNavigationLinkContainer(node) && <InspectorNavigationLinksSection node={node} />}
+        {isPaginationNode(node) && <InspectorPaginationSection node={node} />}
+        {node.tag === "table" && <InspectorTableSection node={node} />}
+        {(node.tag === "table" || node.tag === "tr") && <InspectorTableSelectionSection node={node} />}
+        {node.tag === "option" && <InspectorOptionSection node={node} parentId={parentId} />}
+        {capabilities.supportsFormControl && <InspectorFormControlSection node={node} />}
+        {node.tag === "select" && <InspectorSelectOptionsSection node={node} />}
+        {hasAccessibilityFields(node) && <InspectorAccessibilitySection node={node} />}
+        {!isRoot && node.tag !== "svg" && <InspectorLanguageDirectionSection node={node} />}
+        {!isRoot && <InspectorInteractionsSection node={node} />}
+      </InspectorComponentProperties>
+
       {!hasVectorObjectSelection && (
-        <InspectorProtectedStyleGroup protected={protection.protected}>
-          {getElementCapabilities(node.tag).supportsTypography && <InspectorTypographySection node={node} />}
-          {getElementCapabilities(node.tag).supportsBackground && <InspectorBackgroundSection node={node} />}
-          {getElementCapabilities(node.tag).supportsBorder && <InspectorBorderSection node={node} />}
-          {getElementCapabilities(node.tag).supportsBorderRadius && <InspectorBorderRadiusSection node={node} />}
-          {getElementCapabilities(node.tag).supportsShape && <InspectorShapeSection node={node} />}
-          {getElementCapabilities(node.tag).supportsBoxShadow && <InspectorBoxShadowSection node={node} />}
-          {getElementCapabilities(node.tag).supportsFilters && <InspectorFiltersSection node={node} />}
-          {getElementCapabilities(node.tag).supportsTransition && <InspectorTransitionSection node={node} />}
-          {getElementCapabilities(node.tag).supportsTransform && <InspectorTransformSection node={node} />}
-          {getElementCapabilities(node.tag).supportsDisplay && <InspectorDisplaySection node={node} />}
-          {getElementCapabilities(node.tag).supportsPosition && !isFreeChild && !isFreeContainer && (
-            <InspectorPositionSection node={node} />
-          )}
-          <InspectorSpacingSection node={node} />
-          {canContainChildren(node.tag) && getElementCapabilities(node.tag).supportsChildLayout && (
-            <InspectorLayoutSection node={node} />
-          )}
-        </InspectorProtectedStyleGroup>
+        <InspectorStylingFrame
+          nodes={entries.map((entry) => entry.node)}
+          subsections={subsections}
+          availabilityOf={availabilityOf}
+          modifiedOf={modifiedOf}
+          locked={protection.protected}
+          notices={<InspectorInactiveStylingNotice node={node} />}
+          wrapBody={(content) => <InspectorProtectedStyleGroup protected={protection.protected}>{content}</InspectorProtectedStyleGroup>}
+        />
       )}
     </div>
   );

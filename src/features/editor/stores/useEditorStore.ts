@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { canActivateInteractions } from "@/features/editor/rules/accessibilityAttributes";
-import { withoutCopiedCurrentState, type PaginationControlRole } from "@/features/editor/types/pagination";
+import { isPaginationNode, withoutCopiedCurrentState, type PaginationControlRole } from "@/features/editor/types/pagination";
 import {
   applySectionSettings,
   type SectionSettingsKey,
@@ -164,6 +164,21 @@ import {
 } from "@/features/editor/types/selection";
 import { describeStyleLockNotice, getReadableNodeName, getStyleProtection, type StyleProtectionResult } from "@/features/editor/rules/styleProtection";
 import { applyStyleSnapshot, captureStyleSnapshot, isEmptyStyleSnapshot, STYLE_GROUP_KEYS, styleGroupLabel } from "@/features/editor/commands/styleClipboardCommands";
+import { resetStyling as resetStylingCommand, type StylingResetScope } from "@/features/editor/commands/styleResetCommands";
+import { convertSectionForNodes, type ConversionDirection, type LogicalSection } from "@/features/editor/commands/logicalConversionCommands";
+import {
+  counterUsage,
+  createCounterDefinition as createCounterDefinitionCommand,
+  deleteCounterDefinition as deleteCounterDefinitionCommand,
+  removeUnusedCounterDefinitions,
+  renameCounterDefinition as renameCounterDefinitionCommand,
+} from "@/features/editor/commands/counterDefinitionCommands";
+import { remapCounterOperations, resolveCounterReferences } from "@/features/editor/commands/counterReferenceCommands";
+import { counterOperationRefs } from "@/features/editor/types/counters";
+import type { HtmlDirValue } from "@/features/editor/types/logicalProperties";
+import { isValidAriaLabel, type AriaCurrentValue } from "@/features/editor/types/accessibility";
+import { canHaveAccessibilityField } from "@/features/editor/rules/accessibilityAttributes";
+import { editorElementNodeSchema } from "@/features/editor/schemas/editorDocumentSchema";
 import type { StyleClipboard, StyleGroupKey } from "@/features/editor/types/styleClipboard";
 import { documentFitsSaveLimit, subtreeHasEmbeddedData } from "@/features/editor/rules/documentSaveLimitGuard";
 import { clampGridChildPlacement } from "@/features/editor/utils/clampGridChildPlacement";
@@ -886,6 +901,46 @@ interface EditorState {
    */
   pasteStyleSection: (group: StyleGroupKey) => void;
   /**
+   * BC-17.4 — a category's CSS menu: Copy / Paste several CSS groups at
+   * once (an Inspector category made of several sections, e.g. Border &
+   * Corners). `label` names the category in the notices. Same rules as
+   * the section commands: only groups the primary offers are copied; a
+   * paste merges per group, keeps unrelated destination styles, skips and
+   * names incompatible groups, and is one history entry or nothing.
+   */
+  copyStyleGroups: (groups: readonly StyleGroupKey[], label: string) => void;
+  pasteStyleGroups: (groups: readonly StyleGroupKey[], label: string) => void;
+  /**
+   * BC-17.4 — the shared reset levels (styleResetCommands): a category's
+   * groups, or all styling. One history entry for all `ids`; a style
+   * lock on any of them blocks all (the usual notice). Never touches
+   * content, semantics, accessibility, interactions, dir, protection or
+   * document assets.
+   */
+  resetStyling: (ids: readonly string[], scope: StylingResetScope) => void;
+  /**
+   * BC-17.4 — the explicit Convert to logical / Convert to physical
+   * command (P-2): validated for every element first, then one history
+   * entry; a refusal changes nothing and explains why (notice).
+   */
+  convertLogicalSection: (ids: readonly string[], section: LogicalSection, direction: ConversionDirection) => void;
+  /** BC-17.4 — the HTML dir attribute (content semantics, not styling: never style-locked, never on the CSS clipboard). undefined = inherit. */
+  setElementDir: (nodeId: string, dir: HtmlDirValue | undefined) => void;
+  /** BC-17.4 — the format-3 accessibility fields (Component properties → Accessibility). Invalid values change nothing. */
+  setElementAriaLabel: (nodeId: string, label: string | undefined) => void;
+  setElementDisabled: (nodeId: string, disabled: boolean) => void;
+  setElementAriaCurrent: (nodeId: string, value: AriaCurrentValue | undefined) => void;
+  /**
+   * BC-17.4 — counter definitions (P-4). Each is one history entry.
+   * Create/rename return a validation message (nothing changes) or null.
+   * Delete removes every reference with the definition; it is refused
+   * (notice) when a referencing element is style-locked.
+   */
+  createCounterDefinition: (name: string) => { id: string } | { message: string };
+  renameCounterDefinition: (id: string, name: string) => string | null;
+  deleteCounterDefinition: (id: string) => void;
+  removeUnusedCounterDefinitions: () => void;
+  /**
    * Deletes the whole selection IMMEDIATELY (roots only, interactions
    * cleaned, one history entry). Programmatic; user-facing commands use
    * requestDeleteSelection, which asks first for 2+ elements (BC-10.2).
@@ -1120,6 +1175,30 @@ function guardedBulkStyleMutation(
  */
 export const COPY_TOO_LARGE_NOTICE = "This copy would make the project too large to save. Remove unused images, or use an image URL instead of an uploaded image.";
 
+/** BC-17.4: `fields` written onto one node (undefined removes a field), without touching its children. */
+function replaceNodeFields(root: EditorElementNode, nodeId: string, fields: Partial<EditorElementNode>): EditorElementNode {
+  if (root.id === nodeId) {
+    const next: EditorElementNode = { ...root, ...fields };
+    for (const key of Object.keys(fields)) if (Reflect.get(fields, key) === undefined) Reflect.deleteProperty(next, key);
+    return next;
+  }
+  if (!root.children) return root;
+  let changed = false;
+  const children = root.children.map((child) => {
+    const next = replaceNodeFields(child, nodeId, fields);
+    if (next !== child) changed = true;
+    return next;
+  });
+  return changed ? { ...root, children } : root;
+}
+
+/** BC-17.4: a marked Pagination owns its links' current/disabled state (BC-09 invariants); the generic accessibility controls never write them. */
+export function isManagedByPagination(document: EditorElementNode, nodeId: string): boolean {
+  const parentId = findParentId(document, nodeId);
+  const parent = parentId ? findNodeById(document, parentId) : undefined;
+  return parent !== undefined && isPaginationNode(parent);
+}
+
 function nextEditorNoticeState(state: EditorState, message: string): Partial<EditorState> {
   if (state.editorNotice?.message === message) return {};
   return { editorNotice: { message, id: (state.editorNotice?.id ?? 0) + 1 } };
@@ -1217,15 +1296,44 @@ function pasteStyleIntoSelection(state: EditorState, clipboard: StyleClipboard, 
   // BC-10 contract: a style lock on any destination blocks the whole paste.
   const protections = ids.map((id) => getStyleProtection(state.document, id));
   if (protections.some((result) => result.protected)) return nextEditorNoticeState(state, describeStyleLockNotice(protections, ids.length > 1));
-  const result = applyStyleSnapshot(state.document, ids, clipboard.groups, groups);
+  // BC-17.4: the copied counter operations' references are resolved first
+  // (same document: kept; foreign: mapped by name or created), inside the
+  // same write, so the paste can never leave a dangling reference.
+  let base = state.document;
+  let snapshot = clipboard.groups;
+  let reusedCounterNames: string[] = [];
+  if (groups.includes("counters") && clipboard.groups.counters) {
+    const referenced = new Set(counterOperationRefs(clipboard.groups.counters).flatMap((ref) => (ref.kind === "document" ? [ref.id] : [])));
+    const resolved = resolveCounterReferences(base, referenced, clipboard.counterContext, state.documentSessionId);
+    base = resolved.document;
+    reusedCounterNames = resolved.reusedNames;
+    snapshot = { ...snapshot, counters: remapCounterOperations(clipboard.groups.counters, resolved.map) };
+  }
+  const result = applyStyleSnapshot(base, ids, snapshot, groups);
   if (result.status === "nothing-compatible") return nextEditorNoticeState(state, STYLE_PASTE_NOTHING_COMPATIBLE_NOTICE);
   if (result.status === "unchanged") return nextEditorNoticeState(state, STYLE_PASTE_UNCHANGED_NOTICE);
   if (result.status === "invalid") return nextEditorNoticeState(state, result.reason === "free-size" ? STYLE_PASTE_FREE_SIZE_NOTICE : STYLE_PASTE_INVALID_NOTICE);
   // A copied uploaded background image on several elements must still fit the save limit (BC-07.2).
   const image = groups.includes("background") ? clipboard.groups.background?.image : undefined;
   if (image !== undefined && /^\s*data:/i.test(image) && !documentFitsSaveLimit(result.document)) return nextEditorNoticeState(state, COPY_TOO_LARGE_NOTICE);
-  const notice = result.skipped.length > 0 ? nextEditorNoticeState(state, stylePastedWithSkipsNotice(result.skipped)) : {};
+  if (exceedsCounterDefinitionLimit(result.document)) return nextEditorNoticeState(state, COUNTER_LIMIT_PASTE_NOTICE);
+  const reuse = reusedCounterNames.length > 0 ? ` Uses the existing counter${reusedCounterNames.length > 1 ? "s" : ""} ${reusedCounterNames.map((name) => `"${name}"`).join(", ")}.` : "";
+  const message = result.skipped.length > 0 ? stylePastedWithSkipsNotice(result.skipped) + reuse : reuse.trim();
+  const notice = message ? nextEditorNoticeState(state, message) : {};
   return { ...pushHistory(state), document: result.document, ...notice };
+}
+
+/** BC-17.4: the counter definitions a CSS snapshot references, so a paste can resolve them (same document: ids kept; foreign: mapped). */
+function styleCounterContext(state: Pick<EditorState, "document" | "documentSessionId">, groups: StyleClipboard["groups"]): Pick<StyleClipboard, "counterContext"> {
+  if (!groups.counters) return {};
+  const ids = new Set(counterOperationRefs(groups.counters).flatMap((ref) => (ref.kind === "document" ? [ref.id] : [])));
+  if (ids.size === 0) return {};
+  return {
+    counterContext: {
+      sourceDocumentSessionId: state.documentSessionId,
+      counters: (state.document.styleAssets?.counters ?? []).filter((definition) => ids.has(definition.id)),
+    },
+  };
 }
 
 /** BC-11.3: whether "Copy <section> CSS" would copy something: a valid primary that offers the section and authored values in it. */
@@ -2500,7 +2608,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       // styles the user can't see on the source.
       const groups = captureStyleSnapshot(state.document, source, STYLE_GROUP_KEYS, { onlyOffered: true });
       if (isEmptyStyleSnapshot(groups)) return { ...nextEditorNoticeState(state, styleCopyEmptyNotice(name)), styleClipboard: null };
-      return { ...nextEditorNoticeState(state, styleCopiedNotice(name)), styleClipboard: { version: 1, sourceName: name, groups } };
+      return { ...nextEditorNoticeState(state, styleCopiedNotice(name)), styleClipboard: { version: 1, sourceName: name, groups, ...styleCounterContext(state, groups) } };
     });
   },
 
@@ -2521,7 +2629,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       const groups = captureStyleSnapshot(state.document, source, [group], { onlyOffered: true });
       // Like a global copy of an element with no CSS: never leave an older snapshot to be pasted by surprise.
       if (isEmptyStyleSnapshot(groups)) return { ...nextEditorNoticeState(state, styleSectionCopyEmptyNotice(label, name)), styleClipboard: null };
-      return { ...nextEditorNoticeState(state, styleSectionCopiedNotice(label, name)), styleClipboard: { version: 1, sourceName: name, groups } };
+      return { ...nextEditorNoticeState(state, styleSectionCopiedNotice(label, name)), styleClipboard: { version: 1, sourceName: name, groups, ...styleCounterContext(state, groups) } };
     }),
 
   pasteStyleSection: (group) =>
@@ -2531,6 +2639,109 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       // Explicit group filtering: nothing from another group is reinterpreted as this one.
       if (clipboard.groups[group] === undefined) return nextEditorNoticeState(state, styleSectionMissingNotice(styleGroupLabel(group)));
       return pasteStyleIntoSelection(state, clipboard, [group]);
+    }),
+
+  copyStyleGroups: (groups, label) =>
+    set((state) => {
+      const source = eligibleSelectedNode(state);
+      if (!source) return nextEditorNoticeState(state, STYLE_COPY_NO_SOURCE_NOTICE);
+      const name = getReadableNodeName(source);
+      const snapshot = captureStyleSnapshot(state.document, source, groups, { onlyOffered: true });
+      if (isEmptyStyleSnapshot(snapshot)) return { ...nextEditorNoticeState(state, styleSectionCopyEmptyNotice(label, name)), styleClipboard: null };
+      return {
+        ...nextEditorNoticeState(state, styleSectionCopiedNotice(label, name)),
+        styleClipboard: { version: 1, sourceName: name, groups: snapshot, ...styleCounterContext(state, snapshot) },
+      };
+    }),
+
+  pasteStyleGroups: (groups, label) =>
+    set((state) => {
+      const clipboard = state.styleClipboard;
+      if (!clipboard) return nextEditorNoticeState(state, STYLE_PASTE_EMPTY_CLIPBOARD_NOTICE);
+      const present = groups.filter((group) => clipboard.groups[group] !== undefined);
+      if (present.length === 0) return nextEditorNoticeState(state, styleSectionMissingNotice(label));
+      return pasteStyleIntoSelection(state, clipboard, present);
+    }),
+
+  resetStyling: (ids, scope) =>
+    set((state) => {
+      const targets = existingSelectedIds(state.document, ids);
+      if (targets.length === 0) return {};
+      return guardedBulkStyleMutation(state, targets, (document) => resetStylingCommand(document, targets, scope));
+    }),
+
+  convertLogicalSection: (ids, section, direction) =>
+    set((state) => {
+      const targets = existingSelectedIds(state.document, ids);
+      if (targets.length === 0) return {};
+      const protections = targets.map((id) => getStyleProtection(state.document, id));
+      if (protections.some((result) => result.protected)) return nextEditorNoticeState(state, describeStyleLockNotice(protections, targets.length > 1));
+      const result = convertSectionForNodes(state.document, targets, section, direction);
+      if (result.status !== "converted") return nextEditorNoticeState(state, result.message);
+      if (!targets.every((id) => editorElementNodeSchema.safeParse(findNodeById(result.document, id)).success)) return nextEditorNoticeState(state, STYLE_PASTE_INVALID_NOTICE);
+      return { ...pushHistory(state), document: result.document };
+    }),
+
+  setElementDir: (nodeId, dir) =>
+    set((state) => {
+      const node = findNodeById(state.document, nodeId);
+      if (!node || nodeId === state.document.id || node.dir === dir) return {};
+      return { ...pushHistory(state), document: replaceNodeFields(state.document, nodeId, { dir }) };
+    }),
+
+  setElementAriaLabel: (nodeId, label) =>
+    set((state) => {
+      const node = findNodeById(state.document, nodeId);
+      const next = label === undefined || label.trim() === "" ? undefined : label;
+      if (!node || node.ariaLabel === next || (next !== undefined && !isValidAriaLabel(next))) return {};
+      if (!canHaveAccessibilityField(node.tag, "ariaLabel")) return {};
+      return { ...pushHistory(state), document: replaceNodeFields(state.document, nodeId, { ariaLabel: next }) };
+    }),
+
+  setElementDisabled: (nodeId, disabled) =>
+    set((state) => {
+      const node = findNodeById(state.document, nodeId);
+      const next = disabled ? true : undefined;
+      if (!node || node.disabled === next || !canHaveAccessibilityField(node.tag, "disabled") || isManagedByPagination(state.document, nodeId)) return {};
+      return { ...pushHistory(state), document: replaceNodeFields(state.document, nodeId, { disabled: next }) };
+    }),
+
+  setElementAriaCurrent: (nodeId, value) =>
+    set((state) => {
+      const node = findNodeById(state.document, nodeId);
+      if (!node || node.ariaCurrent === value || !canHaveAccessibilityField(node.tag, "ariaCurrent") || isManagedByPagination(state.document, nodeId)) return {};
+      return { ...pushHistory(state), document: replaceNodeFields(state.document, nodeId, { ariaCurrent: value }) };
+    }),
+
+  createCounterDefinition: (name) => {
+    const result = createCounterDefinitionCommand(get().document, name);
+    if (result.status === "invalid") return { message: result.message };
+    set((state) => ({ ...pushHistory(state), document: result.document }));
+    return { id: result.id ?? "" };
+  },
+
+  renameCounterDefinition: (id, name) => {
+    const result = renameCounterDefinitionCommand(get().document, id, name);
+    if (result.status === "invalid") return result.message;
+    if (result.document !== get().document) set((state) => ({ ...pushHistory(state), document: result.document }));
+    return null;
+  },
+
+  deleteCounterDefinition: (id) =>
+    set((state) => {
+      const users = counterUsage(state.document, id);
+      const protections = users.map((user) => getStyleProtection(state.document, user));
+      if (protections.some((result) => result.protected)) return nextEditorNoticeState(state, describeStyleLockNotice(protections, users.length > 1));
+      const result = deleteCounterDefinitionCommand(state.document, id);
+      if (result.status === "invalid") return nextEditorNoticeState(state, result.message);
+      return { ...pushHistory(state), document: result.document };
+    }),
+
+  removeUnusedCounterDefinitions: () =>
+    set((state) => {
+      const result = removeUnusedCounterDefinitions(state.document);
+      if (result.status === "invalid" || result.document === state.document) return {};
+      return { ...pushHistory(state), document: result.document };
     }),
 
   // Multi-selection-aware (Checkpoint 1.15.2, Part 16): normalizes to

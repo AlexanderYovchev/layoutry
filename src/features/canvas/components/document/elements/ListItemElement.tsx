@@ -26,6 +26,7 @@ export function ListItemElement({ node, parentId, parentLayoutMode, parentFlowDi
   return (
     <li
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLElement>(dropRef, dragRef, editable.elementRef)}
       {...documentNodeAttributes(node, parentId)}
       {...editable.editableProps}

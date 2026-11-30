@@ -1,0 +1,196 @@
+import { getElementCapabilities } from "@/features/editor/rules/elementCapabilities";
+import { canContainChildren } from "@/features/editor/rules/insertionRules";
+import {
+  evaluateContextCapability,
+  type StylingApplicability,
+} from "@/features/editor/rules/stylingContextPredicates";
+import { getStylingCapabilities } from "@/features/editor/rules/stylingRegistry";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import { getFlowLayoutSettings } from "@/features/editor/types/flowLayout";
+import { getLayoutMode } from "@/features/editor/types/layout";
+import { getElementDisplayName } from "@/features/editor/utils/elementDisplayName";
+import {
+  SUBSECTION_LABELS,
+  type InspectorSubsectionId,
+} from "@/features/inspector/types/inspectorCategories";
+import type {
+  FieldAvailability,
+  InspectorFieldDescriptor,
+} from "@/features/inspector/utils/inspectorFieldIndex";
+
+/**
+ * BC-17.4 — whether each styling subsection applies to an element, with
+ * the reason when it doesn't (BC-17.1.3 Report 1 §5.6): INAPPLICABLE when
+ * the CSS would have no effect there, LIMITATION when the CSS would work
+ * but the editor doesn't offer it there. The same rules the Inspector has
+ * always used to show its sections (elementCapabilities, the registry's
+ * groups, Free-layout ownership, the parent's Flow display) — one place,
+ * so what search explains and what the Inspector shows can't disagree.
+ */
+
+const APPLICABLE: StylingApplicability = { status: "applicable" };
+const inapplicable = (reason: string): StylingApplicability => ({
+  status: "inapplicable",
+  reason,
+});
+const limitation = (reason: string): StylingApplicability => ({
+  status: "limitation",
+  reason,
+});
+
+const TEXTLESS_TAGS: ReadonlySet<string> = new Set([
+  "img",
+  "video",
+  "audio",
+  "iframe",
+  "svg",
+  "hr",
+  "progress",
+]);
+
+export function subsectionApplicability(
+  subsection: InspectorSubsectionId,
+  node: EditorElementNode,
+  parent: EditorElementNode | undefined,
+): StylingApplicability {
+  const capabilities = getElementCapabilities(node.tag);
+  const name = getElementDisplayName({ id: "", tag: node.tag });
+  const isFreeChild = parent !== undefined && getLayoutMode(parent) === "free";
+  const parentDisplay = parent
+    ? getFlowLayoutSettings(parent).display
+    : "block";
+  const offered = (flag: boolean) =>
+    flag
+      ? APPLICABLE
+      : limitation(
+          `Layoutry doesn't offer ${SUBSECTION_LABELS[subsection]} settings for ${name} elements.`,
+        );
+  switch (subsection) {
+    case "display":
+      return offered(capabilities.supportsDisplay);
+    case "position":
+      if (isFreeChild)
+        return limitation(
+          "Free layout positions this element itself (by its X/Y geometry), so CSS position isn't offered.",
+        );
+      if (getLayoutMode(node) === "free")
+        return limitation(
+          "A Free-layout container is the positioning context its children are placed in, so CSS position isn't offered.",
+        );
+      return offered(capabilities.supportsPosition);
+    case "layout":
+      if (!canContainChildren(node.tag))
+        return inapplicable("Only containers lay out children.");
+      return offered(capabilities.supportsChildLayout);
+    case "flexChild":
+      if (isFreeChild)
+        return inapplicable(
+          "Flex item settings don't apply to a Free-layout child (it is absolutely positioned).",
+        );
+      return parentDisplay === "flex"
+        ? APPLICABLE
+        : inapplicable(
+            "Flex item settings apply only to children of a Flexbox container.",
+          );
+    case "gridChild":
+      if (isFreeChild)
+        return inapplicable(
+          "Grid item settings don't apply to a Free-layout child (it is absolutely positioned).",
+        );
+      return parentDisplay === "grid"
+        ? APPLICABLE
+        : inapplicable(
+            "Grid item settings apply only to children of a Grid container.",
+          );
+    case "size":
+      return offered(capabilities.supportsAspectRatio);
+    case "media":
+      return capabilities.supportsMediaFit
+        ? APPLICABLE
+        : inapplicable(
+            "Fit and object position apply only to images and video.",
+          );
+    case "spacing":
+      return APPLICABLE;
+    case "typography":
+      if (capabilities.supportsTypography) return APPLICABLE;
+      return TEXTLESS_TAGS.has(node.tag)
+        ? inapplicable(`${name} elements have no text of their own to style.`)
+        : offered(false);
+    case "background":
+      return offered(capabilities.supportsBackground);
+    case "border":
+      return offered(capabilities.supportsBorder);
+    case "borderRadius":
+      return offered(capabilities.supportsBorderRadius);
+    case "boxShadow":
+      return offered(capabilities.supportsBoxShadow);
+    case "filters":
+      return offered(capabilities.supportsFilters);
+    case "shape":
+      return offered(capabilities.supportsShape);
+    case "transform":
+      return offered(capabilities.supportsTransform);
+    case "transition":
+      return offered(capabilities.supportsTransition);
+    case "counters":
+      return getStylingCapabilities(node)
+        ?.targets.get("element")
+        ?.groups.has("counters")
+        ? APPLICABLE
+        : inapplicable(`${name} elements can't take counters.`);
+  }
+}
+
+export interface SelectionEntry {
+  node: EditorElementNode;
+  parent: EditorElementNode | undefined;
+}
+
+/** The subsection's availability for a whole selection: offered only when every element has it (O11, no silent skipping). */
+export function selectionSubsectionAvailability(
+  subsection: InspectorSubsectionId,
+  entries: readonly SelectionEntry[],
+): FieldAvailability {
+  const results = entries.map(({ node, parent }) =>
+    subsectionApplicability(subsection, node, parent),
+  );
+  const failing = results.find((result) => result.status !== "applicable");
+  if (!failing) return APPLICABLE;
+  if (
+    entries.length > 1 &&
+    results.some((result) => result.status === "applicable")
+  )
+    return {
+      status: "selection",
+      reason: `Not every selected element offers ${SUBSECTION_LABELS[subsection]} (${failing.reason})`,
+    };
+  return failing;
+}
+
+/** A field's availability: its subsection's, then its own context predicate (logical twins), for every element. */
+export function fieldAvailability(
+  field: InspectorFieldDescriptor,
+  entries: readonly SelectionEntry[],
+  shown: ReadonlySet<InspectorSubsectionId>,
+  hiddenReason?: string,
+): FieldAvailability {
+  if (hiddenReason) return { status: "limitation", reason: hiddenReason };
+  const section = selectionSubsectionAvailability(field.subsection, entries);
+  if (section.status !== "applicable") return section;
+  if (!shown.has(field.subsection))
+    return {
+      status: "selection",
+      reason: `${SUBSECTION_LABELS[field.subsection]} can't be edited for this selection together.`,
+    };
+  if (field.context) {
+    const capability = field.context;
+    const failing = entries
+      .map(({ node, parent }) =>
+        evaluateContextCapability(capability, node, parent),
+      )
+      .find((result) => result.status !== "applicable");
+    if (failing) return failing;
+  }
+  return APPLICABLE;
+}

@@ -223,6 +223,7 @@ export function DialogElement({ node, parentId, parentLayoutMode, parentFlowDisp
     // eslint-disable-next-line jsx-a11y/role-supports-aria-props -- this plugin's static ARIA role table predates aria-description being added as a global property in the current WAI-ARIA spec; verified live via Chromium's own CDP Accessibility.getFullAXTree that it correctly populates the dialog's computed accessible description (this checkpoint's own report, section A/B).
     <dialog
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLElement>(dropRef, dragRef, setDialogRef) as unknown as Ref<HTMLDialogElement>}
       {...documentNodeAttributes(node, parentId)}
       aria-label={accessibleName}

@@ -19,6 +19,7 @@ export function HeadingElement({ node, parentId, parentLayoutMode, parentFlowDis
   return (
     <Tag
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLElement>(dropRef, dragRef, editable.elementRef)}
       {...documentNodeAttributes(node, parentId)}
       {...editable.editableProps}

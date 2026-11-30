@@ -25,6 +25,7 @@ export function FigcaptionElement({ node, parentId, parentLayoutMode, parentFlow
   return (
     <figcaption
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLElement>(dropRef, dragRef, editable.elementRef)}
       {...documentNodeAttributes(node, parentId)}
       {...editable.editableProps}

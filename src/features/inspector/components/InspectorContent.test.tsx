@@ -112,7 +112,11 @@ describe("InspectorContent", () => {
     expect(screen.getByText("Heading")).toBeInTheDocument();
     expect(screen.getByText("heading-1")).toBeInTheDocument();
     // The mock CSS-section demo must not render while a real node is selected.
-    expect(screen.queryByText("Layout")).not.toBeInTheDocument();
+    // (BC-17.4: the real Inspector now has its own "Layout" category, so the
+    // check targets the demo's own rows — its "Alignment" row and read-only
+    // "Shadow: None" field exist only in the mock data.)
+    expect(screen.queryByText("Alignment")).not.toBeInTheDocument();
+    expect(screen.queryByText("Shadow")).not.toBeInTheDocument();
   });
 
   it("falls back to the no-selection state when the selected id no longer resolves", () => {

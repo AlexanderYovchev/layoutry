@@ -598,15 +598,19 @@ export function targetsAcrossVariants(
 /**
  * Which BC-17 foundation features the editor can already AUTHOR. The
  * registry above says what CSS applies; this says what the build offers.
- * Everything is false in BC-17.2 — later checkpoints switch features on
+ * Everything was false in BC-17.2 — later checkpoints switch features on
  * as their UI and rendering land — so representing a capability in the
- * registry never exposes an unfinished control.
+ * registry never exposes an unfinished control. BC-17.4 switches on the
+ * counter operations/definitions (P-4) and the logical twins of spacing,
+ * size, borders and corners (P-2); CSS direction/writing mode stay off
+ * (BC-17.7), as do state rules (17.5), pseudo content (17.6), outline
+ * (17.5), Progress variants (17.12) and keyframes/presets.
  */
 export const STYLING_AUTHORING_AVAILABILITY = {
   styleRules: false,
   pseudoContent: false,
-  counters: false,
-  logicalProperties: false,
+  counters: true,
+  logicalProperties: true,
   direction: false,
   outline: false,
   progressVariants: false,

@@ -3,6 +3,8 @@ import type { BackgroundSettings } from "@/features/editor/types/background";
 import type { BorderSettings } from "@/features/editor/types/border";
 import type { BorderRadiusSettings } from "@/features/editor/types/borderRadius";
 import type { BoxShadowSettings } from "@/features/editor/types/boxShadow";
+import type { CopiedCounterContext, CounterOperations } from "@/features/editor/types/counters";
+import type { LogicalSizeSettings } from "@/features/editor/types/logicalProperties";
 import type { DisplaySettings } from "@/features/editor/types/display";
 import type { FilterSettings } from "@/features/editor/types/filters";
 import type { FlexChildSettings, FlowLayoutSettings, GridChildSettings } from "@/features/editor/types/flowLayout";
@@ -38,7 +40,7 @@ export interface StyleSnapshot {
   position?: PositionSettings;
   spacing?: ElementSpacing;
   /** Width/height (as the source authored them: its Flow size, or its Free box's size), min/max and aspect ratio. */
-  size?: { box?: { width: number; height: number }; constraints?: SizeConstraints; aspectRatio?: AspectRatioValue };
+  size?: { box?: { width: number; height: number }; constraints?: SizeConstraints; aspectRatio?: AspectRatioValue; logical?: LogicalSizeSettings };
   mediaFit?: MediaFitSettings;
   /** SVG fill/stroke presentation (not its primitive, viewBox or drawn content). */
   svgPaint?: { fill?: string; stroke?: string; strokeWidth?: number };
@@ -46,6 +48,8 @@ export interface StyleSnapshot {
   layout?: { mode: "flow"; flowLayout: FlowLayoutSettings } | { mode: "free"; childResizePolicy?: ChildResizePolicy };
   flexChild?: FlexChildSettings;
   gridChild?: GridChildSettings;
+  /** BC-17.4 (P-4): counter-reset / -increment / -set (Default state). The referenced definitions ride in StyleClipboard.counterContext. */
+  counters?: CounterOperations;
 }
 
 export type StyleGroupKey = keyof StyleSnapshot;
@@ -59,4 +63,6 @@ export interface StyleClipboard {
   /** The source's readable name at copy time, for feedback only (never a live reference). */
   sourceName: string;
   groups: StyleSnapshot;
+  /** BC-17.4: the counter definitions `groups.counters` references, and the source's session document token (same document keeps ids; foreign maps by name). */
+  counterContext?: CopiedCounterContext;
 }

@@ -23,6 +23,7 @@ export function ButtonElement({ node, parentId, parentLayoutMode, parentFlowDisp
     <button
       type="button"
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLElement>(dropRef, dragRef, editable.elementRef)}
       {...documentNodeAttributes(node, parentId)}
       {...accessibilityProps(node, { nativeDisabled: isPreview })}

@@ -24,6 +24,11 @@ export function InspectorSectionFanOut({ ids, children }: { ids: readonly string
   return <FanOutContext.Provider value={ids}>{children}</FanOutContext.Provider>;
 }
 
+/** BC-17.4: the elements a fan-out section writes to (null outside a fan-out). */
+export function useFanOutIds(): readonly string[] | null {
+  return useContext(FanOutContext);
+}
+
 /** Whether the section is being shown for a multi-selection (some sections hide single-element-only affordances). */
 export function useIsFanOut(): boolean {
   return useContext(FanOutContext) !== null;

@@ -83,9 +83,14 @@ export function withBorderRadiusCorner(
  * history entry) — the direct counterpart of border.ts's
  * withBorderAllSidesField.
  */
-export function withBorderRadiusAllCorners(value: CssLengthValue | undefined): BorderRadiusSettings | undefined {
-  if (value === undefined) return undefined;
-  return { topLeft: value, topRight: value, bottomRight: value, bottomLeft: value };
+export function withBorderRadiusAllCorners(
+  value: CssLengthValue | undefined,
+  /** BC-17.4: the current settings, whose logical corners (P-2) a physical edit keeps. */
+  current?: BorderRadiusSettings,
+): BorderRadiusSettings | undefined {
+  const logical = current?.radiusLogical ? { radiusLogical: current.radiusLogical } : {};
+  if (value === undefined) return current?.radiusLogical ? logical : undefined;
+  return { topLeft: value, topRight: value, bottomRight: value, bottomLeft: value, ...logical };
 }
 
 /** Border radius must be finite and non-negative — zero is a valid, explicit "square corner" choice, not rejected like a negative value would be (Checkpoint 4.5's #5). */
@@ -142,7 +147,6 @@ const BORDER_RADIUS_PRESET_VALUES: Record<Exclude<BorderRadiusPreset, "none">, C
   circle: { value: 50, unit: "%" },
 };
 
-export function applyBorderRadiusPreset(preset: BorderRadiusPreset): BorderRadiusSettings | undefined {
-  if (preset === "none") return undefined;
-  return withBorderRadiusAllCorners(BORDER_RADIUS_PRESET_VALUES[preset]);
+export function applyBorderRadiusPreset(preset: BorderRadiusPreset, current?: BorderRadiusSettings): BorderRadiusSettings | undefined {
+  return withBorderRadiusAllCorners(preset === "none" ? undefined : BORDER_RADIUS_PRESET_VALUES[preset], current);
 }

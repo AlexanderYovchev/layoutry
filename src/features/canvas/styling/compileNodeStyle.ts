@@ -531,7 +531,7 @@ export function compileBaseDeclarations(
   report: (diagnostic: StyleDiagnostic) => void,
   resolveUrl?: CompileNodeStyleInput["resolveUrl"],
 ): CssDeclaration[] {
-  const applicable = (capability: "logicalInsets" | "logicalSize") =>
+  const applicable = (capability: "logicalInsets" | "logicalSize" | "logicalMargin" | "logicalPadding" | "logicalBorder") =>
     evaluateContextCapability(capability, node, parent).status === "applicable";
   return plain([
     ...validatedDeclarations(node.id, recipeStyle, report, resolveUrl),
@@ -541,6 +541,9 @@ export function compileBaseDeclarations(
           foundationDeclarations(node, context, {
             logicalInsets: applicable("logicalInsets"),
             logicalSize: applicable("logicalSize"),
+            logicalMargin: applicable("logicalMargin"),
+            logicalPadding: applicable("logicalPadding"),
+            logicalBorder: applicable("logicalBorder"),
           }),
           report,
         )

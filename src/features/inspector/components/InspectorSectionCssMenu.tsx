@@ -12,10 +12,20 @@ import { cn } from "@/lib/utils";
 
 const MENU_EXIT_DURATION_MS = 200;
 
-interface InspectorSectionCssMenuProps {
-  /** The CSS group this Inspector section owns (BC-11.2 registry key). */
-  group: StyleGroupKey;
-}
+type InspectorSectionCssMenuProps =
+  | {
+      /** The CSS group this Inspector section owns (BC-11.2 registry key). */
+      group: StyleGroupKey;
+      groups?: undefined;
+      label?: undefined;
+    }
+  | {
+      group?: undefined;
+      /** BC-17.4: a category made of several CSS groups (e.g. Border & Corners): the menu copies/pastes all of them. */
+      groups: readonly StyleGroupKey[];
+      /** The category's name, for the menu items and notices. */
+      label: string;
+    };
 
 /**
  * BC-11.3 — a section header's "⋯" menu with Copy <section> CSS and Paste
@@ -27,10 +37,11 @@ interface InspectorSectionCssMenuProps {
  * primary element; Paste needs this section's group in the CSS clipboard
  * and a selected element that supports it.
  */
-export function InspectorSectionCssMenu({ group }: InspectorSectionCssMenuProps) {
+export function InspectorSectionCssMenu({ group, groups, label }: InspectorSectionCssMenuProps) {
   // BC-11.4: one display name per CSS group (the registry's), the same in every
   // Inspector mode (single, bulk, Mixed panel) and in the notices.
-  const sectionLabel = styleGroupLabel(group);
+  const sectionLabel = group !== undefined ? styleGroupLabel(group) : label;
+  const menuGroups: readonly StyleGroupKey[] = group !== undefined ? [group] : groups;
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -56,15 +67,17 @@ export function InspectorSectionCssMenu({ group }: InspectorSectionCssMenuProps)
           type: "command",
           id: "copy",
           label: `Copy ${sectionLabel} CSS`,
-          disabled: !canCopyStyleSection({ document, selection }, group),
-          onSelect: () => useEditorStore.getState().copyStyleSection(group),
+          disabled: !menuGroups.some((entry) => canCopyStyleSection({ document, selection }, entry)),
+          onSelect: () =>
+            group !== undefined ? useEditorStore.getState().copyStyleSection(group) : useEditorStore.getState().copyStyleGroups(menuGroups, sectionLabel),
         },
         {
           type: "command",
           id: "paste",
           label: `Paste ${sectionLabel} CSS`,
-          disabled: !canPasteStyleSection({ document, selection, styleClipboard }, group),
-          onSelect: () => useEditorStore.getState().pasteStyleSection(group),
+          disabled: !menuGroups.some((entry) => canPasteStyleSection({ document, selection, styleClipboard }, entry)),
+          onSelect: () =>
+            group !== undefined ? useEditorStore.getState().pasteStyleSection(group) : useEditorStore.getState().pasteStyleGroups(menuGroups, sectionLabel),
         },
       ]
     : [];

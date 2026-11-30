@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronUp, Copy, GripVertical, Trash2 } from "lucide-react";
-import { useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { InspectorBooleanToggle } from "@/features/inspector/components/InspectorBooleanToggle";
 import { formatShadowLayerCss, type ShadowLayer } from "@/features/editor/types/boxShadow";
 import { cn } from "@/lib/utils";
@@ -58,6 +58,21 @@ export function InspectorShadowLayerList({
 }: InspectorShadowLayerListProps) {
   const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
   const draggingRef = useRef<{ id: string; moved: boolean } | null>(null);
+  // BC-17.4: unmounted mid-drag (its category collapsed, the selection
+  // changed): the drag ends as a pointer release would, so its
+  // transaction never stays open.
+  const onDragEndRef = useRef(onDragEnd);
+  useEffect(() => {
+    onDragEndRef.current = onDragEnd;
+  });
+  useEffect(
+    () => () => {
+      const dragging = draggingRef.current;
+      draggingRef.current = null;
+      if (dragging) onDragEndRef.current(dragging.moved);
+    },
+    [],
+  );
 
   function indexFromClientY(clientY: number): number {
     for (let i = 0; i < rowRefs.current.length; i++) {

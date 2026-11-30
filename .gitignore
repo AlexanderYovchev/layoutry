@@ -75,3 +75,5 @@ next-env.d.ts
 *SUMMARY*.txt
 *-summary.txt
 /changelogs/
+docs/reports/BC-17.4-Test-Impact-and-Verification.txt
+docs/reports/BC-17.4-Unified-Inspector-Implementation-Report.txt

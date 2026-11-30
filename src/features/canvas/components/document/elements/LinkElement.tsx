@@ -45,6 +45,7 @@ export function LinkElement({ node, parentId, parentLayoutMode, parentFlowDispla
       href={isNavigableLink(node) ? getLinkHref(node) : undefined}
       onClick={preventEditorNavigation}
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLElement>(dropRef, dragRef, editable.elementRef)}
       {...documentNodeAttributes(node, parentId)}
       {...accessibilityProps(node, { nativeDisabled: isPreview })}

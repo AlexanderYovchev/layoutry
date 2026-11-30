@@ -156,6 +156,18 @@ export function InspectorSliderField({ label, value, min, max, step = 1, unit, d
     };
   }, [onLiveChange]);
 
+  // BC-17.4: unmounted mid-drag (a lazily mounted category collapsed, the
+  // selection changed): the gesture commits, as its native change would,
+  // so no transaction is left open.
+  useEffect(
+    () => () => {
+      if (!draggingRef.current) return;
+      draggingRef.current = false;
+      useEditorStore.getState().commitTransaction();
+    },
+    [],
+  );
+
   function handleSliderKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key !== "Escape" || !draggingRef.current) return;
     event.preventDefault();

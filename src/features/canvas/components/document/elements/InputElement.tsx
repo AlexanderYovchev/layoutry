@@ -98,6 +98,7 @@ export function InputElement({ node, parentId, parentLayoutMode, parentFlowDispl
       defaultValue={node.value}
       defaultChecked={node.checked}
       id={node.htmlId}
+      dir={node.dir}
       ref={mergeRefs<HTMLInputElement>(dropRef, dragRef, editable.elementRef, (element) => {
         checkedResyncRef.current = element;
       })}

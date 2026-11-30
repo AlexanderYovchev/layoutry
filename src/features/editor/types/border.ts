@@ -142,7 +142,8 @@ export function withBorderAllSidesField<K extends keyof BorderSideSettings>(
   field: K,
   value: BorderSideSettings[K],
 ): BorderSettings | undefined {
-  const next: BorderSettings = {};
+  // BC-17.4: a physical edit never touches the logical sides (P-2).
+  const next: BorderSettings = border.borderLogical ? { borderLogical: border.borderLogical } : {};
   for (const side of BORDER_SIDES) {
     const sideResult = withBorderSideField(getBorderSide(border, side), field, value);
     if (sideResult !== undefined) next[side] = sideResult;
@@ -169,7 +170,8 @@ const BORDER_PRESET_VALUES: Record<Exclude<BorderPreset, "none">, { width: CssLe
 
 /** Applies a named preset to all four sides in one commit, preserving each side's existing color — see BorderPreset's doc comment. */
 export function applyBorderPreset(border: BorderSettings, preset: BorderPreset): BorderSettings | undefined {
-  if (preset === "none") return undefined;
+  // BC-17.4: a preset is a physical edit — the logical sides (P-2) are kept.
+  if (preset === "none") return border.borderLogical ? { borderLogical: border.borderLogical } : undefined;
   const { width, style } = BORDER_PRESET_VALUES[preset];
   let next: BorderSettings = border;
   for (const side of BORDER_SIDES) {
