@@ -1,5 +1,8 @@
 "use client";
 
+import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
+import { InspectorLogicalBorderFields } from "@/features/inspector/components/InspectorLogicalFields";
+import { useFanOutIds } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useState } from "react";
 import { InspectorBorderRadiusCornerSelector } from "@/features/inspector/components/InspectorBorderRadiusCornerSelector";
@@ -57,6 +60,8 @@ const PRESETS: { preset: BorderRadiusPreset; label: string }[] = [
  * counterpart of border.ts's borderSidesEqual.
  */
 export function InspectorBorderRadiusSection({ node }: InspectorBorderRadiusSectionProps) {
+  // BC-17.4.1: in a multi-selection the logical corners live here (one element shows them in Border).
+  const fanOutIds = useFanOutIds();
   const setElementBorderRadius = useFanOutSetter("borderRadius", useEditorStore((state) => state.setElementBorderRadius));
   const radius = getBorderRadiusSettings(node);
 
@@ -167,6 +172,11 @@ export function InspectorBorderRadiusSection({ node }: InspectorBorderRadiusSect
           ))}
         </div>
       </div>
+      {fanOutIds && (
+        <InspectorLogicalDisclosure section="borders" node={node} ids={fanOutIds} hasLogicalValues={node.borderRadius?.radiusLogical !== undefined} subsections={["borderRadius"]}>
+          <InspectorLogicalBorderFields node={node} parts="corners" />
+        </InspectorLogicalDisclosure>
+      )}
     </InspectorSection>
   );
 }

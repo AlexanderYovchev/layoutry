@@ -1,5 +1,7 @@
 "use client";
 
+import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
+import { InspectorLogicalSpacingFields } from "@/features/inspector/components/InspectorLogicalFields";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { InspectorBulkNumberField } from "@/features/inspector/components/InspectorBulkNumberField";
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
@@ -97,11 +99,10 @@ export function InspectorBulkSpacingSection({ nodes }: InspectorBulkSpacingSecti
       <InspectorPropertyRow label="Padding" state={rowState(padding, paddings)} reset={<InspectorResetButton onReset={() => setElementsSettings(ids, "padding", undefined)} disabled={!(paddings.some((box) => Object.keys(box ?? {}).length > 0))} label="Reset padding on all selected elements" />}>
         <InspectorBulkNumberField ariaLabel="Padding" shared={padding} onCommit={(value) => setElementsSpacingAllSides(ids, "padding", value)} />
       </InspectorPropertyRow>
-      {nodes.some((node) => node.spacing?.marginLogical || node.spacing?.paddingLogical) && (
-        <p className="px-0.5 text-[11px] text-fg-secondary">
-          Some selected elements have logical sides, which win over the physical side they map to. Logical sides can be edited together when the selected elements&apos; spacing matches.
-        </p>
-      )}
+      {/* BC-17.4.1: logical fields for a non-uniform selection (BC-10/O11): effective Mixed, one field per write. */}
+      <InspectorLogicalDisclosure section="spacing" node={nodes[0]} ids={nodes.map((node) => node.id)} hasLogicalValues={nodes.some((node) => node.spacing?.marginLogical !== undefined || node.spacing?.paddingLogical !== undefined)} subsections={["spacing"]}>
+        <InspectorLogicalSpacingFields node={nodes[0]} nodes={nodes} />
+      </InspectorLogicalDisclosure>
     </InspectorSection>
   );
 }

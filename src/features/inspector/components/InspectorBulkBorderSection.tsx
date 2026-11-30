@@ -1,5 +1,7 @@
 "use client";
 
+import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
+import { InspectorLogicalBorderFields } from "@/features/inspector/components/InspectorLogicalFields";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { InspectorBulkNumberField } from "@/features/inspector/components/InspectorBulkNumberField";
 import { InspectorBulkTextField } from "@/features/inspector/components/InspectorBulkTextField";
@@ -158,6 +160,10 @@ export function InspectorBulkBorderSection({ nodes }: InspectorBulkBorderSection
           }}
         />
       </InspectorPropertyRow>
+      {/* BC-17.4.1: logical fields for a non-uniform selection (BC-10/O11): effective Mixed, one field per write. */}
+      <InspectorLogicalDisclosure section="borders" node={nodes[0]} ids={nodes.map((node) => node.id)} hasLogicalValues={nodes.some((node) => node.border?.borderLogical !== undefined)} subsections={["border"]}>
+        <InspectorLogicalBorderFields node={nodes[0]} nodes={nodes} parts="sides" />
+      </InspectorLogicalDisclosure>
     </InspectorSection>
   );
 }

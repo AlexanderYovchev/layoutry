@@ -123,7 +123,7 @@ export function InspectorLogicalDisclosure({
       >
         {open && (
           <>
-            <FlowContextLine node={node} />
+            <FlowContextLine node={node} ids={ids} />
             {children}
             <LogicalConversion section={section} ids={ids} />
           </>
@@ -133,9 +133,34 @@ export function InspectorLogicalDisclosure({
   );
 }
 
-function FlowContextLine({ node }: { node: EditorElementNode }) {
+function FlowContextLine({
+  node,
+  ids,
+}: {
+  node: EditorElementNode;
+  ids: readonly string[];
+}) {
   const documentModel = useEditorStore((state) => state.document);
   const context = resolveFlowContext(documentModel, node);
+  // BC-17.4.1: a multi-selection whose elements flow differently says so (each element maps by its own context).
+  if (ids.length > 1) {
+    const descriptions = new Set(
+      ids.map((id) => {
+        const entry = findNodeById(documentModel, id);
+        return entry
+          ? describeFlowContext(resolveFlowContext(documentModel, entry))
+          : "";
+      }),
+    );
+    if (descriptions.size > 1)
+      return (
+        <p className="text-fg-muted px-1 text-[11px]">
+          Writing directions differ across the selection (
+          {[...descriptions].join("; ")}): each element maps logical sides by
+          its own direction.
+        </p>
+      );
+  }
   const source = context.directionSourceId
     ? findNodeById(documentModel, context.directionSourceId)
     : undefined;

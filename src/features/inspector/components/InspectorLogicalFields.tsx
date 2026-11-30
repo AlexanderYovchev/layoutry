@@ -1,13 +1,12 @@
 "use client";
 
+import { useMemo } from "react";
+import type { SectionSettingsValues } from "@/features/editor/commands/sectionSettingsCommands";
 import {
   evaluateContextCapability,
   type ContextCapability,
+  type StylingApplicability,
 } from "@/features/editor/rules/stylingContextPredicates";
-import type {
-  SectionSettingsKey,
-  SectionSettingsValues,
-} from "@/features/editor/commands/sectionSettingsCommands";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import {
   BORDER_STYLE_VALUES,
@@ -28,11 +27,14 @@ import {
   clampSpacingValue,
 } from "@/features/editor/types/spacing";
 import type { CssLengthValue } from "@/features/editor/types/typography";
+import { isValidCssColor } from "@/features/editor/utils/cssColor";
 import {
+  findAncestorChain,
   findNodeById,
   findParentId,
 } from "@/features/editor/utils/findNodeById";
 import {
+  flowContextOf,
   inlineAxisIsHorizontal,
   LOGICAL_CORNER_LABELS,
   LOGICAL_SIDE_LABELS,
@@ -40,51 +42,150 @@ import {
   PHYSICAL_CORNER_LABELS,
   PHYSICAL_SIDE_LABELS,
   physicalCornerOf,
-  resolveFlowContext,
+  physicalSideOf,
+  type FlowContext,
 } from "@/features/editor/utils/flowContext";
+import { InspectorBulkNumberField } from "@/features/inspector/components/InspectorBulkNumberField";
+import { InspectorBulkTextField } from "@/features/inspector/components/InspectorBulkTextField";
 import { InspectorColorFieldShell } from "@/features/inspector/components/InspectorColorFieldShell";
 import { InspectorNumericValueControl } from "@/features/inspector/components/InspectorNumericValueControl";
-import { isValidCssColor } from "@/features/editor/utils/cssColor";
 import { InspectorPropertyStateDot } from "@/features/inspector/components/InspectorPropertyStateDot";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { useFanOutIds } from "@/features/inspector/components/InspectorSectionFanOut";
+import { useRenderedStyles } from "@/features/inspector/hooks/useRenderedStyles";
+import type { SharedValue } from "@/features/inspector/types/sharedValue";
+import {
+  effectiveRowState,
+  effectiveValueOf,
+  pxFieldValue,
+  resolveSharedEffective,
+  colorFieldValue,
+  type MeasuredStyles,
+} from "@/features/inspector/utils/effectiveCss";
 import { resetScopeProps } from "@/features/inspector/utils/inspectorResetScope";
 
 /**
- * BC-17.4 — the logical twin controls (P-2; BC-17.1.3 Report 1 §4.10.5)
- * shown inside each section's "Logical sides" disclosure: margins and
+ * BC-17.4 / BC-17.4.1 — the logical twin controls (P-2; BC-17.1.3 Report 1
+ * §4.10.5) inside each section's "Logical sides" disclosure: margins and
  * padding, inline/block sizes with their min/max, logical border sides and
- * logical corner radii. Every write goes through the store's guarded,
- * all-or-nothing setElementsSettings (one Undo step; a fan-out writes the
- * same value to the whole uniform selection). Values use px, the unit
- * their physical twins use here (more units arrive with BC-17.7).
+ * logical corner radii.
  *
- * Collision hints say which declaration wins where both forms set the
- * same rendered side: inside one element's styling the logical value wins
- * (it is printed after the physical one). Nothing is ever deleted to
- * resolve a collision.
+ * One component per family serves every selection (BC-10, O11):
+ * - one element: its own values, with collision hints;
+ * - several elements (a uniform fan-out OR a non-uniform bulk selection):
+ *   each field shows the EFFECTIVE value shared by every element, "Mixed"
+ *   when they differ, or nothing ("unresolved") when an element's value
+ *   can't be known reliably (a logical inline side under dir=auto with no
+ *   logical value of its own). Effective = what applies after the
+ *   physical/logical precedence (logical wins inside a rule), the element's
+ *   own inherited direction and writing mode, and defaults: read from the
+ *   browser's computed logical longhands where those are declared values
+ *   (padding, min/max sizes, borders, radii), and from the model where the
+ *   computed value isn't the declared one (margin includes the resize-
+ *   anchor offset; inline/block size computes to the used size).
+ *   Authored values decide the field's set/unset dot and reset.
+ *
+ * Every write is ONE field, merged into each element's own record
+ * (setElementsSettings "logicalEdge" | "logicalSizeField" |
+ * "logicalBorderSideField" | "logicalCornerField"): all-or-nothing across
+ * the selection, style-lock guarded, one Undo step, and nothing else on any
+ * element changes. A field is offered only when every selected element's
+ * context offers it (Free layout stays physical); otherwise its reason is
+ * shown.
  */
 
-function useWriter<K extends SectionSettingsKey>(
-  key: K,
-  nodeId: string,
-): (value: SectionSettingsValues[K]) => void {
+// --- Selection plumbing ------------------------------------------------------
+
+interface Target {
+  node: EditorElementNode;
+  parent: EditorElementNode | undefined;
+  context: FlowContext;
+}
+
+/** The elements a family edits: an explicit selection (bulk), a fan-out's ids, or the shown element. */
+function useTargets(
+  node: EditorElementNode,
+  nodes: readonly EditorElementNode[] | undefined,
+): Target[] {
   const fanOut = useFanOutIds();
+  const documentModel = useEditorStore((state) => state.document);
+  return useMemo(() => {
+    const list: EditorElementNode[] =
+      nodes && nodes.length > 0
+        ? [...nodes]
+        : fanOut && fanOut.length > 1
+          ? fanOut
+              .map((id) => findNodeById(documentModel, id))
+              .filter(
+                (entry): entry is EditorElementNode => entry !== undefined,
+              )
+          : [node];
+    return list.map((entry) => {
+      const current = findNodeById(documentModel, entry.id) ?? entry;
+      const parentId = findParentId(documentModel, current.id);
+      return {
+        node: current,
+        parent: parentId ? findNodeById(documentModel, parentId) : undefined,
+        context: flowContextOf(
+          current,
+          findAncestorChain(documentModel, current.id),
+        ),
+      };
+    });
+  }, [documentModel, fanOut, node, nodes]);
+}
+
+function useWriter() {
   const setElementsSettings = useEditorStore(
     (state) => state.setElementsSettings,
   );
-  return (value) => setElementsSettings(fanOut ?? [nodeId], key, value);
+  return <
+    K extends
+      | "logicalEdge"
+      | "logicalSizeField"
+      | "logicalBorderSideField"
+      | "logicalCornerField",
+  >(
+    targets: readonly Target[],
+    key: K,
+    value: SectionSettingsValues[K],
+  ) =>
+    setElementsSettings(
+      targets.map((target) => target.node.id),
+      key,
+      value,
+    );
 }
 
-function useApplicability(
-  node: EditorElementNode,
+/** The capability for the whole selection: offered only when every element offers it. */
+function selectionApplicability(
+  targets: readonly Target[],
   capability: ContextCapability,
-) {
-  const documentModel = useEditorStore((state) => state.document);
-  const parentId = findParentId(documentModel, node.id);
-  const parent = parentId ? findNodeById(documentModel, parentId) : undefined;
-  return evaluateContextCapability(capability, node, parent);
+): StylingApplicability {
+  const results = targets.map((target) =>
+    evaluateContextCapability(capability, target.node, target.parent),
+  );
+  const failing = results.find((result) => result.status !== "applicable");
+  if (!failing) return { status: "applicable" };
+  if (
+    targets.length > 1 &&
+    results.some((result) => result.status === "applicable")
+  )
+    return {
+      status: failing.status,
+      reason: `Not every selected element offers this: ${failing.reason}`,
+    };
+  return failing;
 }
+
+const px = (value: number) => `${value}px`;
+const length = (value: CssLengthValue) => `${value.value}${value.unit}`;
+const LOGICAL_EDGE_CSS: Record<LogicalSide, string> = {
+  blockStart: "block-start",
+  blockEnd: "block-end",
+  inlineStart: "inline-start",
+  inlineEnd: "inline-end",
+};
 
 function LimitationNote({ reason }: { reason: string }) {
   return (
@@ -119,7 +220,7 @@ interface ValueRowProps {
   onReset: () => void;
 }
 
-/** One logical length field: label + state dot | px field | reset. An unset field shows 0 and states "Not set". */
+/** One element: label + state dot | px field | reset. An unset field shows 0. */
 function ValueRow({
   label,
   ariaLabel,
@@ -167,56 +268,164 @@ function ValueRow({
   );
 }
 
+interface BulkRowProps {
+  label: string;
+  ariaLabel: string;
+  shared: SharedValue<number>;
+  anyAuthored: boolean;
+  min?: number;
+  max?: number;
+  onCommit: (value: number) => void;
+  onReset: () => void;
+}
+
+/** Several elements: label + Mixed/set dot | shared-value field | reset on all. */
+function BulkRow({
+  label,
+  ariaLabel,
+  shared,
+  anyAuthored,
+  min = 0,
+  max,
+  onCommit,
+  onReset,
+}: BulkRowProps) {
+  const state = effectiveRowState(shared, anyAuthored);
+  return (
+    <div
+      {...resetScopeProps}
+      className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-2 text-xs"
+    >
+      <div className="flex min-w-0 items-center gap-1">
+        <span
+          className={
+            state === "set"
+              ? "text-fg-primary truncate font-medium"
+              : "text-fg-secondary truncate"
+          }
+        >
+          {label}
+        </span>
+        <InspectorPropertyStateDot state={state} />
+      </div>
+      <InspectorBulkNumberField
+        ariaLabel={ariaLabel}
+        shared={shared}
+        min={min}
+        max={max}
+        onCommit={onCommit}
+      />
+      <InspectorResetButton
+        onReset={onReset}
+        disabled={!anyAuthored}
+        label={`Reset ${ariaLabel.toLowerCase()} on all selected elements`}
+      />
+    </div>
+  );
+}
+
 // --- Spacing ----------------------------------------------------------------
+
+/** One element's effective margin on a logical side, from the model (computed margin includes the resize-anchor offset). */
+function effectiveMargin(
+  target: Target,
+  side: LogicalSide,
+): string | undefined {
+  const logical = target.node.spacing?.marginLogical?.[side];
+  if (logical !== undefined) return px(logical);
+  const physical = physicalSideOf(side, target.context);
+  if (!physical) return undefined;
+  return px(target.node.spacing?.margin?.[physical] ?? 0);
+}
+
+/** One element's effective padding: the computed logical longhand, else the authored value that wins. */
+function effectivePadding(
+  target: Target,
+  side: LogicalSide,
+  measured: MeasuredStyles | null,
+): string | undefined {
+  return effectiveValueOf(
+    target.node.id,
+    { cssProperties: [`padding-${LOGICAL_EDGE_CSS[side]}`], kind: "length" },
+    measured,
+    () => {
+      const logical = target.node.spacing?.paddingLogical?.[side];
+      if (logical !== undefined) return [px(logical)];
+      const physical = physicalSideOf(side, target.context);
+      const value = physical
+        ? target.node.spacing?.padding?.[physical]
+        : undefined;
+      return value !== undefined ? [px(value)] : undefined;
+    },
+  );
+}
+
+const PADDING_CSS = LOGICAL_SIDES.map(
+  (side) => `padding-${LOGICAL_EDGE_CSS[side]}`,
+);
 
 export function InspectorLogicalSpacingFields({
   node,
+  nodes,
 }: {
   node: EditorElementNode;
+  nodes?: readonly EditorElementNode[];
 }) {
-  const documentModel = useEditorStore((state) => state.document);
-  const context = resolveFlowContext(documentModel, node);
-  const marginApplicability = useApplicability(node, "logicalMargin");
-  const paddingApplicability = useApplicability(node, "logicalPadding");
-  const writeMargin = useWriter("marginLogical", node.id);
-  const writePadding = useWriter("paddingLogical", node.id);
+  const targets = useTargets(node, nodes);
+  const write = useWriter();
+  const multi = targets.length > 1;
+  const measured = useRenderedStyles(
+    multi ? targets.map((target) => target.node.id) : [],
+    PADDING_CSS,
+  );
 
   const boxes = [
     {
       box: "Margin",
       key: "margin" as const,
-      logical: node.spacing?.marginLogical,
-      physical: node.spacing?.margin,
-      write: writeMargin,
-      applicability: marginApplicability,
+      capability: "logicalMargin" as const,
       min: SPACING_MIN_PX,
     },
     {
       box: "Padding",
       key: "padding" as const,
-      logical: node.spacing?.paddingLogical,
-      physical: node.spacing?.padding,
-      write: writePadding,
-      applicability: paddingApplicability,
+      capability: "logicalPadding" as const,
       min: 0,
     },
   ];
 
   return (
     <div className="flex flex-col gap-2">
-      {boxes.map(({ box, logical, physical, write, applicability, min }) => {
-        const hints = overriddenPhysicalSides(physical, logical, context).map(
-          ({ side, by }) =>
-            `${box} ${PHYSICAL_SIDE_LABELS[side].toLowerCase()} is overridden by ${box.toLowerCase()} ${LOGICAL_SIDE_LABELS[by].toLowerCase()} (logical wins inside one element).`,
-        );
-        if (
-          context.direction === "content-dependent" &&
-          logical &&
-          (logical.inlineStart !== undefined || logical.inlineEnd !== undefined)
-        )
+      {boxes.map(({ box, key, capability, min }) => {
+        const applicability = selectionApplicability(targets, capability);
+        const logicalOf = (target: Target) =>
+          target.node.spacing?.[
+            key === "margin" ? "marginLogical" : "paddingLogical"
+          ];
+        const hints: string[] = [];
+        if (!multi) {
+          const [{ node: only, context }] = targets;
+          const logical = logicalOf(targets[0]);
           hints.push(
-            `${box} inline sides depend on the text direction (dir=auto).`,
+            ...overriddenPhysicalSides(
+              only.spacing?.[key],
+              logical,
+              context,
+            ).map(
+              ({ side, by }) =>
+                `${box} ${PHYSICAL_SIDE_LABELS[side].toLowerCase()} is overridden by ${box.toLowerCase()} ${LOGICAL_SIDE_LABELS[by].toLowerCase()} (logical wins inside one element).`,
+            ),
           );
+          if (
+            context.direction === "content-dependent" &&
+            logical &&
+            (logical.inlineStart !== undefined ||
+              logical.inlineEnd !== undefined)
+          )
+            hints.push(
+              `${box} inline sides depend on the text direction (dir=auto).`,
+            );
+        }
         return (
           <div key={box} className="flex flex-col gap-1.5">
             <p className="text-fg-secondary px-1 text-[11px] font-semibold">
@@ -225,31 +434,69 @@ export function InspectorLogicalSpacingFields({
             {applicability.status !== "applicable" ? (
               <LimitationNote reason={applicability.reason} />
             ) : (
-              LOGICAL_SIDES.map((side) => (
-                <ValueRow
-                  key={side}
-                  label={LOGICAL_SIDE_LABELS[side]}
-                  ariaLabel={`${box} ${LOGICAL_SIDE_LABELS[side].toLowerCase()}`}
-                  value={logical?.[side]}
-                  min={min}
-                  max={SPACING_MAX_PX}
-                  onCommit={(next) => {
-                    const clamped = clampSpacingValue(next);
-                    if (clamped !== null)
-                      write({ ...logical, [side]: clamped });
-                  }}
-                  onReset={() => {
-                    const rest = { ...logical };
-                    delete rest[side];
-                    write(rest);
-                  }}
-                />
-              ))
+              LOGICAL_SIDES.map((side) => {
+                const ariaLabel = `${box} ${LOGICAL_SIDE_LABELS[side].toLowerCase()}`;
+                const commit = (next: number) => {
+                  const clamped = clampSpacingValue(next);
+                  if (clamped !== null)
+                    write(targets, "logicalEdge", {
+                      box: key,
+                      side,
+                      value: clamped,
+                    });
+                };
+                const reset = () =>
+                  write(targets, "logicalEdge", {
+                    box: key,
+                    side,
+                    value: undefined,
+                  });
+                if (!multi)
+                  return (
+                    <ValueRow
+                      key={side}
+                      label={LOGICAL_SIDE_LABELS[side]}
+                      ariaLabel={ariaLabel}
+                      value={logicalOf(targets[0])?.[side]}
+                      min={min}
+                      max={SPACING_MAX_PX}
+                      onCommit={commit}
+                      onReset={reset}
+                    />
+                  );
+                const values = targets.map((target) =>
+                  key === "margin"
+                    ? effectiveMargin(target, side)
+                    : effectivePadding(target, side, measured),
+                );
+                return (
+                  <BulkRow
+                    key={side}
+                    label={LOGICAL_SIDE_LABELS[side]}
+                    ariaLabel={ariaLabel}
+                    shared={resolveSharedEffective(values, pxFieldValue)}
+                    anyAuthored={targets.some(
+                      (target) => logicalOf(target)?.[side] !== undefined,
+                    )}
+                    min={min}
+                    max={SPACING_MAX_PX}
+                    onCommit={commit}
+                    onReset={reset}
+                  />
+                );
+              })
             )}
             <CollisionHints hints={hints} />
           </div>
         );
       })}
+      {multi && (
+        <p className="text-fg-muted px-1 text-[11px]">
+          Each value is what the element renders with on that side (its own
+          direction, and a logical value winning over its physical twin). Typing
+          changes only that logical side on every selected element.
+        </p>
+      )}
     </div>
   );
 }
@@ -259,13 +506,14 @@ export function InspectorLogicalSpacingFields({
 const SIZE_FIELDS: readonly {
   field: keyof LogicalSizeSettings;
   label: string;
+  css: string;
 }[] = [
-  { field: "inlineSize", label: "Inline size" },
-  { field: "blockSize", label: "Block size" },
-  { field: "minInlineSize", label: "Min inline" },
-  { field: "maxInlineSize", label: "Max inline" },
-  { field: "minBlockSize", label: "Min block" },
-  { field: "maxBlockSize", label: "Max block" },
+  { field: "inlineSize", label: "Inline size", css: "inline-size" },
+  { field: "blockSize", label: "Block size", css: "block-size" },
+  { field: "minInlineSize", label: "Min inline", css: "min-inline-size" },
+  { field: "maxInlineSize", label: "Max inline", css: "max-inline-size" },
+  { field: "minBlockSize", label: "Min block", css: "min-block-size" },
+  { field: "maxBlockSize", label: "Max block", css: "max-block-size" },
 ];
 
 const ARIA_SIZE_LABELS: Record<keyof LogicalSizeSettings, string> = {
@@ -281,7 +529,8 @@ const ARIA_SIZE_LABELS: Record<keyof LogicalSizeSettings, string> = {
 function physicalSizeName(
   field: keyof LogicalSizeSettings,
   horizontal: boolean,
-): string {
+):
+  "width" | "height" | "min width" | "max width" | "min height" | "max height" {
   const inline = field.toLowerCase().includes("inline");
   const axis = inline === horizontal ? "width" : "height";
   if (field.startsWith("min")) return `min ${axis}`;
@@ -289,75 +538,157 @@ function physicalSizeName(
   return axis;
 }
 
-function physicalSizeAuthored(node: EditorElementNode, name: string): boolean {
+/** The authored physical value for a mapped size, as CSS text, or undefined when unset. */
+function physicalSizeValue(
+  node: EditorElementNode,
+  name: ReturnType<typeof physicalSizeName>,
+  isFreeChild: boolean,
+): string | undefined {
   switch (name) {
     case "width":
+      return !isFreeChild && node.dimensions
+        ? px(node.dimensions.preferredWidth)
+        : undefined;
     case "height":
-      return node.dimensions !== undefined;
+      return !isFreeChild && node.dimensions
+        ? px(node.dimensions.preferredHeight)
+        : undefined;
     case "min width":
-      return node.sizeConstraints?.minWidth !== undefined;
+      return node.sizeConstraints?.minWidth !== undefined
+        ? px(node.sizeConstraints.minWidth)
+        : undefined;
     case "max width":
-      return node.sizeConstraints?.maxWidth !== undefined;
+      return node.sizeConstraints?.maxWidth !== undefined
+        ? px(node.sizeConstraints.maxWidth)
+        : undefined;
     case "min height":
-      return node.sizeConstraints?.minHeight !== undefined;
-    default:
-      return node.sizeConstraints?.maxHeight !== undefined;
+      return node.sizeConstraints?.minHeight !== undefined
+        ? px(node.sizeConstraints.minHeight)
+        : undefined;
+    case "max height":
+      return node.sizeConstraints?.maxHeight !== undefined
+        ? px(node.sizeConstraints.maxHeight)
+        : undefined;
   }
 }
 
+/**
+ * One element's effective DECLARED size: the logical value, else the
+ * physical twin it maps to, else the default (auto / none). For min/max the
+ * computed logical longhand (a declared value) is preferred when readable;
+ * inline/block size computes to the used size, so those come from the model.
+ */
+function effectiveSize(
+  target: Target,
+  field: keyof LogicalSizeSettings,
+  css: string,
+  measured: MeasuredStyles | null,
+): string | undefined {
+  const fromModel = () => {
+    const logical = target.node.logicalSize?.[field];
+    if (logical) return length(logical);
+    const isFreeChild = target.parent?.layoutMode === "free";
+    const physical = physicalSizeValue(
+      target.node,
+      physicalSizeName(field, inlineAxisIsHorizontal(target.context)),
+      isFreeChild,
+    );
+    if (physical) return physical;
+    return field.startsWith("max")
+      ? "none"
+      : field.startsWith("min")
+        ? "0px"
+        : "auto";
+  };
+  if (field === "inlineSize" || field === "blockSize") return fromModel();
+  return effectiveValueOf(
+    target.node.id,
+    { cssProperties: [css], kind: "length" },
+    measured,
+    () => [fromModel()],
+  );
+}
+
+const SIZE_MEASURED = SIZE_FIELDS.filter(
+  ({ field }) => field !== "inlineSize" && field !== "blockSize",
+).map(({ css }) => css);
+
 export function InspectorLogicalSizeFields({
   node,
+  nodes,
 }: {
   node: EditorElementNode;
+  nodes?: readonly EditorElementNode[];
 }) {
-  const documentModel = useEditorStore((state) => state.document);
-  const horizontal = inlineAxisIsHorizontal(
-    resolveFlowContext(documentModel, node),
+  const targets = useTargets(node, nodes);
+  const write = useWriter();
+  const multi = targets.length > 1;
+  const measured = useRenderedStyles(
+    multi ? targets.map((target) => target.node.id) : [],
+    SIZE_MEASURED,
   );
-  const applicability = useApplicability(node, "logicalSize");
-  const write = useWriter("logicalSize", node.id);
-  const size = node.logicalSize;
-
+  const applicability = selectionApplicability(targets, "logicalSize");
   if (applicability.status !== "applicable")
     return <LimitationNote reason={applicability.reason} />;
 
+  const [first] = targets;
+  const horizontal = inlineAxisIsHorizontal(first.context);
   const hints: string[] = [];
-  for (const { field } of SIZE_FIELDS) {
-    if (size?.[field] === undefined) continue;
-    const physical = physicalSizeName(field, horizontal);
-    if (physicalSizeAuthored(node, physical)) {
-      const resize =
-        field === "inlineSize" || field === "blockSize"
-          ? " Resizing on the Canvas changes the physical size, which this overrides."
-          : "";
-      hints.push(
-        `${physical[0].toUpperCase()}${physical.slice(1)} is overridden by ${ARIA_SIZE_LABELS[field].toLowerCase()} (logical wins inside one element).${resize}`,
-      );
+  if (!multi) {
+    const isFreeChild = first.parent?.layoutMode === "free";
+    for (const { field } of SIZE_FIELDS) {
+      if (first.node.logicalSize?.[field] === undefined) continue;
+      const physical = physicalSizeName(field, horizontal);
+      if (physicalSizeValue(first.node, physical, isFreeChild) !== undefined) {
+        const resize =
+          field === "inlineSize" || field === "blockSize"
+            ? " Resizing on the Canvas changes the physical size, which this overrides."
+            : "";
+        hints.push(
+          `${physical[0].toUpperCase()}${physical.slice(1)} is overridden by ${ARIA_SIZE_LABELS[field].toLowerCase()} (logical wins inside one element).${resize}`,
+        );
+      }
     }
   }
 
   return (
     <div className="flex flex-col gap-1.5">
-      {SIZE_FIELDS.map(({ field, label }) => {
-        const value: CssLengthValue | undefined = size?.[field];
-        const shown = value && value.unit === "px" ? value.value : undefined;
+      {SIZE_FIELDS.map(({ field, label, css }) => {
+        const commit = (next: number) =>
+          write(targets, "logicalSizeField", {
+            field,
+            value: { value: Math.max(0, next), unit: "px" },
+          });
+        const reset = () =>
+          write(targets, "logicalSizeField", { field, value: undefined });
+        if (multi)
+          return (
+            <BulkRow
+              key={field}
+              label={label}
+              ariaLabel={ARIA_SIZE_LABELS[field]}
+              shared={resolveSharedEffective(
+                targets.map((target) =>
+                  effectiveSize(target, field, css, measured),
+                ),
+                pxFieldValue,
+              )}
+              anyAuthored={targets.some(
+                (target) => target.node.logicalSize?.[field] !== undefined,
+              )}
+              onCommit={commit}
+              onReset={reset}
+            />
+          );
+        const value = first.node.logicalSize?.[field];
         return (
           <div key={field} className="flex flex-col gap-0.5">
             <ValueRow
               label={label}
               ariaLabel={ARIA_SIZE_LABELS[field]}
-              value={value ? (shown ?? value.value) : undefined}
-              onCommit={(next) =>
-                write({
-                  ...size,
-                  [field]: { value: Math.max(0, next), unit: "px" },
-                })
-              }
-              onReset={() => {
-                const rest = { ...size };
-                delete rest[field];
-                write(rest);
-              }}
+              value={value?.value}
+              onCommit={commit}
+              onReset={reset}
             />
             {value && value.unit !== "px" && (
               <p className="text-fg-muted px-1 text-[11px]">
@@ -369,8 +700,9 @@ export function InspectorLogicalSizeFields({
         );
       })}
       <p className="text-fg-muted px-1 text-[11px]">
-        Inline size is the {horizontal ? "width" : "height"} in this writing
-        mode; block size the {horizontal ? "height" : "width"}.
+        {multi
+          ? "Each value is the size the element declares on that axis (its logical value, else the physical twin it maps to in its own writing mode)."
+          : `Inline size is the ${horizontal ? "width" : "height"} in this writing mode; block size the ${horizontal ? "height" : "width"}.`}
       </p>
       <CollisionHints hints={hints} />
     </div>
@@ -385,20 +717,20 @@ const styleLabel = (value: BorderStyleValue) =>
 function LogicalBorderSideRow({
   side,
   value,
-  onChange,
+  onField,
+  onResetSide,
 }: {
   side: LogicalSide;
   value: BorderSideSettings | undefined;
-  onChange: (next: BorderSideSettings | undefined) => void;
+  onField: (
+    field: keyof BorderSideSettings,
+    next: BorderSideSettings[keyof BorderSideSettings] | undefined,
+  ) => void;
+  /** The whole side in one write (one Undo step). */
+  onResetSide: () => void;
 }) {
   const label = LOGICAL_SIDE_LABELS[side];
   const set = value !== undefined;
-  const update = (patch: Partial<BorderSideSettings>) => {
-    const next: BorderSideSettings = { ...value, ...patch };
-    for (const key of ["width", "style", "color"] as const)
-      if (next[key] === undefined) delete next[key];
-    onChange(Object.keys(next).length > 0 ? next : undefined);
-  };
   return (
     <div
       {...resetScopeProps}
@@ -416,7 +748,7 @@ function LogicalBorderSideRow({
           <InspectorPropertyStateDot state={set ? "set" : "unset"} />
         </div>
         <InspectorResetButton
-          onReset={() => onChange(undefined)}
+          onReset={onResetSide}
           disabled={!set}
           label={`Reset border ${label.toLowerCase()}`}
         />
@@ -424,28 +756,23 @@ function LogicalBorderSideRow({
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-1">
         <InspectorNumericValueControl
           ariaLabel={`Border ${label.toLowerCase()} width`}
-          value={
-            value?.width?.unit === "px"
-              ? value.width.value
-              : (value?.width?.value ?? 0)
-          }
+          value={value?.width?.value ?? 0}
           min={0}
           unit="px"
           allowedUnits={["px"]}
           onCommit={(next) => {
             if (typeof next === "number")
-              update({ width: { value: Math.max(0, next), unit: "px" } });
+              onField("width", { value: Math.max(0, next), unit: "px" });
           }}
         />
         <select
           aria-label={`Border ${label.toLowerCase()} style`}
           value={value?.style ?? ""}
           onChange={(event) =>
-            update({
-              style: BORDER_STYLE_VALUES.find(
-                (style) => style === event.target.value,
-              ),
-            })
+            onField(
+              "style",
+              BORDER_STYLE_VALUES.find((style) => style === event.target.value),
+            )
           }
           className="rounded-control-sm border-line bg-surface-panel text-fg-primary focus-visible:outline-accent h-7 min-w-0 border px-1 text-xs focus-visible:outline focus-visible:outline-2"
         >
@@ -462,92 +789,353 @@ function LogicalBorderSideRow({
         label={`Border ${label.toLowerCase()} color`}
         value={value?.color ?? null}
         onCommit={(color) => {
-          if (isValidCssColor(color)) update({ color });
+          if (isValidCssColor(color)) onField("color", color);
         }}
       />
     </div>
   );
 }
 
+/** One element's effective value for one field of a logical border side: computed longhand, else the authored value that wins. */
+function effectiveBorderField(
+  target: Target,
+  side: LogicalSide,
+  field: keyof BorderSideSettings,
+  measured: MeasuredStyles | null,
+): string | undefined {
+  const kind =
+    field === "color" ? "color" : field === "width" ? "length" : "keyword";
+  return effectiveValueOf(
+    target.node.id,
+    { cssProperties: [`border-${LOGICAL_EDGE_CSS[side]}-${field}`], kind },
+    measured,
+    () => {
+      const logical = target.node.border?.borderLogical?.[side]?.[field];
+      const physicalSide = physicalSideOf(side, target.context);
+      const physical = physicalSide
+        ? target.node.border?.[physicalSide]?.[field]
+        : undefined;
+      const value = logical ?? physical;
+      if (value !== undefined)
+        return [typeof value === "string" ? value : length(value)];
+      // Unset on the side it renders on: the initial values (style none, width 0); colour defaults to currentColor (context-dependent, so unknown).
+      if (!physicalSide) return undefined;
+      return field === "style"
+        ? ["none"]
+        : field === "width"
+          ? ["0px"]
+          : undefined;
+    },
+  );
+}
+
+/** One element's effective logical corner radius: computed longhand, else the authored value that wins, else 0. */
+function effectiveCorner(
+  target: Target,
+  corner: LogicalCorner,
+  measured: MeasuredStyles | null,
+): string | undefined {
+  const css = `border-${corner === "startStart" ? "start-start" : corner === "startEnd" ? "start-end" : corner === "endStart" ? "end-start" : "end-end"}-radius`;
+  return effectiveValueOf(
+    target.node.id,
+    { cssProperties: [css], kind: "length" },
+    measured,
+    () => {
+      const logical = target.node.borderRadius?.radiusLogical?.[corner];
+      if (logical) return [length(logical)];
+      const physical = physicalCornerOf(corner, target.context);
+      if (!physical) return undefined;
+      const value = target.node.borderRadius?.[physical];
+      return [value ? length(value) : "0px"];
+    },
+  );
+}
+
+const BORDER_MEASURED = LOGICAL_SIDES.flatMap((side) =>
+  ["width", "style", "color"].map(
+    (field) => `border-${LOGICAL_EDGE_CSS[side]}-${field}`,
+  ),
+);
+const CORNER_MEASURED = [
+  "border-start-start-radius",
+  "border-start-end-radius",
+  "border-end-start-radius",
+  "border-end-end-radius",
+];
+const STYLE_FIELD_OPTIONS: readonly string[] = BORDER_STYLE_VALUES;
+
+function BulkBorderSide({
+  targets,
+  side,
+  measured,
+}: {
+  targets: readonly Target[];
+  side: LogicalSide;
+  measured: MeasuredStyles | null;
+}) {
+  const write = useWriter();
+  const label = LOGICAL_SIDE_LABELS[side].toLowerCase();
+  const authored = (field: keyof BorderSideSettings) =>
+    targets.some(
+      (target) =>
+        target.node.border?.borderLogical?.[side]?.[field] !== undefined,
+    );
+  const width = resolveSharedEffective(
+    targets.map((target) =>
+      effectiveBorderField(target, side, "width", measured),
+    ),
+    pxFieldValue,
+  );
+  const style = resolveSharedEffective(
+    targets.map((target) =>
+      effectiveBorderField(target, side, "style", measured),
+    ),
+    (value) => STYLE_FIELD_OPTIONS.find((option) => option === value),
+  );
+  const color = resolveSharedEffective(
+    targets.map((target) =>
+      effectiveBorderField(target, side, "color", measured),
+    ),
+    colorFieldValue,
+  );
+  const field = <F extends keyof BorderSideSettings>(
+    name: F,
+    value: BorderSideSettings[F] | undefined,
+  ) => write(targets, "logicalBorderSideField", { side, field: name, value });
+  const styleState = effectiveRowState(style, authored("style"));
+  return (
+    <div
+      {...resetScopeProps}
+      role="group"
+      aria-label={`Border ${label}`}
+      className="rounded-control-sm bg-surface-panel flex flex-col gap-1 px-1.5 py-1"
+    >
+      <p className="text-fg-secondary text-xs font-medium">Border {label}</p>
+      <BulkRow
+        label="Width"
+        ariaLabel={`Border ${label} width`}
+        shared={width}
+        anyAuthored={authored("width")}
+        onCommit={(value) =>
+          field("width", { value: Math.max(0, value), unit: "px" })
+        }
+        onReset={() => field("width", undefined)}
+      />
+      <div
+        {...resetScopeProps}
+        className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-2 text-xs"
+      >
+        <div className="flex min-w-0 items-center gap-1">
+          <span className="text-fg-secondary truncate">Style</span>
+          <InspectorPropertyStateDot state={styleState} />
+        </div>
+        <select
+          aria-label={`Border ${label} style`}
+          value={style.kind === "same" ? style.value : ""}
+          onChange={(event) =>
+            field(
+              "style",
+              BORDER_STYLE_VALUES.find(
+                (option) => option === event.target.value,
+              ),
+            )
+          }
+          className="rounded-control-sm border-line bg-surface-panel text-fg-primary focus-visible:outline-accent h-7 min-w-0 border px-1 text-xs focus-visible:outline focus-visible:outline-2"
+        >
+          <option value="" disabled>
+            {style.kind === "mixed"
+              ? "Mixed"
+              : style.kind === "unresolved"
+                ? "Unknown"
+                : "Style…"}
+          </option>
+          {BORDER_STYLE_VALUES.map((option) => (
+            <option key={option} value={option}>
+              {styleLabel(option)}
+            </option>
+          ))}
+        </select>
+        <InspectorResetButton
+          onReset={() => field("style", undefined)}
+          disabled={!authored("style")}
+          label={`Reset border ${label} style on all selected elements`}
+        />
+      </div>
+      <div
+        {...resetScopeProps}
+        className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-2 text-xs"
+      >
+        <div className="flex min-w-0 items-center gap-1">
+          <span className="text-fg-secondary truncate">Color</span>
+          <InspectorPropertyStateDot
+            state={effectiveRowState(color, authored("color"))}
+          />
+        </div>
+        <InspectorBulkTextField
+          ariaLabel={`Border ${label} color`}
+          shared={color}
+          placeholder="#000000"
+          onCommit={(value) => {
+            if (isValidCssColor(value)) field("color", value);
+          }}
+        />
+        <InspectorResetButton
+          onReset={() => field("color", undefined)}
+          disabled={!authored("color")}
+          label={`Reset border ${label} color on all selected elements`}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function InspectorLogicalBorderFields({
   node,
+  nodes,
+  parts = "both",
 }: {
   node: EditorElementNode;
+  nodes?: readonly EditorElementNode[];
+  /** "sides" in a multi-selection's Border section and "corners" in its Border Radius section; one element shows both. */
+  parts?: "both" | "sides" | "corners";
 }) {
-  const documentModel = useEditorStore((state) => state.document);
-  const context = resolveFlowContext(documentModel, node);
-  const applicability = useApplicability(node, "logicalBorder");
-  const writeSides = useWriter("borderLogical", node.id);
-  const writeCorners = useWriter("radiusLogical", node.id);
-  const sides = node.border?.borderLogical;
-  const corners = node.borderRadius?.radiusLogical;
-
-  const sideHints = overriddenPhysicalSides(node.border, sides, context).map(
-    ({ side, by }) =>
-      `The ${PHYSICAL_SIDE_LABELS[side].toLowerCase()} border is overridden by border ${LOGICAL_SIDE_LABELS[by].toLowerCase()} (logical wins inside one element).`,
+  const targets = useTargets(node, nodes);
+  const write = useWriter();
+  const multi = targets.length > 1;
+  const measured = useRenderedStyles(
+    multi ? targets.map((target) => target.node.id) : [],
+    parts === "corners"
+      ? CORNER_MEASURED
+      : parts === "sides"
+        ? BORDER_MEASURED
+        : [...BORDER_MEASURED, ...CORNER_MEASURED],
   );
+  const applicability = selectionApplicability(targets, "logicalBorder");
+  const setElementsSettings = useEditorStore(
+    (state) => state.setElementsSettings,
+  );
+  const [first] = targets;
+
+  const sideHints: string[] = [];
   const cornerHints: string[] = [];
-  for (const corner of LOGICAL_CORNERS) {
-    if (corners?.[corner] === undefined) continue;
-    const target = physicalCornerOf(corner, context);
-    if (target && node.borderRadius?.[target] !== undefined)
-      cornerHints.push(
-        `The ${PHYSICAL_CORNER_LABELS[target].toLowerCase()} radius is overridden by the ${LOGICAL_CORNER_LABELS[corner].toLowerCase()} radius (logical wins inside one element).`,
-      );
+  if (!multi) {
+    const sides = first.node.border?.borderLogical;
+    sideHints.push(
+      ...overriddenPhysicalSides(first.node.border, sides, first.context).map(
+        ({ side, by }) =>
+          `The ${PHYSICAL_SIDE_LABELS[side].toLowerCase()} border is overridden by border ${LOGICAL_SIDE_LABELS[by].toLowerCase()} (logical wins inside one element).`,
+      ),
+    );
+    for (const corner of LOGICAL_CORNERS) {
+      if (first.node.borderRadius?.radiusLogical?.[corner] === undefined)
+        continue;
+      const target = physicalCornerOf(corner, first.context);
+      if (target && first.node.borderRadius?.[target] !== undefined)
+        cornerHints.push(
+          `The ${PHYSICAL_CORNER_LABELS[target].toLowerCase()} radius is overridden by the ${LOGICAL_CORNER_LABELS[corner].toLowerCase()} radius (logical wins inside one element).`,
+        );
+    }
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-fg-secondary px-1 text-[11px] font-semibold">
-        Border sides (logical)
-      </p>
-      {applicability.status !== "applicable" ? (
-        <LimitationNote reason={applicability.reason} />
-      ) : (
-        LOGICAL_SIDES.map((side) => (
-          <LogicalBorderSideRow
-            key={side}
-            side={side}
-            value={sides?.[side]}
-            onChange={(next) => {
-              const rest = { ...sides };
-              if (next) rest[side] = next;
-              else delete rest[side];
-              writeSides(rest);
-            }}
-          />
-        ))
+      {parts !== "corners" && (
+        <>
+          <p className="text-fg-secondary px-1 text-[11px] font-semibold">
+            Border sides (logical)
+          </p>
+          {applicability.status !== "applicable" ? (
+            <LimitationNote reason={applicability.reason} />
+          ) : multi ? (
+            LOGICAL_SIDES.map((side) => (
+              <BulkBorderSide
+                key={side}
+                targets={targets}
+                side={side}
+                measured={measured}
+              />
+            ))
+          ) : (
+            LOGICAL_SIDES.map((side) => (
+              <LogicalBorderSideRow
+                key={side}
+                side={side}
+                value={first.node.border?.borderLogical?.[side]}
+                onField={(field, value) =>
+                  write(targets, "logicalBorderSideField", {
+                    side,
+                    field,
+                    value,
+                  })
+                }
+                onResetSide={() => {
+                  const rest = { ...first.node.border?.borderLogical };
+                  delete rest[side];
+                  setElementsSettings([first.node.id], "borderLogical", rest);
+                }}
+              />
+            ))
+          )}
+          <CollisionHints hints={sideHints} />
+        </>
       )}
-      <CollisionHints hints={sideHints} />
-      <p className="text-fg-secondary px-1 text-[11px] font-semibold">
-        Corners (logical)
-      </p>
-      {LOGICAL_CORNERS.map((corner: LogicalCorner) => {
-        const value = corners?.[corner];
-        return (
-          <ValueRow
-            key={corner}
-            label={LOGICAL_CORNER_LABELS[corner]}
-            ariaLabel={`${LOGICAL_CORNER_LABELS[corner]} radius`}
-            value={value?.value}
-            onCommit={(next) =>
-              writeCorners({
-                ...corners,
-                [corner]: {
+      {parts !== "sides" && (
+        <>
+          <p className="text-fg-secondary px-1 text-[11px] font-semibold">
+            Corners (logical)
+          </p>
+          {LOGICAL_CORNERS.map((corner) => {
+            const commit = (next: number) =>
+              write(targets, "logicalCornerField", {
+                corner,
+                value: {
                   value: Math.max(0, next),
-                  unit: value?.unit ?? "px",
+                  unit: multi
+                    ? "px"
+                    : (first.node.borderRadius?.radiusLogical?.[corner]?.unit ??
+                      "px"),
                 },
-              })
-            }
-            onReset={() => {
-              const rest = { ...corners };
-              delete rest[corner];
-              writeCorners(rest);
-            }}
-          />
-        );
-      })}
-      <CollisionHints hints={cornerHints} />
+              });
+            const reset = () =>
+              write(targets, "logicalCornerField", {
+                corner,
+                value: undefined,
+              });
+            if (multi)
+              return (
+                <BulkRow
+                  key={corner}
+                  label={LOGICAL_CORNER_LABELS[corner]}
+                  ariaLabel={`${LOGICAL_CORNER_LABELS[corner]} radius`}
+                  shared={resolveSharedEffective(
+                    targets.map((target) =>
+                      effectiveCorner(target, corner, measured),
+                    ),
+                    pxFieldValue,
+                  )}
+                  anyAuthored={targets.some(
+                    (target) =>
+                      target.node.borderRadius?.radiusLogical?.[corner] !==
+                      undefined,
+                  )}
+                  onCommit={commit}
+                  onReset={reset}
+                />
+              );
+            return (
+              <ValueRow
+                key={corner}
+                label={LOGICAL_CORNER_LABELS[corner]}
+                ariaLabel={`${LOGICAL_CORNER_LABELS[corner]} radius`}
+                value={first.node.borderRadius?.radiusLogical?.[corner]?.value}
+                onCommit={commit}
+                onReset={reset}
+              />
+            );
+          })}
+          <CollisionHints hints={cornerHints} />
+        </>
+      )}
     </div>
   );
 }

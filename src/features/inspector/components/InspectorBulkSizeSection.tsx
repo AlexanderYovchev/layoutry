@@ -1,5 +1,7 @@
 "use client";
 
+import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
+import { InspectorLogicalSizeFields } from "@/features/inspector/components/InspectorLogicalFields";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { InspectorBulkNumberField } from "@/features/inspector/components/InspectorBulkNumberField";
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
@@ -69,6 +71,10 @@ export function InspectorBulkSizeSection({ nodes }: InspectorBulkSizeSectionProp
           onCommit={(value) => isValidSizeConstraintValue(value) && setElementsSizeConstraintField(ids, "maxHeight", value)}
         />
       </InspectorPropertyRow>
+      {/* BC-17.4.1: logical fields for a non-uniform selection (BC-10/O11): effective Mixed, one field per write. */}
+      <InspectorLogicalDisclosure section="size" node={nodes[0]} ids={nodes.map((node) => node.id)} hasLogicalValues={nodes.some((node) => node.logicalSize !== undefined)} subsections={["size"]}>
+        <InspectorLogicalSizeFields node={nodes[0]} nodes={nodes} />
+      </InspectorLogicalDisclosure>
     </InspectorSection>
   );
 }

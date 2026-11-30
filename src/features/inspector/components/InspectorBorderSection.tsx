@@ -252,7 +252,7 @@ export function InspectorBorderSection({ node }: InspectorBorderSectionProps) {
         hasLogicalValues={node.border?.borderLogical !== undefined || node.borderRadius?.radiusLogical !== undefined}
         subsections={["border", "borderRadius"]}
       >
-        <InspectorLogicalBorderFields node={node} />
+        <InspectorLogicalBorderFields node={node} parts={fanOutIds ? "sides" : "both"} />
       </InspectorLogicalDisclosure>
     </InspectorSection>
   );

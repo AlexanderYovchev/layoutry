@@ -1,8 +1,10 @@
 import { create } from "zustand";
+import { evaluateContextCapability } from "@/features/editor/rules/stylingContextPredicates";
 import { canActivateInteractions } from "@/features/editor/rules/accessibilityAttributes";
 import { isPaginationNode, withoutCopiedCurrentState, type PaginationControlRole } from "@/features/editor/types/pagination";
 import {
   applySectionSettings,
+  logicalWriteCapability,
   type SectionSettingsKey,
   type SectionSettingsValues,
 } from "@/features/editor/commands/sectionSettingsCommands";
@@ -2795,6 +2797,18 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // matching guardedBulkStyleMutation's own doc comment.
   setElementsSettings: (ids, key, value, options) =>
     set((state) => {
+      // BC-17.4.1: a logical write must be offered on EVERY target (Free layout stays physical): otherwise nothing changes (no partial edit).
+      const capability = logicalWriteCapability(key, value);
+      if (capability) {
+        for (const id of ids) {
+          const node = findNodeById(state.document, id);
+          const parentId = node ? findParentId(state.document, id) : null;
+          const parent = parentId ? findNodeById(state.document, parentId) : undefined;
+          const applicability = node ? evaluateContextCapability(capability, node, parent) : undefined;
+          if (applicability && applicability.status !== "applicable")
+            return nextEditorNoticeState(state, `Nothing changed: this logical setting isn't offered for every selected element. ${applicability.reason}`);
+        }
+      }
       if (!options?.live) return guardedBulkStyleMutation(state, ids, (document) => applySectionSettings(document, ids, key, value));
       const protections = ids.map((id) => getStyleProtection(state.document, id));
       if (protections.some((result) => result.protected)) return nextEditorNoticeState(state, describeStyleLockNotice(protections, true));

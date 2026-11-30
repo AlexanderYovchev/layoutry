@@ -39,7 +39,10 @@ import type { TransformSettings } from "@/features/editor/types/transform";
 import type { TransitionSettings } from "@/features/editor/types/transition";
 import type { TypographySettings } from "@/features/editor/types/typography";
 import type { CounterOperations } from "@/features/editor/types/counters";
-import type { LogicalBorderSides, LogicalEdgeValues, LogicalRadii, LogicalSizeSettings } from "@/features/editor/types/logicalProperties";
+import type { LogicalBorderSides, LogicalCorner, LogicalEdgeValues, LogicalRadii, LogicalSide, LogicalSizeSettings } from "@/features/editor/types/logicalProperties";
+import type { BorderSideSettings } from "@/features/editor/types/border";
+import type { CssLengthValue } from "@/features/editor/types/typography";
+import type { ContextCapability } from "@/features/editor/rules/stylingContextPredicates";
 import { clampGridChildPlacement } from "@/features/editor/utils/clampGridChildPlacement";
 import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
 
@@ -92,6 +95,16 @@ export interface SectionSettingsValues {
   radiusLogical: LogicalRadii | undefined;
   /** BC-17.4 (P-4): the element's counter operations (Default state); undefined removes them. */
   counters: CounterOperations | undefined;
+  /**
+   * BC-17.4.1: ONE logical field, merged into each element's OWN record
+   * (its other logical and physical values are kept), so a selection whose
+   * logical sections differ can still be edited field by field (BC-10/O11).
+   * value undefined removes just that field.
+   */
+  logicalEdge: { box: "margin" | "padding"; side: LogicalSide; value: number | undefined };
+  logicalSizeField: { field: keyof LogicalSizeSettings; value: CssLengthValue | undefined };
+  logicalBorderSideField: { side: LogicalSide; field: keyof BorderSideSettings; value: BorderSideSettings[keyof BorderSideSettings] | undefined };
+  logicalCornerField: { corner: LogicalCorner; value: CssLengthValue | undefined };
 }
 
 export type SectionSettingsKey = keyof SectionSettingsValues;
@@ -209,7 +222,69 @@ const COMMANDS: { [K in SectionSettingsKey]: PerNode<K> } = {
       } else delete next.counters;
       return next;
     }),
+  logicalEdge: (root, id, { box, side, value }) => {
+    const node = findNodeById(root, id);
+    if (!node) return root;
+    const key = box === "margin" ? "marginLogical" : "paddingLogical";
+    const next: LogicalEdgeValues = { ...node.spacing?.[key] };
+    if (value === undefined) delete next[side];
+    else next[side] = value;
+    return COMMANDS[key](root, id, next);
+  },
+  logicalSizeField: (root, id, { field, value }) => {
+    const node = findNodeById(root, id);
+    if (!node) return root;
+    const next: LogicalSizeSettings = { ...node.logicalSize };
+    if (value === undefined) delete next[field];
+    else next[field] = value;
+    return COMMANDS.logicalSize(root, id, next);
+  },
+  logicalBorderSideField: (root, id, { side, field, value }) => {
+    const node = findNodeById(root, id);
+    if (!node) return root;
+    const sideSettings: BorderSideSettings = { ...node.border?.borderLogical?.[side] };
+    if (value === undefined) delete sideSettings[field];
+    else Object.assign(sideSettings, { [field]: value });
+    const next: LogicalBorderSides = { ...node.border?.borderLogical };
+    if (Object.keys(sideSettings).length > 0) next[side] = sideSettings;
+    else delete next[side];
+    return COMMANDS.borderLogical(root, id, next);
+  },
+  logicalCornerField: (root, id, { corner, value }) => {
+    const node = findNodeById(root, id);
+    if (!node) return root;
+    const next: LogicalRadii = { ...node.borderRadius?.radiusLogical };
+    if (value === undefined) delete next[corner];
+    else next[corner] = value;
+    return COMMANDS.radiusLogical(root, id, next);
+  },
 };
+
+/**
+ * BC-17.4.1: the context predicate a logical write needs on EVERY target
+ * (Free layout stays physical), or undefined when none applies. Removals
+ * are never restricted, so inactive data can always be discarded.
+ */
+export function logicalWriteCapability<K extends SectionSettingsKey>(key: K, value: SectionSettingsValues[K]): ContextCapability | undefined {
+  if (value === undefined) return undefined;
+  switch (key) {
+    case "marginLogical":
+      return "logicalMargin";
+    case "paddingLogical":
+      return "logicalPadding";
+    case "logicalSize":
+      return "logicalSize";
+    case "borderLogical":
+      return "logicalBorder";
+    default:
+      break;
+  }
+  if (typeof value !== "object" || value === null || !("value" in value) || value.value === undefined) return undefined;
+  if (key === "logicalEdge" && "box" in value) return value.box === "margin" ? "logicalMargin" : "logicalPadding";
+  if (key === "logicalSizeField") return "logicalSize";
+  if (key === "logicalBorderSideField") return "logicalBorder";
+  return undefined;
+}
 
 /** The section setting `key` written to every element in `ids` (each once, in order). Same root when nothing changed. */
 export function applySectionSettings<K extends SectionSettingsKey>(
