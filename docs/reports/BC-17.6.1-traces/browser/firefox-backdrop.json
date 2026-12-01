@@ -1,0 +1,9 @@
+{
+  "designModal": false,
+  "previewBackdrop": "rgba(124, 58, 237, 0.5)",
+  "exportBackdrop": "rgba(124, 58, 237, 0.5)",
+  "exportClosed": {
+    "open": false,
+    "modal": false
+  }
+}

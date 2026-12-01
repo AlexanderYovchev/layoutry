@@ -138,4 +138,80 @@ describe("format 4 revision 2 (drop cap)", () => {
       "selection",
     ]);
   });
+
+  it("BC-17.6.1 QA-08F: the frozen corrections fixture (Marker content, state pseudo rules, counters, both drop caps, a component root, inactive rules) re-saves byte-exact and keeps every part", () => {
+    const text = readFileSync(
+      path.join(
+        process.cwd(),
+        "test",
+        "fixtures",
+        "persistence",
+        "project-4.2-pseudo-corrections.layoutry",
+      ),
+      "utf8",
+    );
+    const parsed = parseProjectFile(text);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    expect(serializeProject(parsed.project)).toBe(text);
+    const nodes: EditorElementNode[] = [];
+    const walk = (node: EditorElementNode) => {
+      nodes.push(node);
+      node.children?.forEach(walk);
+    };
+    walk(parsed.project.document);
+    const rules = nodes.flatMap((node) => node.styleRules ?? []);
+    expect(
+      rules
+        .filter((rule) => rule.target === "marker" && rule.content)
+        .map((rule) => rule.id)
+        .sort(),
+    ).toEqual(["li1-m", "li1-mh", "li2-m"]);
+    expect(rules.find((rule) => rule.id === "h1-bh")?.condition).toEqual({
+      self: ["hover"],
+    });
+    expect(rules.find((rule) => rule.id === "dc2-l")?.groups.display).toEqual({
+      float: "inline-end",
+    });
+    expect(
+      rules.find((rule) => rule.id === "dc3-l")?.groups.typography
+        ?.initialLetter,
+    ).toEqual({ lines: 3, sink: 2 });
+    expect(nodes.filter((node) => node.component === "card")).toHaveLength(1);
+    // Inactive authored data is kept as stored.
+    expect(rules.find((rule) => rule.id === "box-c")?.condition).toEqual({
+      self: ["checked"],
+    });
+    expect(nodes.find((node) => node.id === "li2")?.display).toEqual({
+      display: "block",
+    });
+    expect(
+      parsed.project.document.styleAssets?.counters?.map((entry) => entry.id),
+    ).toEqual(["counter-steps", "counter-outline"]);
+  });
+
+  it("BC-17.6.1 QA-08F: a revision 1 file keeps its component-root metadata through the (4,1)→(4,2) step; a newer revision (3) is refused", () => {
+    const text = readFileSync(
+      path.join(
+        process.cwd(),
+        "test",
+        "fixtures",
+        "persistence",
+        "project-4.1-component-identity.layoutry",
+      ),
+      "utf8",
+    );
+    const parsed = parseProjectFile(text);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    expect(serializeProject(parsed.project)).toBe(
+      text.replace('"formatRevision": 1,', '"formatRevision": 2,'),
+    );
+    expect(
+      serializeProject(parsed.project).match(/"component": "card"/g),
+    ).toHaveLength(2);
+    const future = parseProjectFile(
+      withEnvelope(page(), { formatRevision: 3 }),
+    );
+    expect(future.ok).toBe(false);
+    expect(future.ok ? "" : future.error.code).toBe("unsupported-version");
+  });
 });

@@ -191,8 +191,19 @@ function subtreeWithout(
     const counters = operationsWithout(node.counters, id);
     if (counters) next.counters = counters;
     else delete next.counters;
-    if (node.styleRules)
-      next.styleRules = node.styleRules.map((rule) => ruleWithout(rule, id));
+    if (node.styleRules) {
+      // BC-17.6.1 (QA-08A): a rule that held nothing but this counter's
+      // operations is left with no styling and no content — not a valid
+      // rule (the schema refuses it), so it goes with the reference.
+      const rules = node.styleRules
+        .map((rule) => ruleWithout(rule, id))
+        .filter(
+          (rule) =>
+            rule.content !== undefined || Object.keys(rule.groups).length > 0,
+        );
+      if (rules.length > 0) next.styleRules = rules;
+      else delete next.styleRules;
+    }
   }
   if (!node.children) return next;
   let changed = false;

@@ -1,0 +1,470 @@
+{
+  "initial": [
+    "01 Introduction: 0/0/34.43",
+    "02 Installation: 0/0/11.675",
+    "03 Configuration: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "reordered": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "undo": [
+    "01 Introduction: 0/0/34.43",
+    "02 Installation: 0/0/11.675",
+    "03 Configuration: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "redo": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "duplicated": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Introduction: 0/0/7.585",
+    "04 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "deletedCopy": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "pastePlacement": [
+    "Configuration",
+    "Introduction",
+    "Installation",
+    "Installation",
+    "Deploy"
+  ],
+  "inserted": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "04 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "insertUndone": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "intoOtherScope": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "afterScopeSibling": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "outsideScope": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "01 Installation: 0/0/34.43",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "scopeMovesUndone": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "subsectionUp": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Workspace: 0/0/34.43",
+    "1.2 Getting started: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "subsectionToOtherSection": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675",
+    "2.3 Workspace: 0/0/11.675"
+  ],
+  "sectionReordered": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Components: 0/0/34.43",
+    "1.1 Buttons: 0/0/34.43",
+    "1.2 Cards: 0/0/34.43",
+    "1.3 Workspace: 0/0/34.43",
+    "2 Overview: 0/0/11.675",
+    "2.1 Getting started: 0/0/11.675"
+  ],
+  "subsectionDeleted": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Components: 0/0/34.43",
+    "1.1 Cards: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Overview: 0/0/11.675",
+    "2.1 Getting started: 0/0/11.675"
+  ],
+  "subsectionDuplicated": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Components: 0/0/34.43",
+    "1.1 Cards: 0/0/34.43",
+    "1.2 Cards: 0/0/34.43",
+    "1.3 Workspace: 0/0/34.43",
+    "2 Overview: 0/0/11.675",
+    "2.1 Getting started: 0/0/11.675"
+  ],
+  "counterBlockMoved": [
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "1 Components: 0/0/34.43",
+    "1.1 Cards: 0/0/34.43",
+    "1.2 Cards: 0/0/34.43",
+    "1.3 Workspace: 0/0/34.43",
+    "2 Overview: 0/0/11.675",
+    "2.1 Getting started: 0/0/11.675"
+  ],
+  "allUndone": [
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "1 Overview: 0/0/34.43",
+    "1.1 Getting started: 0/0/34.43",
+    "1.2 Workspace: 0/0/34.43",
+    "2 Components: 0/0/11.675",
+    "2.1 Buttons: 0/0/11.675",
+    "2.2 Cards: 0/0/11.675"
+  ],
+  "allRedone": [
+    "A-1 Alpha: 0/0/34.43",
+    "A-2 Beta: 0/0/11.675",
+    "01 Configuration: 0/0/34.43",
+    "02 Introduction: 0/0/11.675",
+    "03 Installation: 0/0/7.585",
+    "01 Deploy: 0/0/34.43",
+    "02 Verify: 0/0/11.675",
+    "1 Components: 0/0/34.43",
+    "1.1 Cards: 0/0/34.43",
+    "1.2 Cards: 0/0/34.43",
+    "1.3 Workspace: 0/0/34.43",
+    "2 Overview: 0/0/11.675",
+    "2.1 Getting started: 0/0/11.675"
+  ],
+  "preview": [
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 7.585,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    }
+  ],
+  "exported": [
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 7.585,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    },
+    {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    }
+  ]
+}

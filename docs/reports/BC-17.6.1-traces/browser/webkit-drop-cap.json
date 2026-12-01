@@ -1,0 +1,331 @@
+{
+  "designGeometry": {
+    "Short.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 60.03125,
+      "rightGap": 0
+    },
+    "Drop caps belong to the ": {
+      "display": "flow-root",
+      "height": 78,
+      "uncontained": 72,
+      "leftGap": 64,
+      "rightGap": 10.09375
+    },
+    "Narrow paragraph text.": {
+      "display": "flow-root",
+      "height": 150,
+      "uncontained": 72,
+      "leftGap": 0,
+      "rightGap": 33.9921875
+    },
+    "Wide.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 0,
+      "rightGap": 79.96875
+    },
+    "Margins.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 0,
+      "rightGap": 71.9921875
+    },
+    "Flex item.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 55.984375,
+      "rightGap": 0.0078125
+    },
+    "Grid item.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 68.015625,
+      "rightGap": 0.0078125
+    },
+    "Free child.": {
+      "display": "flow-root",
+      "height": 160,
+      "uncontained": 24,
+      "leftGap": 55.984375,
+      "rightGap": 179.09375
+    },
+    "Authored inline-block.": {
+      "display": "block",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 60.03125,
+      "rightGap": 0.0078125
+    },
+    "Hover cap.": {
+      "display": "block",
+      "height": 26,
+      "uncontained": 48,
+      "leftGap": 11,
+      "rightGap": 0.015625
+    },
+    "Right to left start.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 0.0078125,
+      "rightGap": 168.9375
+    },
+    "Right to left end.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 64.0078125,
+      "rightGap": 100.515625
+    }
+  },
+  "previewGeometry": {
+    "Short.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 60.03125,
+      "rightGap": 0
+    },
+    "Drop caps belong to the ": {
+      "display": "flow-root",
+      "height": 78,
+      "uncontained": 72,
+      "leftGap": 64,
+      "rightGap": 10.09375
+    },
+    "Narrow paragraph text.": {
+      "display": "flow-root",
+      "height": 150,
+      "uncontained": 72,
+      "leftGap": 0,
+      "rightGap": 33.9921875
+    },
+    "Wide.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 0,
+      "rightGap": 79.96875
+    },
+    "Margins.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 0,
+      "rightGap": 71.9921875
+    },
+    "Flex item.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 55.984375,
+      "rightGap": 0.0078125
+    },
+    "Grid item.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 68.015625,
+      "rightGap": 0.0078125
+    },
+    "Free child.": {
+      "display": "flow-root",
+      "height": 160,
+      "uncontained": 24,
+      "leftGap": 55.984375,
+      "rightGap": 179.09375
+    },
+    "Authored inline-block.": {
+      "display": "block",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 60.03125,
+      "rightGap": 0.0078125
+    },
+    "Hover cap.": {
+      "display": "block",
+      "height": 26,
+      "uncontained": 48,
+      "leftGap": 11,
+      "rightGap": 0.015625
+    },
+    "Right to left start.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 0.0078125,
+      "rightGap": 168.9375
+    },
+    "Right to left end.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 24,
+      "leftGap": 64.0078125,
+      "rightGap": 100.515625
+    }
+  },
+  "exportGeometry": {
+    "Short.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 26,
+      "leftGap": 60.03125,
+      "rightGap": 0
+    },
+    "Drop caps belong to the ": {
+      "display": "flow-root",
+      "height": 78,
+      "uncontained": 78,
+      "leftGap": 64,
+      "rightGap": 10.09375
+    },
+    "Narrow paragraph text.": {
+      "display": "flow-root",
+      "height": 150,
+      "uncontained": 150,
+      "leftGap": 0,
+      "rightGap": 33.9921875
+    },
+    "Wide.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 26,
+      "leftGap": 0,
+      "rightGap": 79.96875
+    },
+    "Margins.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 26,
+      "leftGap": 0,
+      "rightGap": 71.9921875
+    },
+    "Flex item.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 26,
+      "leftGap": 55.984375,
+      "rightGap": 0.0078125
+    },
+    "Grid item.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 26,
+      "leftGap": 68.015625,
+      "rightGap": 0.0078125
+    },
+    "Free child.": {
+      "display": "flow-root",
+      "height": 160,
+      "uncontained": 160,
+      "leftGap": 55.984375,
+      "rightGap": 179.09375
+    },
+    "Authored inline-block.": {
+      "display": "block",
+      "height": 72,
+      "uncontained": 26,
+      "leftGap": 60.03125,
+      "rightGap": 0.0078125
+    },
+    "Hover cap.": {
+      "display": "block",
+      "height": 26,
+      "uncontained": 26,
+      "leftGap": 11,
+      "rightGap": 0.015625
+    },
+    "Right to left start.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 26,
+      "leftGap": 0.0078125,
+      "rightGap": 168.9375
+    },
+    "Right to left end.": {
+      "display": "flow-root",
+      "height": 72,
+      "uncontained": 26,
+      "leftGap": 64.0078125,
+      "rightGap": 100.515625
+    }
+  },
+  "sideEffects": {
+    "contained": {
+      "gapBefore": 60,
+      "gapAfter": 40,
+      "free": {
+        "left": 394,
+        "top": 1344
+      },
+      "flexWidth": 115.5625,
+      "gridWidth": 124.921875,
+      "siblingTop": 1048
+    },
+    "uncontained": {
+      "gapBefore": 60,
+      "gapAfter": 40,
+      "free": {
+        "left": 394,
+        "top": 1344
+      },
+      "flexWidth": 115.5625,
+      "gridWidth": 124.921875,
+      "siblingTop": 1048
+    }
+  },
+  "designHover": {
+    "display": "flow-root",
+    "height": 72,
+    "uncontained": 24,
+    "leftGap": 64,
+    "rightGap": 0
+  },
+  "designHoverRest": {
+    "display": "block",
+    "height": 26,
+    "uncontained": 48,
+    "leftGap": 11,
+    "rightGap": 0.015625
+  },
+  "previewHover": {
+    "display": "flow-root",
+    "height": 72,
+    "uncontained": 24,
+    "leftGap": 64,
+    "rightGap": 0
+  },
+  "previewHoverRest": {
+    "display": "block",
+    "height": 26,
+    "uncontained": 48,
+    "leftGap": 11,
+    "rightGap": 0.015625
+  },
+  "exportHover": {
+    "display": "flow-root",
+    "height": 72,
+    "uncontained": 26,
+    "leftGap": 64,
+    "rightGap": 0
+  },
+  "transitions": {
+    "inline": "block",
+    "initialLetter": "block",
+    "floatAgain": "flow-root",
+    "resetDropCap": "block",
+    "undoReset": "flow-root",
+    "redoReset": "block",
+    "resetTarget": "block",
+    "undoTargetReset": "flow-root",
+    "inactive": "block",
+    "activeAgain": "flow-root"
+  }
+}

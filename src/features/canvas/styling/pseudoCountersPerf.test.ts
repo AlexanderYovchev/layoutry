@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { DocumentStyleCompiler } from "@/features/canvas/styling/documentStyleCompiler";
 import {
   counterUsage,
+  createCounterDefinition,
   deleteCounterDefinition,
+  removeUnusedCounterDefinitions,
   renameCounterDefinition,
 } from "@/features/editor/commands/counterDefinitionCommands";
 import { moveNode } from "@/features/editor/commands/documentCommands";
@@ -211,6 +213,136 @@ describe.skipIf(!PERF)("BC-17.6 counters and generated content cost", () => {
       exports.push(performance.now() - start);
     }
     result.export = { ms: stats(exports), ok: exportOk };
+
+    // BC-17.6.1 (QA-01, QA-07): ::marker content referencing counters — a
+    // separate block with its own fixture (the measurements above keep the
+    // BC-17.6 fixture, so they stay comparable): the same document plus 5
+    // lists of 20 items whose ::marker shows "Step 0N" (100 marker references).
+    const withLists: EditorElementNode = {
+      ...document,
+      children: [
+        ...(document.children ?? []),
+        ...Array.from({ length: 5 }, (_, list): EditorElementNode => ({
+          id: `ul-${list}`,
+          tag: "ul",
+          counters: {
+            reset: [{ counter: { kind: "document", id: `counter-${list}` } }],
+          },
+          children: Array.from(
+            { length: 20 },
+            (_, item): EditorElementNode => ({
+              id: `li-${list}-${item}`,
+              tag: "li",
+              text: `Item ${item}`,
+              counters: {
+                increment: [
+                  { counter: { kind: "document", id: `counter-${list}` } },
+                ],
+              },
+              styleRules: [
+                {
+                  id: `li-${list}-${item}-m`,
+                  target: "marker",
+                  condition: {},
+                  groups: { typography: { color: "#16a34a" } },
+                  content: content(`counter-${list}`, "Step "),
+                },
+              ],
+            }),
+          ),
+        })),
+      ],
+    };
+    const markerCompiler = new DocumentStyleCompiler("design");
+    const markerFull: number[] = [];
+    for (let run = 0; run < 5; run += 1) {
+      const fresh = new DocumentStyleCompiler("design");
+      const start = performance.now();
+      fresh.update(withLists);
+      markerFull.push(performance.now() - start);
+    }
+    markerCompiler.update(withLists);
+    let markers = withLists;
+    const markerEdits: number[] = [];
+    for (let run = 0; run < 30; run += 1) {
+      const start = performance.now();
+      const written = applyPseudoContent(
+        markers,
+        ["li-2-7"],
+        "marker",
+        null,
+        content("counter-2", run % 2 ? "Step " : "No. "),
+      );
+      if (written.status === "applied") markers = written.document;
+      markerCompiler.update(markers);
+      markerEdits.push(performance.now() - start);
+    }
+    const markerEditStats = { ...markerCompiler.lastStats };
+    const markerRenames: number[] = [];
+    for (let run = 0; run < 20; run += 1) {
+      const start = performance.now();
+      const renamed = renameCounterDefinition(
+        markers,
+        "counter-2",
+        run % 2 ? "Counter 2" : "Renamed 2",
+      );
+      if (renamed.status === "ok") markers = renamed.document;
+      markerCompiler.update(markers);
+      markerRenames.push(performance.now() - start);
+    }
+    const markerRenameStats = { ...markerCompiler.lastStats };
+    const markerMoves: number[] = [];
+    for (let run = 0; run < 20; run += 1) {
+      const start = performance.now();
+      markers = moveNode(
+        markers,
+        "li-3-19",
+        run % 2 ? "li-3-18" : "li-3-0",
+        "before",
+      );
+      markerCompiler.update(markers);
+      markerMoves.push(performance.now() - start);
+    }
+    const markerMoveStats = { ...markerCompiler.lastStats };
+    const markerDeletes: number[] = [];
+    let markerDeleted = markers;
+    for (let run = 0; run < 5; run += 1) {
+      const start = performance.now();
+      const deleted = deleteCounterDefinition(markers, "counter-4");
+      if (deleted.status === "ok") markerDeleted = deleted.document;
+      const fresh = new DocumentStyleCompiler("design");
+      fresh.update(markerDeleted);
+      markerDeletes.push(performance.now() - start);
+    }
+    const unused: number[] = [];
+    for (let run = 0; run < 20; run += 1) {
+      const withUnused = createCounterDefinition(
+        markers,
+        `Unused ${run}`,
+        `counter-unused-${run}`,
+      );
+      if (withUnused.status !== "ok") continue;
+      const start = performance.now();
+      const cleaned = removeUnusedCounterDefinitions(withUnused.document);
+      unused.push(performance.now() - start);
+      expect(
+        cleaned.status === "ok" &&
+          cleaned.document.styleAssets?.counters?.length,
+      ).toBe(SECTIONS);
+    }
+    result.marker = {
+      elements: count(withLists) - 1,
+      markerReferences: 100,
+      fullCompile: { ms: stats(markerFull) },
+      markerContentEdit: { ms: stats(markerEdits), ...markerEditStats },
+      renameWithMarkers: { ms: stats(markerRenames), ...markerRenameStats },
+      reorderListItem: { ms: stats(markerMoves), ...markerMoveStats },
+      deleteWithMarkersAndRecompile: {
+        ms: stats(markerDeletes),
+        referencesLeft: counterUsage(markerDeleted, "counter-4").length,
+      },
+      removeUnused: { ms: stats(unused) },
+    };
 
     if (process.env.LAYOUTRY_PERF_OUT)
       writeFileSync(

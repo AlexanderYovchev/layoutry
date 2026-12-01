@@ -226,8 +226,13 @@ const NON_ELEMENT_TARGET_GROUPS: Readonly<
       filters: ["opacity"],
     },
   },
+  // BC-17.6.1 (QA-01, O15): counter-reset/increment/set declared ON ::marker
+  // take effect in no engine (Chromium and WebKit compute "none"; Firefox
+  // keeps the value but the numbering doesn't change), so Marker offers no
+  // counter operations. Its generated content may still REFERENCE counters.
+  // Older rules holding counters stay stored and inactive (not printed).
   marker: {
-    groups: ["typography", "counters"],
+    groups: ["typography"],
     fields: { typography: [...FONT_FIELDS, "color"] },
   },
   selection: {

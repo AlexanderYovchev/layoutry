@@ -1688,12 +1688,20 @@ function routedLiveWrite(
   ids: readonly string[],
   mutate: (document: EditorElementNode) => EditorElementNode,
 ): Partial<EditorState> | EditorElementNode {
+  const condition = activeStylingCondition(state, ids);
+  const target = activeStylingTarget(state, ids);
+  // BC-17.6.1 (QA-03): a live write into a pseudo-element or a state belongs
+  // to an open gesture. Without one (the gesture was abandoned by a target,
+  // state or selection switch and a stale pointer/input callback still
+  // fires) it is ignored, so it can't land unrecorded in another rule.
+  if (state.transactionSnapshot === null && (condition || target !== "element"))
+    return {};
   const routed = applyInCondition(
     state.document,
     ids,
-    activeStylingCondition(state, ids),
+    condition,
     mutate,
-    activeStylingTarget(state, ids),
+    target,
   );
   if (routed.status === "refused")
     return nextEditorNoticeState(state, routed.message);
@@ -1727,6 +1735,43 @@ function liveStyleEntries(
  * and any state rule a live write changed — or the same document when
  * there is nothing to restore.
  */
+/**
+ * BC-17.6.1 (QA-03): what switching the edited target or state does to an
+ * open styling gesture — it belongs to the old target/state, so it is
+ * abandoned exactly: a recorded style-rule/background-image gesture is
+ * rolled back slice by slice (BC-17.5.1); any other open gesture
+ * transaction (e.g. a Default slider, which the sheet compiles live without
+ * a slice) returns the document to the transaction snapshot, so none of its
+ * remaining writes can land in the newly chosen target. A numeric edit's
+ * merging transaction (BC-01.3) is left alone (its field commits on blur,
+ * before the selector changes). No history entry; an exact rollback reuses
+ * the snapshot's document object (not dirty; Redo kept).
+ */
+function abandonedStylingGesture(state: EditorState): Partial<EditorState> {
+  const gesture = selectActiveLiveGesture(state);
+  if (
+    gesture &&
+    Object.values(gesture.slices).some(
+      (slice) => slice === "style-rule" || slice === "background-image",
+    )
+  )
+    return {
+      document: restoredLiveStyling(state),
+      transactionSnapshot: null,
+      historyMergeSnapshot: null,
+      liveGesture: null,
+    };
+  const open = state.transactionSnapshot;
+  if (open && open !== state.historyMergeSnapshot)
+    return {
+      document: open.document,
+      transactionSnapshot: null,
+      historyMergeSnapshot: null,
+      liveGesture: null,
+    };
+  return {};
+}
+
 function restoredLiveStyling(state: EditorState): EditorElementNode {
   const gesture = selectActiveLiveGesture(state);
   const open = state.transactionSnapshot;
@@ -2581,21 +2626,8 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       const sameState =
         (next ? canonicalConditionKey(next) : "") ===
         (current ? canonicalConditionKey(current) : "");
-      // BC-17.5.1: switching the edited state abandons an open live styling gesture exactly (its writes belong to the old state).
-      const gesture = selectActiveLiveGesture(state);
-      const abandoned =
-        !sameState &&
-        gesture &&
-        Object.values(gesture.slices).some(
-          (slice) => slice === "style-rule" || slice === "background-image",
-        )
-          ? {
-              document: restoredLiveStyling(state),
-              transactionSnapshot: null,
-              historyMergeSnapshot: null,
-              liveGesture: null,
-            }
-          : {};
+      // BC-17.5.1 / BC-17.6.1: switching the edited state abandons an open styling gesture exactly (its writes belong to the old state).
+      const abandoned = sameState ? {} : abandonedStylingGesture(state);
       // BC-17.6: the chosen target is kept when the state changes.
       const target = selectStylingTarget(state);
       if (!next && target === "element")
@@ -2616,20 +2648,8 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       const current = selectStylingTarget(state);
       if (current === target) return {};
       const condition = selectStylingCondition(state);
-      // Switching the edited target abandons an open live styling gesture exactly (its writes belong to the old target).
-      const gesture = selectActiveLiveGesture(state);
-      const abandoned =
-        gesture &&
-        Object.values(gesture.slices).some(
-          (slice) => slice === "style-rule" || slice === "background-image",
-        )
-          ? {
-              document: restoredLiveStyling(state),
-              transactionSnapshot: null,
-              historyMergeSnapshot: null,
-              liveGesture: null,
-            }
-          : {};
+      // Switching the edited target abandons an open styling gesture exactly (its writes belong to the old target).
+      const abandoned = abandonedStylingGesture(state);
       if (target === "element" && !condition)
         return { ...abandoned, stylingCondition: null };
       return {
@@ -2988,6 +3008,12 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   enterPreview: () => {
     interruptBeforeCommand(get().editorMode !== "preview");
     set((state) => ({
+      // BC-17.6.1 (QA-03): an Inspector styling gesture still open (a slider
+      // or stop drag) is abandoned exactly — Preview never keeps an
+      // unrecorded live value (it used to stay in the document, dirty and
+      // not undoable, once the transaction was dropped below).
+      ...abandonedStylingGesture(state),
+      liveGesture: null,
       editorMode: "preview",
       runtimeVisibility: buildInitialRuntimeVisibility(state.document),
       svgEditingNodeId: null,

@@ -51,8 +51,11 @@ import {
 } from "@/features/editor/types/pagination";
 import { getProgressVariant } from "@/features/editor/types/progress";
 import {
+  canonicalConditionKey,
+  isDefaultCondition,
   STYLE_RULE_GROUP_KEYS,
   styleTargetKind,
+  type StyleCondition,
   type StyleRule,
   type StyleRuleGroups,
   type StyleTargetId,
@@ -184,23 +187,46 @@ export function validatedFoundation(
 }
 
 /**
- * BC-17.6 (Report 1 §5.6): a block whose ::first-letter floats contains it
- * (display: flow-root), so a tall drop cap never escapes a short paragraph.
- * Only when its own display is block (or the default) and ::first-letter
- * applies (a block container); every other display already contains floats
- * or doesn't apply ::first-letter. Part of the base declarations, so every
- * surface (Design, Preview, Export) gets it from the one compiler.
+ * BC-17.6 (Report 1 §5.6), corrected in BC-17.6.1 (QA-04): a block whose
+ * ::first-letter floats contains it (display: flow-root), so a tall drop cap
+ * never escapes a short paragraph. Containment follows the float's OWN
+ * condition: a Default float contains in the base declarations; a float
+ * authored only in a state (Hover, Parent hover…) contains only while that
+ * state matches (a companion element rule with the same condition, emitted
+ * by compileRules) — an inactive condition never changes the paragraph's
+ * layout. Only when the element's own display is block (or the default) and
+ * no element rule of the same condition authors a display (an authored
+ * display is never overridden); ::first-letter applies only to block
+ * containers, so its context check decides the rest. One compiler, so
+ * Design, Preview and Export agree.
  */
+function dropCapContainmentAllowed(
+  node: EditorElementNode,
+  condition: StyleCondition,
+): boolean {
+  const display = node.display?.display;
+  if (display !== undefined && display !== "block") return false;
+  if (isDefaultCondition(condition)) return true;
+  const key = canonicalConditionKey(condition);
+  return !(node.styleRules ?? []).some(
+    (rule) =>
+      rule.target === "element" &&
+      rule.groups.display?.display !== undefined &&
+      canonicalConditionKey(rule.condition) === key,
+  );
+}
+
+/** The Default containment (base declarations): a Default ::first-letter rule with a float. */
 function needsDropCapContainment(
   node: EditorElementNode,
   parent: EditorElementNode | undefined,
 ): boolean {
-  const display = node.display?.display;
-  if (display !== undefined && display !== "block") return false;
+  if (!dropCapContainmentAllowed(node, {})) return false;
   if (
     !(node.styleRules ?? []).some(
       (rule) =>
         rule.target === "first-letter" &&
+        isDefaultCondition(rule.condition) &&
         rule.groups.display?.float !== undefined,
     )
   )
@@ -480,6 +506,26 @@ function compileRules(
       if (value !== undefined) declarations.push(["content", value, true]);
     }
     const bucket = conditionBucket(rule.condition);
+    // BC-17.6.1 QA-04: a floated ::first-letter in a state contains its
+    // paragraph only in that state (the Default case is a base declaration).
+    // The rule is active here (inactive rules were skipped above), and its
+    // float survived the allow-list (activeGroups).
+    if (
+      rule.target === "first-letter" &&
+      !isDefaultCondition(rule.condition) &&
+      groups.display?.float !== undefined &&
+      dropCapContainmentAllowed(node, rule.condition)
+    )
+      rules.push({
+        bucket,
+        tier: 1,
+        selector: {
+          subject: input.nodeClass,
+          conditions,
+          ...(ancestor ? { ancestor } : {}),
+        },
+        declarations: [["display", "flow-root"]],
+      });
     const needsAppearance =
       rule.target === "progress.track" || rule.target === "progress.fill";
     for (const target of selectors) {

@@ -513,3 +513,50 @@ Owner INPUTS (not decisions): A-4 BC-14 text (before 17.23); A-1–A-3
 BC-13 closure (not gating BC-17).
 Engineering actions: A-7 freeze the enum/foundation review in the 17.2
 report (R-1).
+
+
+12. BC-17.6.1 ADDENDUM (2026-12-01) — pseudo-elements and counters
+-------------------------------------------------------------------
+Recorded after BC-17.6 external QA (conditional). Earlier sections are
+historical and unchanged.
+- D1 (owner, approved, final): Backdrop in Design. Dialogs stay inline in
+  Design; ::backdrop is authorable; its native appearance is shown in
+  Preview and Export when the dialog opens modally. The all-surface
+  rendering requirement has this explicit, owner-approved exception. No
+  artificial backdrop, no modal Design workspace, no Inspector preview;
+  the Inspector shows a notice while Backdrop is the target.
+- D2 (owner, approved, final): extended counter styles (armenian,
+  georgian, hebrew, cjk-decimal, hiragana, katakana) stay unavailable.
+  The reason is this owner decision, not a claim that browsers lack them
+  (BC-17.6 found them supported). They may be reconsidered later; no
+  checkpoint is assigned. The type and schema list only offered styles.
+- ::marker generated content (QA-01) is authorable (text, glyphs,
+  counter(), counters()). O15 corrected: WebKit COMPUTES ::marker
+  content but does not RENDER it (keeps the native marker; color and
+  font still apply); Chromium and Firefox render it. BC-17.6 had read
+  only computed values. Accepted browser limitation, Inspector note.
+- ::marker counter operations: counter-reset/increment/set declared on
+  ::marker take effect in no engine (Chromium/WebKit compute "none";
+  Firefox keeps the value without effect). Marker offers none; stored
+  ones stay inactive. Content may still reference counters.
+- ::marker applicability: only while the list item keeps its native
+  list-item display (no authored display, no Flexbox/Grid/Free content
+  layout); otherwise Marker rules are kept and inactive.
+- R-36 (refined): the drop-cap flow-root follows the float's own
+  condition — a Default float contains in the base declarations; a
+  state-only float contains only while that state matches; inactive
+  rules, removed floats and authored displays leave none. Measured: no
+  change to sibling margin collapsing, Free child position, or Flex/
+  Grid item width; the paragraph grows only to contain the letter.
+- Native counter scope (probed in all three engines): a following
+  sibling of the resetting element continues its counter; an element
+  outside that element's parent starts a new one. Structural commands
+  (move, duplicate, delete, paste, Undo/Redo) renumber natively with no
+  stylesheet change for moves (DOM order only).
+- Project format stays 4.2 (no new revision in BC-17.6.1).
+Scheduled (unchanged): BC-17.7 state dimensions/layout groups, more
+typography, general float/clear, logical layout expansion, first-line/
+first-letter property expansion, Canvas resizing policy review; BC-17.9
+backdrop-filter; BC-17.17 native list-item counter integration and the
+remaining list styling (the built-in list-item counter is no longer
+offered for new Marker parts until then; existing parts still show).

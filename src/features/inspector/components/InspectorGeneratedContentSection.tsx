@@ -120,12 +120,20 @@ export function InspectorGeneratedContentSection({
   const mixed = contents.some((entry) => !isStructurallyEqual(entry, first));
   const content = mixed ? undefined : first;
   const definitions = document.styleAssets?.counters ?? [];
+  const parts0 = (value: PseudoContent | undefined): ContentPart[] =>
+    value?.kind === "parts" ? value.parts : [];
   const counterRefs: CounterRef[] = [
     ...definitions.map((definition): CounterRef => ({
       kind: "document",
       id: definition.id,
     })),
-    ...(target === "marker"
+    // The built-in list-item counter is BC-17.17 (native list integration):
+    // not offered for new parts, but a part that already uses it still shows.
+    ...(parts0(content).some(
+      (part) =>
+        (part.kind === "counter" || part.kind === "counters") &&
+        part.counter.kind === "builtin",
+    )
       ? [{ kind: "builtin" as const, name: "list-item" as const }]
       : []),
   ];
@@ -185,7 +193,8 @@ export function InspectorGeneratedContentSection({
       <p className="text-fg-secondary px-0.5 text-[11px]">
         Content of <span className="font-medium">{where}</span>.{" "}
         {target === "marker"
-          ? "Replaces the list marker."
+          ? // BC-17.6.1 (O15): WebKit computes ::marker content but doesn't render it.
+            "Replaces the list marker. Safari keeps its standard marker (it doesn't show custom marker content); the marker's color and font still apply."
           : "Before and After appear only when they have content; choose Empty for a decorative box with no text."}
       </p>
       <div className="flex items-center justify-between gap-2">

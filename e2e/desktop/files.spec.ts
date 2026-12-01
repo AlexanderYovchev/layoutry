@@ -222,20 +222,28 @@ test("a file deleted outside Layoutry is reported, and can be saved again", asyn
   expect((await readProject(target)).format).toBe("layoutry-project");
 });
 
-test("BC-17.5.2: a format 4 revision 1 file (frozen fixture) reopens with its component identity and saves without an upgrade prompt", async () => {
-  const target = path.join(folder, "Components.layoutry");
-  await writeFile(target, await readFile(path.join(REPO_ROOT, "test", "fixtures", "persistence", "project-4.1-component-identity.layoutry")));
+test("BC-17.6.1: a format 4 revision 2 file (frozen corrections fixture: pseudo-element content, Marker content, counters, drop caps, a component root, inactive rules) reopens and saves without an upgrade prompt, every part kept", async () => {
+  const target = path.join(folder, "Pseudo.layoutry");
+  await writeFile(target, await readFile(path.join(REPO_ROOT, "test", "fixtures", "persistence", "project-4.2-pseudo-corrections.layoutry")));
   layoutry = await launchLayoutry({ extraArgs: [target] });
   const { page } = layoutry;
-  await expect(page.locator("[data-project-source]")).toHaveText(/Components\.layoutry/);
-  await expect(page.locator('[data-document-surface] [data-node-id="deep-button"]')).toBeAttached();
+  await expect(page.locator("[data-project-source]")).toHaveText(/Pseudo.layoutry/);
+  await expect(page.locator('[data-document-surface] [data-node-id="li1"]')).toBeAttached();
   await dragInsertContainer(page);
   await page.keyboard.press("Control+s");
   await expect(status(page)).toHaveText("Saved");
   await expect(page.getByRole("dialog", { name: "Upgrade Project File?" })).toBeHidden();
-  const saved: unknown = JSON.parse(await readFile(target, "utf8"));
-  expect(typeof saved === "object" && saved !== null ? Reflect.get(saved, "formatRevision") : null).toBe(1);
-  expect((await readFile(target, "utf8")).match(/"component": "card"/g)?.length).toBe(2);
+  const text = await readFile(target, "utf8");
+  const saved: unknown = JSON.parse(text);
+  expect(typeof saved === "object" && saved !== null ? Reflect.get(saved, "formatRevision") : null).toBe(2);
+  for (const id of ["li1-m", "li1-mh", "li2-m", "h1-bh", "h1-a", "dc1-l", "dc2-l", "dc3-l", "box-c", "card-ba"]) expect(text, id).toContain(`"id": "${id}"`);
+  expect(text.match(/"component": "card"/g)?.length).toBe(1);
+  expect(text).toContain('"initialLetter"');
+  expect(text).toContain('"counter-steps"');
+  // Reopens: the saved file is a valid 4.2 project.
+  await layoutry.dispose();
+  layoutry = await launchLayoutry({ extraArgs: [target] });
+  await expect(layoutry.page.locator('[data-document-surface] [data-node-id="dc3"]')).toBeAttached();
 });
 
 test("invalid, newer-version and wrong-type files are refused and change nothing", async () => {
@@ -246,10 +254,10 @@ test("invalid, newer-version and wrong-type files are refused and change nothing
       '{"format":"layoutry-project","formatVersion":99}',
       /newer version of Layoutry/,
     ],
-    // BC-17.5.2: a newer REVISION of the current format is refused the same way, never stripped.
+    // BC-17.5.2: a newer REVISION of the current format is refused the same way, never stripped (BC-17.6.1: 4.2 is current, so 4.3).
     [
       "FutureRevision.layoutry",
-      '{"format":"layoutry-project","formatVersion":4,"formatRevision":2}',
+      '{"format":"layoutry-project","formatVersion":4,"formatRevision":3}',
       /newer version of Layoutry/,
     ],
     ["notes.txt", "hello", /isn't a valid Layoutry project file location/],

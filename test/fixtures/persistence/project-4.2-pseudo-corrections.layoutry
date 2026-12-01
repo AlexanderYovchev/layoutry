@@ -1,0 +1,564 @@
+{
+  "format": "layoutry-project",
+  "formatVersion": 4,
+  "formatRevision": 2,
+  "project": {
+    "createdAt": "2026-12-01T00:00:00.000Z",
+    "id": "00000000-0000-4000-8000-000000000463",
+    "name": "BC-17.6.1 pseudo corrections",
+    "updatedAt": "2026-12-01T00:00:00.000Z"
+  },
+  "document": {
+    "children": [
+      {
+        "background": {
+          "color": "#ffffff"
+        },
+        "border": {
+          "bottom": {
+            "color": "#e4e4e7",
+            "style": "solid",
+            "width": {
+              "unit": "px",
+              "value": 1
+            }
+          },
+          "left": {
+            "color": "#e4e4e7",
+            "style": "solid",
+            "width": {
+              "unit": "px",
+              "value": 1
+            }
+          },
+          "right": {
+            "color": "#e4e4e7",
+            "style": "solid",
+            "width": {
+              "unit": "px",
+              "value": 1
+            }
+          },
+          "top": {
+            "color": "#e4e4e7",
+            "style": "solid",
+            "width": {
+              "unit": "px",
+              "value": 1
+            }
+          }
+        },
+        "borderRadius": {
+          "bottomLeft": {
+            "unit": "px",
+            "value": 8
+          },
+          "bottomRight": {
+            "unit": "px",
+            "value": 8
+          },
+          "topLeft": {
+            "unit": "px",
+            "value": 8
+          },
+          "topRight": {
+            "unit": "px",
+            "value": 8
+          }
+        },
+        "boxShadow": [
+          {
+            "blur": {
+              "unit": "px",
+              "value": 2
+            },
+            "color": "rgba(0, 0, 0, 0.18)",
+            "enabled": true,
+            "id": "shadow-12faa748",
+            "inset": false,
+            "offsetX": {
+              "unit": "px",
+              "value": 0
+            },
+            "offsetY": {
+              "unit": "px",
+              "value": 1
+            },
+            "spread": {
+              "unit": "px",
+              "value": 0
+            }
+          }
+        ],
+        "children": [
+          {
+            "id": "h3-c76f5273",
+            "tag": "h3",
+            "text": "Card Title",
+            "typography": {
+              "color": "#18181b",
+              "fontSize": {
+                "unit": "px",
+                "value": 18
+              },
+              "fontWeight": 600
+            }
+          },
+          {
+            "id": "p-fb17941c",
+            "tag": "p",
+            "text": "Card description goes here. Replace this text with your own content."
+          },
+          {
+            "href": "#",
+            "id": "a-61e580c2",
+            "tag": "a",
+            "text": "Learn More",
+            "typography": {
+              "color": "#18181b",
+              "fontWeight": 600
+            }
+          }
+        ],
+        "component": "card",
+        "flowLayout": {
+          "display": "flex",
+          "flex": {
+            "alignItems": "stretch",
+            "columnGap": 12,
+            "direction": "column",
+            "justifyContent": "start",
+            "rowGap": 12,
+            "wrap": "nowrap"
+          }
+        },
+        "id": "div-235aed3f",
+        "spacing": {
+          "padding": {
+            "bottom": 20,
+            "left": 20,
+            "right": 20,
+            "top": 20
+          }
+        },
+        "styleRules": [
+          {
+            "condition": {
+              "ancestor": {
+                "atom": "hover",
+                "scope": {
+                  "kind": "component"
+                }
+              }
+            },
+            "content": {
+              "kind": "empty"
+            },
+            "groups": {
+              "background": {
+                "color": "#eff6ff"
+              }
+            },
+            "id": "card-ba",
+            "target": "after"
+          }
+        ],
+        "tag": "div"
+      },
+      {
+        "children": [
+          {
+            "counters": {
+              "increment": [
+                {
+                  "counter": {
+                    "id": "counter-steps",
+                    "kind": "document"
+                  }
+                }
+              ]
+            },
+            "id": "h1",
+            "styleRules": [
+              {
+                "condition": {},
+                "content": {
+                  "kind": "parts",
+                  "parts": [
+                    {
+                      "kind": "text",
+                      "text": "Step "
+                    },
+                    {
+                      "counter": {
+                        "id": "counter-steps",
+                        "kind": "document"
+                      },
+                      "kind": "counter",
+                      "style": {
+                        "kind": "predefined",
+                        "style": "decimal-leading-zero"
+                      }
+                    },
+                    {
+                      "kind": "text",
+                      "text": " "
+                    }
+                  ]
+                },
+                "groups": {
+                  "typography": {
+                    "color": "#1d4ed8"
+                  }
+                },
+                "id": "h1-b",
+                "target": "before"
+              },
+              {
+                "condition": {
+                  "self": [
+                    "hover"
+                  ]
+                },
+                "content": {
+                  "altText": "Next",
+                  "kind": "parts",
+                  "parts": [
+                    {
+                      "glyph": "arrow-right",
+                      "kind": "glyph"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " "
+                    }
+                  ]
+                },
+                "groups": {
+                  "typography": {
+                    "color": "#dc2626"
+                  }
+                },
+                "id": "h1-bh",
+                "target": "before"
+              },
+              {
+                "condition": {
+                  "ancestor": {
+                    "atom": "hover",
+                    "scope": {
+                      "kind": "parent"
+                    }
+                  }
+                },
+                "content": {
+                  "kind": "parts",
+                  "parts": [
+                    {
+                      "counter": {
+                        "id": "counter-outline",
+                        "kind": "document"
+                      },
+                      "kind": "counters",
+                      "separator": ".",
+                      "style": {
+                        "kind": "predefined",
+                        "style": "lower-roman"
+                      }
+                    }
+                  ]
+                },
+                "groups": {},
+                "id": "h1-a",
+                "target": "after"
+              }
+            ],
+            "tag": "h3",
+            "text": "Plan"
+          },
+          {
+            "counters": {
+              "set": [
+                {
+                  "counter": {
+                    "id": "counter-steps",
+                    "kind": "document"
+                  },
+                  "value": 7
+                }
+              ]
+            },
+            "id": "h2",
+            "styleRules": [
+              {
+                "condition": {},
+                "content": {
+                  "kind": "parts",
+                  "parts": [
+                    {
+                      "kind": "text",
+                      "text": "Step "
+                    },
+                    {
+                      "counter": {
+                        "id": "counter-steps",
+                        "kind": "document"
+                      },
+                      "kind": "counter",
+                      "style": {
+                        "kind": "predefined",
+                        "style": "decimal-leading-zero"
+                      }
+                    },
+                    {
+                      "kind": "text",
+                      "text": " "
+                    }
+                  ]
+                },
+                "groups": {},
+                "id": "h2-b",
+                "target": "before"
+              }
+            ],
+            "tag": "h3",
+            "text": "Ship"
+          }
+        ],
+        "counters": {
+          "reset": [
+            {
+              "counter": {
+                "id": "counter-steps",
+                "kind": "document"
+              }
+            },
+            {
+              "counter": {
+                "id": "counter-outline",
+                "kind": "document"
+              },
+              "value": 2
+            }
+          ]
+        },
+        "id": "seq",
+        "tag": "section"
+      },
+      {
+        "children": [
+          {
+            "counters": {
+              "increment": [
+                {
+                  "counter": {
+                    "id": "counter-steps",
+                    "kind": "document"
+                  }
+                }
+              ]
+            },
+            "id": "li1",
+            "styleRules": [
+              {
+                "condition": {},
+                "content": {
+                  "kind": "parts",
+                  "parts": [
+                    {
+                      "kind": "text",
+                      "text": "Step "
+                    },
+                    {
+                      "counter": {
+                        "id": "counter-steps",
+                        "kind": "document"
+                      },
+                      "kind": "counter",
+                      "style": {
+                        "kind": "predefined",
+                        "style": "decimal-leading-zero"
+                      }
+                    },
+                    {
+                      "kind": "text",
+                      "text": " "
+                    }
+                  ]
+                },
+                "groups": {
+                  "typography": {
+                    "color": "#16a34a"
+                  }
+                },
+                "id": "li1-m",
+                "target": "marker"
+              },
+              {
+                "condition": {
+                  "self": [
+                    "hover"
+                  ]
+                },
+                "content": {
+                  "altText": "",
+                  "kind": "parts",
+                  "parts": [
+                    {
+                      "glyph": "check",
+                      "kind": "glyph"
+                    },
+                    {
+                      "kind": "text",
+                      "text": " "
+                    }
+                  ]
+                },
+                "groups": {},
+                "id": "li1-mh",
+                "target": "marker"
+              }
+            ],
+            "tag": "li",
+            "text": "Marker step"
+          },
+          {
+            "display": {
+              "display": "block"
+            },
+            "id": "li2",
+            "styleRules": [
+              {
+                "condition": {},
+                "content": {
+                  "kind": "parts",
+                  "parts": [
+                    {
+                      "kind": "text",
+                      "text": "» "
+                    }
+                  ]
+                },
+                "groups": {},
+                "id": "li2-m",
+                "target": "marker"
+              }
+            ],
+            "tag": "li",
+            "text": "No marker"
+          }
+        ],
+        "counters": {
+          "reset": [
+            {
+              "counter": {
+                "id": "counter-steps",
+                "kind": "document"
+              }
+            }
+          ]
+        },
+        "id": "list",
+        "tag": "ul"
+      },
+      {
+        "id": "dc1",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "display": {
+                "float": "inline-start"
+              },
+              "typography": {
+                "fontSize": {
+                  "unit": "px",
+                  "value": 64
+                }
+              }
+            },
+            "id": "dc1-l",
+            "target": "first-letter"
+          }
+        ],
+        "tag": "p",
+        "text": "Floated drop cap."
+      },
+      {
+        "id": "dc2",
+        "styleRules": [
+          {
+            "condition": {
+              "self": [
+                "hover"
+              ]
+            },
+            "groups": {
+              "display": {
+                "float": "inline-end"
+              }
+            },
+            "id": "dc2-l",
+            "target": "first-letter"
+          }
+        ],
+        "tag": "p",
+        "text": "Hover drop cap."
+      },
+      {
+        "id": "dc3",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "typography": {
+                "initialLetter": {
+                  "lines": 3,
+                  "sink": 2
+                }
+              }
+            },
+            "id": "dc3-l",
+            "target": "first-letter"
+          }
+        ],
+        "tag": "p",
+        "text": "Initial letter."
+      },
+      {
+        "id": "box",
+        "styleRules": [
+          {
+            "condition": {
+              "self": [
+                "checked"
+              ]
+            },
+            "groups": {
+              "background": {
+                "color": "#000000"
+              }
+            },
+            "id": "box-c",
+            "target": "element"
+          }
+        ],
+        "tag": "div"
+      }
+    ],
+    "id": "page-root",
+    "styleAssets": {
+      "counters": [
+        {
+          "id": "counter-steps",
+          "name": "Steps"
+        },
+        {
+          "id": "counter-outline",
+          "name": "Outline"
+        }
+      ]
+    },
+    "tag": "page"
+  }
+}

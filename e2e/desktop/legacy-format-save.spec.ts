@@ -26,14 +26,18 @@ import {
  * BC-17.5.2: also for the first REVISION migration — a format 4 revision 0
  * original (the BC-17.2 fixture) becomes 4.1 only on an explicit choice.
  * Formats are compared as "version.revision".
+ * BC-17.6.1: the current format is 4.2 (BC-17.6, the drop cap); a 4.1
+ * original (the BC-17.5.2 fixture, with component identity) is protected
+ * the same way, and keeps its component-root metadata in the new file.
  */
 
-/** What this build writes (BC-17.5.2: format 4, revision 1). */
-const CURRENT_FORMAT = "4.1";
+/** What this build writes (BC-17.6: format 4, revision 2). */
+const CURRENT_FORMAT = "4.2";
 const ORIGINALS = [
   { version: "1.0", fixture: "native-site-original-1.3.layoutry" },
   { version: "2.0", fixture: "project-2-legacy-pagination.layoutry" },
   { version: "4.0", fixture: "project-4.0-styling-foundation.layoutry" },
+  { version: "4.1", fixture: "project-4.1-component-identity.layoutry" },
 ] as const;
 
 for (const { version, fixture } of ORIGINALS) {
@@ -127,6 +131,9 @@ for (const { version, fixture } of ORIGINALS) {
       await expect(status(page)).toHaveText("Saved");
       expect(await sha256(original)).toBe(originalHash);
       expect(await formatOf(copy)).toBe(CURRENT_FORMAT);
+      // BC-17.6.1: a 4.1 original's component-root metadata survives the (4,1)→(4,2) step.
+      if (version === "4.1")
+        expect((await readFile(copy, "utf8")).match(/"component": "card"/g)?.length).toBe(2);
 
       // The project now lives in a format 3 file: Save writes straight to it.
       await dragInsertContainer(page);

@@ -155,9 +155,17 @@ function ruleInactivity(
           message: `This element has no "${rule.target}" target.`,
         };
   }
-  if (rule.target === "first-line" || rule.target === "first-letter") {
+  if (
+    rule.target === "first-line" ||
+    rule.target === "first-letter" ||
+    rule.target === "marker"
+  ) {
     const context = evaluateContextCapability(
-      rule.target === "first-line" ? "firstLine" : "firstLetter",
+      rule.target === "first-line"
+        ? "firstLine"
+        : rule.target === "first-letter"
+          ? "firstLetter"
+          : "marker",
       node,
       ancestors.at(-1),
     );

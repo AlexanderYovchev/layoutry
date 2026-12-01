@@ -1,0 +1,59 @@
+{
+  "initial": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)",
+  "during": [
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 95%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 91%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 86%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 82%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 77%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 73%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 68%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 64%)"
+  ],
+  "committed": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 64%)",
+  "afterColor": "rgb(0, 170, 0)",
+  "elementColor": "rgb(255, 255, 255)",
+  "escaped": [
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 95%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 91%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 86%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 82%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 77%)"
+  ],
+  "cancelled": [
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 95%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 91%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 86%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 82%)"
+  ],
+  "hoverBefore": "linear-gradient(90deg, rgb(0, 255, 0) 0%, rgb(255, 255, 0) 100%)",
+  "hoverCommitted": "linear-gradient(90deg, rgb(0, 255, 0) 0%, rgb(255, 255, 0) 77%)",
+  "disabledDuring": [
+    {
+      "image": "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)",
+      "beforeColor": "rgba(0, 0, 0, 0)"
+    },
+    {
+      "image": "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)",
+      "beforeColor": "rgba(0, 0, 0, 0)"
+    },
+    {
+      "image": "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)",
+      "beforeColor": "rgba(0, 0, 0, 0)"
+    },
+    {
+      "image": "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)",
+      "beforeColor": "rgba(0, 0, 0, 0)"
+    },
+    {
+      "image": "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)",
+      "beforeColor": "rgba(0, 0, 0, 0)"
+    }
+  ],
+  "sheet": {
+    "rulesInSheet": 11,
+    "cssomMutationsDuring8MovesAndCommit": 48,
+    "pointerUpdates": 8,
+    "affectedNodes": 1
+  }
+}

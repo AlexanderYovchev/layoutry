@@ -40,7 +40,8 @@ export type ContextCapability =
   | "logicalPadding"
   | "logicalBorder"
   | "firstLine"
-  | "firstLetter";
+  | "firstLetter"
+  | "marker";
 
 export type ParentLayout = "flow" | "flex" | "grid" | "free" | "none";
 
@@ -114,6 +115,18 @@ export function evaluateContextCapability(
     case "logicalPadding":
     case "logicalBorder":
       return getLayoutMode(node) === "free" ? limitation(FREE_CONTAINER_PHYSICAL) : APPLICABLE;
+    case "marker":
+      // BC-17.6.1 (QA-01): a list item has a ::marker only while it keeps
+      // its native list-item display; an authored display, or Flexbox, Grid
+      // or Free content layout (which replace list-item), removes it.
+      return node.display?.display === undefined &&
+        node.flowLayout?.display !== "flex" &&
+        node.flowLayout?.display !== "grid" &&
+        getLayoutMode(node) !== "free"
+        ? APPLICABLE
+        : inapplicable(
+            "A list marker exists only while the list item keeps its list-item display.",
+          );
     case "firstLine":
     case "firstLetter":
       return isBlockContainer(node)

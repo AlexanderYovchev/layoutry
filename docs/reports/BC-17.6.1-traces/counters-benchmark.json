@@ -1,0 +1,130 @@
+{
+  "elements": 1000,
+  "counterReferences": 200,
+  "counters": 10,
+  "fullCompile": {
+    "ms": {
+      "samples": 7,
+      "median": 29.14,
+      "p95": 53.61
+    },
+    "cssBytes": 161210,
+    "counterContentRules": 200
+  },
+  "contentEdit": {
+    "ms": {
+      "samples": 30,
+      "median": 0.42,
+      "p95": 2.76
+    },
+    "visited": 110,
+    "compiled": 1,
+    "changed": 1,
+    "removed": 0
+  },
+  "renameAndRecompile": {
+    "ms": {
+      "samples": 20,
+      "median": 3.42,
+      "p95": 9.09
+    },
+    "visited": 1001,
+    "compiled": 21,
+    "changed": 21,
+    "removed": 0
+  },
+  "usageLookup": {
+    "ms": {
+      "samples": 20,
+      "median": 0.74,
+      "p95": 1.98
+    },
+    "usersPerCounter": 21
+  },
+  "reparentAndRecompile": {
+    "ms": {
+      "samples": 20,
+      "median": 0.46,
+      "p95": 2.34
+    },
+    "visited": 209,
+    "compiled": 0,
+    "changed": 0,
+    "removed": 0
+  },
+  "deleteAndRecompile": {
+    "ms": {
+      "samples": 7,
+      "median": 21.89,
+      "p95": 37.8
+    },
+    "referencesLeft": 0
+  },
+  "export": {
+    "ms": {
+      "samples": 5,
+      "median": 38.77,
+      "p95": 80.3
+    },
+    "ok": true
+  },
+  "marker": {
+    "elements": 1105,
+    "markerReferences": 100,
+    "fullCompile": {
+      "ms": {
+        "samples": 5,
+        "median": 26.22,
+        "p95": 31.43
+      }
+    },
+    "markerContentEdit": {
+      "ms": {
+        "samples": 30,
+        "median": 0.24,
+        "p95": 0.45
+      },
+      "visited": 36,
+      "compiled": 1,
+      "changed": 1,
+      "removed": 0
+    },
+    "renameWithMarkers": {
+      "ms": {
+        "samples": 20,
+        "median": 4.47,
+        "p95": 10.58
+      },
+      "visited": 1106,
+      "compiled": 42,
+      "changed": 42,
+      "removed": 0
+    },
+    "reorderListItem": {
+      "ms": {
+        "samples": 20,
+        "median": 0.25,
+        "p95": 7.82
+      },
+      "visited": 36,
+      "compiled": 0,
+      "changed": 0,
+      "removed": 0
+    },
+    "deleteWithMarkersAndRecompile": {
+      "ms": {
+        "samples": 5,
+        "median": 22.65,
+        "p95": 30.47
+      },
+      "referencesLeft": 0
+    },
+    "removeUnused": {
+      "ms": {
+        "samples": 20,
+        "median": 0.5,
+        "p95": 1.2
+      }
+    }
+  }
+}

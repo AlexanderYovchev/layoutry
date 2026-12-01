@@ -409,6 +409,15 @@ BC-17.6 — Pseudo-element styling
    - project format 4 revision 2 (BC-17.6): display.float and
      typography.initialLetter for the drop cap; (4,1) -> (4,2) is
      content-neutral.
+   BC-17.6.1 (2026-12-01, after conditional QA): D1 approved — Backdrop
+   is authorable; its native appearance shows in Preview/Export only
+   (explicit exception to "all targets render on all surfaces"), with
+   an Inspector notice. D2 approved — the six extended counter styles
+   stay unavailable (owner decision; may be reconsidered, unassigned).
+   Marker content enabled and verified (WebKit renders the native marker
+   instead: browser limitation); Marker counter operations not offered
+   (no engine applies them); drop-cap containment now follows the
+   float's condition. No new format revision (still 4.2).
 
 
 BC-17.7 — Layout, dimensions, typography and border expansion

@@ -1,0 +1,155 @@
+{
+  "authored": {
+    "expected": 0,
+    "roman": 0,
+    "neighbour": 13.8,
+    "pass": true
+  },
+  "design": {
+    "text": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 3.983,
+      "pass": true
+    },
+    "glyph": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.983,
+      "pass": true
+    },
+    "step1": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 18.433,
+      "pass": true
+    },
+    "step2": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 4.25,
+      "pass": true
+    },
+    "nested": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 5.683,
+      "pass": true
+    },
+    "nestedFirst": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 5.683,
+      "pass": true
+    }
+  },
+  "designHover": {
+    "expected": 0,
+    "roman": 0,
+    "neighbour": 6.933,
+    "pass": true
+  },
+  "designRest": {
+    "expected": 0,
+    "roman": 0,
+    "neighbour": 6.933,
+    "pass": true
+  },
+  "preview": {
+    "text": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 3.983,
+      "pass": true
+    },
+    "glyph": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.983,
+      "pass": true
+    },
+    "step1": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 18.433,
+      "pass": true
+    },
+    "step2": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 4.25,
+      "pass": true
+    },
+    "nested": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 5.683,
+      "pass": true
+    },
+    "nestedFirst": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 5.683,
+      "pass": true
+    }
+  },
+  "previewRest": {
+    "expected": 0,
+    "roman": 0,
+    "neighbour": 6.933,
+    "pass": true
+  },
+  "previewHover": {
+    "expected": 0,
+    "roman": 0,
+    "neighbour": 6.933,
+    "pass": true
+  },
+  "exportChecks": {
+    "text": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 3.983,
+      "pass": true
+    },
+    "glyph": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.983,
+      "pass": true
+    },
+    "step1": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 18.433,
+      "pass": true
+    },
+    "step2": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 4.25,
+      "pass": true
+    },
+    "nested": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 5.683,
+      "pass": true
+    },
+    "nestedFirst": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 5.683,
+      "pass": true
+    }
+  },
+  "exportHover": {
+    "expected": 0,
+    "roman": 0,
+    "neighbour": 6.933,
+    "pass": true
+  },
+  "resetOffset": 15.366668701171875,
+  "plainOffset": 15.366668701171875,
+  "glyphColor": "rgb(22, 163, 74)"
+}

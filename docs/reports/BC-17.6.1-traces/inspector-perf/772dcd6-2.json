@@ -1,0 +1,51 @@
+{
+  "label": "772dcd6-2",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.7827.55 Safari/537.36",
+  "initialInspectorRender": {
+    "samples": 15,
+    "median": 141.5,
+    "p95": 182.1,
+    "max": 182.1
+  },
+  "singleSelectionChange": {
+    "samples": 30,
+    "median": 106.7,
+    "p95": 145.9,
+    "max": 147.6
+  },
+  "multiSelectionChange": {
+    "samples": 24,
+    "median": 98.5,
+    "p95": 117,
+    "max": 127.8
+  },
+  "categoryExpansion": {
+    "header": "Effects",
+    "samples": 20,
+    "median": 22.3,
+    "p95": 58.4,
+    "max": 58.4
+  },
+  "propertySearchKeystroke": {
+    "samples": 72,
+    "median": 21.6,
+    "p95": 45.8,
+    "max": 49.4
+  },
+  "singlePropertyUpdate": {
+    "samples": 31,
+    "median": 76.9,
+    "p95": 83.8,
+    "max": 102.1
+  },
+  "inspectorUpdateUndoRedo": {
+    "samples": 20,
+    "median": 77.3,
+    "p95": 105,
+    "max": 105,
+    "fontSizesSeen": [
+      "12px",
+      "13px"
+    ]
+  }
+}

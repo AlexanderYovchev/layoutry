@@ -47,9 +47,14 @@ export const COUNTER_STYLE_LABELS: Readonly<
   none: "None (hidden number)",
 };
 
-/** O15: the extended predefined styles evaluated in BC-17.6 (report) aren't offered; no style is ever substituted. */
+/**
+ * Owner decision D2 (BC-17.6.1): the extended predefined styles (armenian,
+ * georgian, hebrew, cjk-decimal, hiragana, katakana) stay unavailable in this
+ * version (they may be reconsidered later; browsers do support them). The
+ * type and schema list only the offered styles; nothing is ever substituted.
+ */
 export const EXTENDED_COUNTER_STYLE_NOTE =
-  "Only numbering styles verified in Chromium, Firefox and WebKit are offered.";
+  "Additional numbering styles (such as Armenian, Hebrew or Japanese) aren't available in this version.";
 
 /** The characters that count toward the 200-character limit: text parts, separators and the alternative text (the schema's rule). */
 export function contentTextLength(content: PseudoContent): number {

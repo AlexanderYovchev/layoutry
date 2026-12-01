@@ -1,0 +1,14 @@
+{
+  "rendersMarkerContent": false,
+  "fallback": {
+    "mk-text": 14,
+    "mk-glyph": 14,
+    "mk-step1": 14,
+    "mk-step2": 14,
+    "mk-state": 14,
+    "mk-plain": 14
+  },
+  "computedContent": "\"Step \" counter(c-steps, decimal-leading-zero) \" \"",
+  "glyphColor": "rgb(22, 163, 74)",
+  "previewTextMarkerHeight": 24
+}

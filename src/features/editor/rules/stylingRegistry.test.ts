@@ -205,11 +205,16 @@ describe("targets, states and compounds", () => {
     expect(placeholder?.groups.has("border")).toBe(false);
     expect(placeholder?.fields?.typography).toContain("color");
     expect(placeholder?.fields?.typography).not.toContain("textAlign");
+    // BC-17.6.1 (O15): counter operations declared on ::marker take effect in no engine.
     expect(
       getStylingCapabilities({ tag: "li" })
         ?.targets.get("marker")
         ?.groups.has("counters"),
-    ).toBe(true);
+    ).toBe(false);
+    expect([
+      ...(getStylingCapabilities({ tag: "li" })?.targets.get("marker")
+        ?.groups ?? []),
+    ]).toEqual(["typography"]);
   });
 });
 
@@ -220,6 +225,11 @@ describe("authoring availability", () => {
         STYLING_AUTHORING_AVAILABILITY,
       ) as (keyof typeof STYLING_AUTHORING_AVAILABILITY)[]
     ).filter((feature) => isStylingFeatureAuthorable(feature));
-    expect(authorable).toEqual(["styleRules", "counters", "logicalProperties", "outline"]);
+    expect(authorable).toEqual([
+      "styleRules",
+      "counters",
+      "logicalProperties",
+      "outline",
+    ]);
   });
 });

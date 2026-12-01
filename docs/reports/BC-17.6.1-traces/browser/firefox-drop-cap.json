@@ -1,0 +1,331 @@
+{
+  "designGeometry": {
+    "Short.": {
+      "display": "flow-root",
+      "height": 52.116668701171875,
+      "uncontained": 24,
+      "leftGap": 50.25,
+      "rightGap": 12
+    },
+    "Drop caps belong to the ": {
+      "display": "flow-root",
+      "height": 78,
+      "uncontained": 72,
+      "leftGap": 62.48333740234375,
+      "rightGap": 28.88336181640625
+    },
+    "Narrow paragraph text.": {
+      "display": "flow-root",
+      "height": 76.41667175292969,
+      "uncontained": 72,
+      "leftGap": 65.86666870117188,
+      "rightGap": 6
+    },
+    "Wide.": {
+      "display": "flow-root",
+      "height": 50.416656494140625,
+      "uncontained": 24,
+      "leftGap": 0,
+      "rightGap": 91.25
+    },
+    "Margins.": {
+      "display": "flow-root",
+      "height": 50.41667175292969,
+      "uncontained": 24,
+      "leftGap": 0,
+      "rightGap": 88.64999389648438
+    },
+    "Flex item.": {
+      "display": "flow-root",
+      "height": 50.41667175292969,
+      "uncontained": 24,
+      "leftGap": 47.149993896484375,
+      "rightGap": 12
+    },
+    "Grid item.": {
+      "display": "flow-root",
+      "height": 52.11665344238281,
+      "uncontained": 24,
+      "leftGap": 61.399993896484375,
+      "rightGap": 12
+    },
+    "Free child.": {
+      "display": "flow-root",
+      "height": 160,
+      "uncontained": 24,
+      "leftGap": 47.149993896484375,
+      "rightGap": 189.0833282470703
+    },
+    "Authored inline-block.": {
+      "display": "block",
+      "height": 50.41667175292969,
+      "uncontained": 24,
+      "leftGap": 58.433349609375,
+      "rightGap": 11.999984741210938
+    },
+    "Hover cap.": {
+      "display": "block",
+      "height": 26,
+      "uncontained": 48,
+      "leftGap": 11.366668701171875,
+      "rightGap": 0
+    },
+    "Right to left start.": {
+      "display": "flow-root",
+      "height": 50.41667175292969,
+      "uncontained": 24,
+      "leftGap": 15.4666748046875,
+      "rightGap": 55.066650390625
+    },
+    "Right to left end.": {
+      "display": "flow-root",
+      "height": 50.416656494140625,
+      "uncontained": 24,
+      "leftGap": 70.5333251953125,
+      "rightGap": 0.0000152587890625
+    }
+  },
+  "previewGeometry": {
+    "Short.": {
+      "display": "flow-root",
+      "height": 52.116668701171875,
+      "uncontained": 24,
+      "leftGap": 50.25,
+      "rightGap": 12
+    },
+    "Drop caps belong to the ": {
+      "display": "flow-root",
+      "height": 78,
+      "uncontained": 72,
+      "leftGap": 62.48333740234375,
+      "rightGap": 28.88336181640625
+    },
+    "Narrow paragraph text.": {
+      "display": "flow-root",
+      "height": 76.41667175292969,
+      "uncontained": 72,
+      "leftGap": 65.86666870117188,
+      "rightGap": 6
+    },
+    "Wide.": {
+      "display": "flow-root",
+      "height": 50.416656494140625,
+      "uncontained": 24,
+      "leftGap": 0,
+      "rightGap": 91.25
+    },
+    "Margins.": {
+      "display": "flow-root",
+      "height": 50.41667175292969,
+      "uncontained": 24,
+      "leftGap": 0,
+      "rightGap": 88.64999389648438
+    },
+    "Flex item.": {
+      "display": "flow-root",
+      "height": 50.41667175292969,
+      "uncontained": 24,
+      "leftGap": 47.149993896484375,
+      "rightGap": 12
+    },
+    "Grid item.": {
+      "display": "flow-root",
+      "height": 52.11665344238281,
+      "uncontained": 24,
+      "leftGap": 61.399993896484375,
+      "rightGap": 12
+    },
+    "Free child.": {
+      "display": "flow-root",
+      "height": 160,
+      "uncontained": 24,
+      "leftGap": 47.149993896484375,
+      "rightGap": 189.0833282470703
+    },
+    "Authored inline-block.": {
+      "display": "block",
+      "height": 50.41667175292969,
+      "uncontained": 24,
+      "leftGap": 58.433349609375,
+      "rightGap": 11.999984741210938
+    },
+    "Hover cap.": {
+      "display": "block",
+      "height": 26,
+      "uncontained": 48,
+      "leftGap": 11.366668701171875,
+      "rightGap": 0
+    },
+    "Right to left start.": {
+      "display": "flow-root",
+      "height": 50.41667175292969,
+      "uncontained": 24,
+      "leftGap": 15.4666748046875,
+      "rightGap": 55.066650390625
+    },
+    "Right to left end.": {
+      "display": "flow-root",
+      "height": 50.416656494140625,
+      "uncontained": 24,
+      "leftGap": 70.5333251953125,
+      "rightGap": 0.0000152587890625
+    }
+  },
+  "exportGeometry": {
+    "Short.": {
+      "display": "flow-root",
+      "height": 52.116668701171875,
+      "uncontained": 26,
+      "leftGap": 50.25,
+      "rightGap": 12
+    },
+    "Drop caps belong to the ": {
+      "display": "flow-root",
+      "height": 78,
+      "uncontained": 78,
+      "leftGap": 62.48333740234375,
+      "rightGap": 28.88336181640625
+    },
+    "Narrow paragraph text.": {
+      "display": "flow-root",
+      "height": 76.41667175292969,
+      "uncontained": 76.41667175292969,
+      "leftGap": 65.86666870117188,
+      "rightGap": 6
+    },
+    "Wide.": {
+      "display": "flow-root",
+      "height": 50.416656494140625,
+      "uncontained": 26,
+      "leftGap": 0,
+      "rightGap": 91.25
+    },
+    "Margins.": {
+      "display": "flow-root",
+      "height": 50.41667175292969,
+      "uncontained": 26,
+      "leftGap": 0,
+      "rightGap": 88.64999389648438
+    },
+    "Flex item.": {
+      "display": "flow-root",
+      "height": 50.41667175292969,
+      "uncontained": 26,
+      "leftGap": 47.149993896484375,
+      "rightGap": 12
+    },
+    "Grid item.": {
+      "display": "flow-root",
+      "height": 52.11665344238281,
+      "uncontained": 26,
+      "leftGap": 61.399993896484375,
+      "rightGap": 12
+    },
+    "Free child.": {
+      "display": "flow-root",
+      "height": 160,
+      "uncontained": 160,
+      "leftGap": 47.149993896484375,
+      "rightGap": 189.0833282470703
+    },
+    "Authored inline-block.": {
+      "display": "block",
+      "height": 50.41667175292969,
+      "uncontained": 26,
+      "leftGap": 58.43333435058594,
+      "rightGap": 12
+    },
+    "Hover cap.": {
+      "display": "block",
+      "height": 26,
+      "uncontained": 26,
+      "leftGap": 11.366668701171875,
+      "rightGap": 0
+    },
+    "Right to left start.": {
+      "display": "flow-root",
+      "height": 50.41667175292969,
+      "uncontained": 26,
+      "leftGap": 15.466659545898438,
+      "rightGap": 55.06666564941406
+    },
+    "Right to left end.": {
+      "display": "flow-root",
+      "height": 50.416656494140625,
+      "uncontained": 26,
+      "leftGap": 70.53334045410156,
+      "rightGap": 0
+    }
+  },
+  "sideEffects": {
+    "contained": {
+      "gapBefore": 60,
+      "gapAfter": 40.00001525878906,
+      "free": {
+        "left": 394,
+        "top": 1165.9000244140625
+      },
+      "flexWidth": 118.05000305175781,
+      "gridWidth": 131.56666564941406,
+      "siblingTop": 911.36669921875
+    },
+    "uncontained": {
+      "gapBefore": 60,
+      "gapAfter": 40.00001525878906,
+      "free": {
+        "left": 394,
+        "top": 1165.9000244140625
+      },
+      "flexWidth": 118.05000305175781,
+      "gridWidth": 131.56666564941406,
+      "siblingTop": 911.36669921875
+    }
+  },
+  "designHover": {
+    "display": "flow-root",
+    "height": 50.41667175292969,
+    "uncontained": 24,
+    "leftGap": 63.116668701171875,
+    "rightGap": 12
+  },
+  "designHoverRest": {
+    "display": "block",
+    "height": 26,
+    "uncontained": 48,
+    "leftGap": 11.366668701171875,
+    "rightGap": 0
+  },
+  "previewHover": {
+    "display": "flow-root",
+    "height": 50.41667175292969,
+    "uncontained": 24,
+    "leftGap": 63.116668701171875,
+    "rightGap": 12
+  },
+  "previewHoverRest": {
+    "display": "block",
+    "height": 26,
+    "uncontained": 48,
+    "leftGap": 11.366668701171875,
+    "rightGap": 0
+  },
+  "exportHover": {
+    "display": "flow-root",
+    "height": 50.41667175292969,
+    "uncontained": 26,
+    "leftGap": 63.116668701171875,
+    "rightGap": 12
+  },
+  "transitions": {
+    "inline": "block",
+    "initialLetter": "block",
+    "floatAgain": "flow-root",
+    "resetDropCap": "block",
+    "undoReset": "flow-root",
+    "redoReset": "block",
+    "resetTarget": "block",
+    "undoTargetReset": "flow-root",
+    "inactive": "block",
+    "activeAgain": "flow-root"
+  }
+}

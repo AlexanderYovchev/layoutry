@@ -345,6 +345,18 @@ export function InspectorStylingFrame({
             )}
           </div>
         )}
+        {target === "backdrop" && (
+          // BC-17.6.1 QA-05 (owner decision D1): dialogs stay inline in
+          // Design, so the native backdrop only exists in Preview/Export.
+          <p
+            role="note"
+            aria-label="Backdrop visibility"
+            className="text-fg-secondary px-0.5 text-[11px]"
+          >
+            Backdrop styling is visible in Preview and Export when the dialog is
+            opened as a modal. Dialogs remain inline while editing in Design.
+          </p>
+        )}
         <div className="relative flex items-center">
           <Search
             aria-hidden="true"

@@ -143,9 +143,17 @@ export function targetAuthorability(
     return no(
       `This element has no ${TARGET_LABELS[targetId] ?? targetId} target.`,
     );
-  if (targetId === "first-line" || targetId === "first-letter") {
+  if (
+    targetId === "first-line" ||
+    targetId === "first-letter" ||
+    targetId === "marker"
+  ) {
     const context = evaluateContextCapability(
-      targetId === "first-line" ? "firstLine" : "firstLetter",
+      targetId === "first-line"
+        ? "firstLine"
+        : targetId === "first-letter"
+          ? "firstLetter"
+          : "marker",
       node,
       parent,
     );

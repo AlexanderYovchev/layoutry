@@ -1,0 +1,114 @@
+{
+  "design": {
+    "One": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    "Two": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    },
+    "Three": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 7.585,
+      "pass": true
+    },
+    "Five": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 7.585,
+      "pass": true
+    },
+    "Six": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 15.17,
+      "pass": true
+    }
+  },
+  "previewHidden": {
+    "One": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    "Two": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    },
+    "Three": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 7.585,
+      "pass": true
+    },
+    "Six": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 7.585,
+      "pass": true
+    }
+  },
+  "previewShown": {
+    "Five": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 7.585,
+      "pass": true
+    },
+    "Six": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 15.17,
+      "pass": true
+    }
+  },
+  "exportHidden": {
+    "One": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 34.43,
+      "pass": true
+    },
+    "Two": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 11.675,
+      "pass": true
+    },
+    "Three": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 7.585,
+      "pass": true
+    },
+    "Six": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 7.585,
+      "pass": true
+    }
+  },
+  "exportShown": {
+    "Five": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 7.585,
+      "pass": true
+    },
+    "Six": {
+      "expected": 0,
+      "roman": 0,
+      "neighbour": 15.17,
+      "pass": true
+    }
+  }
+}
