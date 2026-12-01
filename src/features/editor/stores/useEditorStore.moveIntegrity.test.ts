@@ -1,3 +1,4 @@
+import { flowGeometryOf, flowGeometryFields } from "@/features/editor/utils/flowGeometry";
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MAX_NAVIGATION_LINKS } from "@/features/editor/commands/navigationLinkCommands";
@@ -87,7 +88,7 @@ describe("shared move integrity (BC-12.2)", () => {
       id,
       tag: "div",
       layoutMode: "free",
-      dimensions: { preferredWidth: width, preferredHeight: height, offsetX: 0, offsetY: 0 },
+      ...flowGeometryFields({ preferredWidth: width, preferredHeight: height, offsetX: 0, offsetY: 0 }),
       children,
     });
 
@@ -130,7 +131,7 @@ describe("shared move integrity (BC-12.2)", () => {
       load([{ id: "flow", tag: "div", children: [p("a"), p("b")] }]);
       run(() => store().moveElement("a", "b", "after"));
       expect(node("a")!.freeLayout).toBeUndefined();
-      expect(node("a")!.dimensions).toBeUndefined();
+      expect(flowGeometryOf(node("a"))).toBeUndefined();
     });
 
     it("an element larger than the destination's bounds is refused atomically, with a reason", () => {
@@ -312,7 +313,7 @@ describe("shared move integrity (BC-12.2)", () => {
     });
 
     it("Undo after a Free entry restores the element with no position", () => {
-      load([{ id: "free", tag: "div", layoutMode: "free", dimensions: { preferredWidth: 500, preferredHeight: 300, offsetX: 0, offsetY: 0 }, children: [] }, p("mover")]);
+      load([{ id: "free", tag: "div", layoutMode: "free", size: { width: { value: 500, unit: "px" }, height: { value: 300, unit: "px" } }, children: [] }, p("mover")]);
       run(() => store().moveElement("mover", "free", "inside"));
       expect(node("mover")!.freeLayout).toBeDefined();
       expect(store().past).toHaveLength(1);

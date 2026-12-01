@@ -1,3 +1,4 @@
+import type { TextLength } from "@/features/editor/types/sizing";
 import type { LogicalRadii } from "@/features/editor/types/logicalProperties";
 /**
  * Border radius for any radius-capable node (Checkpoint 4.5) — same
@@ -31,11 +32,33 @@ export const BORDER_RADIUS_CORNERS: readonly BorderRadiusCorner[] = [
 /** px/rem/em/% — a % radius is valid, standard CSS (Checkpoint 4.5's #5); unlike border width, which never accepts %. */
 export const BORDER_RADIUS_UNITS: readonly CssUnit[] = ["px", "rem", "em", "%"];
 
+/**
+ * BC-17.7.A (format 4.3): an elliptical corner — independent horizontal (x)
+ * and vertical (y) radii (border-*-radius: x y). Existing circular corners
+ * keep their scalar CssLengthValue (never migrated). Persisted and validated
+ * now; rendered and authored from BC-17.7.G (an elliptical corner prints
+ * nothing until then).
+ */
+export interface EllipticalRadius {
+  x: TextLength;
+  y: TextLength;
+}
+export type RadiusValue = CssLengthValue | EllipticalRadius;
+
+export function isEllipticalRadius(value: RadiusValue | undefined): value is EllipticalRadius {
+  return value !== undefined && "x" in value;
+}
+
+/** The circular (scalar) radius, or undefined for unset and for an elliptical corner. */
+export function circularRadius(value: RadiusValue | undefined): CssLengthValue | undefined {
+  return value === undefined || isEllipticalRadius(value) ? undefined : value;
+}
+
 export interface BorderRadiusSettings {
-  topLeft?: CssLengthValue;
-  topRight?: CssLengthValue;
-  bottomRight?: CssLengthValue;
-  bottomLeft?: CssLengthValue;
+  topLeft?: RadiusValue;
+  topRight?: RadiusValue;
+  bottomRight?: RadiusValue;
+  bottomLeft?: RadiusValue;
   /** BC-17.2 (P-2): border-start-start-radius …, stored separately; not rendered yet. */
   radiusLogical?: LogicalRadii;
 }
@@ -45,12 +68,15 @@ export function getBorderRadiusSettings(node: { borderRadius?: BorderRadiusSetti
   return node.borderRadius ?? {};
 }
 
+/** The corner's circular radius for the px/rem/em/% controls (BC-17.7.A: an elliptical corner reads as undefined here — it is persisted but edited/rendered only from BC-17.7.G). */
 export function getBorderRadiusCorner(radius: BorderRadiusSettings, corner: BorderRadiusCorner): CssLengthValue | undefined {
-  return radius[corner];
+  return circularRadius(radius[corner]);
 }
 
-function cornerKey(value: CssLengthValue | undefined): string {
-  return value ? `${value.value}${value.unit}` : "";
+function cornerKey(value: RadiusValue | undefined): string {
+  if (!value) return "";
+  if (isEllipticalRadius(value)) return `${value.x.value}${value.x.unit} ${value.y.value}${value.y.unit}`;
+  return `${value.value}${value.unit}`;
 }
 
 /**

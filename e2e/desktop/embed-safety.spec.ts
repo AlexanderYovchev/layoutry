@@ -78,11 +78,9 @@ function embedDocument(src: string): EditorElementNode {
             tag: "iframe",
             src,
             title: "Embedded content",
-            dimensions: {
-              preferredWidth: 640,
-              preferredHeight: 160,
-              offsetX: 0,
-              offsetY: 0,
+            size: {
+              width: { value: 640, unit: "px" },
+              height: { value: 160, unit: "px" },
             },
           },
         ],

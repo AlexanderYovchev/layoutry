@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { describe, expect, it } from "vitest";
 import { convertSectionForNodes } from "@/features/editor/commands/logicalConversionCommands";
 import type { EditorElementNode } from "@/features/editor/types/document";
@@ -149,11 +150,9 @@ describe("size", () => {
       {
         id: "a",
         tag: "div",
-        dimensions: {
-          preferredWidth: 100,
-          preferredHeight: 50,
-          offsetX: 0,
-          offsetY: 0,
+        size: {
+          width: { value: 100, unit: "px" },
+          height: { value: 50, unit: "px" },
         },
         sizeConstraints: { minWidth: 20, maxHeight: 80 },
       },
@@ -166,7 +165,7 @@ describe("size", () => {
       maxBlockSize: { value: 80, unit: "px" },
     });
     expect(node?.sizeConstraints).toBeUndefined();
-    expect(node?.dimensions?.preferredWidth).toBe(100);
+    expect(flowGeometryOf(node)?.preferredWidth).toBe(100);
   });
 
   it("never invents a unit conversion: a non-px logical size refuses toPhysical", () => {

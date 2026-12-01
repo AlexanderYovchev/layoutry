@@ -27,13 +27,13 @@ const freeDocument: EditorElementNode = {
       id: "g-from",
       tag: "div",
       layoutMode: "free",
-      dimensions: { preferredWidth: 500, preferredHeight: 260, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 500, unit: "px" }, height: { value: 260, unit: "px" } },
       children: [
         { id: "g-1", tag: "p", text: "Gee one", freeLayout: { x: 20, y: 30, width: 100, height: 40 } },
         { id: "g-2", tag: "p", text: "Gee two", freeLayout: { x: 200, y: 90, width: 120, height: 40 } },
       ],
     },
-    { id: "g-to", tag: "div", layoutMode: "free", dimensions: { preferredWidth: 500, preferredHeight: 260, offsetX: 0, offsetY: 0 }, children: [] },
+    { id: "g-to", tag: "div", layoutMode: "free", size: { width: { value: 500, unit: "px" }, height: { value: 260, unit: "px" } }, children: [] },
     { id: "g-hero", tag: "section", htmlId: "hero", children: [{ id: "g-h", tag: "h2", text: "Hero" }] },
   ],
 };

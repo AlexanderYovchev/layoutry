@@ -23,7 +23,7 @@ async function importDocumentAs(page: Page, document: EditorElementNode, waitFor
 const SURFACE = "[data-document-surface]";
 
 function document(): EditorElementNode {
-  const spacer: EditorElementNode = { id: "spacer", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 3000, offsetX: 0, offsetY: 0 } };
+  const spacer: EditorElementNode = { id: "spacer", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 3000, unit: "px" } } };
   return {
     id: "page-root",
     tag: "page",

@@ -16,12 +16,14 @@ import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { useRenderedNodeSize } from "@/features/editor/hooks/useRenderedNodeSize";
 import { getEffectiveAspectRatioLocked } from "@/features/editor/rules/elementCapabilities";
 import { getResizeConstraintsForTag } from "@/features/editor/types/layout";
-import { getSizeConstraints, isValidSizeConstraintValue, withSizeConstraintField, type SizeConstraints } from "@/features/editor/types/sizeConstraints";
+import { constraintPx, getSizeConstraints, isValidSizeConstraintValue, withSizeConstraintField, type SizeConstraints } from "@/features/editor/types/sizeConstraints";
+import { flowGeometryOf, hasAuthoredFlowSize, hasNonPxFlowSize } from "@/features/editor/utils/flowGeometry";
+import { InspectorSavedValueNote } from "@/features/inspector/components/InspectorSavedValueNote";
 import type { EditorElementNode } from "@/features/editor/types/document";
 
 interface InspectorSizeSectionProps {
   node: EditorElementNode;
-  /** Whether this node's own parent is a Free container — decides which underlying geometry Width/Height read/write (freeLayout vs dimensions), and whether Resize Proportions is meaningful at all (see below). */
+  /** Whether this node's own parent is a Free container — decides which underlying geometry Width/Height read/write (freeLayout vs the Flow size group), and whether Resize Proportions is meaningful at all (see below). */
   isFreeChild: boolean;
   /** BC-17.5: editing a styling state — Width/Height, aspect ratio and resize proportions are element properties, not per-state CSS, so only the constraints and logical sizes show. */
   stateMode?: boolean;
@@ -57,7 +59,7 @@ const CONSTRAINT_TOLERANCE_PX = 1;
  * representations depending on `isFreeChild` — freeLayout.width/height
  * (via setFreeChildGeometry, the exact action Free's drag handles and
  * InspectorFreeGeometryFields' own X/Y fields already use) for a Free
- * child, or node.dimensions.preferredWidth/preferredHeight (via the new
+ * child, or the Flow size group (size/flowOffset, via the new
  * one-shot setElementDimensions action, reusing resizeNode's own
  * tag-based floor clamp) for a Flow node — see this checkpoint's own
  * report for the full ownership audit behind that split. Free's fields
@@ -107,9 +109,19 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
   }
 
   function constraintValue(field: keyof SizeConstraints): number {
-    const value = constraints[field];
+    const value = constraintPx(constraints[field]);
     return value !== undefined && isValidSizeConstraintValue(value) ? value : 0;
   }
+
+  /** BC-17.7.A: a keyword or non-px constraint (format 4.3) is kept, not edited, until BC-17.7.D. */
+  function constraintIsSaved(field: keyof SizeConstraints): boolean {
+    return constraints[field] !== undefined && constraintPx(constraints[field]) === undefined;
+  }
+
+  // BC-17.7.A: the Flow size as the px pair (undefined when unset or non-px).
+  const flow = flowGeometryOf(node);
+  const flowSizeIsSaved = !isFreeChild && hasNonPxFlowSize(node);
+  const flowSizeAuthored = hasAuthoredFlowSize(node);
 
   // --- Flow width/height ---
   function commitFlowWidth(next: NumericOrAuto) {
@@ -118,12 +130,12 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
       return;
     }
     const fallback = getResizeConstraintsForTag();
-    const height = node.dimensions?.preferredHeight ?? renderedSize?.height ?? fallback.minHeight;
+    const height = flow?.preferredHeight ?? renderedSize?.height ?? fallback.minHeight;
     setElementDimensions(node.id, {
       preferredWidth: next,
       preferredHeight: height,
-      offsetX: node.dimensions?.offsetX ?? 0,
-      offsetY: node.dimensions?.offsetY ?? 0,
+      offsetX: node.flowOffset?.x ?? 0,
+      offsetY: node.flowOffset?.y ?? 0,
     });
   }
 
@@ -133,12 +145,12 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
       return;
     }
     const fallback = getResizeConstraintsForTag();
-    const width = node.dimensions?.preferredWidth ?? renderedSize?.width ?? fallback.minWidth;
+    const width = flow?.preferredWidth ?? renderedSize?.width ?? fallback.minWidth;
     setElementDimensions(node.id, {
       preferredWidth: width,
       preferredHeight: next,
-      offsetX: node.dimensions?.offsetX ?? 0,
-      offsetY: node.dimensions?.offsetY ?? 0,
+      offsetX: node.flowOffset?.x ?? 0,
+      offsetY: node.flowOffset?.y ?? 0,
     });
   }
 
@@ -169,19 +181,19 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
     setAspectRatioLocked(node.id, undefined);
   }
 
-  const widthValue: NumericOrAuto = isFreeChild ? (freeGeometry?.width ?? 0) : (node.dimensions?.preferredWidth ?? "auto");
-  const heightValue: NumericOrAuto = isFreeChild ? (freeGeometry?.height ?? 0) : (node.dimensions?.preferredHeight ?? "auto");
+  const widthValue: NumericOrAuto = isFreeChild ? (freeGeometry?.width ?? 0) : (flow?.preferredWidth ?? "auto");
+  const heightValue: NumericOrAuto = isFreeChild ? (freeGeometry?.height ?? 0) : (flow?.preferredHeight ?? "auto");
 
   const widthConstrained =
     !isFreeChild &&
-    node.dimensions !== undefined &&
+    flow !== undefined &&
     renderedSize !== null &&
-    renderedSize.width < node.dimensions.preferredWidth - CONSTRAINT_TOLERANCE_PX;
+    renderedSize.width < flow.preferredWidth - CONSTRAINT_TOLERANCE_PX;
   const heightConstrained =
     !isFreeChild &&
-    node.dimensions !== undefined &&
+    flow !== undefined &&
     renderedSize !== null &&
-    renderedSize.height < node.dimensions.preferredHeight - CONSTRAINT_TOLERANCE_PX;
+    renderedSize.height < flow.preferredHeight - CONSTRAINT_TOLERANCE_PX;
 
   if (isFreeChild && !freeGeometry) return null;
 
@@ -193,14 +205,18 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
       {!isFreeChild && (
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-medium uppercase tracking-wide text-fg-secondary">Width and height</span>
-          <InspectorResetButton onReset={resetSize} disabled={node.dimensions === undefined} label={RESET_SIZE_LABEL} title={RESET_SIZE_TITLE} />
+          <InspectorResetButton onReset={resetSize} disabled={!flowSizeAuthored} label={RESET_SIZE_LABEL} title={RESET_SIZE_TITLE} />
         </div>
       )}
+      {flowSizeIsSaved ? (
+        // BC-17.7.A: a keyword, relative-unit or single-axis Flow size (format 4.3) is kept, not edited, until BC-17.7.D.
+        <InspectorSavedValueNote label="Width and height" />
+      ) : (
       <div className="grid grid-cols-2 gap-2">
         <InspectorPropertyRow
           label="Width"
           variant="stack"
-          state={!isFreeChild && node.dimensions === undefined ? "unset" : "set"}
+          state={!isFreeChild && !flowSizeAuthored ? "unset" : "set"}
         >
           <InspectorNumericValueControl
             ariaLabel="Width"
@@ -215,7 +231,7 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
         <InspectorPropertyRow
           label="Height"
           variant="stack"
-          state={!isFreeChild && node.dimensions === undefined ? "unset" : "set"}
+          state={!isFreeChild && !flowSizeAuthored ? "unset" : "set"}
         >
           <InspectorNumericValueControl
             ariaLabel="Height"
@@ -228,6 +244,7 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
           />
         </InspectorPropertyRow>
       </div>
+      )}
       </div>
       {widthConstrained && (
         <p className="text-[11px] text-fg-secondary">
@@ -253,7 +270,7 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
             state={constraints.minWidth !== undefined ? "set" : "unset"}
             reset={<InspectorResetButton onReset={() => resetConstraint("minWidth")} disabled={constraints.minWidth === undefined} label="Reset min width" />}
           >
-            <InspectorNumericValueControl ariaLabel="Min Width" value={constraintValue("minWidth")} min={0} unit="px" allowedUnits={SIZE_UNITS} onCommit={(next) => commitConstraint("minWidth", next)} />
+            {constraintIsSaved("minWidth") ? <InspectorSavedValueNote label="Min Width" /> : <InspectorNumericValueControl ariaLabel="Min Width" value={constraintValue("minWidth")} min={0} unit="px" allowedUnits={SIZE_UNITS} onCommit={(next) => commitConstraint("minWidth", next)} />}
           </InspectorPropertyRow>
           <InspectorPropertyRow
             label="Max W"
@@ -261,7 +278,7 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
             state={constraints.maxWidth !== undefined ? "set" : "unset"}
             reset={<InspectorResetButton onReset={() => resetConstraint("maxWidth")} disabled={constraints.maxWidth === undefined} label="Reset max width" />}
           >
-            <InspectorNumericValueControl ariaLabel="Max Width" value={constraintValue("maxWidth")} min={0} unit="px" allowedUnits={SIZE_UNITS} onCommit={(next) => commitConstraint("maxWidth", next)} />
+            {constraintIsSaved("maxWidth") ? <InspectorSavedValueNote label="Max Width" /> : <InspectorNumericValueControl ariaLabel="Max Width" value={constraintValue("maxWidth")} min={0} unit="px" allowedUnits={SIZE_UNITS} onCommit={(next) => commitConstraint("maxWidth", next)} />}
           </InspectorPropertyRow>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -271,7 +288,7 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
             state={constraints.minHeight !== undefined ? "set" : "unset"}
             reset={<InspectorResetButton onReset={() => resetConstraint("minHeight")} disabled={constraints.minHeight === undefined} label="Reset min height" />}
           >
-            <InspectorNumericValueControl ariaLabel="Min Height" value={constraintValue("minHeight")} min={0} unit="px" allowedUnits={SIZE_UNITS} onCommit={(next) => commitConstraint("minHeight", next)} />
+            {constraintIsSaved("minHeight") ? <InspectorSavedValueNote label="Min Height" /> : <InspectorNumericValueControl ariaLabel="Min Height" value={constraintValue("minHeight")} min={0} unit="px" allowedUnits={SIZE_UNITS} onCommit={(next) => commitConstraint("minHeight", next)} />}
           </InspectorPropertyRow>
           <InspectorPropertyRow
             label="Max H"
@@ -279,7 +296,7 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
             state={constraints.maxHeight !== undefined ? "set" : "unset"}
             reset={<InspectorResetButton onReset={() => resetConstraint("maxHeight")} disabled={constraints.maxHeight === undefined} label="Reset max height" />}
           >
-            <InspectorNumericValueControl ariaLabel="Max Height" value={constraintValue("maxHeight")} min={0} unit="px" allowedUnits={SIZE_UNITS} onCommit={(next) => commitConstraint("maxHeight", next)} />
+            {constraintIsSaved("maxHeight") ? <InspectorSavedValueNote label="Max Height" /> : <InspectorNumericValueControl ariaLabel="Max Height" value={constraintValue("maxHeight")} min={0} unit="px" allowedUnits={SIZE_UNITS} onCommit={(next) => commitConstraint("maxHeight", next)} />}
           </InspectorPropertyRow>
         </div>
       </div>

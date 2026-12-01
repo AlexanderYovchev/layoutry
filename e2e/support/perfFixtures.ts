@@ -59,11 +59,9 @@ export function perfDocument(): EditorElementNode {
         id: "free",
         tag: "div",
         layoutMode: "free",
-        dimensions: {
-          preferredWidth: 760,
-          preferredHeight: 2600,
-          offsetX: 0,
-          offsetY: 0,
+        size: {
+          width: { value: 760, unit: "px" },
+          height: { value: 2600, unit: "px" },
         },
         children,
       },

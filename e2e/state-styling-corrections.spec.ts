@@ -163,7 +163,7 @@ const fixture: EditorElementNode = {
           id: "free",
           tag: "div",
           layoutMode: "free",
-          dimensions: { preferredWidth: 600, preferredHeight: 240, offsetX: 0, offsetY: 0 },
+          size: { width: { value: 600, unit: "px" }, height: { value: 240, unit: "px" } },
           children: [
             {
               id: "fc",

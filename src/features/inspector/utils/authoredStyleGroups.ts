@@ -61,7 +61,8 @@ export function hasAuthoredStyleGroup(
       );
     case "size":
       return (
-        (!isFreeChild && node.dimensions !== undefined) ||
+        (!isFreeChild &&
+          (node.size !== undefined || node.flowOffset !== undefined)) ||
         hasFields(node.sizeConstraints) ||
         node.aspectRatio !== undefined ||
         hasFields(node.logicalSize)

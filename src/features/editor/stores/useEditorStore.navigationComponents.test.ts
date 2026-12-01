@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createBasicNavbarNode,
@@ -69,13 +70,13 @@ describe("Navigation Components — store integration (Checkpoint 1.15.6.3)", ()
 
       useEditorStore.getState().resizeElement(cta.id, { preferredWidth: 160, preferredHeight: 48, offsetX: 0, offsetY: 0 });
 
-      expect(findNodeById(useEditorStore.getState().document, cta.id)?.dimensions).toEqual({
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, cta.id))).toEqual({
         preferredWidth: 160,
         preferredHeight: 48,
         offsetX: 0,
         offsetY: 0,
       });
-      expect(findNodeById(useEditorStore.getState().document, firstLink.id)?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, firstLink.id))).toBeUndefined();
     });
 
     it("a Navbar root resizes correctly when placed inside a Grid parent, without being forced back to 100%", () => {
@@ -87,7 +88,7 @@ describe("Navigation Components — store integration (Checkpoint 1.15.6.3)", ()
       useEditorStore.getState().resizeElement("navbar-1", { preferredWidth: 300, preferredHeight: 60, offsetX: 0, offsetY: 0 });
 
       const resized = findNodeById(useEditorStore.getState().document, "navbar-1");
-      expect(resized?.dimensions).toEqual({ preferredWidth: 300, preferredHeight: 60, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(resized)).toEqual({ preferredWidth: 300, preferredHeight: 60, offsetX: 0, offsetY: 0 });
     });
 
     it("resizing one Link inside Sidebar Navigation never resizes its siblings", () => {
@@ -97,9 +98,9 @@ describe("Navigation Components — store integration (Checkpoint 1.15.6.3)", ()
 
       useEditorStore.getState().resizeElement(a.id, { preferredWidth: 180, preferredHeight: 36, offsetX: 0, offsetY: 0 });
 
-      expect(findNodeById(useEditorStore.getState().document, a.id)?.dimensions).toBeDefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, a.id))).toBeDefined();
       for (const sibling of [b, c, d]) {
-        expect(findNodeById(useEditorStore.getState().document, sibling.id)?.dimensions).toBeUndefined();
+        expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, sibling.id))).toBeUndefined();
       }
     });
   });

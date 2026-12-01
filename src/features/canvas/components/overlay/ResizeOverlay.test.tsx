@@ -68,7 +68,7 @@ describe("ResizeOverlay", () => {
         node={{
           id: "section-1",
           tag: "section",
-          dimensions: { preferredWidth: 300, preferredHeight: 150, offsetX: -40, offsetY: 0 },
+          size: { width: { value: 300, unit: "px" }, height: { value: 150, unit: "px" } }, flowOffset: { x: -40, y: 0 },
         }}
         rect={rect}
         canvasRootRef={canvasRootRef}

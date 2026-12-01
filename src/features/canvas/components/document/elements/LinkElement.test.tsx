@@ -50,7 +50,7 @@ describe("LinkElement", () => {
       tag: "a",
       text: "Learn more",
       href: "/about",
-      dimensions: { preferredWidth: 200, preferredHeight: 40, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 200, unit: "px" }, height: { value: 40, unit: "px" } },
     };
     render(
       <LinkElement

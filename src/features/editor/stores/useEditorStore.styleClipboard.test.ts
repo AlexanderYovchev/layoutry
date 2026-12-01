@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { registerDocumentSaveLimitGuard } from "@/features/editor/rules/documentSaveLimitGuard";
@@ -289,15 +290,15 @@ describe("Copy/Paste CSS (BC-11.2)", () => {
 
     it("size: Flow width/height (own offsets kept), min/max, aspect ratio; a Free child keeps its x/y; position skipped on a Free child", () => {
       load([
-        { id: "src", tag: "div", dimensions: { preferredWidth: 240, preferredHeight: 120, offsetX: 5, offsetY: 6 }, sizeConstraints: { maxWidth: 600 }, aspectRatio: { mode: "ratio", width: 2, height: 1 }, position: { position: "relative", top: { value: 4, unit: "px" } }, children: [] },
-        { id: "flowDest", tag: "div", dimensions: { preferredWidth: 10, preferredHeight: 10, offsetX: 1, offsetY: 2 }, sizeConstraints: { minWidth: 50 }, children: [] },
-        { id: "freeHost", tag: "div", layoutMode: "free", dimensions: { preferredWidth: 600, preferredHeight: 400, offsetX: 0, offsetY: 0 }, children: [{ id: "freeKid", tag: "div", freeLayout: { x: 30, y: 40, width: 50, height: 50 }, children: [] }] },
+        { id: "src", tag: "div", size: { width: { value: 240, unit: "px" }, height: { value: 120, unit: "px" } }, flowOffset: { x: 5, y: 6 }, sizeConstraints: { maxWidth: 600 }, aspectRatio: { mode: "ratio", width: 2, height: 1 }, position: { position: "relative", top: { value: 4, unit: "px" } }, children: [] },
+        { id: "flowDest", tag: "div", size: { width: { value: 10, unit: "px" }, height: { value: 10, unit: "px" } }, flowOffset: { x: 1, y: 2 }, sizeConstraints: { minWidth: 50 }, children: [] },
+        { id: "freeHost", tag: "div", layoutMode: "free", size: { width: { value: 600, unit: "px" }, height: { value: 400, unit: "px" } }, children: [{ id: "freeKid", tag: "div", freeLayout: { x: 30, y: 40, width: 50, height: 50 }, children: [] }] },
       ]);
       select(["src"]);
       run(() => store().copyStyle());
       select(["flowDest", "freeKid"]);
       run(() => store().pasteStyle());
-      expect(node("flowDest").dimensions).toEqual({ preferredWidth: 240, preferredHeight: 120, offsetX: 1, offsetY: 2 });
+      expect(flowGeometryOf(node("flowDest"))).toEqual({ preferredWidth: 240, preferredHeight: 120, offsetX: 1, offsetY: 2 });
       expect(node("flowDest").sizeConstraints).toEqual({ minWidth: 50, maxWidth: 600 });
       expect(node("flowDest").aspectRatio).toEqual({ mode: "ratio", width: 2, height: 1 });
       expect(node("flowDest").position).toEqual({ position: "relative", top: { value: 4, unit: "px" } });
@@ -308,9 +309,9 @@ describe("Copy/Paste CSS (BC-11.2)", () => {
 
     it("a copied size that wouldn't fit a Free destination's container refuses the whole paste (never shrunk)", () => {
       load([
-        { id: "big", tag: "div", dimensions: { preferredWidth: 900, preferredHeight: 100, offsetX: 0, offsetY: 0 }, background: { color: "#ff0000" }, children: [] },
+        { id: "big", tag: "div", size: { width: { value: 900, unit: "px" }, height: { value: 100, unit: "px" } }, background: { color: "#ff0000" }, children: [] },
         { id: "other", tag: "div", children: [] },
-        { id: "host", tag: "div", layoutMode: "free", dimensions: { preferredWidth: 400, preferredHeight: 300, offsetX: 0, offsetY: 0 }, children: [{ id: "kid", tag: "div", freeLayout: { x: 0, y: 0, width: 50, height: 50 }, children: [] }] },
+        { id: "host", tag: "div", layoutMode: "free", size: { width: { value: 400, unit: "px" }, height: { value: 300, unit: "px" } }, children: [{ id: "kid", tag: "div", freeLayout: { x: 0, y: 0, width: 50, height: 50 }, children: [] }] },
       ]);
       select(["big"]);
       run(() => store().copyStyle());

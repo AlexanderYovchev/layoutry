@@ -1,3 +1,4 @@
+import { flowGeometryFields } from "../src/features/editor/utils/flowGeometry";
 import { expect, test, type ConsoleMessage, type Locator, type Page } from "@playwright/test";
 import { createDropdownButtonNode } from "../src/features/editor/factories/buttonCompositions";
 import { createCollapsibleNode } from "../src/features/editor/factories/interactionCompositions";
@@ -376,9 +377,9 @@ function combinedDocument(mediaBase: string, embedSrc: string): { document: Edit
   collapseTrigger.htmlId = "c-collapse";
   content.children = [
     ...(content.children ?? []),
-    { id: "cv-auto", htmlId: "cv-auto", tag: "video", src: clip, autoplay: true, muted: true, loop: true, dimensions: clipSize },
-    { id: "cv-plain", htmlId: "cv-plain", tag: "video", src: clip, loop: true, dimensions: clipSize },
-    { id: "cv-sound", htmlId: "cv-sound", tag: "video", src: clip, autoplay: true, loop: true, dimensions: clipSize },
+    { id: "cv-auto", htmlId: "cv-auto", tag: "video", src: clip, autoplay: true, muted: true, loop: true, ...flowGeometryFields(clipSize) },
+    { id: "cv-plain", htmlId: "cv-plain", tag: "video", src: clip, loop: true, ...flowGeometryFields(clipSize) },
+    { id: "cv-sound", htmlId: "cv-sound", tag: "video", src: clip, autoplay: true, loop: true, ...flowGeometryFields(clipSize) },
     { id: "deep", tag: "div", children: [{ id: "ca-deep", htmlId: "ca-deep", tag: "audio", src: tone, loop: true }] },
   ];
   const document: EditorElementNode = {
@@ -401,15 +402,15 @@ function combinedDocument(mediaBase: string, embedSrc: string): { document: Edit
           },
           dropdown,
           collapsible,
-          { id: "c-auto", htmlId: "c-auto", tag: "video", src: clip, autoplay: true, muted: true, loop: true, dimensions: clipSize },
-          { id: "c-video", htmlId: "c-video", tag: "video", src: clip, loop: true, dimensions: clipSize },
+          { id: "c-auto", htmlId: "c-auto", tag: "video", src: clip, autoplay: true, muted: true, loop: true, ...flowGeometryFields(clipSize) },
+          { id: "c-video", htmlId: "c-video", tag: "video", src: clip, loop: true, ...flowGeometryFields(clipSize) },
           { id: "c-audio", htmlId: "c-audio", tag: "audio", src: tone, loop: true },
-          { id: "c-embed", tag: "iframe", src: embedSrc, title: "Hostile embed", dimensions: { preferredWidth: 640, preferredHeight: 120, offsetX: 0, offsetY: 0 } },
+          { id: "c-embed", tag: "iframe", src: embedSrc, title: "Hostile embed", size: { width: { value: 640, unit: "px" }, height: { value: 120, unit: "px" } } },
           {
             id: "c-free",
             tag: "div",
             layoutMode: "free",
-            dimensions: { preferredWidth: 500, preferredHeight: 160, offsetX: 0, offsetY: 0 },
+            size: { width: { value: 500, unit: "px" }, height: { value: 160, unit: "px" } },
             children: [{ id: "c-free-text", htmlId: "c-free-text", tag: "p", text: "free text", freeLayout: { x: 20, y: 20, width: 200, height: 36 } }],
           },
           { id: "c-motion-toggle", htmlId: "c-motion-toggle", tag: "button", text: "Toggle motion box", interactions: [{ id: "i-motion", trigger: "click", action: "toggle", targetId: "c-motion" }] },

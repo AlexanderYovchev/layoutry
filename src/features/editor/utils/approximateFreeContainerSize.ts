@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { FreeLayoutBounds } from "@/features/editor/utils/normalizeFreeLayoutGeometry";
 
@@ -21,6 +22,7 @@ const FALLBACK_FREE_CONTAINER_SIZE: FreeLayoutBounds = { width: 400, height: 300
  */
 export function approximateFreeContainerSize(node: EditorElementNode): FreeLayoutBounds {
   if (node.freeLayout) return { width: node.freeLayout.width, height: node.freeLayout.height };
-  if (node.dimensions) return { width: node.dimensions.preferredWidth, height: node.dimensions.preferredHeight };
+  const flow = flowGeometryOf(node);
+  if (flow) return { width: flow.preferredWidth, height: flow.preferredHeight };
   return FALLBACK_FREE_CONTAINER_SIZE;
 }

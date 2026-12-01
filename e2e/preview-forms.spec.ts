@@ -329,7 +329,7 @@ test("B8: dragging an element inside a free-layout container in Preview never mo
           id: "free-box",
           tag: "div",
           layoutMode: "free",
-          dimensions: { preferredWidth: 600, preferredHeight: 300, offsetX: 0, offsetY: 0 },
+          size: { width: { value: 600, unit: "px" }, height: { value: 300, unit: "px" } },
           children: [
             { id: "free-text", tag: "p", text: "free text", freeLayout: { x: 20, y: 20, width: 200, height: 36 } },
             { id: "free-input", tag: "input", inputType: "text", value: "free", freeLayout: { x: 20, y: 120, width: 200, height: 36 } },

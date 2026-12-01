@@ -1,3 +1,4 @@
+import { isFloating } from "@/features/editor/types/display";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { FloatValue } from "@/features/editor/types/display";
 import {
@@ -21,7 +22,9 @@ export type DropCapMode =
 export function dropCapModeOf(
   node: Pick<EditorElementNode, "display" | "typography">,
 ): DropCapMode {
-  if (node.display?.float) return { mode: "float", side: node.display.float };
+  // BC-17.7.A: an explicit float "none" is not a floated drop cap.
+  const float = node.display?.float;
+  if (isFloating(float)) return { mode: "float", side: float };
   if (node.typography?.initialLetter)
     return { mode: "initial-letter", value: node.typography.initialLetter };
   return { mode: "inline" };

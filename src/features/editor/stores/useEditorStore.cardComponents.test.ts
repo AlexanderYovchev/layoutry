@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createBasicCardNode,
@@ -62,7 +63,7 @@ describe("Card Components — store integration (Checkpoint 1.15.6.4)", () => {
       const inserted = findNodeById(useEditorStore.getState().document, card.id);
       for (const child of inserted?.children ?? []) {
         expect(child.layoutMode).not.toBe("free");
-        expect(child.dimensions).toBeUndefined();
+        expect(flowGeometryOf(child)).toBeUndefined();
       }
     });
   });
@@ -75,13 +76,13 @@ describe("Card Components — store integration (Checkpoint 1.15.6.4)", () => {
 
       useEditorStore.getState().resizeElement(image.id, { preferredWidth: 200, preferredHeight: 200, offsetX: 0, offsetY: 0 });
 
-      expect(findNodeById(useEditorStore.getState().document, image.id)?.dimensions).toEqual({
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, image.id))).toEqual({
         preferredWidth: 200,
         preferredHeight: 200,
         offsetX: 0,
         offsetY: 0,
       });
-      expect(findNodeById(useEditorStore.getState().document, content.id)?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, content.id))).toBeUndefined();
     });
 
     it("a Card root resizes correctly when placed inside a Grid parent, without being forced back to 100%", () => {
@@ -93,7 +94,7 @@ describe("Card Components — store integration (Checkpoint 1.15.6.4)", () => {
       useEditorStore.getState().resizeElement("card-1", { preferredWidth: 320, preferredHeight: 220, offsetX: 0, offsetY: 0 });
 
       const resized = findNodeById(useEditorStore.getState().document, "card-1");
-      expect(resized?.dimensions).toEqual({ preferredWidth: 320, preferredHeight: 220, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(resized)).toEqual({ preferredWidth: 320, preferredHeight: 220, offsetX: 0, offsetY: 0 });
     });
 
     it("resizing a Pricing Card's Button never resizes its sibling feature list", () => {
@@ -103,8 +104,8 @@ describe("Card Components — store integration (Checkpoint 1.15.6.4)", () => {
 
       useEditorStore.getState().resizeElement(cta.id, { preferredWidth: 160, preferredHeight: 48, offsetX: 0, offsetY: 0 });
 
-      expect(findNodeById(useEditorStore.getState().document, cta.id)?.dimensions).toBeDefined();
-      expect(findNodeById(useEditorStore.getState().document, list.id)?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, cta.id))).toBeDefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, list.id))).toBeUndefined();
     });
   });
 

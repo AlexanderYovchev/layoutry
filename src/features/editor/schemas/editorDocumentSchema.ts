@@ -1,3 +1,24 @@
+import {
+  borderImageSchema,
+  cursorSchema,
+  elementSizeSchema,
+  findGridChildProblem,
+  findGridContainerProblem,
+  flexBasisSchema,
+  flowOffsetSchema,
+  gapValueSchema,
+  gridChildExtensionFields,
+  gridExtensionFields,
+  maxConstraintSchema,
+  minConstraintSchema,
+  multiColumnSchema,
+  radiusValueSchema,
+  scrollSchema,
+  typographyExtensionFields,
+} from "@/features/editor/schemas/extendedStylingSchemas";
+import { CLEAR_VALUES } from "@/features/editor/types/display";
+import type { BorderImageSettings } from "@/features/editor/types/layoutAndBoxExtensions";
+import type { RuleFlowLayout } from "@/features/editor/types/styleRules";
 import { z } from "zod";
 import { FLOAT_VALUES } from "@/features/editor/types/display";
 import {
@@ -64,7 +85,6 @@ import {
 import type { BorderRadiusSettings } from "@/features/editor/types/borderRadius";
 import type { BoxShadowSettings } from "@/features/editor/types/boxShadow";
 import {
-  CURSOR_VALUES,
   DISPLAY_VALUES,
   OVERFLOW_VALUES,
   POINTER_EVENTS_VALUES,
@@ -72,10 +92,7 @@ import {
   VISIBILITY_VALUES,
   type DisplaySettings,
 } from "@/features/editor/types/display";
-import type {
-  EditorElementNode,
-  ElementDimensions,
-} from "@/features/editor/types/document";
+import type { EditorElementNode } from "@/features/editor/types/document";
 import type { FilterSettings } from "@/features/editor/types/filters";
 import type {
   FlexChildSettings,
@@ -155,13 +172,6 @@ const backgroundPositionSchema = z.enum([
   "bottom-right",
 ]);
 
-const elementDimensionsSchema = z.strictObject({
-  preferredWidth: finite,
-  preferredHeight: finite,
-  offsetX: finite,
-  offsetY: finite,
-});
-
 const freeLayoutGeometrySchema = z.strictObject({
   x: finite,
   y: finite,
@@ -169,58 +179,88 @@ const freeLayoutGeometrySchema = z.strictObject({
   height: finite,
 });
 
-const flowLayoutSchema = z.strictObject({
-  display: z.enum(["block", "flex", "grid"]),
-  flex: z
-    .strictObject({
-      direction: z.enum(["row", "column"]),
-      wrap: z.enum(["nowrap", "wrap"]),
-      justifyContent: z.enum([
-        "start",
-        "center",
-        "end",
-        "space-between",
-        "space-around",
-        "space-evenly",
-      ]),
-      alignItems: z.enum(["start", "center", "end", "stretch"]),
-      alignContent: z
-        .enum([
-          "start",
-          "center",
-          "end",
-          "space-between",
-          "space-around",
-          "stretch",
-        ])
-        .optional(),
-      rowGap: finite,
-      columnGap: finite,
-    })
+const flexContainerBase = z.strictObject({
+  direction: z.enum(["row", "column"]),
+  wrap: z.enum(["nowrap", "wrap"]),
+  justifyContent: z.enum([
+    "start",
+    "center",
+    "end",
+    "space-between",
+    "space-around",
+    "space-evenly",
+  ]),
+  alignItems: z.enum(["start", "center", "end", "stretch"]),
+  alignContent: z
+    .enum([
+      "start",
+      "center",
+      "end",
+      "space-between",
+      "space-around",
+      "stretch",
+    ])
     .optional(),
-  grid: z
-    .strictObject({
-      columns: z.literal([1, 2, 3, 4]),
-      rows: z.union([z.literal("auto"), z.literal([1, 2, 3, 4])]),
-      rowGap: finite,
-      columnGap: finite,
-    })
-    .optional(),
+  // BC-17.7.A: legacy px number or (format 4.3) a typed length.
+  rowGap: gapValueSchema,
+  columnGap: gapValueSchema,
 });
+const gridContainerBase = z.strictObject({
+  columns: z.literal([1, 2, 3, 4]),
+  rows: z.union([z.literal("auto"), z.literal([1, 2, 3, 4])]),
+  rowGap: gapValueSchema,
+  columnGap: gapValueSchema,
+  // BC-17.7.A (format 4.3): typed tracks, areas, auto-flow, alignment, subgrid (QA-04).
+  ...gridExtensionFields,
+});
+const gridProblem = (
+  grid: Parameters<typeof findGridContainerProblem>[0],
+  context: z.RefinementCtx,
+) => {
+  const problem = findGridContainerProblem(grid);
+  if (problem) context.addIssue({ code: "custom", message: problem });
+};
+const flowLayoutSchema = z.strictObject({
+  // BC-17.7.A (OD-2): "normal" = Normal Flow (persisted; functional in BC-17.7.F).
+  display: z.enum(["block", "flex", "grid", "normal"]),
+  flex: flexContainerBase.optional(),
+  grid: gridContainerBase.superRefine(gridProblem).optional(),
+});
+/** A rule's partial container layout (BC-17.5.2 D1): Flex/Grid fields only, never a display mode. */
+const ruleFlowLayoutSchema = z
+  .strictObject({
+    flex: flexContainerBase.partial().optional(),
+    grid: gridContainerBase.partial().superRefine(gridProblem).optional(),
+  })
+  .refine((layout) => layout.flex !== undefined || layout.grid !== undefined, {
+    message: "an empty layout group must be omitted",
+  });
 
-const flexChildSchema = z.strictObject({
+const flexChildBase = z.strictObject({
   grow: finite,
   shrink: finite,
-  basis: z.union([finite, z.literal("auto")]),
+  // BC-17.7.A: legacy px | "auto", or (format 4.3) a typed length / basis keyword.
+  basis: flexBasisSchema,
   alignSelf: z.enum(["auto", "start", "center", "end", "stretch"]),
+  order: z.int().min(-1000).max(1000).optional(),
 });
+const flexChildSchema = flexChildBase;
 
-const gridChildSchema = z.strictObject({
+const gridChildBase = z.strictObject({
   columnStart: z.union([finite, z.literal("auto")]),
   columnSpan: finite,
   rowStart: z.union([finite, z.literal("auto")]),
   rowSpan: finite,
+  ...gridChildExtensionFields,
 });
+const gridChildProblem = (
+  child: Parameters<typeof findGridChildProblem>[0],
+  context: z.RefinementCtx,
+) => {
+  const problem = findGridChildProblem(child);
+  if (problem) context.addIssue({ code: "custom", message: problem });
+};
+const gridChildSchema = gridChildBase.superRefine(gridChildProblem);
 
 // Project format 2 (BC-05.3): each side optional; an absent side is unset and
 // 0 is an authored value. Format 1 files are migrated before this runs.
@@ -257,7 +297,9 @@ const typographySchema = z.strictObject({
     .optional(),
   fontStyle: z.enum(["normal", "italic", "oblique"]).optional(),
   color: z.string().optional(),
-  textAlign: z.enum(["left", "center", "right", "justify"]).optional(),
+  textAlign: z
+    .enum(["left", "center", "right", "justify", "start", "end"])
+    .optional(),
   lineHeight: cssLengthSchema.optional(),
   letterSpacing: cssLengthSchema.optional(),
   textDecorationLine: z
@@ -277,6 +319,8 @@ const typographySchema = z.strictObject({
       message: "sink can't exceed lines",
     })
     .optional(),
+  // BC-17.7.A (format 4.3): typography extensions (QA-05 font variations).
+  ...typographyExtensionFields,
 });
 
 const gradientStopSchema = z.strictObject({
@@ -327,10 +371,11 @@ const borderSchema = z.strictObject({
 });
 
 const borderRadiusSchema = z.strictObject({
-  topLeft: cssLengthSchema.optional(),
-  topRight: cssLengthSchema.optional(),
-  bottomRight: cssLengthSchema.optional(),
-  bottomLeft: cssLengthSchema.optional(),
+  // BC-17.7.A: a scalar corner (unchanged) or an elliptical x/y pair.
+  topLeft: radiusValueSchema.optional(),
+  topRight: radiusValueSchema.optional(),
+  bottomRight: radiusValueSchema.optional(),
+  bottomLeft: radiusValueSchema.optional(),
   radiusLogical: logicalRadiiSchema.optional(),
 });
 
@@ -366,10 +411,13 @@ const displaySchema = z.strictObject({
   overflowX: z.enum(OVERFLOW_VALUES).optional(),
   overflowY: z.enum(OVERFLOW_VALUES).optional(),
   pointerEvents: z.enum(POINTER_EVENTS_VALUES).optional(),
-  cursor: z.enum(CURSOR_VALUES).optional(),
+  // BC-17.7.A: a keyword or (format 4.3) an image cursor with a keyword fallback.
+  cursor: cursorSchema(backgroundImageUrl).optional(),
   userSelect: z.enum(USER_SELECT_VALUES).optional(),
   // BC-17.6 (revision 2): float (the ::first-letter floated drop cap; element float is BC-17.7).
-  float: z.enum(FLOAT_VALUES).optional(),
+  float: z.enum([...FLOAT_VALUES, "none"]).optional(),
+  // BC-17.7.A (format 4.3, OD-2): clear, physical and logical.
+  clear: z.enum(CLEAR_VALUES).optional(),
 });
 
 const positionSchema = z.strictObject({
@@ -387,12 +435,19 @@ const aspectRatioSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("ratio"), width: finite, height: finite }),
 ]);
 
+// BC-17.7.A: legacy px numbers or the property-specific typed sizes (QA-07).
 const sizeConstraintsSchema = z.strictObject({
-  minWidth: finite.optional(),
-  minHeight: finite.optional(),
-  maxWidth: finite.optional(),
-  maxHeight: finite.optional(),
+  minWidth: minConstraintSchema.optional(),
+  minHeight: minConstraintSchema.optional(),
+  maxWidth: maxConstraintSchema.optional(),
+  maxHeight: maxConstraintSchema.optional(),
 });
+
+/** BC-17.7.A (format 4.3, BC-17.7.G): border image (gradient or the background-image source policy). */
+const borderImageSettingsSchema = borderImageSchema(
+  backgroundImageUrl,
+  gradientSchema,
+);
 
 const svgViewBoxSchema = z.strictObject({
   minX: finite,
@@ -498,6 +553,27 @@ const styleRuleGroupsSchema = z.strictObject({
   transform: transformSchema.optional(),
   outline: outlineSchema.optional(),
   counters: counterOperationsSchema.optional(),
+  // BC-17.7.A (format 4.3): partial state geometry/layout groups and the new
+  // BC-17.7 groups (kept, inactive until their stage).
+  size: elementSizeSchema.optional(),
+  aspectRatio: aspectRatioSchema.optional(),
+  flowLayout: ruleFlowLayoutSchema.optional(),
+  flexChild: flexChildBase
+    .partial()
+    .refine((value) => Object.keys(value).length > 0, {
+      message: "an empty group must be omitted",
+    })
+    .optional(),
+  gridChild: gridChildBase
+    .partial()
+    .superRefine(gridChildProblem)
+    .refine((value) => Object.keys(value).length > 0, {
+      message: "an empty group must be omitted",
+    })
+    .optional(),
+  columns: multiColumnSchema.optional(),
+  scroll: scrollSchema.optional(),
+  borderImage: borderImageSettingsSchema.optional(),
 });
 
 const styleRuleSchema = z
@@ -601,7 +677,9 @@ export const editorElementNodeSchema = z.strictObject({
   get children() {
     return z.array(editorElementNodeSchema).optional();
   },
-  dimensions: elementDimensionsSchema.optional(),
+  // BC-17.7.A (format 4.3): independent Flow width/height and the resize offset (replace 4.2's dimensions).
+  size: elementSizeSchema.optional(),
+  flowOffset: flowOffsetSchema.optional(),
   layoutMode: z.enum(["flow", "free"]).optional(),
   childResizePolicy: z.enum(["clamp", "scale"]).optional(),
   freeLayout: freeLayoutGeometrySchema.optional(),
@@ -673,6 +751,10 @@ export const editorElementNodeSchema = z.strictObject({
   progressVariant: progressVariantSchema.optional(),
   progressSegments: progressSegmentsSchema.optional(),
   progressLabel: progressLabelSchema.optional(),
+  // BC-17.7.A (format 4.3): persisted foundations (functional in BC-17.7.F/G).
+  columns: multiColumnSchema.optional(),
+  scroll: scrollSchema.optional(),
+  borderImage: borderImageSettingsSchema.optional(),
 });
 
 // --- Drift guards: each schema must produce exactly the editor's type. ---
@@ -684,8 +766,9 @@ function assertSameType<Condition extends true>(): Condition | undefined {
   return undefined;
 }
 assertSameType<
-  Equal<z.infer<typeof elementDimensionsSchema>, ElementDimensions>
+  Equal<z.infer<typeof borderImageSettingsSchema>, BorderImageSettings>
 >();
+assertSameType<Equal<z.infer<typeof ruleFlowLayoutSchema>, RuleFlowLayout>>();
 assertSameType<
   Equal<z.infer<typeof freeLayoutGeometrySchema>, FreeLayoutGeometry>
 >();

@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
@@ -32,7 +33,7 @@ describe("InspectorSizeSection", () => {
     it("shows the stored preferredWidth/preferredHeight when set", () => {
       render(
         <InspectorSizeSection
-          node={{ id: "n1", tag: "div", dimensions: { preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 } }}
+          node={{ id: "n1", tag: "div", size: { width: { value: 320, unit: "px" }, height: { value: 180, unit: "px" } } }}
           isFreeChild={false}
         />,
       );
@@ -48,16 +49,16 @@ describe("InspectorSizeSection", () => {
       fireEvent.change(widthField, { target: { value: "400" } });
       fireEvent.blur(widthField);
 
-      const dimensions = committedNode()?.dimensions;
+      const dimensions = flowGeometryOf(committedNode());
       expect(dimensions?.preferredWidth).toBe(400);
       expect(dimensions?.preferredHeight).toBeGreaterThan(0);
     });
 
     it("committing Width alone preserves an already-explicit Height", () => {
-      setupNode({ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 } });
+      setupNode({ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } } });
       render(
         <InspectorSizeSection
-          node={{ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 } }}
+          node={{ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } } }}
           isFreeChild={false}
         />,
       );
@@ -66,14 +67,14 @@ describe("InspectorSizeSection", () => {
       fireEvent.change(widthField, { target: { value: "500" } });
       fireEvent.blur(widthField);
 
-      expect(committedNode()?.dimensions).toEqual({ preferredWidth: 500, preferredHeight: 150, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(committedNode())).toEqual({ preferredWidth: 500, preferredHeight: 150, offsetX: 0, offsetY: 0 });
     });
 
     it("preserves offsetX/offsetY (a west/north anchor shift) when only Width changes", () => {
-      setupNode({ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: -40, offsetY: -10 } });
+      setupNode({ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } }, flowOffset: { x: -40, y: -10 } });
       render(
         <InspectorSizeSection
-          node={{ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: -40, offsetY: -10 } }}
+          node={{ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } }, flowOffset: { x: -40, y: -10 } }}
           isFreeChild={false}
         />,
       );
@@ -82,14 +83,14 @@ describe("InspectorSizeSection", () => {
       fireEvent.change(widthField, { target: { value: "500" } });
       fireEvent.blur(widthField);
 
-      expect(committedNode()?.dimensions).toEqual({ preferredWidth: 500, preferredHeight: 150, offsetX: -40, offsetY: -10 });
+      expect(flowGeometryOf(committedNode())).toEqual({ preferredWidth: 500, preferredHeight: 150, offsetX: -40, offsetY: -10 });
     });
 
     it("clearing the Width field back to empty (Auto) clears both axes", () => {
-      setupNode({ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 } });
+      setupNode({ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } } });
       render(
         <InspectorSizeSection
-          node={{ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 } }}
+          node={{ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } } }}
           isFreeChild={false}
         />,
       );
@@ -98,27 +99,27 @@ describe("InspectorSizeSection", () => {
       fireEvent.change(widthField, { target: { value: "" } });
       fireEvent.blur(widthField);
 
-      expect(committedNode()?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(committedNode())).toBeUndefined();
     });
 
     it("the one 'Reset size' clears both axes (documented atomic-model behavior — the model has no way to represent Auto width with an explicit height)", () => {
-      setupNode({ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 } });
+      setupNode({ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } } });
       render(
         <InspectorSizeSection
-          node={{ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 } }}
+          node={{ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } } }}
           isFreeChild={false}
         />,
       );
 
       fireEvent.click(screen.getByRole("button", { name: "Reset size" }));
-      expect(committedNode()?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(committedNode())).toBeUndefined();
     });
 
     it("there is exactly one size reset for the pair (BC-05.4), and its tooltip says it resets both", () => {
-      setupNode({ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 } });
+      setupNode({ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } } });
       render(
         <InspectorSizeSection
-          node={{ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 } }}
+          node={{ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } } }}
           isFreeChild={false}
         />,
       );
@@ -128,7 +129,7 @@ describe("InspectorSizeSection", () => {
       expect(resets[0]).toHaveAttribute("title", "Reset width and height together.");
       expect(screen.queryByRole("button", { name: "Reset width and height" })).toBeNull();
       fireEvent.click(resets[0]);
-      expect(committedNode()?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(committedNode())).toBeUndefined();
     });
 
     it("Reset is disabled when the node has never been resized", () => {
@@ -146,7 +147,7 @@ describe("InspectorSizeSection", () => {
 
       // Every tag shares the same small, generic floor (see getResizeConstraintsForTag) —
       // a container's creation size is never treated as its own minimum (Checkpoint 1.12.1).
-      expect(committedNode()?.dimensions?.preferredWidth).toBe(DEFAULT_RESIZE_CONSTRAINTS.minWidth);
+      expect(flowGeometryOf(committedNode())?.preferredWidth).toBe(DEFAULT_RESIZE_CONSTRAINTS.minWidth);
     });
 
     it("allows committing a Width well below a container's typical creation size (Checkpoint 1.12.1 regression)", () => {
@@ -157,7 +158,7 @@ describe("InspectorSizeSection", () => {
       fireEvent.change(widthField, { target: { value: "40" } });
       fireEvent.blur(widthField);
 
-      expect(committedNode()?.dimensions?.preferredWidth).toBe(40);
+      expect(flowGeometryOf(committedNode())?.preferredWidth).toBe(40);
     });
   });
 
@@ -286,10 +287,10 @@ describe("InspectorSizeSection", () => {
     });
 
     it("committing an Aspect Ratio preset never mutates Width/Height/Min/Max", () => {
-      setupNode({ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 } });
+      setupNode({ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } } });
       render(
         <InspectorSizeSection
-          node={{ id: "n1", tag: "div", dimensions: { preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 } }}
+          node={{ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } } }}
           isFreeChild={false}
         />,
       );
@@ -297,7 +298,7 @@ describe("InspectorSizeSection", () => {
       fireEvent.click(screen.getByRole("button", { name: "Square" }));
 
       expect(committedNode()?.aspectRatio).toEqual({ mode: "ratio", width: 1, height: 1 });
-      expect(committedNode()?.dimensions).toEqual({ preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(committedNode())).toEqual({ preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 });
     });
   });
 
@@ -375,11 +376,11 @@ describe("InspectorSizeSection", () => {
       const widthField = screen.getByLabelText("Width");
       fireEvent.change(widthField, { target: { value: "400" } });
       fireEvent.blur(widthField);
-      expect(committedNode()?.dimensions?.preferredWidth).toBe(400);
+      expect(flowGeometryOf(committedNode())?.preferredWidth).toBe(400);
       expect(screen.getByLabelText("Width")).toHaveValue(400);
 
       useEditorStore.getState().undo();
-      expect(committedNode()?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(committedNode())).toBeUndefined();
       // A direct store-action call (not routed through a fireEvent/RTL
       // helper) doesn't reliably flush the Zustand subscription's own
       // re-render synchronously in this test environment — an explicit
@@ -390,7 +391,7 @@ describe("InspectorSizeSection", () => {
 
       useEditorStore.getState().redo();
       rerender(<ConnectedSection />);
-      expect(committedNode()?.dimensions?.preferredWidth).toBe(400);
+      expect(flowGeometryOf(committedNode())?.preferredWidth).toBe(400);
       expect(screen.getByLabelText("Width")).toHaveValue(400);
     });
   });

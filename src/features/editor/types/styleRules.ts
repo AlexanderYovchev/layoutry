@@ -1,3 +1,16 @@
+import type { AspectRatioValue } from "@/features/editor/types/aspectRatio";
+import type {
+  FlexChildSettings,
+  FlexContainerSettings,
+  GridChildSettings,
+  GridContainerSettings,
+} from "@/features/editor/types/flowLayout";
+import type {
+  BorderImageSettings,
+  MultiColumnSettings,
+  ScrollSettings,
+} from "@/features/editor/types/layoutAndBoxExtensions";
+import type { ElementSize } from "@/features/editor/types/sizing";
 import type { BackgroundSettings } from "@/features/editor/types/background";
 import type { BorderSettings } from "@/features/editor/types/border";
 import type { BorderRadiusSettings } from "@/features/editor/types/borderRadius";
@@ -347,8 +360,34 @@ export interface StyleRuleGroups {
   transform?: TransformSettings;
   outline?: OutlineSettings;
   counters?: CounterOperations;
+  /*
+   * BC-17.7.A (format 4.3) — the state-specific geometry/layout groups
+   * (BC-17.5.2 D1) and the new BC-17.7 groups. Persisted and validated;
+   * no registry profile offers them yet, so a stored rule holding them is
+   * KEPT but INACTIVE (not printed) until its functional stage (E: size,
+   * aspectRatio, flowLayout, flexChild, gridChild; F: columns; G: scroll,
+   * borderImage). Each is PARTIAL in a rule: a state overrides single fields
+   * (e.g. only width) and never stores synthetic Default values. Names
+   * follow the node fields they project onto (the BC-17.5 projection model,
+   * conditionGroups/projectNodeForCondition); flowLayout in a rule never
+   * holds a display mode (switching Block/Flex/Grid stays Default-only).
+   */
+  size?: ElementSize;
+  aspectRatio?: AspectRatioValue;
+  flowLayout?: RuleFlowLayout;
+  flexChild?: Partial<FlexChildSettings>;
+  gridChild?: Partial<GridChildSettings>;
+  columns?: MultiColumnSettings;
+  scroll?: ScrollSettings;
+  borderImage?: BorderImageSettings;
 }
 export type StyleRuleGroupKey = keyof StyleRuleGroups;
+
+/** A rule's partial container layout: Flex/Grid fields only (no display mode). */
+export interface RuleFlowLayout {
+  flex?: Partial<FlexContainerSettings>;
+  grid?: Partial<GridContainerSettings>;
+}
 
 export const STYLE_RULE_GROUP_KEYS = [
   "typography",
@@ -368,7 +407,73 @@ export const STYLE_RULE_GROUP_KEYS = [
   "transform",
   "outline",
   "counters",
+  "size",
+  "aspectRatio",
+  "flowLayout",
+  "flexChild",
+  "gridChild",
+  "columns",
+  "scroll",
+  "borderImage",
 ] as const satisfies readonly StyleRuleGroupKey[];
+
+/**
+ * BC-17.7.A — the groups the BC-17.5 state projection swaps between a node's
+ * top-level fields and a rule (conditionGroups, projectNodeForCondition,
+ * definedGroups, change detection, effective state values). Exactly the
+ * format ≤ 4.2 groups, so state editing behaves byte-for-byte as before;
+ * the format 4.3 groups join when their stage makes them authorable in
+ * states (BC-17.7.E/F/G). Data-preserving loops (schema, compiler, inactive
+ * detection, resets) use STYLE_RULE_GROUP_KEYS, so stored new groups are
+ * never dropped.
+ */
+export const PROJECTED_STYLE_GROUP_KEYS = [
+  "typography",
+  "background",
+  "border",
+  "borderRadius",
+  "shape",
+  "boxShadow",
+  "filters",
+  "display",
+  "position",
+  "spacing",
+  "sizeConstraints",
+  "logicalSize",
+  "mediaFit",
+  "transition",
+  "transform",
+  "outline",
+  "counters",
+] as const satisfies readonly StyleRuleGroupKey[];
+export type ProjectedStyleGroupKey =
+  (typeof PROJECTED_STYLE_GROUP_KEYS)[number];
+export type ProjectedStyleGroups = Pick<
+  StyleRuleGroups,
+  ProjectedStyleGroupKey
+>;
+
+/** The projected groups of a rule (the format 4.3 groups left out; see PROJECTED_STYLE_GROUP_KEYS). */
+export function projectedGroupsOf(
+  groups: StyleRuleGroups,
+): ProjectedStyleGroups {
+  const out: ProjectedStyleGroups = {};
+  for (const key of PROJECTED_STYLE_GROUP_KEYS)
+    if (groups[key] !== undefined) Object.assign(out, { [key]: groups[key] });
+  return out;
+}
+
+/** The non-projected (format 4.3) groups of a rule, which state edits carry through untouched. */
+export function unprojectedGroupsOf(groups: StyleRuleGroups): StyleRuleGroups {
+  const out: StyleRuleGroups = {};
+  for (const key of STYLE_RULE_GROUP_KEYS)
+    if (
+      !(PROJECTED_STYLE_GROUP_KEYS as readonly string[]).includes(key) &&
+      groups[key] !== undefined
+    )
+      Object.assign(out, { [key]: groups[key] });
+  return out;
+}
 
 export interface StyleRule {
   /** Document-unique; regenerated when the node is cloned or pasted. */

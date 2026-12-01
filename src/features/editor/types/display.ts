@@ -1,3 +1,4 @@
+import type { ImageCursor } from "@/features/editor/types/layoutAndBoxExtensions";
 /**
  * Display, visibility, overflow, and interaction CSS for any display-
  * capable node (Checkpoint 4.8) — same grouped, fully-optional settings-
@@ -116,7 +117,8 @@ export interface DisplaySettings {
   overflowX?: OverflowValue;
   overflowY?: OverflowValue;
   pointerEvents?: PointerEventsValue;
-  cursor?: CursorValue;
+  /** BC-17.7.A: a keyword, or (format 4.3, rendered from BC-17.7.G) an image cursor with a keyword fallback. */
+  cursor?: CursorValue | ImageCursor;
   userSelect?: UserSelectValue;
   /**
    * BC-17.6 (project format 4, revision 2): float. Authorable in BC-17.6
@@ -124,7 +126,31 @@ export interface DisplaySettings {
    * paragraph contains it, §5.6). General element float/clear authoring is
    * BC-17.7 and will reuse this field.
    */
-  float?: FloatValue;
+  float?: FloatValue | "none";
+  /**
+   * BC-17.7.A (format 4.3; OD-2, rendered and authored from BC-17.7.F in
+   * Normal Flow): clear, physical and logical. An explicit float "none" is
+   * stored (it overrides a float of another rule, QA-01) and is distinct
+   * from unset.
+   */
+  clear?: ClearValue;
+}
+
+export const CLEAR_VALUES = [
+  "none",
+  "left",
+  "right",
+  "both",
+  "inline-start",
+  "inline-end",
+] as const;
+export type ClearValue = (typeof CLEAR_VALUES)[number];
+
+/** Whether a float value actually floats (unset and explicit "none" don't). */
+export function isFloating(
+  value: FloatValue | "none" | undefined,
+): value is FloatValue {
+  return value !== undefined && value !== "none";
 }
 
 /** A node with no display settings renders with none of this checkpoint's CSS at all — the tag's own default rendering governs, exactly like filters/border. */

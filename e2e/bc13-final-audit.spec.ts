@@ -44,7 +44,7 @@ const fixture: EditorElementNode = {
       id: "free",
       tag: "div",
       layoutMode: "free",
-      dimensions: { preferredWidth: 700, preferredHeight: 420, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 700, unit: "px" }, height: { value: 420, unit: "px" } },
       children: [
         p("capped", 20, 20, 100, 40, { sizeConstraints: { maxWidth: 150 } }),
         p("wall", 300, 20, 60, 40),

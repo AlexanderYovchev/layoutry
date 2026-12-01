@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { describe, expect, it } from "vitest";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import { DEFAULT_RESIZE_CONSTRAINTS } from "@/features/editor/types/resize";
@@ -331,7 +332,7 @@ describe("resizeNode", () => {
     });
 
     const container = result.children?.find((child) => child.id === "container-1");
-    expect(container?.dimensions).toEqual({ preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(container)).toEqual({ preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 });
   });
 
   it("sets dimensions on a resizable node (image)", () => {
@@ -343,7 +344,7 @@ describe("resizeNode", () => {
     });
 
     const image = result.children?.find((child) => child.id === "image-1");
-    expect(image?.dimensions).toEqual({ preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(image)).toEqual({ preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 });
   });
 
   it("sets dimensions on a text element (heading) — universal resize, Checkpoint 3.4.3", () => {
@@ -355,7 +356,7 @@ describe("resizeNode", () => {
     });
 
     const heading = result.children?.find((child) => child.id === "heading-1");
-    expect(heading?.dimensions).toEqual({ preferredWidth: 400, preferredHeight: 80, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(heading)).toEqual({ preferredWidth: 400, preferredHeight: 80, offsetX: 0, offsetY: 0 });
   });
 
   it("preserves a west/north anchor offset", () => {
@@ -367,7 +368,7 @@ describe("resizeNode", () => {
     });
 
     const container = result.children?.find((child) => child.id === "container-1");
-    expect(container?.dimensions).toEqual({ preferredWidth: 320, preferredHeight: 180, offsetX: -60, offsetY: -20 });
+    expect(flowGeometryOf(container)).toEqual({ preferredWidth: 320, preferredHeight: 180, offsetX: -60, offsetY: -20 });
   });
 
   it("clamps width/height defensively to the same small, generic floor for a container, even if the caller didn't (Checkpoint 1.12.1 — a creation/starting size must never become a minimum)", () => {
@@ -379,7 +380,7 @@ describe("resizeNode", () => {
     });
 
     const container = result.children?.find((child) => child.id === "container-1");
-    expect(container?.dimensions).toEqual({
+    expect(flowGeometryOf(container)).toEqual({
       preferredWidth: DEFAULT_RESIZE_CONSTRAINTS.minWidth,
       preferredHeight: DEFAULT_RESIZE_CONSTRAINTS.minHeight,
       offsetX: 0,
@@ -396,7 +397,7 @@ describe("resizeNode", () => {
     });
 
     const heading = result.children?.find((child) => child.id === "heading-1");
-    expect(heading?.dimensions).toEqual({
+    expect(flowGeometryOf(heading)).toEqual({
       preferredWidth: DEFAULT_RESIZE_CONSTRAINTS.minWidth,
       preferredHeight: DEFAULT_RESIZE_CONSTRAINTS.minHeight,
       offsetX: 0,
@@ -413,13 +414,13 @@ describe("resizeNode", () => {
     });
 
     const container = result.children?.find((child) => child.id === "container-1");
-    expect(container?.dimensions).toEqual({ preferredWidth: 40, preferredHeight: 30, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(container)).toEqual({ preferredWidth: 40, preferredHeight: 30, offsetX: 0, offsetY: 0 });
   });
 
   it("does not mutate the original tree", () => {
     resizeNode(resizeTree, "container-1", { preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 });
 
-    expect(resizeTree.children?.[0].dimensions).toBeUndefined();
+    expect(flowGeometryOf(resizeTree.children?.[0])).toBeUndefined();
   });
 
   it("keeps unrelated branches referentially unchanged", () => {
@@ -472,7 +473,7 @@ describe("resizeNode", () => {
     });
 
     const container = result.children?.find((child) => child.id === "container-1");
-    expect(container?.dimensions).toEqual({ preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(container)).toEqual({ preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 });
   });
 });
 
@@ -493,7 +494,7 @@ describe("setElementDimensions", () => {
 
     const container = result.children?.find((child) => child.id === "container-1");
     // See resizeNode's own test suite — every tag shares the same generic floor.
-    expect(container?.dimensions).toEqual({
+    expect(flowGeometryOf(container)).toEqual({
       preferredWidth: DEFAULT_RESIZE_CONSTRAINTS.minWidth,
       preferredHeight: DEFAULT_RESIZE_CONSTRAINTS.minHeight,
       offsetX: 0,
@@ -511,7 +512,7 @@ describe("setElementDimensions", () => {
 
     const result = setElementDimensions(resized, "container-1", undefined);
     const container = result.children?.find((child) => child.id === "container-1");
-    expect(container?.dimensions).toBeUndefined();
+    expect(flowGeometryOf(container)).toBeUndefined();
   });
 
   it("is a no-op (same reference) when clearing a node that's already Auto", () => {
@@ -576,7 +577,7 @@ describe("setElementText", () => {
           text: "Title",
           displayName: "Hero Heading",
           typography: { fontWeight: 700 },
-          dimensions: { preferredWidth: 300, preferredHeight: 60, offsetX: 0, offsetY: 0 },
+          size: { width: { value: 300, unit: "px" }, height: { value: 60, unit: "px" } },
         },
       ],
     };
@@ -586,7 +587,7 @@ describe("setElementText", () => {
     const heading = result.children?.[0];
     expect(heading?.displayName).toBe("Hero Heading");
     expect(heading?.typography).toEqual({ fontWeight: 700 });
-    expect(heading?.dimensions).toEqual({ preferredWidth: 300, preferredHeight: 60, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(heading)).toEqual({ preferredWidth: 300, preferredHeight: 60, offsetX: 0, offsetY: 0 });
   });
 
   it("leaves unrelated sibling nodes completely untouched (structural sharing)", () => {
@@ -770,7 +771,7 @@ describe("setElementTag (Checkpoint 1.7)", () => {
           displayName: "Hero Heading",
           typography: { fontWeight: 700, color: "#3366ff" },
           spacing: { margin: { top: 4, right: 0, bottom: 4, left: 0 }, padding: { top: 0, right: 0, bottom: 0, left: 0 } },
-          dimensions: { preferredWidth: 300, preferredHeight: 60, offsetX: 0, offsetY: 0 },
+          size: { width: { value: 300, unit: "px" }, height: { value: 60, unit: "px" } },
         },
       ],
     };
@@ -783,7 +784,7 @@ describe("setElementTag (Checkpoint 1.7)", () => {
     expect(heading?.displayName).toBe("Hero Heading");
     expect(heading?.typography).toEqual({ fontWeight: 700, color: "#3366ff" });
     expect(heading?.spacing).toEqual(styledTree.children?.[0].spacing);
-    expect(heading?.dimensions).toEqual({ preferredWidth: 300, preferredHeight: 60, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(heading)).toEqual({ preferredWidth: 300, preferredHeight: 60, offsetX: 0, offsetY: 0 });
   });
 
   it("leaves unrelated sibling nodes completely untouched (structural sharing)", () => {

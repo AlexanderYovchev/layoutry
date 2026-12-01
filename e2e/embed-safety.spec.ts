@@ -65,7 +65,7 @@ function embedDocument(src: string): EditorElementNode {
         tag: "section",
         children: [
           { id: "host-heading", tag: "h2", text: "Embed host" },
-          { id: "embed", tag: "iframe", src, title: "Embedded content", dimensions: { preferredWidth: 640, preferredHeight: 160, offsetX: 0, offsetY: 0 } },
+          { id: "embed", tag: "iframe", src, title: "Embedded content", size: { width: { value: 640, unit: "px" }, height: { value: 160, unit: "px" } } },
         ],
       },
     ],

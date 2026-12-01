@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { getFlexChildSettings, getGridChildSettings } from "@/features/editor/types/flowLayout";
 import type { FlowDisplayMode } from "@/features/editor/types/flowLayout";
 import type { EditorElementNode } from "@/features/editor/types/document";
@@ -23,7 +24,7 @@ const ALIGN_SELF_CSS: Record<string, CSSProperties["alignSelf"]> = {
  *
  * `wasManuallyResized` (Checkpoint 1.15.6.1, "Resize Semantics") is
  * true once a node has been dragged via a resize handle at least once
- * (node.dimensions exists — see resizeNode/resizeElement) — the
+ * (a px Flow size exists — flowGeometryOf(node) — see resizeNode/resizeElement) — the
  * signal this resolver uses to tell "the user set an explicit size for
  * this child" apart from "this child has never been touched, use the
  * container's own default child-fill behavior." Before this flag
@@ -47,7 +48,7 @@ export function resolveFlexOrGridChildStyle(
   node: EditorElementNode,
   parentFlowDisplay: FlowDisplayMode,
 ): CSSProperties | undefined {
-  const wasManuallyResized = node.dimensions !== undefined;
+  const wasManuallyResized = flowGeometryOf(node) !== undefined;
 
   if (parentFlowDisplay === "flex") {
     const flex = getFlexChildSettings(node);
@@ -59,7 +60,8 @@ export function resolveFlexOrGridChildStyle(
       // authored a shrink factor of their own — see this function's own
       // doc comment.
       flexShrink: wasManuallyResized && !hasExplicitShrink ? 0 : flex.shrink,
-      flexBasis: flex.basis === "auto" ? "auto" : flex.basis,
+      // BC-17.7.A: legacy px/auto as before; a typed basis (format 4.3) is persisted-only until BC-17.7.C.
+      flexBasis: flex.basis === "auto" ? "auto" : typeof flex.basis === "number" ? flex.basis : undefined,
       alignSelf: ALIGN_SELF_CSS[flex.alignSelf],
       // Flex items default to min-width/min-height: auto, which refuses
       // to shrink below the item's own content size (e.g. a button's

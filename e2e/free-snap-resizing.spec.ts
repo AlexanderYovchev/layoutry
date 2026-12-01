@@ -36,7 +36,7 @@ const fixture: EditorElementNode = {
       id: "free",
       tag: "div",
       layoutMode: "free",
-      dimensions: { preferredWidth: 700, preferredHeight: 420, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 700, unit: "px" }, height: { value: 420, unit: "px" } },
       children: [
         box("target", 300, 140, 120, 60, "#3b82f6"),
         box("anchor", 100, 40, 100, 50, "#ef4444"), // right edge 200, bottom 90
@@ -48,7 +48,7 @@ const fixture: EditorElementNode = {
       id: "padded",
       tag: "div",
       layoutMode: "free",
-      dimensions: { preferredWidth: 520, preferredHeight: 300, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 520, unit: "px" }, height: { value: 300, unit: "px" } },
       spacing: { padding: { top: 10, right: 40, bottom: 30, left: 20 } },
       border: { top: side(6), right: side(6), bottom: side(6), left: side(6) },
       children: [box("inner", 20, 20, 100, 60, "#f59e0b", { spacing: { margin: { left: 8, top: 4 } } })],

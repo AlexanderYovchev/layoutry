@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { afterEach, describe, expect, it } from "vitest";
 import { useEditorStore } from "./useEditorStore";
 import type { EditorElementNode } from "@/features/editor/types/document";
@@ -178,7 +179,7 @@ describe("useEditorStore — SVG Foundation (Checkpoint 1.15.5)", () => {
     it("resizeElement changes dimensions but leaves svgViewBox exactly as authored", () => {
       setupDocument([{ id: "a", tag: "svg", svgViewBox: { minX: 0, minY: 0, width: 100, height: 100 } }]);
       useEditorStore.getState().resizeElement("a", { preferredWidth: 400, preferredHeight: 250, offsetX: 0, offsetY: 0 });
-      expect(node("a").dimensions).toEqual({ preferredWidth: 400, preferredHeight: 250, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(node("a"))).toEqual({ preferredWidth: 400, preferredHeight: 250, offsetX: 0, offsetY: 0 });
       expect(node("a").svgViewBox).toEqual({ minX: 0, minY: 0, width: 100, height: 100 });
     });
   });

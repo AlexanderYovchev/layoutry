@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import type { CSSProperties } from "react";
 import { getElementSpacing, hasAuthoredEdge } from "@/features/editor/types/spacing";
 import type { ElementDimensions, EditorElementNode } from "@/features/editor/types/document";
@@ -92,7 +93,7 @@ export function elementDimensionsStyle(
 /**
  * The one place every element component decides which geometry source
  * actually applies to it: freeChildStyle(node.freeLayout) when its
- * parent is a Free-mode container, else elementDimensionsStyle(node.dimensions)
+ * parent is a Free-mode container, else elementDimensionsStyle(flowGeometryOf(node))
  * for ordinary Flow rendering — plus, since Checkpoint 3.5, the node's
  * own spacing (margin + padding), merged in regardless of whether it has
  * been resized/positioned at all. Every DocumentElementComponent calls
@@ -112,7 +113,7 @@ export function elementPositionStyle(
           extraMarginLeft: spacing.margin.left,
           extraMarginTop: spacing.margin.top,
         })
-      : elementDimensionsStyle(node.dimensions, {
+      : elementDimensionsStyle(flowGeometryOf(node), {
           clipOverflowY: options?.clipOverflowY,
           extraMarginLeft: spacing.margin.left,
           extraMarginTop: spacing.margin.top,

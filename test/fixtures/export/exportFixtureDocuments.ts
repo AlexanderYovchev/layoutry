@@ -75,7 +75,7 @@ export function typographyDocument(): EditorElementNode {
 export function boxStylesDocument(): EditorElementNode {
   counter = 0;
   const tile = (fields: Omit<EditorElementNode, "id" | "tag">, label: string) =>
-    node("div", { flowLayout: block, spacing: spacing(16), dimensions: { preferredWidth: 180, preferredHeight: 90, offsetX: 0, offsetY: 0 }, children: [node("p", { text: label })], ...fields });
+    node("div", { flowLayout: block, spacing: spacing(16), size: { width: { value: 180, unit: "px" }, height: { value: 90, unit: "px" } }, children: [node("p", { text: label })], ...fields });
   return page([
     section(
       [
@@ -111,9 +111,9 @@ export function spacingNestingDocument(): EditorElementNode {
             background: { color: "#c7d2fe" },
             children: [node("p", { text: "Nested three levels deep", spacing: spacing(4, 2) })],
           }),
-          node("h3", { text: "Resized heading", dimensions: { preferredWidth: 260, preferredHeight: 44, offsetX: 16, offsetY: 8 } }),
+          node("h3", { text: "Resized heading", size: { width: { value: 260, unit: "px" }, height: { value: 44, unit: "px" } }, flowOffset: { x: 16, y: 8 } }),
           node("p", { text: "Size constraints clamp this paragraph.", sizeConstraints: { maxWidth: 220, minHeight: 60 }, background: { color: "#fef9c3" } }),
-          node("div", { aspectRatio: { mode: "ratio", width: 16, height: 9 }, dimensions: { preferredWidth: 240, preferredHeight: 100, offsetX: 0, offsetY: 0 }, background: { color: "#a7f3d0" } }),
+          node("div", { aspectRatio: { mode: "ratio", width: 16, height: 9 }, size: { width: { value: 240, unit: "px" }, height: { value: 100, unit: "px" } }, background: { color: "#a7f3d0" } }),
         ],
       }),
       node("div", { children: [node("p", { text: "A legacy container without flow or spacing data" })] }),
@@ -129,7 +129,7 @@ export function freeLayoutDocument(): EditorElementNode {
         layoutMode: "free",
         flowLayout: { display: "flex", flex: { direction: "row", wrap: "nowrap", justifyContent: "start", alignItems: "start", rowGap: 0, columnGap: 0 } },
         spacing: spacing(10),
-        dimensions: { preferredWidth: 640, preferredHeight: 320, offsetX: 0, offsetY: 0 },
+        size: { width: { value: 640, unit: "px" }, height: { value: 320, unit: "px" } },
         background: { color: "#f8fafc" },
         children: [
           node("h2", { text: "Free heading", freeLayout: { x: 20, y: 16, width: 300, height: 48 } }),
@@ -167,9 +167,9 @@ export function flexboxDocument(): EditorElementNode {
       node("div", {
         flowLayout: { display: "flex", flex: { direction: "column", wrap: "nowrap", justifyContent: "center", alignItems: "stretch", rowGap: 8, columnGap: 0 } },
         spacing: spacing(12),
-        dimensions: { preferredWidth: 360, preferredHeight: 220, offsetX: 0, offsetY: 0 },
+        size: { width: { value: 360, unit: "px" }, height: { value: 220, unit: "px" } },
         background: { color: "#ecfeff" },
-        children: [item("column A"), item("column B resized", { dimensions: { preferredWidth: 180, preferredHeight: 50, offsetX: 0, offsetY: 0 } })],
+        children: [item("column A"), item("column B resized", { size: { width: { value: 180, unit: "px" }, height: { value: 50, unit: "px" } } })],
       }),
     ]),
   ]);
@@ -188,14 +188,14 @@ export function gridDocument(): EditorElementNode {
           cell("span 2", { gridChild: { columnStart: "auto", columnSpan: 2, rowStart: "auto", rowSpan: 1 } }),
           cell("auto"),
           cell("placed col 3 row 2", { gridChild: { columnStart: 3, columnSpan: 1, rowStart: 2, rowSpan: 2 } }),
-          cell("resized", { dimensions: { preferredWidth: 120, preferredHeight: 50, offsetX: 0, offsetY: 0 } }),
+          cell("resized", { size: { width: { value: 120, unit: "px" }, height: { value: 50, unit: "px" } } }),
           cell("last"),
         ],
       }),
       node("div", {
         flowLayout: { display: "grid", grid: { columns: 2, rows: 2, rowGap: 4, columnGap: 4 } },
         spacing: spacing(4),
-        dimensions: { preferredWidth: 300, preferredHeight: 160, offsetX: 0, offsetY: 0 },
+        size: { width: { value: 300, unit: "px" }, height: { value: 160, unit: "px" } },
         children: [cell("1"), cell("2"), cell("3"), cell("4")],
       }),
     ]),
@@ -207,7 +207,7 @@ export function mediaAndFormsDocument(): EditorElementNode {
   return page([
     section([
       node("img", { src: FIXTURE_IMAGE_SRC, displayName: "Fixture image", mediaFit: { objectFit: "contain" } }),
-      node("img", { src: FIXTURE_IMAGE_SRC, dimensions: { preferredWidth: 220, preferredHeight: 140, offsetX: 0, offsetY: 0 }, mediaFit: { objectFit: "cover", objectPositionX: { value: 0, unit: "%" }, objectPositionY: { value: 50, unit: "%" } } }),
+      node("img", { src: FIXTURE_IMAGE_SRC, size: { width: { value: 220, unit: "px" }, height: { value: 140, unit: "px" } }, mediaFit: { objectFit: "cover", objectPositionX: { value: 0, unit: "%" }, objectPositionY: { value: 50, unit: "%" } } }),
       node("svg", { svgKind: "star", svgFill: "#f59e0b", svgStroke: "#92400e", svgStrokeWidth: 2 }),
       node("svg", {
         svgViewBox: { minX: 0, minY: 0, width: 200, height: 100 },

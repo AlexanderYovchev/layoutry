@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createContactFormNode,
@@ -64,7 +65,7 @@ describe("Form Components — store integration (Checkpoint 1.15.6.5)", () => {
       const inserted = findNodeById(useEditorStore.getState().document, form.id);
       for (const child of inserted?.children ?? []) {
         expect(child.layoutMode).not.toBe("free");
-        expect(child.dimensions).toBeUndefined();
+        expect(flowGeometryOf(child)).toBeUndefined();
       }
     });
   });
@@ -77,13 +78,13 @@ describe("Form Components — store integration (Checkpoint 1.15.6.5)", () => {
 
       useEditorStore.getState().resizeElement(input.id, { preferredWidth: 260, preferredHeight: 40, offsetX: 0, offsetY: 0 });
 
-      expect(findNodeById(useEditorStore.getState().document, input.id)?.dimensions).toEqual({
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, input.id))).toEqual({
         preferredWidth: 260,
         preferredHeight: 40,
         offsetX: 0,
         offsetY: 0,
       });
-      expect(findNodeById(useEditorStore.getState().document, button.id)?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, button.id))).toBeUndefined();
     });
 
     it("resizing the Button holds the manual resize without its sibling Input resizing", () => {
@@ -93,8 +94,8 @@ describe("Form Components — store integration (Checkpoint 1.15.6.5)", () => {
 
       useEditorStore.getState().resizeElement(button.id, { preferredWidth: 100, preferredHeight: 40, offsetX: 0, offsetY: 0 });
 
-      expect(findNodeById(useEditorStore.getState().document, button.id)?.dimensions).toBeDefined();
-      expect(findNodeById(useEditorStore.getState().document, input.id)?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, button.id))).toBeDefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, input.id))).toBeUndefined();
     });
 
     it("a Contact Form root resizes correctly when placed inside a Grid parent, without being forced back to 100%", () => {
@@ -106,7 +107,7 @@ describe("Form Components — store integration (Checkpoint 1.15.6.5)", () => {
       useEditorStore.getState().resizeElement("form-1", { preferredWidth: 400, preferredHeight: 460, offsetX: 0, offsetY: 0 });
 
       const resized = findNodeById(useEditorStore.getState().document, "form-1");
-      expect(resized?.dimensions).toEqual({ preferredWidth: 400, preferredHeight: 460, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(resized)).toEqual({ preferredWidth: 400, preferredHeight: 460, offsetX: 0, offsetY: 0 });
     });
   });
 

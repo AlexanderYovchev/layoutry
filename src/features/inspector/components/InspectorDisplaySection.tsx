@@ -323,7 +323,8 @@ export function InspectorDisplaySection({ node }: InspectorDisplaySectionProps) 
           field: "cursor",
           label: "Cursor",
           options: CURSOR_MAPS.labels,
-          activeOption: display.cursor ? CURSOR_MAPS.valueToLabel[display.cursor] : NO_ACTIVE_OPTION,
+          // BC-17.7.A: an image cursor (format 4.3) shows no active keyword until BC-17.7.G.
+          activeOption: typeof display.cursor === "string" ? CURSOR_MAPS.valueToLabel[display.cursor] : NO_ACTIVE_OPTION,
           onSelect: (label) => commitField("cursor", CURSOR_MAPS.labelToValue[label]),
           onReset: () => commitField("cursor", undefined),
           isSet: display.cursor !== undefined,

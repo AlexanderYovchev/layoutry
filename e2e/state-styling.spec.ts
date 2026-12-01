@@ -180,11 +180,9 @@ const fixture: EditorElementNode = {
               id: "img",
               tag: "img",
               src: "/icon.png",
-              dimensions: {
-                preferredWidth: 48,
-                preferredHeight: 48,
-                offsetX: 0,
-                offsetY: 0,
+              size: {
+                width: { value: 48, unit: "px" },
+                height: { value: 48, unit: "px" },
               },
               styleRules: [
                 rule(
@@ -259,11 +257,9 @@ const fixture: EditorElementNode = {
           id: "free",
           tag: "div",
           layoutMode: "free",
-          dimensions: {
-            preferredWidth: 600,
-            preferredHeight: 220,
-            offsetX: 0,
-            offsetY: 0,
+          size: {
+            width: { value: 600, unit: "px" },
+            height: { value: 220, unit: "px" },
           },
           children: [
             {

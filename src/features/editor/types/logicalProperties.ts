@@ -1,3 +1,9 @@
+import type { RadiusValue } from "@/features/editor/types/borderRadius";
+import type {
+  MaxSizeValue,
+  MinSizeValue,
+  SizeValue,
+} from "@/features/editor/types/sizing";
 import type { BorderSideSettings } from "@/features/editor/types/border";
 import type { OffsetValue } from "@/features/editor/types/position";
 import type { CssLengthValue } from "@/features/editor/types/typography";
@@ -38,17 +44,22 @@ export const LOGICAL_CORNERS: readonly LogicalCorner[] = [
   "endStart",
   "endEnd",
 ];
-/** border-start-start-radius …: lengths, like the physical corners. */
-export type LogicalRadii = Partial<Record<LogicalCorner, CssLengthValue>>;
+/** border-start-start-radius …: lengths, like the physical corners (BC-17.7.A: or elliptical x/y). */
+export type LogicalRadii = Partial<Record<LogicalCorner, RadiusValue>>;
 
-/** inline-size, block-size and their min/max twins (CssUnit lengths). */
+/**
+ * inline-size, block-size and their min/max twins. Legacy CssUnit lengths
+ * (format ≤ 4.2, rendered as today) or, from format 4.3, the property-
+ * specific typed sizes (SizeValue / MinSizeValue / MaxSizeValue: viewport
+ * units and sizing keywords) — rendered and authorable from BC-17.7.D.
+ */
 export interface LogicalSizeSettings {
-  inlineSize?: CssLengthValue;
-  blockSize?: CssLengthValue;
-  minInlineSize?: CssLengthValue;
-  maxInlineSize?: CssLengthValue;
-  minBlockSize?: CssLengthValue;
-  maxBlockSize?: CssLengthValue;
+  inlineSize?: CssLengthValue | SizeValue;
+  blockSize?: CssLengthValue | SizeValue;
+  minInlineSize?: CssLengthValue | MinSizeValue;
+  maxInlineSize?: CssLengthValue | MaxSizeValue;
+  minBlockSize?: CssLengthValue | MinSizeValue;
+  maxBlockSize?: CssLengthValue | MaxSizeValue;
 }
 
 // --- Direction and writing mode ------------------------------------------

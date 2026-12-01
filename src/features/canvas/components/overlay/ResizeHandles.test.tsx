@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { fireEvent, render } from "@testing-library/react";
 import { useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -71,7 +72,7 @@ describe("ResizeHandles", () => {
     fireEvent.pointerUp(handle, { clientX: 560, clientY: 300, pointerId: 1 });
 
     const section = findNodeById(useEditorStore.getState().document, "heading-1");
-    expect(section?.dimensions).toEqual({ preferredWidth: 260, preferredHeight: 100, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(section)).toEqual({ preferredWidth: 260, preferredHeight: 100, offsetX: 0, offsetY: 0 });
   });
 
   it("grows the node's height when dragging the south handle down", () => {
@@ -83,7 +84,7 @@ describe("ResizeHandles", () => {
     fireEvent.pointerUp(handle, { clientX: 500, clientY: 340, pointerId: 1 });
 
     const section = findNodeById(useEditorStore.getState().document, "heading-1");
-    expect(section?.dimensions).toEqual({ preferredWidth: 200, preferredHeight: 140, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(section)).toEqual({ preferredWidth: 200, preferredHeight: 140, offsetX: 0, offsetY: 0 });
   });
 
   it("drives both axes at once when dragging a diagonal (south-east) handle", () => {
@@ -95,7 +96,7 @@ describe("ResizeHandles", () => {
     fireEvent.pointerUp(handle, { clientX: 540, clientY: 330, pointerId: 1 });
 
     const section = findNodeById(useEditorStore.getState().document, "heading-1");
-    expect(section?.dimensions).toEqual({ preferredWidth: 240, preferredHeight: 130, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(section)).toEqual({ preferredWidth: 240, preferredHeight: 130, offsetX: 0, offsetY: 0 });
   });
 
   it("grows width and shifts offsetX left when dragging the west handle left (true left-edge growth)", () => {
@@ -107,9 +108,9 @@ describe("ResizeHandles", () => {
     fireEvent.pointerUp(handle, { clientX: 440, clientY: 300, pointerId: 1 });
 
     const section = findNodeById(useEditorStore.getState().document, "heading-1");
-    expect(section?.dimensions).toEqual({ preferredWidth: 260, preferredHeight: 100, offsetX: -60, offsetY: 0 });
+    expect(flowGeometryOf(section)).toEqual({ preferredWidth: 260, preferredHeight: 100, offsetX: -60, offsetY: 0 });
     // right edge (startLeft + startWidth) must stay put
-    const renderedRight = rect.left + section!.dimensions!.offsetX + section!.dimensions!.preferredWidth;
+    const renderedRight = rect.left + flowGeometryOf(section)!.offsetX + flowGeometryOf(section)!.preferredWidth;
     expect(renderedRight).toBe(rect.left + rect.width);
   });
 
@@ -122,7 +123,7 @@ describe("ResizeHandles", () => {
     fireEvent.pointerUp(handle, { clientX: 440, clientY: 300, pointerId: 1 });
 
     const section = findNodeById(useEditorStore.getState().document, "heading-1");
-    expect(section?.dimensions?.offsetX).toBe(-80);
+    expect(flowGeometryOf(section)?.offsetX).toBe(-80);
   });
 
   it("clamps to the minimum size instead of shrinking past it", () => {
@@ -134,7 +135,7 @@ describe("ResizeHandles", () => {
     fireEvent.pointerUp(handle, { clientX: 0, clientY: 300, pointerId: 1 });
 
     const section = findNodeById(useEditorStore.getState().document, "heading-1");
-    expect(section?.dimensions?.preferredWidth).toBe(DEFAULT_RESIZE_CONSTRAINTS.minWidth);
+    expect(flowGeometryOf(section)?.preferredWidth).toBe(DEFAULT_RESIZE_CONSTRAINTS.minWidth);
   });
 
   it("marks the dragged handle active while resizing", () => {
@@ -173,7 +174,7 @@ describe("ResizeHandles", () => {
     const otherSection = useEditorStore
       .getState()
       .document.children?.find((child) => child.id === "section-2");
-    expect(otherSection?.dimensions).toBeUndefined();
+    expect(flowGeometryOf(otherSection)).toBeUndefined();
   });
 });
 
@@ -237,7 +238,7 @@ describe("ResizeHandles boundary clamping (wired end-to-end through the DOM)", (
     const section = useEditorStore
       .getState()
       .document.children?.find((child) => child.id === "section-1");
-    expect(section?.dimensions?.preferredWidth).toBe(260);
+    expect(flowGeometryOf(section)?.preferredWidth).toBe(260);
   });
 });
 
@@ -310,7 +311,7 @@ describe("ResizeHandles — Transform geometry safety (Checkpoint 1.15.6.14.3)",
     fireEvent.pointerUp(handle, { clientX: 560, clientY: 300, pointerId: 1 });
 
     const section = useEditorStore.getState().document.children?.[0]?.children?.find((c) => c.id === "section-1");
-    expect(section?.dimensions?.preferredWidth).toBe(360);
+    expect(flowGeometryOf(section)?.preferredWidth).toBe(360);
   });
 
   it("a translate-only ancestor does not block the resize", () => {
@@ -330,7 +331,7 @@ describe("ResizeHandles — Transform geometry safety (Checkpoint 1.15.6.14.3)",
     fireEvent.pointerUp(handle, { clientX: 560, clientY: 300, pointerId: 1 });
 
     const section = useEditorStore.getState().document.children?.[0]?.children?.find((c) => c.id === "section-1");
-    expect(section?.dimensions?.preferredWidth).toBe(260);
+    expect(flowGeometryOf(section)?.preferredWidth).toBe(260);
   });
 
   it("a rotated ancestor blocks the resize and shows the exact editor notice", () => {
@@ -347,7 +348,7 @@ describe("ResizeHandles — Transform geometry safety (Checkpoint 1.15.6.14.3)",
     fireEvent.pointerUp(handle, { clientX: 560, clientY: 300, pointerId: 1 });
 
     const section = useEditorStore.getState().document.children?.[0]?.children?.find((c) => c.id === "section-1");
-    expect(section?.dimensions).toBeUndefined();
+    expect(flowGeometryOf(section)).toBeUndefined();
     expect(useEditorStore.getState().editorNotice?.message).toBe(
       "This element is inside a rotated or scaled container. Reset the ancestor's transform to move or resize it.",
     );
@@ -367,7 +368,7 @@ describe("ResizeHandles — Transform geometry safety (Checkpoint 1.15.6.14.3)",
     fireEvent.pointerUp(handle, { clientX: 560, clientY: 300, pointerId: 1 });
 
     const section = useEditorStore.getState().document.children?.[0]?.children?.find((c) => c.id === "section-1");
-    expect(section?.dimensions).toBeUndefined();
+    expect(flowGeometryOf(section)).toBeUndefined();
   });
 
   it("resetting the blocking ancestor's transform immediately unblocks the resize", () => {
@@ -387,7 +388,7 @@ describe("ResizeHandles — Transform geometry safety (Checkpoint 1.15.6.14.3)",
     fireEvent.pointerUp(handle, { clientX: 560, clientY: 300, pointerId: 1 });
 
     const section = useEditorStore.getState().document.children?.[0]?.children?.find((c) => c.id === "section-1");
-    expect(section?.dimensions?.preferredWidth).toBe(260);
+    expect(flowGeometryOf(section)?.preferredWidth).toBe(260);
   });
 });
 
@@ -469,7 +470,7 @@ describe("ResizeHandles — Free container child scaling (Checkpoint 3.4.4)", ()
     fireEvent.pointerUp(handle, { clientX: 700, clientY: 300, pointerId: 1 });
 
     const section = useEditorStore.getState().document.children?.find((c) => c.id === "section-1");
-    expect(section?.dimensions?.preferredWidth).toBe(400);
+    expect(flowGeometryOf(section)?.preferredWidth).toBe(400);
     expect(section?.children?.find((c) => c.id === "heading-1")?.freeLayout).toEqual({
       x: 32,
       y: 16,
@@ -534,7 +535,7 @@ describe("ResizeHandles — Free container child scaling (Checkpoint 3.4.4)", ()
     // from reaching near-zero — the generic resize floor (Checkpoint
     // 1.12.1) is much smaller than 50 now, so this scenario is really only
     // exercising computeContainerChildScaling's own floor, not resizeNode's.
-    expect(section?.dimensions?.preferredWidth).toBeGreaterThanOrEqual(50);
+    expect(flowGeometryOf(section)?.preferredWidth).toBeGreaterThanOrEqual(50);
     const heading = section?.children?.find((c) => c.id === "heading-1");
     expect(heading?.freeLayout?.width).toBeGreaterThan(0);
   });
@@ -558,7 +559,7 @@ describe("ResizeHandles — Free container child scaling (Checkpoint 3.4.4)", ()
     // (Checkpoint 1.12.1) is far below 100, so resizeNode's defensive
     // clamp has nothing to do here even though it always re-applies to
     // both axes regardless of which handle was actually dragged.
-    expect(section?.dimensions).toEqual({ preferredWidth: 260, preferredHeight: 100, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(section)).toEqual({ preferredWidth: 260, preferredHeight: 100, offsetX: 0, offsetY: 0 });
   });
 });
 
@@ -599,7 +600,7 @@ describe("ResizeHandles history transactions (Checkpoint 3.4.3)", () => {
 
     expect(useEditorStore.getState().past).toHaveLength(pastLengthBefore);
     const current = findNodeById(useEditorStore.getState().document, "heading-1");
-    expect(current?.dimensions).toBeUndefined();
+    expect(flowGeometryOf(current)).toBeUndefined();
   });
 
   it("undo after a completed resize drag reverts the entire drag in one step", () => {
@@ -614,7 +615,7 @@ describe("ResizeHandles history transactions (Checkpoint 3.4.3)", () => {
     useEditorStore.getState().undo();
 
     const section = findNodeById(useEditorStore.getState().document, "heading-1");
-    expect(section?.dimensions).toBeUndefined();
+    expect(flowGeometryOf(section)).toBeUndefined();
   });
 
   it("Escape mid-drag cancels the resize: reverts the document and records no history", () => {
@@ -626,7 +627,7 @@ describe("ResizeHandles history transactions (Checkpoint 3.4.3)", () => {
     fireEvent.keyDown(window, { key: "Escape" });
 
     const section = findNodeById(useEditorStore.getState().document, "heading-1");
-    expect(section?.dimensions).toBeUndefined();
+    expect(flowGeometryOf(section)).toBeUndefined();
     expect(useEditorStore.getState().past).toHaveLength(0);
     expect(useEditorStore.getState().transactionSnapshot).toBeNull();
   });

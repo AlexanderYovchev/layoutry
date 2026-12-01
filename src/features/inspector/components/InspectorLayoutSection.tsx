@@ -1,5 +1,6 @@
 "use client";
 
+import { InspectorSavedValueNote } from "@/features/inspector/components/InspectorSavedValueNote";
 import { useFanOutSetter, useIsFanOut } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useState } from "react";
 import { InspectorLinkToggle } from "@/features/inspector/components/InspectorLinkToggle";
@@ -45,7 +46,8 @@ const GRID_COLUMN_OPTIONS = ["1", "2", "3", "4"];
 const GRID_ROW_OPTIONS = ["Auto", "1", "2", "3", "4"];
 
 const DISPLAY_LABEL_TO_VALUE: Record<string, FlowDisplayMode> = { Block: "block", Flex: "flex", Grid: "grid" };
-const DISPLAY_VALUE_TO_LABEL: Record<FlowDisplayMode, string> = { block: "Block", flex: "Flex", grid: "Grid" };
+// BC-17.7.A: "normal" (format 4.3) is shown, never offered, until BC-17.7.F.
+const DISPLAY_VALUE_TO_LABEL: Record<FlowDisplayMode, string> = { block: "Block", flex: "Flex", grid: "Grid", normal: "Normal" };
 
 const DIRECTION_LABEL_TO_VALUE: Record<string, FlexDirection> = { Row: "row", Column: "column" };
 const WRAP_LABEL_TO_VALUE: Record<string, FlexWrap> = { "No wrap": "nowrap", Wrap: "wrap" };
@@ -241,7 +243,10 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
         reset={flexReset("gap", "rowGap", "columnGap")}
         secondary={<InspectorLinkToggle linked={gapLinked} onToggle={() => setGapLinked((prev) => !prev)} />}
       >
-        {gapLinked ? (
+        {typeof flex.rowGap !== "number" || typeof flex.columnGap !== "number" ? (
+          // BC-17.7.A: a typed gap (format 4.3) is kept, not edited, until BC-17.7.C.
+          <InspectorSavedValueNote label="Gap" />
+        ) : gapLinked ? (
           <InspectorSliderField
             label="Gap (all)"
             value={flex.rowGap}
@@ -311,6 +316,11 @@ function GridContainerControls({ node, onChange }: GridContainerControlsProps) {
           onChange({ ...grid, rows: option === "Auto" ? "auto" : (Number(option) as GridTrackPreset) })
         }
       />
+      {typeof grid.rowGap !== "number" || typeof grid.columnGap !== "number" ? (
+        // BC-17.7.A: a typed gap (format 4.3) is kept, not edited, until BC-17.7.C.
+        <InspectorSavedValueNote label="Gap" />
+      ) : (
+      <>
       <InspectorNumberFieldRow
         live
         label="Row gap"
@@ -327,6 +337,8 @@ function GridContainerControls({ node, onChange }: GridContainerControlsProps) {
         value={grid.columnGap}
         onCommit={(value) => onChange({ ...grid, columnGap: Math.max(0, value) })}
       />
+      </>
+      )}
     </>
   );
 }

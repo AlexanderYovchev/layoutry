@@ -1,3 +1,4 @@
+import { flowGeometryFields } from "@/features/editor/utils/flowGeometry";
 import { CURRENT_PROJECT_FORMAT_REVISION } from "@/features/project/types/projectFile";
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -58,12 +59,12 @@ const free = (
   id,
   tag: "div",
   layoutMode: "free",
-  dimensions: {
+  ...flowGeometryFields({
     preferredWidth: width,
     preferredHeight: height,
     offsetX: 0,
     offsetY: 0,
-  },
+  }),
   children,
 });
 const overlaps = (p: FreeLayoutGeometry, q: FreeLayoutGeometry) =>

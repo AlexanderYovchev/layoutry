@@ -105,7 +105,7 @@ function spacingDocument(): EditorElementNode {
         tag: "div",
         flowLayout: { display: "block" },
         // Taller than its child, so there is always empty box to click (see selectBox).
-        dimensions: { preferredWidth: 400, preferredHeight: 160, offsetX: 0, offsetY: 0 },
+        size: { width: { value: 400, unit: "px" }, height: { value: 160, unit: "px" } },
         spacing: { padding: { top: 24, right: 24, bottom: 24, left: 24 } },
         children: [{ id: "inside", tag: "p", text: "Inside" }],
       },

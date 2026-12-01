@@ -115,11 +115,9 @@ describe("state-aware writes", () => {
         id: "free",
         tag: "div",
         layoutMode: "free",
-        dimensions: {
-          preferredWidth: 400,
-          preferredHeight: 300,
-          offsetX: 0,
-          offsetY: 0,
+        size: {
+          width: { value: 400, unit: "px" },
+          height: { value: 300, unit: "px" },
         },
         children: [
           {
@@ -210,11 +208,9 @@ describe("validation at the command boundary", () => {
         id: "free",
         tag: "div",
         layoutMode: "free",
-        dimensions: {
-          preferredWidth: 400,
-          preferredHeight: 300,
-          offsetX: 0,
-          offsetY: 0,
+        size: {
+          width: { value: 400, unit: "px" },
+          height: { value: 300, unit: "px" },
         },
         children: [
           {

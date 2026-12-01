@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { describe, expect, it } from "vitest";
 import {
   createArticleNode,
@@ -515,7 +516,7 @@ describe("element factories", () => {
 
     it("createProgressNode leaves dimensions/flowLayout/spacing unset — the real Chromium intrinsic size is already useful", () => {
       const node = createProgressNode();
-      expect(node.dimensions).toBeUndefined();
+      expect(flowGeometryOf(node)).toBeUndefined();
       expect(node.flowLayout).toBeUndefined();
       expect(node.spacing).toBeUndefined();
     });

@@ -37,12 +37,11 @@ export function kitchenSinkNode(): EditorElementNode {
     id: "div-sink",
     tag: "div",
     displayName: "Everything",
-    dimensions: {
-      preferredWidth: 320,
-      preferredHeight: 200,
-      offsetX: 4,
-      offsetY: -2,
+    size: {
+      width: { value: 320, unit: "px" },
+      height: { value: 200, unit: "px" },
     },
+    flowOffset: { x: 4, y: -2 },
     layoutMode: "free",
     childResizePolicy: "scale",
     aspectRatioLocked: true,

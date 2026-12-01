@@ -16,7 +16,8 @@ import { isProgressIndeterminate } from "@/features/editor/types/progress";
 import {
   canonicalConditionKey,
   isDefaultCondition,
-  STYLE_RULE_GROUP_KEYS,
+  PROJECTED_STYLE_GROUP_KEYS,
+  projectedGroupsOf,
   type StateAtom,
   type StyleCondition,
   type StyleRuleGroupKey,
@@ -97,7 +98,7 @@ interface Leaf {
 
 function leavesOf(groups: StyleRuleGroups): Leaf[] {
   const leaves: Leaf[] = [];
-  for (const group of STYLE_RULE_GROUP_KEYS) {
+  for (const group of PROJECTED_STYLE_GROUP_KEYS) {
     const value: unknown = groups[group];
     if (value === undefined) continue;
     if (WHOLE_GROUPS.has(group) || !isRecord(value)) {
@@ -313,7 +314,7 @@ export function effectiveStateStyling(
         assign(groups, leaf);
   }
   const effective: StyleRuleGroups = {};
-  for (const key of STYLE_RULE_GROUP_KEYS)
+  for (const key of PROJECTED_STYLE_GROUP_KEYS)
     if (groups[key] !== undefined)
       Object.assign(effective, { [key]: groups[key] });
   return { units, groups: effective, unknownGroups };
@@ -325,6 +326,6 @@ export function effectiveStateNode(
   effective: EffectiveStateStyling,
 ): EditorElementNode {
   const result: EditorElementNode = { ...node };
-  for (const key of STYLE_RULE_GROUP_KEYS) delete result[key];
-  return { ...result, ...effective.groups };
+  for (const key of PROJECTED_STYLE_GROUP_KEYS) delete result[key];
+  return { ...result, ...projectedGroupsOf(effective.groups) };
 }

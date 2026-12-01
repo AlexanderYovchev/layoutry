@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { describe, expect, it } from "vitest";
 import { createBasicTabsNode, createCollapsibleNode, createDrawerNode, createModalNode } from "./interactionCompositions";
 
@@ -309,7 +310,7 @@ describe("createDrawerNode (Checkpoint 1.15.6.11.3)", () => {
 
   it("authors an explicit width via the pre-existing generic dimensions resize-stamp field — no new sizing concept, no vh/percentage unit added", () => {
     const [, dialog] = createDrawerNode().children!;
-    expect(dialog.dimensions).toEqual({ preferredWidth: 360, preferredHeight: 480, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(dialog)).toEqual({ preferredWidth: 360, preferredHeight: 480, offsetX: 0, offsetY: 0 });
   });
 
   it("stores no proprietary tag or state field anywhere — no tag:'drawer', no drawerSide, no isDrawer", () => {

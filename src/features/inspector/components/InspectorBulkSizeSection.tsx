@@ -1,5 +1,6 @@
 "use client";
 
+import { constraintPx } from "@/features/editor/types/sizeConstraints";
 import { InspectorStateLimitNote } from "@/features/inspector/components/InspectorStateLimitNote";
 import { useStateGeometryLimits } from "@/features/inspector/hooks/useStateGeometryLimits";
 
@@ -40,13 +41,13 @@ export function InspectorBulkSizeSection({ nodes, effective }: InspectorBulkSize
   // BC-17.5.1: a Free-layout child's size limits can't change per state (the store refuses them).
   const stateLimits = useStateGeometryLimits(ids);
 
-  const minWidth = stateShared(nodes, effective, "sizeConstraints", (node) => getSizeConstraints(node).minWidth);
+  const minWidth = stateShared(nodes, effective, "sizeConstraints", (node) => constraintPx(getSizeConstraints(node).minWidth));
   const minWidthAuthored = nodes.some((node) => getSizeConstraints(node).minWidth !== undefined);
-  const minHeight = stateShared(nodes, effective, "sizeConstraints", (node) => getSizeConstraints(node).minHeight);
+  const minHeight = stateShared(nodes, effective, "sizeConstraints", (node) => constraintPx(getSizeConstraints(node).minHeight));
   const minHeightAuthored = nodes.some((node) => getSizeConstraints(node).minHeight !== undefined);
-  const maxWidth = stateShared(nodes, effective, "sizeConstraints", (node) => getSizeConstraints(node).maxWidth);
+  const maxWidth = stateShared(nodes, effective, "sizeConstraints", (node) => constraintPx(getSizeConstraints(node).maxWidth));
   const maxWidthAuthored = nodes.some((node) => getSizeConstraints(node).maxWidth !== undefined);
-  const maxHeight = stateShared(nodes, effective, "sizeConstraints", (node) => getSizeConstraints(node).maxHeight);
+  const maxHeight = stateShared(nodes, effective, "sizeConstraints", (node) => constraintPx(getSizeConstraints(node).maxHeight));
   const maxHeightAuthored = nodes.some((node) => getSizeConstraints(node).maxHeight !== undefined);
 
   return (

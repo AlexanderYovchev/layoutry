@@ -191,11 +191,9 @@ test.describe("BC-05.4 width and height", () => {
             tag: "div",
             flowLayout: { display: "block" },
             spacing: {},
-            dimensions: {
-              preferredWidth: 300,
-              preferredHeight: 120,
-              offsetX: 0,
-              offsetY: 0,
+            size: {
+              width: { value: 300, unit: "px" },
+              height: { value: 120, unit: "px" },
             },
             children: [],
           },
@@ -284,11 +282,9 @@ function matrixDocument(): EditorElementNode {
         tag: "div",
         flowLayout: { display: "block" },
         spacing: {},
-        dimensions: {
-          preferredWidth: 300,
-          preferredHeight: 120,
-          offsetX: 0,
-          offsetY: 0,
+        size: {
+          width: { value: 300, unit: "px" },
+          height: { value: 120, unit: "px" },
         },
         children: [],
       },

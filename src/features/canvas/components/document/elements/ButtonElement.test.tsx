@@ -76,7 +76,7 @@ describe("ButtonElement", () => {
       id: "button-1",
       tag: "button",
       text: "Go",
-      dimensions: { preferredWidth: 200, preferredHeight: 50, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 200, unit: "px" }, height: { value: 50, unit: "px" } },
     };
     render(
       <ButtonElement
@@ -99,7 +99,7 @@ describe("ButtonElement", () => {
       id: "button-1",
       tag: "button",
       text: "Go",
-      dimensions: { preferredWidth: 200, preferredHeight: 50, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 200, unit: "px" }, height: { value: 50, unit: "px" } },
       display: { overflow: "visible" },
     };
     render(
@@ -121,7 +121,7 @@ describe("ButtonElement", () => {
       id: "button-1",
       tag: "button",
       text: "Go",
-      dimensions: { preferredWidth: 200, preferredHeight: 50, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 200, unit: "px" }, height: { value: 50, unit: "px" } },
       display: { overflowY: "auto" },
     };
     render(

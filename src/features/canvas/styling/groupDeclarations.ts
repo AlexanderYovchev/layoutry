@@ -1,3 +1,6 @@
+import { circularRadius } from "@/features/editor/types/borderRadius";
+import { projectedGroupsOf } from "@/features/editor/types/styleRules";
+import { legacyLength } from "@/features/editor/types/legacyLength";
 import { isValidInitialLetter } from "@/features/editor/types/initialLetter";
 import type { CSSProperties } from "react";
 import { resolveBackgroundStyle } from "@/features/canvas/utils/resolveBackgroundStyle";
@@ -115,10 +118,11 @@ export function physicalGroupStyle(
   context: GroupDeclarationContext,
 ): CSSProperties {
   // A node carrying only this rule's groups: the resolvers read nothing else.
+  // BC-17.7.A: only the projected groups map onto node fields; the format 4.3 groups print nothing yet.
   const synthetic: EditorElementNode = {
     id: node.id,
     tag: node.tag,
-    ...groups,
+    ...projectedGroupsOf(groups),
   };
   const spacing: CSSProperties = {};
   for (const [box, keys] of SPACING_PROPERTIES) {
@@ -251,7 +255,8 @@ export function foundationDeclarations(
     ["endStart", "border-end-start-radius"],
     ["endEnd", "border-end-end-radius"],
   ] as const) {
-    const value = radii?.[corner];
+    // BC-17.7.A: an elliptical corner is persisted-only until BC-17.7.G.
+    const value = circularRadius(radii?.[corner]);
     if (value) out.push([property, length(value)]);
   }
   if (options.logicalSize) {
@@ -264,7 +269,9 @@ export function foundationDeclarations(
       ["minBlockSize", "min-block-size"],
       ["maxBlockSize", "max-block-size"],
     ] as const) {
-      const value = size?.[field];
+      // BC-17.7.A: lengths in the legacy units print exactly as before; keywords and the
+      // new viewport units (format 4.3) are persisted-only until BC-17.7.D.
+      const value = legacyLength(size?.[field]);
       if (value) out.push([property, length(value)]);
     }
   }

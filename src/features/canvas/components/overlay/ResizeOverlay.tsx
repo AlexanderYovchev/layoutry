@@ -52,8 +52,8 @@ export function ResizeOverlay({ node, rect, canvasRootRef, parentLayoutMode = "f
       <ResizeHandles
         nodeId={node.id}
         rect={rect}
-        offsetX={node.dimensions?.offsetX ?? 0}
-        offsetY={node.dimensions?.offsetY ?? 0}
+        offsetX={node.flowOffset?.x ?? 0}
+        offsetY={node.flowOffset?.y ?? 0}
         translateX={node.transform?.translateX}
         translateY={node.transform?.translateY}
         canvasRootRef={canvasRootRef}

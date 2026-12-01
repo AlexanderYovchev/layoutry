@@ -1,5 +1,6 @@
+import { flowGeometryOf, hasNonPxFlowSize } from "@/features/editor/utils/flowGeometry";
 import { setAspectRatio } from "@/features/editor/commands/aspectRatioCommands";
-import { setElementDimensions } from "@/features/editor/commands/documentCommands";
+import { setElementDimensions, setElementSize } from "@/features/editor/commands/documentCommands";
 import { setFlowDisplayMode } from "@/features/editor/commands/flowLayoutCommands";
 import { setFreeChildGeometry } from "@/features/editor/commands/layoutCommands";
 import { setMediaFitSettings } from "@/features/editor/commands/mediaFitCommands";
@@ -224,15 +225,18 @@ const GROUPS: { [K in StyleGroupKey]: StyleGroup<K> } = {
       const parentId = findParentId(document, node.id);
       const parent = parentId ? findNodeById(document, parentId) : undefined;
       const isFreeChild = parent !== undefined && getLayoutMode(parent) === "free";
+      const flow = isFreeChild ? undefined : flowGeometryOf(node);
       const box = isFreeChild
         ? node.freeLayout && { width: node.freeLayout.width, height: node.freeLayout.height }
-        : node.dimensions && { width: node.dimensions.preferredWidth, height: node.dimensions.preferredHeight };
+        : flow && { width: flow.preferredWidth, height: flow.preferredHeight };
+      const flowSize = !isFreeChild && !flow && node.size ? clone(node.size) : undefined;
       const constraints = authored(node.sizeConstraints);
       const aspectRatio = node.aspectRatio && clone(node.aspectRatio);
       const logical = authored(node.logicalSize);
-      if (!box && !constraints && !aspectRatio && !logical) return undefined;
+      if (!box && !flowSize && !constraints && !aspectRatio && !logical) return undefined;
       return {
         ...(box ? { box } : {}),
+        ...(flowSize ? { flowSize } : {}),
         ...(constraints ? { constraints } : {}),
         ...(aspectRatio ? { aspectRatio } : {}),
         ...(logical ? { logical } : {}),
@@ -250,15 +254,20 @@ const GROUPS: { [K in StyleGroupKey]: StyleGroup<K> } = {
           const bounds = parent ? approximateFreeContainerSize(parent) : undefined;
           if (bounds && (geometry.x + geometry.width > bounds.width || geometry.y + geometry.height > bounds.height)) return "invalid";
           next = setFreeChildGeometry(next, node.id, geometry);
+        } else if (hasNonPxFlowSize(node)) {
+          // An explicit paste replaces the destination's size (any form) with the copied px pair.
+          next = setElementSize(next, node.id, { width: { value: value.box.width, unit: "px" }, height: { value: value.box.height, unit: "px" } });
         } else {
           next = setElementDimensions(next, node.id, {
             preferredWidth: value.box.width,
             preferredHeight: value.box.height,
-            offsetX: node.dimensions?.offsetX ?? 0,
-            offsetY: node.dimensions?.offsetY ?? 0,
+            offsetX: node.flowOffset?.x ?? 0,
+            offsetY: node.flowOffset?.y ?? 0,
           });
         }
       }
+      // A non-px Flow size is meaningful only to Flow destinations (a Free box is px geometry).
+      if (value.flowSize && !destination.isFreeChild) next = setElementSize(next, node.id, clone(value.flowSize));
       if (value.constraints) next = setSizeConstraints(next, node.id, { ...node.sizeConstraints, ...value.constraints });
       if (value.aspectRatio) next = setAspectRatio(next, node.id, clone(value.aspectRatio));
       if (value.logical) next = section(next, [node.id], "logicalSize", { ...node.logicalSize, ...clone(value.logical) });

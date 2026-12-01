@@ -1,5 +1,10 @@
 "use client";
 
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
+import { constraintPx } from "@/features/editor/types/sizeConstraints";
+import { legacyLength } from "@/features/editor/types/legacyLength";
+import { circularRadius } from "@/features/editor/types/borderRadius";
+import { InspectorSavedValueNote } from "@/features/inspector/components/InspectorSavedValueNote";
 import { useMemo } from "react";
 import type { SectionSettingsValues } from "@/features/editor/commands/sectionSettingsCommands";
 import {
@@ -538,6 +543,10 @@ function physicalSizeName(
   return axis;
 }
 
+function optionalPx(value: number | undefined): string | undefined {
+  return value === undefined ? undefined : px(value);
+}
+
 /** The authored physical value for a mapped size, as CSS text, or undefined when unset. */
 function physicalSizeValue(
   node: EditorElementNode,
@@ -545,30 +554,24 @@ function physicalSizeValue(
   isFreeChild: boolean,
 ): string | undefined {
   switch (name) {
-    case "width":
-      return !isFreeChild && node.dimensions
-        ? px(node.dimensions.preferredWidth)
-        : undefined;
-    case "height":
-      return !isFreeChild && node.dimensions
-        ? px(node.dimensions.preferredHeight)
-        : undefined;
+    // BC-17.7.A: px Flow sizes and px constraints as before; the format 4.3
+    // forms (keywords, other units) are persisted-only until BC-17.7.D.
+    case "width": {
+      const flow = isFreeChild ? undefined : flowGeometryOf(node);
+      return flow ? px(flow.preferredWidth) : undefined;
+    }
+    case "height": {
+      const flow = isFreeChild ? undefined : flowGeometryOf(node);
+      return flow ? px(flow.preferredHeight) : undefined;
+    }
     case "min width":
-      return node.sizeConstraints?.minWidth !== undefined
-        ? px(node.sizeConstraints.minWidth)
-        : undefined;
+      return optionalPx(constraintPx(node.sizeConstraints?.minWidth));
     case "max width":
-      return node.sizeConstraints?.maxWidth !== undefined
-        ? px(node.sizeConstraints.maxWidth)
-        : undefined;
+      return optionalPx(constraintPx(node.sizeConstraints?.maxWidth));
     case "min height":
-      return node.sizeConstraints?.minHeight !== undefined
-        ? px(node.sizeConstraints.minHeight)
-        : undefined;
+      return optionalPx(constraintPx(node.sizeConstraints?.minHeight));
     case "max height":
-      return node.sizeConstraints?.maxHeight !== undefined
-        ? px(node.sizeConstraints.maxHeight)
-        : undefined;
+      return optionalPx(constraintPx(node.sizeConstraints?.maxHeight));
   }
 }
 
@@ -585,7 +588,7 @@ function effectiveSize(
   measured: MeasuredStyles | null,
 ): string | undefined {
   const fromModel = () => {
-    const logical = target.node.logicalSize?.[field];
+    const logical = legacyLength(target.node.logicalSize?.[field]);
     if (logical) return length(logical);
     const isFreeChild = target.parent?.layoutMode === "free";
     const physical = physicalSizeValue(
@@ -680,7 +683,11 @@ export function InspectorLogicalSizeFields({
               onReset={reset}
             />
           );
-        const value = first.node.logicalSize?.[field];
+        const raw = first.node.logicalSize?.[field];
+        const value = legacyLength(raw);
+        // BC-17.7.A: a keyword or new-unit size (format 4.3) is kept, not edited, until BC-17.7.D.
+        if (raw !== undefined && value === undefined)
+          return <InspectorSavedValueNote key={field} label={label} />;
         return (
           <div key={field} className="flex flex-col gap-0.5">
             <ValueRow
@@ -841,11 +848,14 @@ function effectiveCorner(
     { cssProperties: [css], kind: "length" },
     measured,
     () => {
-      const logical = target.node.borderRadius?.radiusLogical?.[corner];
+      // BC-17.7.A: elliptical corners (format 4.3) are persisted-only until BC-17.7.G.
+      const logical = circularRadius(
+        target.node.borderRadius?.radiusLogical?.[corner],
+      );
       if (logical) return [length(logical)];
       const physical = physicalCornerOf(corner, target.context);
       if (!physical) return undefined;
-      const value = target.node.borderRadius?.[physical];
+      const value = circularRadius(target.node.borderRadius?.[physical]);
       return [value ? length(value) : "0px"];
     },
   );
@@ -1092,8 +1102,9 @@ export function InspectorLogicalBorderFields({
                   value: Math.max(0, next),
                   unit: multi
                     ? "px"
-                    : (first.node.borderRadius?.radiusLogical?.[corner]?.unit ??
-                      "px"),
+                    : (circularRadius(
+                        first.node.borderRadius?.radiusLogical?.[corner],
+                      )?.unit ?? "px"),
                 },
               });
             const reset = () =>
@@ -1122,12 +1133,24 @@ export function InspectorLogicalBorderFields({
                   onReset={reset}
                 />
               );
+            const rawCorner = first.node.borderRadius?.radiusLogical?.[corner];
+            // BC-17.7.A: an elliptical corner (format 4.3) is kept, not edited, until BC-17.7.G.
+            if (
+              rawCorner !== undefined &&
+              circularRadius(rawCorner) === undefined
+            )
+              return (
+                <InspectorSavedValueNote
+                  key={corner}
+                  label={LOGICAL_CORNER_LABELS[corner]}
+                />
+              );
             return (
               <ValueRow
                 key={corner}
                 label={LOGICAL_CORNER_LABELS[corner]}
                 ariaLabel={`${LOGICAL_CORNER_LABELS[corner]} radius`}
-                value={first.node.borderRadius?.radiusLogical?.[corner]?.value}
+                value={circularRadius(rawCorner)?.value}
                 onCommit={commit}
                 onReset={reset}
               />

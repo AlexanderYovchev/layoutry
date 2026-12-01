@@ -1,3 +1,6 @@
+import type { GridAreas, TrackList, TrackSize } from "@/features/editor/types/gridTracks";
+import type { FlexBasisKeyword, GapLength, SizeLength } from "@/features/editor/types/sizing";
+
 /**
  * Flow-mode container arrangement (Checkpoint 3.5) — the counterpart to
  * Free mode's positioning model (types/layout.ts). "block" is this app's
@@ -7,8 +10,15 @@
  * inline-level by default and would sit side-by-side/wrap under real
  * block formatting instead of stacking — "vertical stacking" is the
  * actual, explicit requirement, not the literal display value.
+ *
+ * BC-17.7.A (owner decision OD-2): "normal" is the new Normal Flow mode —
+ * genuine CSS block flow (floats, clear, text wrap, multi-column). It is
+ * modeled and persisted from format 4.3 but NOT offered in the Inspector or
+ * functionally implemented until BC-17.7.F; existing "block" containers keep
+ * their flex-column meaning and are never converted.
  */
-export type FlowDisplayMode = "block" | "flex" | "grid";
+export type FlowDisplayMode = "block" | "flex" | "grid" | "normal";
+export const FLOW_DISPLAY_MODES: readonly FlowDisplayMode[] = ["block", "flex", "grid", "normal"];
 
 export type FlexDirection = "row" | "column";
 export type FlexWrap = "nowrap" | "wrap";
@@ -16,24 +26,49 @@ export type JustifyContent = "start" | "center" | "end" | "space-between" | "spa
 export type AlignItems = "start" | "center" | "end" | "stretch";
 export type AlignContent = "start" | "center" | "end" | "space-between" | "space-around" | "stretch";
 
+/**
+ * A row/column gap: a legacy px number (format ≤ 4.2 and today's Inspector)
+ * or, from format 4.3, a typed length (px % rem em vw vh dv*… ≥ 0). Non-px
+ * lengths are persisted but not rendered or authorable until BC-17.7.C.
+ */
+export type GapValue = number | GapLength;
+
 export interface FlexContainerSettings {
   direction: FlexDirection;
   wrap: FlexWrap;
   justifyContent: JustifyContent;
   alignItems: AlignItems;
   alignContent?: AlignContent;
-  rowGap: number;
-  columnGap: number;
+  rowGap: GapValue;
+  columnGap: GapValue;
 }
 
 /** Only equal-fraction presets this checkpoint (rendered as repeat(n, minmax(0, 1fr))) — no custom track editor, per the task's own scope boundary. */
 export type GridTrackPreset = 1 | 2 | 3 | 4;
 
+export type GridItemAlignment = "start" | "center" | "end" | "stretch";
+
 export interface GridContainerSettings {
+  /** The equal-column preset; an authored template.columns takes precedence over it (BC-17.7.C). */
   columns: GridTrackPreset;
   rows: "auto" | GridTrackPreset;
-  rowGap: number;
-  columnGap: number;
+  rowGap: GapValue;
+  columnGap: GapValue;
+  /*
+   * BC-17.7.A (format 4.3) — advanced Grid, persisted and validated
+   * (schemas/gridSchemas.ts); rendered and authored from BC-17.7.C.
+   */
+  template?: { columns?: TrackList; rows?: TrackList };
+  areas?: GridAreas;
+  autoFlow?: { direction: "row" | "column"; dense?: true };
+  autoRows?: TrackSize[];
+  autoColumns?: TrackSize[];
+  justifyItems?: GridItemAlignment;
+  alignItems?: GridItemAlignment;
+  justifyContent?: JustifyContent;
+  alignContent?: AlignContent;
+  /** Subgrid per axis: that axis takes its tracks from the parent grid (no template for it). */
+  subgrid?: { columns?: true; rows?: true };
 }
 
 export interface FlowLayoutSettings {
@@ -44,7 +79,8 @@ export interface FlowLayoutSettings {
   grid?: GridContainerSettings;
 }
 
-export type FlexBasis = number | "auto";
+/** Legacy px number | "auto" (≤ 4.2), or from 4.3 a typed length or a basis keyword (rendered from BC-17.7.C). */
+export type FlexBasis = number | "auto" | SizeLength | { keyword: FlexBasisKeyword };
 export type AlignSelf = "auto" | "start" | "center" | "end" | "stretch";
 
 export interface FlexChildSettings {
@@ -52,6 +88,8 @@ export interface FlexChildSettings {
   shrink: number;
   basis: FlexBasis;
   alignSelf: AlignSelf;
+  /** BC-17.7.A: CSS order (integer, ±1000); rendered from BC-17.7.C. */
+  order?: number;
 }
 
 export interface GridChildSettings {
@@ -59,6 +97,18 @@ export interface GridChildSettings {
   columnSpan: number;
   rowStart: number | "auto";
   rowSpan: number;
+  /*
+   * BC-17.7.A (format 4.3), rendered from BC-17.7.C. One owner per edge:
+   * an explicit end line requires the neutral span 1 (span 1 = no explicit
+   * span), and a named area requires automatic start, span 1 and no end
+   * lines (grid-area then places the item) — enforced by the schema.
+   */
+  columnEnd?: number;
+  rowEnd?: number;
+  area?: string;
+  justifySelf?: "auto" | GridItemAlignment;
+  alignSelf?: "auto" | GridItemAlignment;
+  order?: number;
 }
 
 export const DEFAULT_FLEX_SETTINGS: FlexContainerSettings = {

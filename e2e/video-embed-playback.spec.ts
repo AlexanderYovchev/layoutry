@@ -306,7 +306,7 @@ test.describe("Preview", () => {
           video("r-flow", src),
           { id: "r-flex-host", tag: "div", flowLayout: { display: "flex" }, children: [video("r-flex", src)] },
           { id: "r-grid-host", tag: "div", flowLayout: { display: "grid" }, children: [video("r-grid", src)] },
-          { id: "r-free-host", tag: "div", layoutMode: "free", dimensions: { preferredWidth: 600, preferredHeight: 300, offsetX: 0, offsetY: 0 }, children: [video("r-free", src, { freeLayout: { x: 20, y: 20, width: 320, height: 180 } })] },
+          { id: "r-free-host", tag: "div", layoutMode: "free", size: { width: { value: 600, unit: "px" }, height: { value: 300, unit: "px" } }, children: [video("r-free", src, { freeLayout: { x: 20, y: 20, width: 320, height: 180 } })] },
         ],
     };
     // The editor itself needs a desktop-sized window; two editor widths, then the exported page at phone width below.

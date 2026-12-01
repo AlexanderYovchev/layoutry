@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import type { CSSProperties } from "react";
 import type { DocumentDefaultStyleId } from "@/features/canvas/utils/documentDefaultStyles";
 import { elementPositionStyle } from "@/features/canvas/utils/elementDimensionsStyle";
@@ -150,7 +151,7 @@ export function resolveContainerElementStyle(node: EditorElementNode, context: E
 function textElementDefaults(node: EditorElementNode, context: ElementStyleContext): DocumentDefaultStyleId[] {
   switch (node.tag) {
     case "p":
-      return context.parentLayoutMode !== "free" && !node.dimensions ? ["paragraph", "paragraph-prose"] : ["paragraph"];
+      return context.parentLayoutMode !== "free" && !flowGeometryOf(node) ? ["paragraph", "paragraph-prose"] : ["paragraph"];
     case "li":
       return ["list-item"];
     case "legend":

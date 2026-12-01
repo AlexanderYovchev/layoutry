@@ -1600,11 +1600,9 @@ const capFixture: EditorElementNode = {
           id: "w-free",
           tag: "div",
           layoutMode: "free",
-          dimensions: {
-            preferredWidth: 600,
-            preferredHeight: 220,
-            offsetX: 0,
-            offsetY: 0,
+          size: {
+            width: { value: 600, unit: "px" },
+            height: { value: 220, unit: "px" },
           },
           children: [
             {

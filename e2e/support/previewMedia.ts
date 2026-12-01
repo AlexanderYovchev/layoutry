@@ -1,3 +1,4 @@
+import { flowGeometryFields } from "../../src/features/editor/utils/flowGeometry";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
@@ -55,16 +56,16 @@ export function mediaDocument(base: string): EditorElementNode {
         id: "media-section",
         tag: "section",
         children: [
-          { id: "v-auto", htmlId: "v-auto", tag: "video", src: clip, autoplay: true, muted: true, loop: true, dimensions: size },
-          { id: "v-plain", htmlId: "v-plain", tag: "video", src: clip, dimensions: size },
+          { id: "v-auto", htmlId: "v-auto", tag: "video", src: clip, autoplay: true, muted: true, loop: true, ...flowGeometryFields(size) },
+          { id: "v-plain", htmlId: "v-plain", tag: "video", src: clip, ...flowGeometryFields(size) },
           // Autoplay authored WITHOUT mute: Layoutry never starts these by itself (BC-02.2.1).
-          { id: "v-sound", htmlId: "v-sound", tag: "video", src: clip, autoplay: true, loop: true, dimensions: size },
+          { id: "v-sound", htmlId: "v-sound", tag: "video", src: clip, autoplay: true, loop: true, ...flowGeometryFields(size) },
           { id: "a-sound", htmlId: "a-sound", tag: "audio", src: tone, autoplay: true, loop: true },
-          { id: "v-noctrl", tag: "video", src: clip, controls: false, loop: true, dimensions: size },
+          { id: "v-noctrl", tag: "video", src: clip, controls: false, loop: true, ...flowGeometryFields(size) },
           { id: "a-auto", htmlId: "a-auto", tag: "audio", src: tone, autoplay: true, muted: true, loop: true },
           { id: "a-plain", tag: "audio", src: tone, loop: true },
           { id: "b-toggle", tag: "button", text: "Toggle media box", interactions: [{ id: "i-toggle", trigger: "click", action: "toggle", targetId: "d-box" }] },
-          { id: "d-box", tag: "div", children: [{ id: "v-nested", tag: "video", src: clip, autoplay: true, muted: true, loop: true, dimensions: size }] },
+          { id: "d-box", tag: "div", children: [{ id: "v-nested", tag: "video", src: clip, autoplay: true, muted: true, loop: true, ...flowGeometryFields(size) }] },
         ],
       },
     ],

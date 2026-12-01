@@ -4,6 +4,7 @@ import {
   REVISIONED_FORMAT_VERSION,
   type ProjectLoadError,
 } from "@/features/project/types/projectFile";
+import { MAX_SIZE_MAGNITUDE } from "@/features/editor/types/sizing";
 
 /**
  * Upgrades a parsed `.layoutry` file object one format version, from
@@ -233,9 +234,106 @@ function migrateToDropCap(
   return { ...file, formatRevision: 2 };
 }
 
+/**
+ * The element fields revision 3 (BC-17.7.A) introduces. No revision ≤ 2
+ * build could write them, so finding one in an older file means it is
+ * forged or hand-edited; the step refuses it (as 3 → 4 does for format 4
+ * fields) instead of letting it skip the first-save upgrade prompt.
+ */
+export const FORMAT_4_3_ELEMENT_FIELDS = [
+  "size",
+  "flowOffset",
+  "columns",
+  "scroll",
+  "borderImage",
+] as const;
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/**
+ * (4,2) → (4,3), BC-17.7.A: independent Width/Height. Revision ≤ 2 stored
+ * a Flow element's resize as one px record, `dimensions` {preferredWidth,
+ * preferredHeight, offsetX, offsetY}; revision 3 stores the independent
+ * `size` {width?, height?} (typed SizeValue) and the separate
+ * `flowOffset` {x, y} (only when non-zero). The step relocates the record
+ * exactly: both axes become px lengths with the same numbers, a non-zero
+ * offset pair is kept as flowOffset, a zero pair is dropped (the renderer
+ * treated 0 and absent identically). Nothing else changes: ids, rule ids,
+ * component markers, counters, every other field are carried as they are,
+ * so the generated CSS is byte-identical.
+ *
+ * Throws (load fails with `migration-failed`, file untouched) when:
+ * - the file already carries a revision 3 element field (forged);
+ * - a `dimensions` record is not exactly four finite numbers, or a value
+ *   lies outside what revision 3 can hold (width/height 0…1,000,000 px,
+ *   offset ±1,000,000 px). Revision ≤ 2 accepted any finite number, but
+ *   no build ever wrote a negative or larger size (resize clamps to the
+ *   tag's minimum), so such a file is hand-edited; refusing is safer than
+ *   guessing a value.
+ *
+ * One bounded, iterative traversal of the document (depth and node count
+ * are already bounded by the structure scan that runs before migrations).
+ */
+function migrateToIndependentSize(
+  file: Record<string, unknown>,
+): Record<string, unknown> {
+  const pending: unknown[] = [file.document];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (!isPlainObject(node)) continue;
+    for (const field of FORMAT_4_3_ELEMENT_FIELDS) {
+      if (Object.hasOwn(node, field))
+        throw new Error(
+          `the file claims format revision 2 or older but contains "${field}", which only revision 3 has`,
+        );
+    }
+    if (Object.hasOwn(node, "dimensions")) {
+      const dimensions = node.dimensions;
+      if (!isPlainObject(dimensions))
+        throw new Error('an element\'s "dimensions" is not a size record');
+      const { preferredWidth, preferredHeight, offsetX, offsetY } = dimensions;
+      if (
+        Object.keys(dimensions).length !== 4 ||
+        !isFiniteNumber(preferredWidth) ||
+        !isFiniteNumber(preferredHeight) ||
+        !isFiniteNumber(offsetX) ||
+        !isFiniteNumber(offsetY)
+      )
+        throw new Error(
+          'an element\'s "dimensions" is not four finite numbers',
+        );
+      const inSize = (value: number) =>
+        value >= 0 && value <= MAX_SIZE_MAGNITUDE;
+      const inOffset = (value: number) => Math.abs(value) <= MAX_SIZE_MAGNITUDE;
+      if (
+        !inSize(preferredWidth) ||
+        !inSize(preferredHeight) ||
+        !inOffset(offsetX) ||
+        !inOffset(offsetY)
+      )
+        throw new Error(
+          'an element\'s "dimensions" holds a size this version cannot represent',
+        );
+      delete node.dimensions;
+      node.size = {
+        width: { value: preferredWidth, unit: "px" },
+        height: { value: preferredHeight, unit: "px" },
+      };
+      // -0 is a zero offset too (the renderer printed it as 0).
+      if (offsetX !== 0 || offsetY !== 0)
+        node.flowOffset = { x: offsetX + 0, y: offsetY + 0 };
+    }
+    if (Array.isArray(node.children)) pending.push(...node.children);
+  }
+  return { ...file, formatRevision: 3 };
+}
+
 export const PROJECT_REVISION_MIGRATIONS: readonly RevisionMigration[] = [
   { from: 0, migrate: migrateToComponentIdentity },
   { from: 1, migrate: migrateToDropCap },
+  { from: 2, migrate: migrateToIndependentSize },
 ];
 
 /** The oldest format this build still opens. */

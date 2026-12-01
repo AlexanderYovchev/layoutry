@@ -19,7 +19,9 @@ import {
   generateStyleRuleId,
   isDefaultCondition,
   MAX_STYLE_RULES_PER_NODE,
-  STYLE_RULE_GROUP_KEYS,
+  PROJECTED_STYLE_GROUP_KEYS,
+  projectedGroupsOf,
+  unprojectedGroupsOf,
   stateAtomRank,
   type StateAtom,
   type StyleCondition,
@@ -326,8 +328,9 @@ export function conditionGroups(
   targetId: StyleTargetId = "element",
 ): StyleRuleGroups {
   if (isDefaultCondition(condition) && targetId === "element") {
+    // BC-17.7.A: the projected groups only (state editing unchanged until BC-17.7.E).
     const groups: StyleRuleGroups = {};
-    for (const key of STYLE_RULE_GROUP_KEYS)
+    for (const key of PROJECTED_STYLE_GROUP_KEYS)
       if (node[key] !== undefined) Object.assign(groups, { [key]: node[key] });
     return groups;
   }
@@ -354,16 +357,18 @@ export function projectNodeForCondition(
 ): EditorElementNode {
   if (isDefaultCondition(condition) && targetId === "element") return node;
   const projected: EditorElementNode = { ...node };
-  for (const key of STYLE_RULE_GROUP_KEYS) delete projected[key];
+  for (const key of PROJECTED_STYLE_GROUP_KEYS) delete projected[key];
   return Object.assign(
     projected,
-    findConditionRule(node, condition, targetId)?.groups ?? {},
+    projectedGroupsOf(
+      findConditionRule(node, condition, targetId)?.groups ?? {},
+    ),
   );
 }
 
 function definedGroups(node: EditorElementNode): StyleRuleGroups {
   const groups: StyleRuleGroups = {};
-  for (const key of STYLE_RULE_GROUP_KEYS) {
+  for (const key of PROJECTED_STYLE_GROUP_KEYS) {
     const value = node[key];
     if (value === undefined) continue;
     // An emptied settings object is "nothing authored" (the rule must not keep {}).
@@ -399,7 +404,11 @@ export function withConditionGroups(
     (rule) =>
       rule.target === targetId && canonicalConditionKey(rule.condition) === key,
   );
-  const empty = Object.keys(groups).length === 0;
+  // BC-17.7.A: the rule's non-projected (format 4.3) groups are carried through a
+  // state edit untouched — `groups` holds the projected groups only.
+  const kept = index >= 0 ? unprojectedGroupsOf(rules[index].groups) : {};
+  const merged: StyleRuleGroups = { ...kept, ...groups };
+  const empty = Object.keys(merged).length === 0;
   let nextRules: StyleRule[];
   if (index >= 0) {
     // BC-17.6: a rule that still carries generated content is kept (an emptied rule with neither is deleted).
@@ -408,7 +417,7 @@ export function withConditionGroups(
     else {
       const current = rules[index];
       nextRules = rules.map((rule, at) =>
-        at === index ? { ...current, groups } : rule,
+        at === index ? { ...current, groups: merged } : rule,
       );
     }
   } else {
@@ -447,7 +456,7 @@ function groupsChanged(
   after: EditorElementNode | undefined,
 ): StyleRuleGroupKey[] {
   if (!before || !after) return [];
-  return STYLE_RULE_GROUP_KEYS.filter(
+  return PROJECTED_STYLE_GROUP_KEYS.filter(
     (key) => !isStructurallyEqual(before[key], after[key]),
   );
 }
@@ -458,7 +467,7 @@ function nonGroupFieldsEqual(
 ): boolean {
   const strip = (node: EditorElementNode) => {
     const copy: Record<string, unknown> = { ...node };
-    for (const key of STYLE_RULE_GROUP_KEYS) delete copy[key];
+    for (const key of PROJECTED_STYLE_GROUP_KEYS) delete copy[key];
     return copy;
   };
   return isStructurallyEqual(strip(a), strip(b));

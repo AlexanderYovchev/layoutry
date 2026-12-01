@@ -57,7 +57,7 @@ describe("InspectorNodeSummary", () => {
         node={{
           id: "section-1",
           tag: "section",
-          dimensions: { preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 },
+          size: { width: { value: 320, unit: "px" }, height: { value: 180, unit: "px" } },
         }}
         parentId={null} parentLayoutMode="flow" parentFlowDisplay="block"
       />,
@@ -74,7 +74,7 @@ describe("InspectorNodeSummary", () => {
         node={{
           id: "heading-1",
           tag: "h1",
-          dimensions: { preferredWidth: 400, preferredHeight: 60, offsetX: 0, offsetY: 0 },
+          size: { width: { value: 400, unit: "px" }, height: { value: 60, unit: "px" } },
         }}
         parentId={null} parentLayoutMode="flow" parentFlowDisplay="block"
       />,
@@ -100,7 +100,7 @@ describe("InspectorNodeSummary", () => {
     const node = {
       id: "image-1",
       tag: "img",
-      dimensions: { preferredWidth: 600, preferredHeight: 200, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 600, unit: "px" as const }, height: { value: 200, unit: "px" as const } },
     };
     document.body.innerHTML = '<div data-node-id="image-1"></div>';
     const target = document.querySelector('[data-node-id="image-1"]') as HTMLElement;

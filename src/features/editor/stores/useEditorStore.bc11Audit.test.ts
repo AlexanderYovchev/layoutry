@@ -24,7 +24,7 @@ describe("BC-11.4 audit", () => {
     load([
       // p keeps a flexChild from an earlier Flex parent; its parent is now a plain block.
       { id: "block", tag: "div", children: [{ id: "stale", tag: "p", text: "S", typography: { color: "#ff0000" }, flexChild: { grow: 5, shrink: 0, basis: "auto", alignSelf: "end" } }] },
-      { id: "free", tag: "div", layoutMode: "free", dimensions: { preferredWidth: 400, preferredHeight: 300, offsetX: 0, offsetY: 0 }, children: [{ id: "kid", tag: "p", text: "K", freeLayout: { x: 0, y: 0, width: 80, height: 30 }, position: { position: "relative" } }] },
+      { id: "free", tag: "div", layoutMode: "free", size: { width: { value: 400, unit: "px" }, height: { value: 300, unit: "px" } }, children: [{ id: "kid", tag: "p", text: "K", freeLayout: { x: 0, y: 0, width: 80, height: 30 }, position: { position: "relative" } }] },
       { id: "row", tag: "div", flowLayout: { display: "flex", flex }, children: [{ id: "dest", tag: "p", text: "D" }] },
     ]);
     select(["stale"]);
@@ -73,10 +73,10 @@ describe("BC-11.4 audit", () => {
 
   it("Content Layout skipped across Flow/Free, other groups still applied in the same step; valid Free geometry applied, oversized refused with nothing moved", () => {
     load([
-      { id: "src", tag: "div", flowLayout: { display: "flex", flex }, background: { color: "#123456" }, dimensions: { preferredWidth: 120, preferredHeight: 60, offsetX: 0, offsetY: 0 }, children: [] },
-      { id: "free", tag: "div", layoutMode: "free", dimensions: { preferredWidth: 400, preferredHeight: 300, offsetX: 0, offsetY: 0 }, children: [{ id: "kid", tag: "div", freeLayout: { x: 10, y: 20, width: 40, height: 40 }, children: [] }] },
+      { id: "src", tag: "div", flowLayout: { display: "flex", flex }, background: { color: "#123456" }, size: { width: { value: 120, unit: "px" }, height: { value: 60, unit: "px" } }, children: [] },
+      { id: "free", tag: "div", layoutMode: "free", size: { width: { value: 400, unit: "px" }, height: { value: 300, unit: "px" } }, children: [{ id: "kid", tag: "div", freeLayout: { x: 10, y: 20, width: 40, height: 40 }, children: [] }] },
       { id: "free2", tag: "div", layoutMode: "free", children: [] },
-      { id: "big", tag: "div", dimensions: { preferredWidth: 999, preferredHeight: 60, offsetX: 0, offsetY: 0 }, children: [] },
+      { id: "big", tag: "div", size: { width: { value: 999, unit: "px" }, height: { value: 60, unit: "px" } }, children: [] },
     ]);
     select(["src"]);
     run(() => store().copyStyle());

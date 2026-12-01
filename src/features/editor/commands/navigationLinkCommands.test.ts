@@ -76,7 +76,7 @@ describe("createNavigationLink", () => {
     background: { color: "#eeeeee" },
     border: { bottom: { width: { value: 2, unit: "px" }, style: "solid", color: "#000000" } },
     borderRadius: { topLeft: { value: 4, unit: "px" } },
-    dimensions: { preferredWidth: 120, preferredHeight: 40, offsetX: 0, offsetY: 0 },
+    size: { width: { value: 120, unit: "px" }, height: { value: 40, unit: "px" } },
     freeLayout: { x: 10, y: 10, width: 120, height: 40 },
     aspectRatioLocked: true,
     interactions: [{ id: "interaction-1", trigger: "click", action: "toggle", targetId: "div-x" }],
@@ -102,7 +102,7 @@ describe("createNavigationLink", () => {
 
   it("never copies identity, behaviour, per-link content or per-link size", () => {
     const created = createNavigationLink(template);
-    for (const field of ["htmlId", "interactions", "initialPreviewVisibility", "displayName", "title", "dimensions", "freeLayout", "aspectRatioLocked", "position", "children"] as const) {
+    for (const field of ["htmlId", "interactions", "initialPreviewVisibility", "displayName", "title", "size", "flowOffset", "freeLayout", "aspectRatioLocked", "position", "children"] as const) {
       expect(created[field]).toBeUndefined();
     }
   });

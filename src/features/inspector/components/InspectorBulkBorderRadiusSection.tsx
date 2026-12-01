@@ -1,5 +1,6 @@
 "use client";
 
+import { circularRadius } from "@/features/editor/types/borderRadius";
 import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
 import { InspectorLogicalBorderFields } from "@/features/inspector/components/InspectorLogicalFields";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
@@ -32,7 +33,8 @@ export function InspectorBulkBorderRadiusSection({ nodes }: InspectorBulkBorderR
     nodes.map((node) =>
       effectiveValueOf(node.id, CORNERS, measured, () => {
         const settings = getBorderRadiusSettings(node);
-        const corners = [settings.topLeft, settings.topRight, settings.bottomRight, settings.bottomLeft];
+        // BC-17.7.A: an elliptical corner (persisted-only until BC-17.7.G) has no scalar effective value here.
+        const corners = [settings.topLeft, settings.topRight, settings.bottomRight, settings.bottomLeft].map(circularRadius);
         // Only px and % are context-free here; an unset corner depends on the element's default.
         return corners.every((corner) => corner !== undefined && (corner.unit === "px" || corner.unit === "%"))
           ? corners.map((corner) => `${corner?.value}${corner?.unit}`)

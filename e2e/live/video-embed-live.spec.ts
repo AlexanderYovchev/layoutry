@@ -39,7 +39,7 @@ function liveDocument(): EditorElementNode {
   return {
     id: "page-root",
     tag: "page",
-    children: CASES.map((entry) => ({ id: entry.id, tag: "iframe", controls: true, muted: true, autoplay: true, aspectRatio: { mode: "ratio", width: 16, height: 9 }, src: entry.src, dimensions: { preferredWidth: 640, preferredHeight: 360, offsetX: 0, offsetY: 0 } })),
+    children: CASES.map((entry) => ({ id: entry.id, tag: "iframe", controls: true, muted: true, autoplay: true, aspectRatio: { mode: "ratio", width: 16, height: 9 }, src: entry.src, size: { width: { value: 640, unit: "px" }, height: { value: 360, unit: "px" } } })),
   };
 }
 

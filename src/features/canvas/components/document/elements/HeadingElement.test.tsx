@@ -71,7 +71,7 @@ describe("HeadingElement", () => {
       id: "heading-1",
       tag: "h1",
       text: "Title",
-      dimensions: { preferredWidth: 400, preferredHeight: 60, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 400, unit: "px" }, height: { value: 60, unit: "px" } },
     };
     render(
       <HeadingElement
@@ -128,7 +128,7 @@ describe("HeadingElement", () => {
       id: "heading-1",
       tag: "h1",
       text: "Title",
-      dimensions: { preferredWidth: 400, preferredHeight: 60, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 400, unit: "px" }, height: { value: 60, unit: "px" } },
       display: { overflow: "visible" },
     };
     render(

@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { getLayoutMode, getResizeConstraintsForTag } from "@/features/editor/types/layout";
 import { withSpacingBox, type EdgeValues } from "@/features/editor/types/spacing";
 import { normalizeFreeLayoutGeometry } from "@/features/editor/utils/normalizeFreeLayoutGeometry";
@@ -59,8 +60,9 @@ export function setElementPadding(
       return updated;
     }
 
-    const outerWidth = updated.freeLayout?.width ?? updated.dimensions?.preferredWidth;
-    const outerHeight = updated.freeLayout?.height ?? updated.dimensions?.preferredHeight;
+    const flow = flowGeometryOf(updated);
+    const outerWidth = updated.freeLayout?.width ?? flow?.preferredWidth;
+    const outerHeight = updated.freeLayout?.height ?? flow?.preferredHeight;
     if (outerWidth === undefined || outerHeight === undefined) return updated;
 
     const newContentBounds = {

@@ -229,7 +229,7 @@ test("a Pagination inside a Flex container and a Free-layout container keeps its
     tag: "page",
     children: [
       { id: "flex-box", tag: "div", flowLayout: { display: "flex", flex: { direction: "column", wrap: "nowrap", justifyContent: "start", alignItems: "stretch", rowGap: 8, columnGap: 8 } }, children: [inFlex] },
-      { id: "free-box", tag: "div", layoutMode: "free", dimensions: { preferredWidth: 480, preferredHeight: 120, offsetX: 0, offsetY: 0 }, children: [inFree] },
+      { id: "free-box", tag: "div", layoutMode: "free", size: { width: { value: 480, unit: "px" }, height: { value: 120, unit: "px" } }, children: [inFree] },
     ],
   };
   await importDocument(page, document, "nav-free");

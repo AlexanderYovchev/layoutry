@@ -112,7 +112,7 @@ describe("BC-12.5 final move audit", () => {
   it("Free → Free batch keeps sizes and relative arrangement; Undo restores the original coordinates", () => {
     const g1 = { x: 200, y: 100, width: 120, height: 40 };
     const g2 = { x: 260, y: 160, width: 100, height: 50 };
-    const free = (id: string, children: EditorElementNode[] = []): EditorElementNode => ({ id, tag: "div", layoutMode: "free", dimensions: { preferredWidth: 600, preferredHeight: 400, offsetX: 0, offsetY: 0 }, children });
+    const free = (id: string, children: EditorElementNode[] = []): EditorElementNode => ({ id, tag: "div", layoutMode: "free", size: { width: { value: 600, unit: "px" }, height: { value: 400, unit: "px" } }, children });
     load([free("from", [p("f1", { freeLayout: g1 }), p("f2", { freeLayout: g2 })]), free("to")]);
     run(() => store().setSelection(["f1", "f2"], "f1"));
     run(() => store().moveElements(["f1", "f2"], "to", "inside", "f1"));

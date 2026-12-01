@@ -6,6 +6,12 @@ import {
   offsetSchema,
 } from "@/features/editor/schemas/cssValueSchemas";
 import {
+  logicalMaxSizeValueSchema,
+  logicalMinSizeValueSchema,
+  logicalSizeValueSchema,
+  radiusValueSchema,
+} from "@/features/editor/schemas/extendedStylingSchemas";
+import {
   COUNTER_VALUE_LIMIT,
   MAX_COUNTER_OPERATIONS,
   PREDEFINED_COUNTER_STYLES,
@@ -263,18 +269,19 @@ export const logicalBorderSidesSchema = z.strictObject({
   inlineEnd: borderSideSchema.optional(),
 });
 export const logicalRadiiSchema = z.strictObject({
-  startStart: cssLengthSchema.optional(),
-  startEnd: cssLengthSchema.optional(),
-  endStart: cssLengthSchema.optional(),
-  endEnd: cssLengthSchema.optional(),
+  startStart: radiusValueSchema.optional(),
+  startEnd: radiusValueSchema.optional(),
+  endStart: radiusValueSchema.optional(),
+  endEnd: radiusValueSchema.optional(),
 });
+// BC-17.7.A: legacy CssUnit lengths (as since 4.0) or the property-specific typed sizes (QA-07).
 export const logicalSizeSchema = z.strictObject({
-  inlineSize: cssLengthSchema.optional(),
-  blockSize: cssLengthSchema.optional(),
-  minInlineSize: cssLengthSchema.optional(),
-  maxInlineSize: cssLengthSchema.optional(),
-  minBlockSize: cssLengthSchema.optional(),
-  maxBlockSize: cssLengthSchema.optional(),
+  inlineSize: logicalSizeValueSchema.optional(),
+  blockSize: logicalSizeValueSchema.optional(),
+  minInlineSize: logicalMinSizeValueSchema.optional(),
+  maxInlineSize: logicalMaxSizeValueSchema.optional(),
+  minBlockSize: logicalMinSizeValueSchema.optional(),
+  maxBlockSize: logicalMaxSizeValueSchema.optional(),
 });
 
 export const cssDirectionSchema = z.enum(CSS_DIRECTION_VALUES);

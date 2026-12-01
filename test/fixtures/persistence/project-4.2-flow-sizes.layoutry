@@ -1,0 +1,276 @@
+{
+  "format": "layoutry-project",
+  "formatVersion": 4,
+  "formatRevision": 2,
+  "project": {
+    "createdAt": "2026-12-01T00:00:00.000Z",
+    "id": "f10e5122-4b7a-4d2a-9c3e-17a0c0de4302",
+    "name": "Flow sizes 4.2",
+    "updatedAt": "2026-12-01T00:00:00.000Z"
+  },
+  "document": {
+    "children": [
+      {
+        "background": {
+          "color": "#e0f2fe"
+        },
+        "children": [],
+        "dimensions": {
+          "offsetX": 0,
+          "offsetY": 0,
+          "preferredHeight": 200,
+          "preferredWidth": 320
+        },
+        "displayName": "Sized box",
+        "id": "flow-box",
+        "sizeConstraints": {
+          "maxWidth": 600,
+          "minWidth": 100
+        },
+        "styleRules": [
+          {
+            "condition": {
+              "self": [
+                "hover"
+              ]
+            },
+            "groups": {
+              "background": {
+                "color": "#bae6fd"
+              },
+              "sizeConstraints": {
+                "maxWidth": 500
+              }
+            },
+            "id": "flow-box-h",
+            "target": "element"
+          }
+        ],
+        "tag": "div"
+      },
+      {
+        "background": {
+          "color": "#fef3c7"
+        },
+        "children": [],
+        "dimensions": {
+          "offsetX": 12,
+          "offsetY": -8,
+          "preferredHeight": 120,
+          "preferredWidth": 240
+        },
+        "displayName": "Offset box",
+        "id": "flow-offset",
+        "tag": "div"
+      },
+      {
+        "children": [],
+        "dimensions": {
+          "offsetX": -20,
+          "offsetY": 0,
+          "preferredHeight": 90,
+          "preferredWidth": 180
+        },
+        "displayName": "West-resized",
+        "id": "flow-west",
+        "tag": "div"
+      },
+      {
+        "dimensions": {
+          "offsetX": 0,
+          "offsetY": 0,
+          "preferredHeight": 60,
+          "preferredWidth": 260
+        },
+        "id": "prose-p",
+        "tag": "p",
+        "text": "A resized paragraph loses the prose measure."
+      },
+      {
+        "id": "plain-p",
+        "tag": "p",
+        "text": "An unsized paragraph keeps the prose measure."
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "dimensions": {
+              "offsetX": 0,
+              "offsetY": 0,
+              "preferredHeight": 80,
+              "preferredWidth": 150
+            },
+            "displayName": "Resized flex child",
+            "flexChild": {
+              "alignSelf": "auto",
+              "basis": "auto",
+              "grow": 1,
+              "shrink": 1
+            },
+            "id": "flex-kid",
+            "tag": "div"
+          },
+          {
+            "children": [],
+            "displayName": "Basis child",
+            "flexChild": {
+              "alignSelf": "center",
+              "basis": 120,
+              "grow": 0,
+              "shrink": 1
+            },
+            "id": "flex-basis",
+            "tag": "div"
+          },
+          {
+            "dimensions": {
+              "offsetX": 0,
+              "offsetY": 0,
+              "preferredHeight": 44,
+              "preferredWidth": 140
+            },
+            "id": "flex-btn",
+            "tag": "button",
+            "text": "Sized button"
+          }
+        ],
+        "dimensions": {
+          "offsetX": 0,
+          "offsetY": 0,
+          "preferredHeight": 180,
+          "preferredWidth": 640
+        },
+        "displayName": "Flex row",
+        "flowLayout": {
+          "display": "flex",
+          "flex": {
+            "alignItems": "stretch",
+            "columnGap": 12,
+            "direction": "row",
+            "justifyContent": "start",
+            "rowGap": 8,
+            "wrap": "wrap"
+          }
+        },
+        "id": "flex-row",
+        "tag": "div"
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "dimensions": {
+              "offsetX": 0,
+              "offsetY": 0,
+              "preferredHeight": 70,
+              "preferredWidth": 200
+            },
+            "displayName": "Resized grid child",
+            "gridChild": {
+              "columnSpan": 2,
+              "columnStart": 2,
+              "rowSpan": 1,
+              "rowStart": "auto"
+            },
+            "id": "grid-kid",
+            "tag": "div"
+          },
+          {
+            "children": [],
+            "displayName": "Grid child",
+            "id": "grid-plain",
+            "tag": "div"
+          }
+        ],
+        "displayName": "Grid",
+        "flowLayout": {
+          "display": "grid",
+          "grid": {
+            "columnGap": 10,
+            "columns": 3,
+            "rowGap": 6,
+            "rows": "auto"
+          }
+        },
+        "id": "grid-box",
+        "tag": "div"
+      },
+      {
+        "children": [
+          {
+            "children": [],
+            "displayName": "Free child",
+            "freeLayout": {
+              "height": 80,
+              "width": 120,
+              "x": 24,
+              "y": 30
+            },
+            "id": "free-kid",
+            "tag": "div"
+          }
+        ],
+        "dimensions": {
+          "offsetX": 0,
+          "offsetY": 0,
+          "preferredHeight": 260,
+          "preferredWidth": 400
+        },
+        "displayName": "Free container",
+        "id": "free-box",
+        "layoutMode": "free",
+        "tag": "div"
+      },
+      {
+        "borderRadius": {
+          "bottomRight": {
+            "unit": "%",
+            "value": 10
+          },
+          "topLeft": {
+            "unit": "px",
+            "value": 12
+          }
+        },
+        "children": [],
+        "display": {
+          "cursor": "pointer"
+        },
+        "displayName": "Logical size",
+        "id": "logical-box",
+        "logicalSize": {
+          "inlineSize": {
+            "unit": "%",
+            "value": 50
+          },
+          "maxBlockSize": {
+            "unit": "rem",
+            "value": 20
+          }
+        },
+        "tag": "div"
+      },
+      {
+        "children": [
+          {
+            "id": "inner-p",
+            "tag": "p",
+            "text": "Inside a resized section"
+          }
+        ],
+        "dimensions": {
+          "offsetX": 0,
+          "offsetY": 6,
+          "preferredHeight": 140,
+          "preferredWidth": 360
+        },
+        "displayName": "Sized section",
+        "id": "sized-img-box",
+        "tag": "section"
+      }
+    ],
+    "id": "page-root",
+    "tag": "page"
+  }
+}

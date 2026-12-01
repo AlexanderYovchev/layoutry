@@ -33,7 +33,7 @@ const fixture: EditorElementNode = {
       id: "free",
       tag: "div",
       layoutMode: "free",
-      dimensions: { preferredWidth: 700, preferredHeight: 420, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 700, unit: "px" }, height: { value: 420, unit: "px" } },
       children: [
         box("mover", 400, 120, 80, 40, "#3b82f6"),
         box("anchor", 120, 40, 100, 50, "#ef4444"),

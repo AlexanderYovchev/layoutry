@@ -52,11 +52,9 @@ const fixture: EditorElementNode = {
           id: "free",
           tag: "div",
           layoutMode: "free",
-          dimensions: {
-            preferredWidth: 300,
-            preferredHeight: 120,
-            offsetX: 0,
-            offsetY: 0,
+          size: {
+            width: { value: 300, unit: "px" },
+            height: { value: 120, unit: "px" },
           },
           spacing: { paddingLogical: { inlineStart: 30 } },
           children: [

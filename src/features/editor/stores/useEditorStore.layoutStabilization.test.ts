@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createButtonNode,
@@ -47,15 +48,15 @@ describe("useEditorStore — Layout/Resizing Stabilization regressions (Checkpoi
       useEditorStore.getState().resizeElement("button-1", { preferredWidth: 120, preferredHeight: 44, offsetX: 0, offsetY: 0 });
 
       let button = findNodeById(useEditorStore.getState().document, "button-1");
-      expect(button?.dimensions).toEqual({ preferredWidth: 120, preferredHeight: 44, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(button)).toEqual({ preferredWidth: 120, preferredHeight: 44, offsetX: 0, offsetY: 0 });
 
       useEditorStore.getState().undo();
       button = findNodeById(useEditorStore.getState().document, "button-1");
-      expect(button?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(button)).toBeUndefined();
 
       useEditorStore.getState().redo();
       button = findNodeById(useEditorStore.getState().document, "button-1");
-      expect(button?.dimensions).toEqual({ preferredWidth: 120, preferredHeight: 44, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(button)).toEqual({ preferredWidth: 120, preferredHeight: 44, offsetX: 0, offsetY: 0 });
     });
 
     it("resizing the Button leaves the Nav's own document state (its flowLayout/spacing) untouched", () => {
@@ -68,7 +69,7 @@ describe("useEditorStore — Layout/Resizing Stabilization regressions (Checkpoi
       const navAfterResize = findNodeById(useEditorStore.getState().document, "nav-1");
       expect(navAfterResize?.flowLayout).toEqual(navBeforeResize?.flowLayout);
       expect(navAfterResize?.spacing).toEqual(nav.spacing);
-      expect(navAfterResize?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(navAfterResize)).toBeUndefined();
     });
 
     it("resizing the Button in Flow (Block), Flex, and Grid Nav modes all persist the exact dragged size (Checkpoint 1.15.6.1 root-cause fix — Flex previously reverted flexShrink to the container default, Grid previously forced width/height to 100%)", () => {
@@ -81,8 +82,8 @@ describe("useEditorStore — Layout/Resizing Stabilization regressions (Checkpoi
         useEditorStore.getState().resizeElement("button-1", { preferredWidth: 75, preferredHeight: 32, offsetX: 0, offsetY: 0 });
 
         const button = findNodeById(useEditorStore.getState().document, "button-1");
-        expect(button?.dimensions?.preferredWidth).toBe(75);
-        expect(button?.dimensions?.preferredHeight).toBe(32);
+        expect(flowGeometryOf(button)?.preferredWidth).toBe(75);
+        expect(flowGeometryOf(button)?.preferredHeight).toBe(32);
 
         useEditorStore.setState(initialState, true);
       }
@@ -136,8 +137,8 @@ describe("useEditorStore — Layout/Resizing Stabilization regressions (Checkpoi
 
       const ul = findNodeById(useEditorStore.getState().document, "ul-1");
       const ol = findNodeById(useEditorStore.getState().document, "ol-1");
-      expect(ul?.dimensions).toEqual({ preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 });
-      expect(ol?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(ul)).toEqual({ preferredWidth: 200, preferredHeight: 150, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(ol)).toBeUndefined();
     });
 
     it("one resize drag (begin/live-updates/commit, matching useResizeSession) is one history entry, and undo restores only the resized list", () => {
@@ -154,8 +155,8 @@ describe("useEditorStore — Layout/Resizing Stabilization regressions (Checkpoi
       useEditorStore.getState().undo();
       const ul = findNodeById(useEditorStore.getState().document, "ul-1");
       const ol = findNodeById(useEditorStore.getState().document, "ol-1");
-      expect(ul?.dimensions).toBeUndefined();
-      expect(ol?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(ul)).toBeUndefined();
+      expect(flowGeometryOf(ol)).toBeUndefined();
     });
   });
 
@@ -172,7 +173,7 @@ describe("useEditorStore — Layout/Resizing Stabilization regressions (Checkpoi
         useEditorStore.getState().resizeElement("footer-1", { preferredWidth: 480, preferredHeight: 96, offsetX: 0, offsetY: 0 });
 
         const resized = findNodeById(useEditorStore.getState().document, "footer-1");
-        expect(resized?.dimensions).toEqual({ preferredWidth: 480, preferredHeight: 96, offsetX: 0, offsetY: 0 });
+        expect(flowGeometryOf(resized)).toEqual({ preferredWidth: 480, preferredHeight: 96, offsetX: 0, offsetY: 0 });
         // The composition's own internal div/p/nav/a subtree is exactly what the factory produced — resizing the root never touches it.
         expect(resized?.children).toEqual(footer.children);
 

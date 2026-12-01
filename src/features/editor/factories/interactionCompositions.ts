@@ -323,8 +323,8 @@ const DRAWER_CONTENT_FLEX: FlexContainerSettings = {
  *   the UA's own `left: 0` in effect, over-constraining the box and
  *   silently pinning it to the LEFT edge instead (confirmed live during
  *   this checkpoint's own feasibility probe).
- * - `dimensions: { preferredWidth: 360, preferredHeight: 480, offsetX: 0,
- *   offsetY: 0 }` — the same pre-existing per-node resize-stamp every
+ * - `size: 360px × 480px` (format 4.3 Flow size; format ≤ 4.2 stored it as
+ *   `dimensions`) — the same pre-existing per-node resize-stamp every
  *   resizable element already uses (Checkpoint 3.4.3), not a new concept;
  *   it is what gives the Drawer a real, editable, resizable box in Design
  *   (480 tall is a reasonable Design-mode default — full-viewport height
@@ -363,7 +363,7 @@ export function createDrawerNode(): EditorElementNode {
     tag: "dialog",
     initialPreviewVisibility: "hidden",
     position: { position: "fixed", top: { value: 0, unit: "px" }, right: { value: 0, unit: "px" }, bottom: { value: 0, unit: "px" }, left: "auto" },
-    dimensions: { preferredWidth: 360, preferredHeight: 480, offsetX: 0, offsetY: 0 },
+    size: { width: { value: 360, unit: "px" }, height: { value: 480, unit: "px" } },
     background: { color: "#ffffff" },
     boxShadow: applyShadowPreset("floatingCard"),
     spacing: { padding: { top: 24, right: 24, bottom: 24, left: 24 } },

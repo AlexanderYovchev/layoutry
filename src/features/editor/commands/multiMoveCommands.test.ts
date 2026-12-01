@@ -1,3 +1,4 @@
+import { flowGeometryFields } from "@/features/editor/utils/flowGeometry";
 import { describe, expect, it } from "vitest";
 import { MAX_NAVIGATION_LINKS } from "@/features/editor/commands/navigationLinkCommands";
 import { createPaginationNode } from "@/features/editor/factories/navigationCompositions";
@@ -134,7 +135,7 @@ describe("planMultiMove — component rules on the final tree", () => {
     id,
     tag: "div",
     layoutMode: "free",
-    dimensions: { preferredWidth: width, preferredHeight: height, offsetX: 0, offsetY: 0 },
+    ...flowGeometryFields({ preferredWidth: width, preferredHeight: height, offsetX: 0, offsetY: 0 }),
     children,
   });
 

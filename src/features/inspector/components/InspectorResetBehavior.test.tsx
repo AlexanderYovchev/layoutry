@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import {
   act,
   fireEvent,
@@ -591,11 +592,9 @@ describe("Size constraints stay isolated (BC-05.2)", () => {
       {
         id: "box",
         tag: "div",
-        dimensions: {
-          preferredWidth: 300,
-          preferredHeight: 120,
-          offsetX: 0,
-          offsetY: 0,
+        size: {
+          width: { value: 300, unit: "px" },
+          height: { value: 120, unit: "px" },
         },
         sizeConstraints: { maxWidth: 500 },
       },
@@ -622,11 +621,9 @@ describe("Size: one combined reset (BC-05.4)", () => {
     {
       id: "box",
       tag: "div",
-      dimensions: {
-        preferredWidth: 300,
-        preferredHeight: 120,
-        offsetX: 0,
-        offsetY: 0,
+      size: {
+        width: { value: 300, unit: "px" },
+        height: { value: 120, unit: "px" },
       },
     },
   ];
@@ -646,12 +643,12 @@ describe("Size: one combined reset (BC-05.4)", () => {
     fireEvent.change(screen.getByLabelText("Height"), {
       target: { value: "333" },
     });
-    expect(nodeOf("box").dimensions?.preferredHeight).toBe(333);
+    expect(flowGeometryOf(nodeOf("box"))?.preferredHeight).toBe(333);
     pressReset("Reset size");
-    expect(nodeOf("box").dimensions).toBeUndefined();
+    expect(flowGeometryOf(nodeOf("box"))).toBeUndefined();
     expect(historyLength()).toBe(1);
     undo();
-    expect(nodeOf("box").dimensions).toEqual({
+    expect(flowGeometryOf(nodeOf("box"))).toEqual({
       preferredWidth: 300,
       preferredHeight: 120,
       offsetX: 0,

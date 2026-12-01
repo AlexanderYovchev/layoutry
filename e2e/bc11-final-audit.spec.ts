@@ -78,7 +78,7 @@ test("4: Flex container settings + size onto a block container: real geometry on
       id: "page-root",
       tag: "page",
       children: [
-        { id: "l-src", tag: "div", flowLayout: { display: "flex", flex: { direction: "column", wrap: "nowrap", justifyContent: "start", alignItems: "start", rowGap: 24, columnGap: 0 } }, dimensions: { preferredWidth: 320, preferredHeight: 200, offsetX: 0, offsetY: 0 }, children: [] },
+        { id: "l-src", tag: "div", flowLayout: { display: "flex", flex: { direction: "column", wrap: "nowrap", justifyContent: "start", alignItems: "start", rowGap: 24, columnGap: 0 } }, size: { width: { value: 320, unit: "px" }, height: { value: 200, unit: "px" } }, children: [] },
         { id: "l-dst", tag: "section", children: [{ id: "l-1", tag: "p", text: "One" }, { id: "l-2", tag: "p", text: "Two" }] },
       ],
     },

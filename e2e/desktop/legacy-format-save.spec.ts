@@ -26,18 +26,23 @@ import {
  * BC-17.5.2: also for the first REVISION migration — a format 4 revision 0
  * original (the BC-17.2 fixture) becomes 4.1 only on an explicit choice.
  * Formats are compared as "version.revision".
- * BC-17.6.1: the current format is 4.2 (BC-17.6, the drop cap); a 4.1
- * original (the BC-17.5.2 fixture, with component identity) is protected
- * the same way, and keeps its component-root metadata in the new file.
+ * BC-17.6.1: a 4.1 original (the BC-17.5.2 fixture, with component
+ * identity) is protected the same way, and keeps its component-root
+ * metadata in the new file.
+ * BC-17.7.A: the current format is 4.3 (independent Width/Height); a 4.2
+ * original (bytes the 6b9a041 build wrote, with Flow sizes and a non-zero
+ * resize offset) is protected the same way, and its `dimensions` records
+ * arrive in the new file as `size` + `flowOffset` only.
  */
 
-/** What this build writes (BC-17.6: format 4, revision 2). */
-const CURRENT_FORMAT = "4.2";
+/** What this build writes (BC-17.7.A: format 4, revision 3). */
+const CURRENT_FORMAT = "4.3";
 const ORIGINALS = [
   { version: "1.0", fixture: "native-site-original-1.3.layoutry" },
   { version: "2.0", fixture: "project-2-legacy-pagination.layoutry" },
   { version: "4.0", fixture: "project-4.0-styling-foundation.layoutry" },
   { version: "4.1", fixture: "project-4.1-component-identity.layoutry" },
+  { version: "4.2", fixture: "project-4.2-flow-sizes.layoutry" },
 ] as const;
 
 for (const { version, fixture } of ORIGINALS) {
@@ -134,6 +139,14 @@ for (const { version, fixture } of ORIGINALS) {
       // BC-17.6.1: a 4.1 original's component-root metadata survives the (4,1)→(4,2) step.
       if (version === "4.1")
         expect((await readFile(copy, "utf8")).match(/"component": "card"/g)?.length).toBe(2);
+      // BC-17.7.A: a 4.2 original's Flow sizes are relocated exactly by the (4,2)→(4,3) step.
+      if (version === "4.2") {
+        const copied = await readFile(copy, "utf8");
+        expect(copied).not.toContain('"dimensions"');
+        expect(copied.replace(/\s+/g, "")).toContain('"flowOffset":{"x":12,"y":-8}');
+        expect(copied.replace(/\s+/g, "")).toContain('"size":{"height":{"unit":"px","value":200},"width":{"unit":"px","value":320}}');
+        expect(await readFile(original, "utf8")).toContain('"dimensions"');
+      }
 
       // The project now lives in a format 3 file: Save writes straight to it.
       await dragInsertContainer(page);

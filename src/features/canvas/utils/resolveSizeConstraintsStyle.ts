@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { getSizeConstraints, isValidSizeConstraintValue } from "@/features/editor/types/sizeConstraints";
 import type { ContainerLayoutMode } from "@/features/editor/types/layout";
 import type { EditorElementNode } from "@/features/editor/types/document";
@@ -47,7 +48,8 @@ export function resolveSizeConstraintsStyle(
   const userMinWidth = constraints.minWidth !== undefined && isValidSizeConstraintValue(constraints.minWidth) ? constraints.minWidth : undefined;
   const userMinHeight = constraints.minHeight !== undefined && isValidSizeConstraintValue(constraints.minHeight) ? constraints.minHeight : undefined;
 
-  const legacyFlowContainmentApplies = parentLayoutMode !== "free" && node.dimensions !== undefined;
+  // BC-17.7.A: a px Flow size (format 4.3 size group) — the same condition format 4.2's node.dimensions was.
+  const legacyFlowContainmentApplies = parentLayoutMode !== "free" && flowGeometryOf(node) !== undefined;
 
   if (legacyFlowContainmentApplies && userMaxWidth !== undefined) {
     style.maxWidth = `min(100%, ${userMaxWidth}px)`;

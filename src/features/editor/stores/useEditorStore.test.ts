@@ -1,4 +1,5 @@
-﻿import { afterEach, describe, expect, it } from "vitest";
+﻿import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   createAudioNode,
   createCheckboxNode,
@@ -165,7 +166,7 @@ describe("useEditorStore", () => {
     const section = useEditorStore
       .getState()
       .document.children?.find((child) => child.id === "section-1");
-    expect(section?.dimensions).toEqual({ preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(section)).toEqual({ preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 });
     expect(useEditorStore.getState().selection.primaryId).toBe("section-1");
   });
 
@@ -178,7 +179,7 @@ describe("useEditorStore", () => {
       .getState()
       .document.children?.find((child) => child.id === "section-1")
       ?.children?.find((child) => child.id === "heading-1");
-    expect(heading?.dimensions).toEqual({ preferredWidth: 400, preferredHeight: 80, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(heading)).toEqual({ preferredWidth: 400, preferredHeight: 80, offsetX: 0, offsetY: 0 });
   });
 
   it("does not alter the document when resizing an unsupported element type (the document root)", () => {
@@ -337,7 +338,7 @@ describe("useEditorStore clipboard", () => {
       .getState()
       .document.children?.find((child) => child.id === "section-2");
     const duplicate = section2?.children?.[1];
-    expect(duplicate?.dimensions).toEqual({
+    expect(flowGeometryOf(duplicate)).toEqual({
       preferredWidth: 300,
       preferredHeight: 150,
       offsetX: 0,
@@ -499,7 +500,7 @@ describe("useEditorStore history (undo/redo)", () => {
     const section = useEditorStore
       .getState()
       .document.children?.find((child) => child.id === "section-1");
-    expect(section?.dimensions).toBeUndefined();
+    expect(flowGeometryOf(section)).toBeUndefined();
     // One transaction, one undo step — nothing left to undo further back
     // than the pre-drag state in this otherwise-untouched document.
     expect(useEditorStore.getState().past).toHaveLength(0);
@@ -639,7 +640,7 @@ describe("useEditorStore — Free layout (Checkpoint 3.4.4)", () => {
     );
 
     const section = useEditorStore.getState().document.children?.find((c) => c.id === "section-1");
-    expect(section?.dimensions).toEqual({ preferredWidth: 500, preferredHeight: 400, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(section)).toEqual({ preferredWidth: 500, preferredHeight: 400, offsetX: 0, offsetY: 0 });
     expect(section?.children?.find((c) => c.id === "heading-1")?.freeLayout).toEqual({
       x: 32,
       y: 32,
@@ -716,7 +717,7 @@ describe("useEditorStore — Free layout (Checkpoint 3.4.4)", () => {
     expect(pasted?.freeLayout).not.toEqual(original?.freeLayout);
     const pastedGeometry = pasted!.freeLayout!;
     expect(pastedGeometry.x + pastedGeometry.width).toBeLessThanOrEqual(
-      section!.dimensions?.preferredWidth ?? Infinity,
+      flowGeometryOf(section)?.preferredWidth ?? Infinity,
     );
   });
 
@@ -1063,11 +1064,11 @@ describe("useEditorStore — Resize & Sizing (Checkpoint 5.7)", () => {
     useEditorStore.getState().setElementDimensions("section-1", { preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 });
 
     const node = useEditorStore.getState().document.children?.find((c) => c.id === "section-1");
-    expect(node?.dimensions).toEqual({ preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(node)).toEqual({ preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 });
     expect(useEditorStore.getState().past).toHaveLength(pastLengthBefore + 1);
 
     useEditorStore.getState().undo();
-    expect(useEditorStore.getState().document.children?.find((c) => c.id === "section-1")?.dimensions).toBeUndefined();
+    expect(flowGeometryOf(useEditorStore.getState().document.children?.find((c) => c.id === "section-1"))).toBeUndefined();
   });
 
   it("setSizeConstraints pushes one history entry and is undoable", () => {

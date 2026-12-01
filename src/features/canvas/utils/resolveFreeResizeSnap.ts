@@ -18,6 +18,7 @@ import { computeEqualSpacingCandidates, type SpacingCandidate } from "@/features
 import type { FreeLayoutGeometry } from "@/features/editor/types/layout";
 import type { ResizeConstraints, ResizeDirection } from "@/features/editor/types/resize";
 import type { SizeConstraints } from "@/features/editor/types/sizeConstraints";
+import { constraintPx } from "@/features/editor/types/sizeConstraints";
 import type { FreeLayoutBounds } from "@/features/editor/utils/normalizeFreeLayoutGeometry";
 
 /**
@@ -90,16 +91,21 @@ export function controlledEdges(direction: ResizeDirection): { x: SnapEdge | nul
 /** The size a Free child renders at: CSS max-width/height clamps first, then min-width/height wins (the CSS rule). */
 export function renderedFreeSize(size: { width: number; height: number }, limits: SizeConstraints = {}): { width: number; height: number } {
   const clamp = (value: number, min: number | undefined, max: number | undefined) => Math.max(min ?? -Infinity, Math.min(value, max ?? Infinity));
-  return { width: clamp(size.width, limits.minWidth, limits.maxWidth), height: clamp(size.height, limits.minHeight, limits.maxHeight) };
+  // BC-17.7.A: px constraints (legacy numbers or px lengths); other forms are persisted-only until BC-17.7.D.
+  return {
+    width: clamp(size.width, constraintPx(limits.minWidth), constraintPx(limits.maxWidth)),
+    height: clamp(size.height, constraintPx(limits.minHeight), constraintPx(limits.maxHeight)),
+  };
 }
 
 /** Whether a stored size sits inside the authored CSS limits (so it renders at exactly that size). */
 function withinSizeLimits(geometry: FreeLayoutGeometry, limits: SizeConstraints): boolean {
   const e = SNAP_EPSILON;
-  if (limits.maxWidth !== undefined && geometry.width > limits.maxWidth + e) return false;
-  if (limits.minWidth !== undefined && geometry.width < limits.minWidth - e) return false;
-  if (limits.maxHeight !== undefined && geometry.height > limits.maxHeight + e) return false;
-  if (limits.minHeight !== undefined && geometry.height < limits.minHeight - e) return false;
+  const [minWidth, maxWidth, minHeight, maxHeight] = [limits.minWidth, limits.maxWidth, limits.minHeight, limits.maxHeight].map(constraintPx);
+  if (maxWidth !== undefined && geometry.width > maxWidth + e) return false;
+  if (minWidth !== undefined && geometry.width < minWidth - e) return false;
+  if (maxHeight !== undefined && geometry.height > maxHeight + e) return false;
+  if (minHeight !== undefined && geometry.height < minHeight - e) return false;
   return true;
 }
 

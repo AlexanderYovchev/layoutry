@@ -1,3 +1,5 @@
+import { constraintPx } from "@/features/editor/types/sizeConstraints";
+import { legacyLength } from "@/features/editor/types/legacyLength";
 import {
   evaluateContextCapability,
   type ContextCapability,
@@ -194,8 +196,19 @@ function convertSize(
   let moved = 0;
   for (const [physicalField, inHorizontal, inVertical] of SIZE_PAIRS) {
     const logicalField = horizontal ? inHorizontal : inVertical;
-    const physicalValue = node.sizeConstraints?.[physicalField];
-    const logicalValue = node.logicalSize?.[logicalField];
+    const physicalRaw = node.sizeConstraints?.[physicalField];
+    const logicalRaw = node.logicalSize?.[logicalField];
+    // BC-17.7.A: the conversion handles px constraints and legacy-unit lengths; a
+    // keyword or new-unit value (format 4.3) is refused here, never mangled.
+    const physicalValue = constraintPx(physicalRaw);
+    const logicalValue = legacyLength(logicalRaw);
+    if (
+      (physicalRaw !== undefined && physicalValue === undefined) ||
+      (logicalRaw !== undefined && logicalValue === undefined)
+    )
+      return blocked(
+        `The ${physicalField} or ${logicalField} uses a sizing value this version can't convert yet, so nothing was converted.`,
+      );
     if (direction === "toLogical") {
       if (physicalValue === undefined) continue;
       const value: CssLengthValue = { value: physicalValue, unit: "px" };

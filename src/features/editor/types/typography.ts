@@ -1,3 +1,30 @@
+import type { TextLength } from "@/features/editor/types/sizing";
+import type {
+  DecorationThickness,
+  FontFeatureSetting,
+  FontKerningValue,
+  FontOpticalSizingValue,
+  FontStretchValue,
+  FontVariantCapsValue,
+  FontVariantLigatures,
+  FontVariantNumeric,
+  FontVariationSetting,
+  HyphensValue,
+  LineBreakValue,
+  OverflowWrapValue,
+  TextDecorationStyleValue,
+  TextEmphasis,
+  TextOverflowValue,
+  TextShadowList,
+  TextTransformValue,
+  TextUnderlinePositionValue,
+  TextWrapValue,
+  UnderlineOffset,
+  VerticalAlignValue,
+  WhiteSpaceValue,
+  WordBreakValue,
+  WordSpacingValue,
+} from "@/features/editor/types/typographyExtensions";
 import type { InitialLetterValue } from "@/features/editor/types/initialLetter";
 import type {
   CssDirection,
@@ -41,7 +68,9 @@ export type CssUnit =
 
 export type FontWeight = 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
 export type FontStyleValue = "normal" | "italic" | "oblique";
-export type TextAlign = "left" | "center" | "right" | "justify";
+/** BC-17.7.A: + logical start/end (persisted now; offered in the Inspector from BC-17.7.D). */
+export type TextAlign =
+  "left" | "center" | "right" | "justify" | "start" | "end";
 /**
  * CSS `text-decoration-line` (Checkpoint 1.15.6.10.3) — deliberately just
  * the line keyword, not the full `text-decoration` shorthand or its
@@ -84,6 +113,37 @@ export interface TypographySettings {
    * -webkit-initial-letter; only authorable on ::first-letter (O15).
    */
   initialLetter?: InitialLetterValue;
+  /*
+   * BC-17.7.A (format 4.3) — typography extensions, persisted and validated;
+   * rendered and authored from BC-17.7.B (types/typographyExtensions.ts).
+   */
+  textTransform?: TextTransformValue;
+  wordSpacing?: WordSpacingValue;
+  whiteSpace?: WhiteSpaceValue;
+  textWrap?: TextWrapValue;
+  textOverflow?: TextOverflowValue;
+  lineClamp?: number;
+  textShadow?: TextShadowList;
+  textDecorationStyle?: TextDecorationStyleValue;
+  textDecorationColor?: string;
+  textDecorationThickness?: DecorationThickness;
+  textUnderlineOffset?: UnderlineOffset;
+  textUnderlinePosition?: TextUnderlinePositionValue;
+  fontVariantCaps?: FontVariantCapsValue;
+  fontVariantNumeric?: FontVariantNumeric;
+  fontVariantLigatures?: FontVariantLigatures;
+  fontKerning?: FontKerningValue;
+  fontStretch?: FontStretchValue;
+  fontOpticalSizing?: FontOpticalSizingValue;
+  fontFeatureSettings?: FontFeatureSetting[];
+  fontVariationSettings?: FontVariationSetting[];
+  textIndent?: TextLength;
+  hyphens?: HyphensValue;
+  wordBreak?: WordBreakValue;
+  overflowWrap?: OverflowWrapValue;
+  lineBreak?: LineBreakValue;
+  verticalAlign?: VerticalAlignValue;
+  textEmphasis?: TextEmphasis;
 }
 
 /** A node with no typography set renders using its own tag's default presentation (see resolveTypographyStyle) — there is no synthesized TypographySettings default here, unlike getMediaFitSettings. */

@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { describe, expect, it } from "vitest";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import { DEFAULT_RESIZE_CONSTRAINTS } from "@/features/editor/types/resize";
@@ -108,7 +109,7 @@ describe("applyFreeContainerChildGeometries", () => {
     );
 
     const section = result.children?.find((child) => child.id === "section-1");
-    expect(section?.dimensions).toEqual({ preferredWidth: 400, preferredHeight: 300, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(section)).toEqual({ preferredWidth: 400, preferredHeight: 300, offsetX: 0, offsetY: 0 });
     expect(section?.children?.find((child) => child.id === "image-1")?.freeLayout).toEqual({
       x: 32,
       y: 32,
@@ -229,7 +230,7 @@ describe("convertToFreeLayout", () => {
     );
 
     const section = result.children?.find((child) => child.id === "section-1");
-    expect(section?.dimensions).toEqual({ preferredWidth: 400, preferredHeight: 300, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(section)).toEqual({ preferredWidth: 400, preferredHeight: 300, offsetX: 0, offsetY: 0 });
   });
 
   it("applies selfUpdate.freeLayout instead when the container is itself a Free child", () => {
@@ -243,7 +244,7 @@ describe("convertToFreeLayout", () => {
 
     const section = result.children?.find((child) => child.id === "section-1");
     expect(section?.freeLayout).toEqual({ x: 20, y: 30, width: 200, height: 150 });
-    expect(section?.dimensions).toBeUndefined();
+    expect(flowGeometryOf(section)).toBeUndefined();
   });
 
   it("preserves an already-explicit childResizePolicy instead of overwriting it with the scale default", () => {
@@ -352,21 +353,16 @@ describe("convertToFlowLayout", () => {
     const result = convertToFlowLayout(root, "section-1");
 
     const image1 = result.children?.find((child) => child.id === "section-1")?.children?.[0];
-    expect(image1?.dimensions).toEqual({ preferredWidth: 100, preferredHeight: 80, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(image1)).toEqual({ preferredWidth: 100, preferredHeight: 80, offsetX: 0, offsetY: 0 });
   });
 
   it("does not overwrite a child's pre-existing dimensions", () => {
     const root = freeTree();
-    root.children![0].children![0].dimensions = {
-      preferredWidth: 999,
-      preferredHeight: 999,
-      offsetX: 0,
-      offsetY: 0,
-    };
+    root.children![0].children![0].size = { width: { value: 999, unit: "px" }, height: { value: 999, unit: "px" } };
 
     const result = convertToFlowLayout(root, "section-1");
     const image1 = result.children?.find((child) => child.id === "section-1")?.children?.[0];
-    expect(image1?.dimensions).toEqual({ preferredWidth: 999, preferredHeight: 999, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(image1)).toEqual({ preferredWidth: 999, preferredHeight: 999, offsetX: 0, offsetY: 0 });
   });
 
   it("preserves document order (children array is untouched)", () => {

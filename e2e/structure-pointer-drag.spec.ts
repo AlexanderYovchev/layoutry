@@ -40,7 +40,7 @@ const fixture: EditorElementNode = {
       tag: "div",
       displayName: "Free box",
       layoutMode: "free",
-      dimensions: { preferredWidth: 600, preferredHeight: 260, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 600, unit: "px" }, height: { value: 260, unit: "px" } },
       children: [],
     },
   ],
@@ -560,7 +560,7 @@ const batchFixture: EditorElementNode = {
       ],
     },
     { id: "m-flow", tag: "div", displayName: "Flow box", children: [p("m-p1", "First"), p("m-p2", "Second")] },
-    { id: "m-free", tag: "div", displayName: "Free box", layoutMode: "free", dimensions: { preferredWidth: 600, preferredHeight: 300, offsetX: 0, offsetY: 0 }, children: [] },
+    { id: "m-free", tag: "div", displayName: "Free box", layoutMode: "free", size: { width: { value: 600, unit: "px" }, height: { value: 300, unit: "px" } }, children: [] },
   ],
 };
 

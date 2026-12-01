@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createAvatarNode,
@@ -74,7 +75,7 @@ describe("Data Display Components — store integration (Checkpoint 1.15.6.6)", 
       const inserted = findNodeById(useEditorStore.getState().document, card.id);
       for (const child of inserted?.children ?? []) {
         expect(child.layoutMode).not.toBe("free");
-        expect(child.dimensions).toBeUndefined();
+        expect(flowGeometryOf(child)).toBeUndefined();
       }
     });
   });
@@ -87,13 +88,13 @@ describe("Data Display Components — store integration (Checkpoint 1.15.6.6)", 
 
       useEditorStore.getState().resizeElement(avatar.id, { preferredWidth: 80, preferredHeight: 80, offsetX: 0, offsetY: 0 });
 
-      expect(findNodeById(useEditorStore.getState().document, avatar.id)?.dimensions).toEqual({
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, avatar.id))).toEqual({
         preferredWidth: 80,
         preferredHeight: 80,
         offsetX: 0,
         offsetY: 0,
       });
-      expect(findNodeById(useEditorStore.getState().document, textGroup.id)?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, textGroup.id))).toBeUndefined();
     });
 
     it("resizing the text group holds the manual resize without its sibling avatar Image resizing", () => {
@@ -103,8 +104,8 @@ describe("Data Display Components — store integration (Checkpoint 1.15.6.6)", 
 
       useEditorStore.getState().resizeElement(textGroup.id, { preferredWidth: 220, preferredHeight: 60, offsetX: 0, offsetY: 0 });
 
-      expect(findNodeById(useEditorStore.getState().document, textGroup.id)?.dimensions).toBeDefined();
-      expect(findNodeById(useEditorStore.getState().document, avatar.id)?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, textGroup.id))).toBeDefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, avatar.id))).toBeUndefined();
     });
 
     it("a Stat Card root resizes correctly when placed inside a Grid parent, without being forced back to 100%", () => {
@@ -116,7 +117,7 @@ describe("Data Display Components — store integration (Checkpoint 1.15.6.6)", 
       useEditorStore.getState().resizeElement("stat-1", { preferredWidth: 260, preferredHeight: 160, offsetX: 0, offsetY: 0 });
 
       const resized = findNodeById(useEditorStore.getState().document, "stat-1");
-      expect(resized?.dimensions).toEqual({ preferredWidth: 260, preferredHeight: 160, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(resized)).toEqual({ preferredWidth: 260, preferredHeight: 160, offsetX: 0, offsetY: 0 });
     });
   });
 

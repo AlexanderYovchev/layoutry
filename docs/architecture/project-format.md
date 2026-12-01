@@ -9,13 +9,13 @@ serves browser storage (PROJECT-1.2, see
 - **Code:** `src/features/project/`. Public API: `src/features/project/index.ts`.
 - **Document schema:** `src/features/editor/schemas/editorDocumentSchema.ts`.
 
-## Structure (format version 4, revision 2)
+## Structure (format version 4, revision 3)
 
 ```json
 {
   "format": "layoutry-project",
   "formatVersion": 4,
-  "formatRevision": 2,
+  "formatRevision": 3,
   "project": {
     "id": "0b7f1c2e-5c1a-4c8e-9a51-2f4d6f0d9e11",
     "name": "Untitled Project",
@@ -42,7 +42,7 @@ serves browser storage (PROJECT-1.2, see
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | The whole element tree: ids, tags, nesting and child order                                                                                     | Selection; hover and drag state                                                                           |
 | Text, display names, `htmlId` and `className`                                                                                                  | Undo/redo history (`past`, `future`) and in-progress `transactionSnapshot`                                |
-| Layout: Flow/Free mode, Flex/Grid container and child settings, free geometry, dimensions, size constraints, aspect ratio, child-resize policy | Clipboard                                                                                                 |
+| Layout: Flow/Free mode, Flex/Grid container and child settings, free geometry, Flow size (`size` + `flowOffset`, revision 3; `dimensions` before), size constraints, aspect ratio, child-resize policy | Clipboard                                                                                                 |
 | Styles: spacing, typography, background (image and gradient), border, radius, shape, shadows, filters, display/visibility, position            | Design/Preview mode and Preview runtime visibility                                                        |
 | Media, form, progress and SVG attributes, including the SVG vector scene                                                                       | SVG edit-mode state (editing node, selected objects, tool, draft)                                         |
 | Interactions, initial Preview visibility, transitions, transforms, style locks; accessibility fields and component markers (format 3)       | Snap guides; the Snap on/off preference; panel widths and collapse state (`localStorage`); editor notices |
@@ -173,6 +173,38 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   the other seven pseudo-element targets were already part of revision
   0 (BC-17.2) and are unchanged; BC-17.6 only makes them authorable.
   Frozen fixture: `project-4.2-pseudo-elements.layoutry`.
+- **Revision 3 (BC-17.7.A): the BC-17.7 styling model.** The one shape
+  change: a Flow element's resize is no longer one px record
+  `dimensions` {preferredWidth, preferredHeight, offsetX, offsetY} but the
+  independent `size` {width?, height?} (typed, property-specific
+  SizeValue: a length ≥ 0 in px/%/rem/em/vw/vh/dvh/svh/lvh/dvw/svw/lvw, or
+  auto/min-content/max-content/fit-content/stretch) plus `flowOffset`
+  {x, y} (only when non-zero). The (4,2) → (4,3) step relocates every
+  record exactly (both axes px, same numbers; a zero offset pair dropped)
+  in one bounded traversal, and refuses (`migration-failed`) a forged
+  file that already has a revision 3 element field, a malformed record, or
+  a value revision 3 can't hold (size outside 0…1,000,000 px, offset
+  outside ±1,000,000 px — no build ever wrote one). Everything else is
+  additive and optional: typed min/max (legacy px numbers stay valid),
+  typed logical sizes, typed gaps and flex-basis, flex/grid order, Grid
+  track lists (≤ 24 entries, ≤ 12 tracks and count ≤ 12 per repeat, ≤ 96
+  expanded, one auto-repeat of fixed sizes), named areas (≤ 12 × 12,
+  rectangular), auto-flow/dense, auto rows/columns, end lines, item
+  alignment, subgrid; the Normal Flow display mode, float none and clear,
+  multi-column (`columns`); typography extensions (text-shadow list ≤ 8
+  with ids and enabled flags, font features and font variations kept
+  separate, text-wrap, line clamp, decoration, variants, …); elliptical
+  radii (physical and logical); `borderImage` (gradient or image source)
+  and box-decoration-break; `scroll` (snap, padding, margin, behavior,
+  overscroll, standard scrollbar colour/width and typed WebKit parts);
+  image cursors; and the StyleRule groups size, aspectRatio, flowLayout
+  (partial flex/grid), flexChild, gridChild, columns, scroll and
+  borderImage. Until their BC-17.7 stage these are persisted-only: kept,
+  validated and round-tripped, but not rendered or offered (a stored rule
+  holding them is inactive; the Inspector shows a "saved value" note
+  instead of overwriting one). Frozen fixtures:
+  `project-4.2-flow-sizes.layoutry` (a 4.2 original with its 6b9a041
+  export files) and `project-4.3-styling-model.layoutry`.
 - **Format 4 vs 3 (BC-17.2): the styling foundation.** Format 4 revision 0
   only adds optional data, so every format 3 document means exactly the
   same in format 4. New element fields: `styleRules` (typed per-target,
@@ -225,7 +257,8 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   (v1 → v2 → …), each step a `FormatMigration` in
   `PROJECT_FORMAT_MIGRATIONS`. Today it has three steps, 1 → 2 (BC-05.3),
   2 → 3 (BC-09.2) and 3 → 4 (BC-17.2), then the format 4 revision steps
-  ((4,0) → (4,1), BC-17.5.2; (4,1) → (4,2), BC-17.6).
+  ((4,0) → (4,1), BC-17.5.2; (4,1) → (4,2), BC-17.6; (4,2) → (4,3),
+  BC-17.7.A).
 
 ### Migration contract
 

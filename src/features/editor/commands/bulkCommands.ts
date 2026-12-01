@@ -1,3 +1,4 @@
+import { flowGeometryEqual, flowGeometryOf, hasNonPxFlowSize, withFlowGeometry } from "@/features/editor/utils/flowGeometry";
 import { canResizeElement } from "@/features/editor/rules/elementCapabilities";
 import { getResizeConstraintsForTag } from "@/features/editor/types/layout";
 import { getBackgroundSettings, withBackgroundField, type BackgroundSettings } from "@/features/editor/types/background";
@@ -12,6 +13,8 @@ import {
   BORDER_RADIUS_CORNERS,
   getBorderRadiusSettings,
   withBorderRadiusAllCorners,
+  circularRadius,
+  isEllipticalRadius,
 } from "@/features/editor/types/borderRadius";
 import { getDisplaySettings, withDisplayField, type DisplaySettings } from "@/features/editor/types/display";
 import type { ElementDimensions, EditorElementNode } from "@/features/editor/types/document";
@@ -148,11 +151,7 @@ function looseFieldEqual(a: unknown, b: unknown): boolean {
   return false;
 }
 
-function dimensionsEqual(a: ElementDimensions | undefined, b: ElementDimensions | undefined): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  return a.preferredWidth === b.preferredWidth && a.preferredHeight === b.preferredHeight && a.offsetX === b.offsetX && a.offsetY === b.offsetY;
-}
+const dimensionsEqual = flowGeometryEqual;
 
 function aspectRatioEqual(a: AspectRatioValue | undefined, b: AspectRatioValue | undefined): boolean {
   if (a === b) return true;
@@ -223,7 +222,7 @@ export function setElementsBorderRadiusAllCorners(
 ): EditorElementNode {
   return updateNodesByIds(root, ids, (node) => {
     const current = getBorderRadiusSettings(node);
-    const alreadyUniform = BORDER_RADIUS_CORNERS.every((corner) => cssLengthEqual(current[corner], value));
+    const alreadyUniform = BORDER_RADIUS_CORNERS.every((corner) => current[corner] === undefined ? value === undefined : !isEllipticalRadius(current[corner]) && cssLengthEqual(circularRadius(current[corner]), value));
     if (alreadyUniform) return node;
     return { ...node, borderRadius: withBorderRadiusAllCorners(value, node.borderRadius) };
   });
@@ -514,8 +513,11 @@ export function setElementsDimensions(
   const safeDimensions = dimensions ? clampDimensions(dimensions) : undefined;
   return updateNodesByIds(root, ids, (node) => {
     if (!canResizeElement(node.tag)) return node;
-    if (dimensionsEqual(node.dimensions, safeDimensions)) return node;
-    return { ...node, dimensions: safeDimensions };
+    // BC-17.7.A: never overwrite a relative/keyword size with px (OD-4, BC-17.7.D); clearing is allowed.
+    if (safeDimensions && hasNonPxFlowSize(node)) return node;
+    if (safeDimensions === undefined && node.size === undefined && node.flowOffset === undefined) return node;
+    if (safeDimensions && dimensionsEqual(flowGeometryOf(node), safeDimensions)) return node;
+    return withFlowGeometry(node, safeDimensions);
   });
 }
 

@@ -72,7 +72,8 @@ export function resolveDisplayStyle(node: EditorElementNode): CSSProperties {
   if (settings.pointerEvents !== undefined && isValidDisplayFieldValue("pointerEvents", settings.pointerEvents)) {
     style.pointerEvents = settings.pointerEvents;
   }
-  if (settings.cursor !== undefined && isValidDisplayFieldValue("cursor", settings.cursor)) {
+  // BC-17.7.A: keyword cursors as before; an image cursor (format 4.3) is persisted-only until BC-17.7.G.
+  if (typeof settings.cursor === "string" && isValidDisplayFieldValue("cursor", settings.cursor)) {
     style.cursor = settings.cursor;
   }
   if (settings.userSelect !== undefined && isValidDisplayFieldValue("userSelect", settings.userSelect)) {

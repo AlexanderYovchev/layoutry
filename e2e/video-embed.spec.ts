@@ -192,7 +192,7 @@ function freeLayoutDocument(): EditorElementNode {
         id: "free-host",
         tag: "div",
         layoutMode: "free",
-        dimensions: { preferredWidth: 900, preferredHeight: 500, offsetX: 0, offsetY: 0 },
+        size: { width: { value: 900, unit: "px" }, height: { value: 500, unit: "px" } },
         children: [
           { id: "video-free", tag: "iframe", title: "YouTube video", controls: true, aspectRatio: { mode: "ratio", width: 16, height: 9 }, src: `https://www.youtube-nocookie.com/embed/${YT}`, freeLayout: { x: 40, y: 40, width: 320, height: 180 } },
         ],

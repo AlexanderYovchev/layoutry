@@ -1,3 +1,6 @@
+import type { ElementSize } from "@/features/editor/types/sizing";
+import { isStructurallyEqual } from "@/features/editor/utils/isStructurallyEqual";
+import { hasNonPxFlowSize, withFlowGeometry } from "@/features/editor/utils/flowGeometry";
 import { componentMarkerAllowsTag } from "@/features/editor/types/accessibility";
 import { isValidMoveTarget } from "@/features/editor/rules/moveValidationRules";
 import { canParentAcceptChild } from "@/features/editor/rules/insertionRules";
@@ -153,6 +156,8 @@ export function resizeNode(
 ): EditorElementNode {
   if (root.id === nodeId) {
     if (!canResizeElement(root.tag)) return root;
+    // BC-17.7.A: a relative/keyword/single-axis size is never overwritten by a px gesture (OD-4 is BC-17.7.D).
+    if (hasNonPxFlowSize(root)) return root;
     const constraints = getResizeConstraintsForTag();
     const safeDimensions: ElementDimensions = {
       preferredWidth: Math.max(constraints.minWidth, dimensions.preferredWidth),
@@ -160,7 +165,7 @@ export function resizeNode(
       offsetX: dimensions.offsetX,
       offsetY: dimensions.offsetY,
     };
-    return { ...root, dimensions: safeDimensions };
+    return withFlowGeometry(root, safeDimensions);
   }
 
   if (!root.children) return root;
@@ -172,6 +177,32 @@ export function resizeNode(
     return updatedChild;
   });
 
+  return changed ? { ...root, children } : root;
+}
+
+/**
+ * BC-17.7.A — replaces the element's authored Flow size as a whole (any
+ * SizeValue form, independent axes; undefined removes it) and keeps its
+ * west/north offset. Used where a size is transferred verbatim (the CSS
+ * clipboard), never by the px gesture. Free children are untouched (their box
+ * is freeLayout).
+ */
+export function setElementSize(root: EditorElementNode, nodeId: string, size: ElementSize | undefined): EditorElementNode {
+  if (root.id === nodeId) {
+    if (!canResizeElement(root.tag)) return root;
+    if (isStructurallyEqual(root.size, size)) return root;
+    const next: EditorElementNode = { ...root };
+    if (size && (size.width !== undefined || size.height !== undefined)) next.size = size;
+    else delete next.size;
+    return next;
+  }
+  if (!root.children) return root;
+  let changed = false;
+  const children = root.children.map((child) => {
+    const updatedChild = setElementSize(child, nodeId, size);
+    if (updatedChild !== child) changed = true;
+    return updatedChild;
+  });
   return changed ? { ...root, children } : root;
 }
 
@@ -197,8 +228,8 @@ export function setElementDimensions(
   if (dimensions !== undefined) return resizeNode(root, nodeId, dimensions);
 
   if (root.id === nodeId) {
-    if (root.dimensions === undefined) return root;
-    return { ...root, dimensions: undefined };
+    if (root.size === undefined && root.flowOffset === undefined) return root;
+    return withFlowGeometry(root, undefined);
   }
 
   if (!root.children) return root;

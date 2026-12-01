@@ -67,7 +67,7 @@ describe("DividerElement (Checkpoint 1.15.6.12.1)", () => {
   });
 
   it("persists an explicit manual resize — width/height are neither reverted nor forced (universal resize, Checkpoint 3.4.3)", () => {
-    const node: EditorElementNode = { id: "hr-1", tag: "hr", dimensions: { preferredWidth: 240, preferredHeight: 4, offsetX: 0, offsetY: 0 } };
+    const node: EditorElementNode = { id: "hr-1", tag: "hr", size: { width: { value: 240, unit: "px" }, height: { value: 4, unit: "px" } } };
     const { container } = render(
       <DividerElement
         node={node}

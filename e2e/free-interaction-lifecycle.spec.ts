@@ -47,7 +47,7 @@ const fixture: EditorElementNode = {
       tag: "div",
       layoutMode: "free",
       displayName: "Tall",
-      dimensions: { preferredWidth: 600, preferredHeight: 1500, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 600, unit: "px" }, height: { value: 1500, unit: "px" } },
       children: [p("mover", 60, 60, 100, 40, "#3b82f6"), p("deep", 300, 1100, 120, 40, "#ef4444"), { ...p("ratio", 300, 200, 80, 40, "#a855f7"), aspectRatioLocked: true }],
     },
     {
@@ -55,7 +55,7 @@ const fixture: EditorElementNode = {
       tag: "div",
       displayName: "HScroller",
       display: { overflow: "auto" },
-      dimensions: { preferredWidth: 320, preferredHeight: 220, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 320, unit: "px" }, height: { value: 220, unit: "px" } },
       flowLayout: { display: "flex", flex: { direction: "row", wrap: "nowrap", justifyContent: "start", alignItems: "stretch", rowGap: 0, columnGap: 0 } },
       children: [
         { id: "hinner", tag: "div", layoutMode: "free", displayName: "HInner", flexChild, children: [p("h", 20, 20, 60, 30, "#22c55e")] },

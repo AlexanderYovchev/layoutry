@@ -1,3 +1,4 @@
+import { hasAuthoredFlowSize, withFlowGeometry } from "@/features/editor/utils/flowGeometry";
 import { canContainChildren } from "@/features/editor/rules/insertionRules";
 import { getResizeConstraintsForTag } from "@/features/editor/types/layout";
 import type { ElementDimensions, EditorElementNode } from "@/features/editor/types/document";
@@ -113,8 +114,7 @@ export function applyFreeContainerChildGeometries(
     });
 
     return {
-      ...root,
-      ...(selfUpdate.dimensions ? { dimensions: selfUpdate.dimensions } : {}),
+      ...(selfUpdate.dimensions ? withFlowGeometry(root, selfUpdate.dimensions) : root),
       ...(selfUpdate.freeLayout ? { freeLayout: selfUpdate.freeLayout } : {}),
       ...(children ? { children } : {}),
     };
@@ -165,10 +165,9 @@ export function convertToFreeLayout(
     });
 
     return {
-      ...root,
+      ...(selfUpdate?.dimensions ? withFlowGeometry(root, selfUpdate.dimensions) : root),
       layoutMode: "free",
       childResizePolicy: root.childResizePolicy ?? "scale",
-      ...(selfUpdate?.dimensions ? { dimensions: selfUpdate.dimensions } : {}),
       ...(selfUpdate?.freeLayout ? { freeLayout: selfUpdate.freeLayout } : {}),
       ...(children ? { children } : {}),
     };
@@ -205,15 +204,14 @@ export function convertToFlowLayout(
     const children = root.children?.map((child) => {
       if (!child.freeLayout) return child;
       const { freeLayout, ...rest } = child;
-      const dimensions: ElementDimensions =
-        rest.dimensions ??
-        ({
-          preferredWidth: freeLayout.width,
-          preferredHeight: freeLayout.height,
-          offsetX: 0,
-          offsetY: 0,
-        } satisfies ElementDimensions);
-      return { ...rest, dimensions };
+      // BC-17.7.A: an authored Flow size (any form) is kept; otherwise the Free box seeds a px size.
+      if (hasAuthoredFlowSize(rest)) return rest;
+      return withFlowGeometry(rest, {
+        preferredWidth: freeLayout.width,
+        preferredHeight: freeLayout.height,
+        offsetX: 0,
+        offsetY: 0,
+      });
     });
 
     return {

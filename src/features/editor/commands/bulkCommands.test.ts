@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { describe, expect, it } from "vitest";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import {
@@ -352,8 +353,8 @@ describe("setElementsAspectRatio / setElementsDimensions", () => {
   it("setElementsDimensions clamps below the resize floor", () => {
     const result = setElementsDimensions(tree(), new Set(["p-1"]), { preferredWidth: 1, preferredHeight: 1, offsetX: 0, offsetY: 0 });
     const p1 = result.children?.[0].children?.find((c) => c.id === "p-1");
-    expect(p1?.dimensions?.preferredWidth).toBeGreaterThanOrEqual(4);
-    expect(p1?.dimensions?.preferredHeight).toBeGreaterThanOrEqual(4);
+    expect(flowGeometryOf(p1)?.preferredWidth).toBeGreaterThanOrEqual(4);
+    expect(flowGeometryOf(p1)?.preferredHeight).toBeGreaterThanOrEqual(4);
   });
 });
 

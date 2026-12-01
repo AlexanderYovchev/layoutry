@@ -117,6 +117,9 @@ const TEXT_ALIGN_VALUE_TO_LABEL: Record<TextAlign, string> = {
   center: "Center",
   right: "Right",
   justify: "Justify",
+  // BC-17.7.A: logical start/end (format 4.3) are shown, never offered, until BC-17.7.B.
+  start: "Start",
+  end: "End",
 };
 const TEXT_ALIGN_ICONS = {
   Left: <AlignLeft className="size-3.5" />,

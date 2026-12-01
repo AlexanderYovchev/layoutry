@@ -35,7 +35,7 @@
  * 2. FlexChildSettings (`node.flexChild`) — the exact mechanism Horizontal
  *    Card (1.15.6.4) used for its fixed-width media column now gives
  *    Avatar with Text's Image a fixed-size avatar column beside a growing
- *    text column, never touching `node.dimensions`.
+ *    text column, never touching the Flow size (`node.size`).
  *
  * A genuine, no-new-architecture finding worth recording: Badge's root
  * needs no "fit-content"/inline-flex hack to render as a compact pill
@@ -203,7 +203,7 @@ const IDENTITY_SUBTITLE_TYPOGRAPHY: TypographySettings = { fontSize: { value: 13
  * basis: 44 }` plus a 1:1 aspect ratio and circular radius — so it renders
  * as a small, fixed-size avatar beside a growing text column
  * (`flexChild: { grow: 1, shrink: 1, basis: "auto" }`), never touching
- * `node.dimensions`.
+ * the Flow size (`node.size`).
  *
  * Name uses a Paragraph, not a Heading (section 24): a person's name in an
  * identity strip is not a document heading — it has no place in the page's

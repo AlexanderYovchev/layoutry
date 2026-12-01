@@ -56,6 +56,32 @@ function stripSpacingZeros(value: unknown): unknown {
   return Object.fromEntries(entries);
 }
 
+/**
+ * BC-17.7.A, independently of the migration code: the (4,2)→(4,3) step moves
+ * each Flow `dimensions` record to `size` (both axes px) plus `flowOffset`
+ * (only a non-zero pair).
+ */
+function relocateFlowDimensions(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(relocateFlowDimensions);
+  if (typeof value !== "object" || value === null) return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) {
+    if (key !== "dimensions") {
+      out[key] = relocateFlowDimensions(child);
+      continue;
+    }
+    const { preferredWidth, preferredHeight, offsetX, offsetY } =
+      child as Record<string, number>;
+    out.size = {
+      width: { value: preferredWidth, unit: "px" },
+      height: { value: preferredHeight, unit: "px" },
+    };
+    if (offsetX !== 0 || offsetY !== 0)
+      out.flowOffset = { x: offsetX, y: offsetY };
+  }
+  return out;
+}
+
 describe("project files from earlier checkpoints", () => {
   it("opens the PROJECT-1.1 file with every element type", () => {
     const text = fixture("project-1.1-every-element.layoutry").toString("utf8");
@@ -71,7 +97,7 @@ describe("project files from earlier checkpoints", () => {
     expect(result.project.document.children?.length).toBeGreaterThan(10);
   });
 
-  it("migrates the PROJECT-1.1 file to the current format, changing nothing but its spacing zeros (BC-05.3; 2 → 3 changes nothing, BC-09.2)", () => {
+  it("migrates the PROJECT-1.1 file to the current format, changing nothing but its spacing zeros (BC-05.3; 2 → 3 changes nothing, BC-09.2) and relocating its Flow sizes (BC-17.7.A)", () => {
     const text = fixture("project-1.1-every-element.layoutry").toString("utf8");
     const result = parseProjectFile(text);
     if (!result.ok) throw new Error(result.error.message);
@@ -83,12 +109,15 @@ describe("project files from earlier checkpoints", () => {
     // exactly the saved file: nothing else was touched, and every non-zero
     // side survived.
     expect(saved).toEqual(
-      Object.assign({}, stripSpacingZeros(original), {
+      Object.assign({}, relocateFlowDimensions(stripSpacingZeros(original)), {
         formatVersion: 4,
         formatRevision: CURRENT_PROJECT_FORMAT_REVISION,
       }),
     );
     expect(JSON.stringify(original)).toMatch(/"padding":\{"bottom":0/);
+    // The fixture really has Flow sizes, one with a non-zero offset (BC-17.7.A).
+    expect(JSON.stringify(saved)).toContain('"flowOffset":{"x":4,"y":-2}');
+    expect(JSON.stringify(saved)).not.toContain("dimensions");
     expect(JSON.stringify(saved)).not.toMatch(
       /"(top|right|bottom|left)":0[,}]/,
     );

@@ -45,7 +45,7 @@ const video = (id: string, src: string, extra: Partial<EditorElementNode> = {}):
   tag: "iframe",
   controls: true,
   aspectRatio: { mode: "ratio", width: 16, height: 9 },
-  dimensions: { preferredWidth: 420, preferredHeight: 236, offsetX: 0, offsetY: 0 },
+  size: { width: { value: 420, unit: "px" }, height: { value: 236, unit: "px" } },
   src,
   ...extra,
 });

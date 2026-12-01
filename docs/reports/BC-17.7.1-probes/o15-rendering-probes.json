@@ -1,0 +1,1127 @@
+{
+ "chromium": {
+  "text-shadow": {
+   "supports": true,
+   "visible": true
+  },
+  "text-decoration-style wavy": {
+   "supports": true,
+   "visible": true
+  },
+  "text-decoration-color": {
+   "supports": true,
+   "visible": true
+  },
+  "text-decoration-thickness": {
+   "supports": true,
+   "visible": true
+  },
+  "text-underline-offset": {
+   "supports": true,
+   "visible": true
+  },
+  "text-underline-position under": {
+   "supports": true,
+   "visible": true
+  },
+  "font-variant-caps small-caps": {
+   "supports": true,
+   "visible": true
+  },
+  "font-variant-numeric tabular": {
+   "supports": true,
+   "visible": false
+  },
+  "font-variant-ligatures none": {
+   "supports": true,
+   "visible": false
+  },
+  "font-kerning none": {
+   "supports": true,
+   "visible": true
+  },
+  "font-stretch condensed": {
+   "supports": true,
+   "visible": true
+  },
+  "font-optical-sizing none": {
+   "supports": true,
+   "visible": false
+  },
+  "font-feature-settings smcp": {
+   "supports": true,
+   "visible": true
+  },
+  "text-emphasis": {
+   "supports": true,
+   "visible": true
+  },
+  "box-decoration-break clone": {
+   "supports": true,
+   "visible": true
+  },
+  "border-image gradient": {
+   "supports": true,
+   "visible": true
+  },
+  "border-image-outset": {
+   "supports": true,
+   "visible": true
+  },
+  "border-image-repeat round": {
+   "supports": true,
+   "visible": false
+  },
+  "elliptical border-radius": {
+   "supports": true,
+   "visible": true
+  },
+  "logical elliptical radius": {
+   "supports": true,
+   "visible": true
+  },
+  "column-rule": {
+   "supports": true,
+   "visible": true
+  },
+  "scrollbar-color": {
+   "supports": true,
+   "visible": false
+  },
+  "::-webkit-scrollbar-thumb color": {
+   "supports": null,
+   "visible": false
+  },
+  "text-wrap pretty": {
+   "supports": true,
+   "visible": false
+  },
+  "hanging-punctuation": {
+   "supports": false,
+   "visible": false
+  },
+  "::first-line text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-line text-transform": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-line word-spacing": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-line text-decoration-style": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-line vertical-align (spec: n/a)": {
+   "supports": null,
+   "visible": false
+  },
+  "::first-letter text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-letter text-transform": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-letter vertical-align": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-letter word-spacing (one letter)": {
+   "supports": null,
+   "visible": false
+  },
+  "::placeholder text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::placeholder text-transform": {
+   "supports": null,
+   "visible": true
+  },
+  "::placeholder word-spacing": {
+   "supports": null,
+   "visible": true
+  },
+  "::placeholder text-decoration-style": {
+   "supports": null,
+   "visible": true
+  },
+  "::marker text-shadow": {
+   "supports": null,
+   "visible": false
+  },
+  "::marker text-transform": {
+   "supports": null,
+   "visible": true
+  },
+  "::marker word-spacing": {
+   "supports": null,
+   "visible": true
+  },
+  "::marker text-decoration": {
+   "supports": null,
+   "visible": false
+  },
+  "::selection text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::selection text-decoration": {
+   "supports": null,
+   "visible": true
+  },
+  "::before float": {
+   "supports": null,
+   "visible": true
+  },
+  "::before text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::before vertical-align": {
+   "supports": null,
+   "visible": true
+  },
+  "float inline-start (rtl)": {
+   "supports": true,
+   "effect": true,
+   "right": 300,
+   "pr": 300
+  },
+  "float inline-end (ltr)": {
+   "supports": true,
+   "effect": true
+  },
+  "clear inline-start (rtl)": {
+   "supports": true,
+   "effect": true
+  },
+  "clear both": {
+   "supports": true,
+   "effect": true
+  },
+  "text-wrap balance": {
+   "supports": true,
+   "effect": false,
+   "plain": [
+    238,
+    207
+   ],
+   "balanced": [
+    238,
+    207
+   ]
+  },
+  "line-clamp (-webkit)": {
+   "supports": true,
+   "effect": true,
+   "h": 40
+  },
+  "line-clamp (standard)": {
+   "supports": false,
+   "effect": false,
+   "h": 80
+  },
+  "text-overflow ellipsis": {
+   "supports": true,
+   "effect": true
+  },
+  "hyphens auto (lang en)": {
+   "supports": true,
+   "effect": true,
+   "a": 133,
+   "b": 90
+  },
+  "word-break break-all": {
+   "supports": true,
+   "effect": true
+  },
+  "overflow-wrap anywhere": {
+   "supports": true,
+   "effect": true
+  },
+  "line-break anywhere": {
+   "supports": true,
+   "effect": true
+  },
+  "subgrid": {
+   "supports": true,
+   "effect": true,
+   "w": 100
+  },
+  "grid named areas": {
+   "supports": true,
+   "effect": true
+  },
+  "grid-auto-flow dense": {
+   "supports": true,
+   "effect": true
+  },
+  "place-items center": {
+   "supports": true,
+   "effect": true
+  },
+  "justify-self end (grid)": {
+   "supports": true,
+   "effect": true
+  },
+  "order (flex)": {
+   "supports": true,
+   "effect": true
+  },
+  "gap in rem": {
+   "supports": true,
+   "effect": true
+  },
+  "multi-column span": {
+   "supports": true,
+   "effect": true
+  },
+  "scroll-snap mandatory": {
+   "supports": true,
+   "effect": true,
+   "left": 100
+  },
+  "scroll-behavior smooth": {
+   "supports": true,
+   "effect": true,
+   "top": 0
+  },
+  "overscroll-behavior contain": {
+   "supports": true,
+   "effect": true,
+   "note": "computed only"
+  },
+  "scrollbar-width thin": {
+   "supports": true,
+   "effect": false,
+   "auto": 0,
+   "thin": 0
+  },
+  "scrollbar-width none": {
+   "supports": true,
+   "effect": true
+  },
+  "::-webkit-scrollbar width": {
+   "supports": false,
+   "effect": false,
+   "plain": 0,
+   "styled": 0
+  },
+  "vertical-rl logical inline-size": {
+   "supports": true,
+   "effect": true
+  },
+  "vertical-lr logical inset": {
+   "supports": true,
+   "effect": true
+  },
+  "rtl logical margin": {
+   "supports": true,
+   "effect": true
+  },
+  "text-align start (rtl)": {
+   "supports": true,
+   "effect": true
+  },
+  "writing-mode sideways-rl": {
+   "supports": true,
+   "effect": true
+  },
+  "text-orientation upright": {
+   "supports": true,
+   "effect": true
+  },
+  "unicode-bidi plaintext": {
+   "supports": true,
+   "effect": true
+  },
+  "min-content width": {
+   "supports": true,
+   "effect": true
+  },
+  "fit-content(80px)": {
+   "supports": false,
+   "effect": false,
+   "supportsFunc": false
+  },
+  "stretch keyword": {
+   "supports": true,
+   "effect": true,
+   "unprefixed": true
+  },
+  "dvh units": {
+   "supports": true,
+   "effect": true
+  },
+  "vertical-align super (inline)": {
+   "supports": true,
+   "effect": true
+  },
+  "text-indent": {
+   "supports": true,
+   "effect": true
+  },
+  "cursor url()": {
+   "supports": true,
+   "effect": true,
+   "note": "computed only; a cursor image can't be screenshotted"
+  }
+ },
+ "firefox": {
+  "text-shadow": {
+   "supports": true,
+   "visible": true
+  },
+  "text-decoration-style wavy": {
+   "supports": true,
+   "visible": true
+  },
+  "text-decoration-color": {
+   "supports": true,
+   "visible": true
+  },
+  "text-decoration-thickness": {
+   "supports": true,
+   "visible": true
+  },
+  "text-underline-offset": {
+   "supports": true,
+   "visible": true
+  },
+  "text-underline-position under": {
+   "supports": true,
+   "visible": true
+  },
+  "font-variant-caps small-caps": {
+   "supports": true,
+   "visible": true
+  },
+  "font-variant-numeric tabular": {
+   "supports": true,
+   "visible": false
+  },
+  "font-variant-ligatures none": {
+   "supports": true,
+   "visible": false
+  },
+  "font-kerning none": {
+   "supports": true,
+   "visible": true
+  },
+  "font-stretch condensed": {
+   "supports": true,
+   "visible": true
+  },
+  "font-optical-sizing none": {
+   "supports": true,
+   "visible": false
+  },
+  "font-feature-settings smcp": {
+   "supports": true,
+   "visible": true
+  },
+  "text-emphasis": {
+   "supports": true,
+   "visible": true
+  },
+  "box-decoration-break clone": {
+   "supports": true,
+   "visible": true
+  },
+  "border-image gradient": {
+   "supports": true,
+   "visible": true
+  },
+  "border-image-outset": {
+   "supports": true,
+   "visible": true
+  },
+  "border-image-repeat round": {
+   "supports": true,
+   "visible": false
+  },
+  "elliptical border-radius": {
+   "supports": true,
+   "visible": true
+  },
+  "logical elliptical radius": {
+   "supports": true,
+   "visible": true
+  },
+  "column-rule": {
+   "supports": true,
+   "visible": true
+  },
+  "scrollbar-color": {
+   "supports": true,
+   "visible": false
+  },
+  "::-webkit-scrollbar-thumb color": {
+   "supports": null,
+   "visible": false
+  },
+  "text-wrap pretty": {
+   "supports": false,
+   "visible": false
+  },
+  "hanging-punctuation": {
+   "supports": false,
+   "visible": false
+  },
+  "::first-line text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-line text-transform": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-line word-spacing": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-line text-decoration-style": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-line vertical-align (spec: n/a)": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-letter text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-letter text-transform": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-letter vertical-align": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-letter word-spacing (one letter)": {
+   "supports": null,
+   "visible": true
+  },
+  "::placeholder text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::placeholder text-transform": {
+   "supports": null,
+   "visible": true
+  },
+  "::placeholder word-spacing": {
+   "supports": null,
+   "visible": true
+  },
+  "::placeholder text-decoration-style": {
+   "supports": null,
+   "visible": true
+  },
+  "::marker text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::marker text-transform": {
+   "supports": null,
+   "visible": true
+  },
+  "::marker word-spacing": {
+   "supports": null,
+   "visible": false
+  },
+  "::marker text-decoration": {
+   "supports": null,
+   "visible": false
+  },
+  "::selection text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::selection text-decoration": {
+   "supports": null,
+   "visible": true
+  },
+  "::before float": {
+   "supports": null,
+   "visible": true
+  },
+  "::before text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::before vertical-align": {
+   "supports": null,
+   "visible": true
+  },
+  "float inline-start (rtl)": {
+   "supports": true,
+   "effect": true,
+   "right": 300,
+   "pr": 300
+  },
+  "float inline-end (ltr)": {
+   "supports": true,
+   "effect": true
+  },
+  "clear inline-start (rtl)": {
+   "supports": true,
+   "effect": true
+  },
+  "clear both": {
+   "supports": true,
+   "effect": true
+  },
+  "text-wrap balance": {
+   "supports": true,
+   "effect": false,
+   "plain": [
+    238,
+    207
+   ],
+   "balanced": [
+    238,
+    207
+   ]
+  },
+  "line-clamp (-webkit)": {
+   "supports": true,
+   "effect": true,
+   "h": 40
+  },
+  "line-clamp (standard)": {
+   "supports": false,
+   "effect": false,
+   "h": 80
+  },
+  "text-overflow ellipsis": {
+   "supports": true,
+   "effect": true
+  },
+  "hyphens auto (lang en)": {
+   "supports": true,
+   "effect": true,
+   "a": 133,
+   "b": 90
+  },
+  "word-break break-all": {
+   "supports": true,
+   "effect": true
+  },
+  "overflow-wrap anywhere": {
+   "supports": true,
+   "effect": true
+  },
+  "line-break anywhere": {
+   "supports": true,
+   "effect": true
+  },
+  "subgrid": {
+   "supports": true,
+   "effect": true,
+   "w": 100
+  },
+  "grid named areas": {
+   "supports": true,
+   "effect": true
+  },
+  "grid-auto-flow dense": {
+   "supports": true,
+   "effect": true
+  },
+  "place-items center": {
+   "supports": true,
+   "effect": true
+  },
+  "justify-self end (grid)": {
+   "supports": true,
+   "effect": true
+  },
+  "order (flex)": {
+   "supports": true,
+   "effect": true
+  },
+  "gap in rem": {
+   "supports": true,
+   "effect": true
+  },
+  "multi-column span": {
+   "supports": true,
+   "effect": true
+  },
+  "scroll-snap mandatory": {
+   "supports": true,
+   "effect": true,
+   "left": 100
+  },
+  "scroll-behavior smooth": {
+   "supports": true,
+   "effect": true,
+   "top": 0
+  },
+  "overscroll-behavior contain": {
+   "supports": true,
+   "effect": true,
+   "note": "computed only"
+  },
+  "scrollbar-width thin": {
+   "supports": true,
+   "effect": false,
+   "auto": 0,
+   "thin": 0
+  },
+  "scrollbar-width none": {
+   "supports": true,
+   "effect": true
+  },
+  "::-webkit-scrollbar width": {
+   "supports": false,
+   "effect": false,
+   "plain": 0,
+   "styled": 0
+  },
+  "vertical-rl logical inline-size": {
+   "supports": true,
+   "effect": true
+  },
+  "vertical-lr logical inset": {
+   "supports": true,
+   "effect": true
+  },
+  "rtl logical margin": {
+   "supports": true,
+   "effect": true
+  },
+  "text-align start (rtl)": {
+   "supports": true,
+   "effect": true
+  },
+  "writing-mode sideways-rl": {
+   "supports": true,
+   "effect": true
+  },
+  "text-orientation upright": {
+   "supports": true,
+   "effect": true
+  },
+  "unicode-bidi plaintext": {
+   "supports": true,
+   "effect": true
+  },
+  "min-content width": {
+   "supports": true,
+   "effect": true
+  },
+  "fit-content(80px)": {
+   "supports": false,
+   "effect": false,
+   "supportsFunc": false
+  },
+  "stretch keyword": {
+   "supports": false,
+   "effect": true,
+   "unprefixed": false
+  },
+  "dvh units": {
+   "supports": true,
+   "effect": true
+  },
+  "vertical-align super (inline)": {
+   "supports": true,
+   "effect": true
+  },
+  "text-indent": {
+   "supports": true,
+   "effect": true
+  },
+  "cursor url()": {
+   "supports": true,
+   "effect": true,
+   "note": "computed only; a cursor image can't be screenshotted"
+  }
+ },
+ "webkit": {
+  "text-shadow": {
+   "supports": true,
+   "visible": true
+  },
+  "text-decoration-style wavy": {
+   "supports": true,
+   "visible": true
+  },
+  "text-decoration-color": {
+   "supports": true,
+   "visible": true
+  },
+  "text-decoration-thickness": {
+   "supports": true,
+   "visible": true
+  },
+  "text-underline-offset": {
+   "supports": true,
+   "visible": true
+  },
+  "text-underline-position under": {
+   "supports": true,
+   "visible": true
+  },
+  "font-variant-caps small-caps": {
+   "supports": true,
+   "visible": true
+  },
+  "font-variant-numeric tabular": {
+   "supports": true,
+   "visible": false
+  },
+  "font-variant-ligatures none": {
+   "supports": true,
+   "visible": false
+  },
+  "font-kerning none": {
+   "supports": true,
+   "visible": true
+  },
+  "font-stretch condensed": {
+   "supports": true,
+   "visible": true
+  },
+  "font-optical-sizing none": {
+   "supports": true,
+   "visible": false
+  },
+  "font-feature-settings smcp": {
+   "supports": true,
+   "visible": true
+  },
+  "text-emphasis": {
+   "supports": true,
+   "visible": true
+  },
+  "box-decoration-break clone": {
+   "supports": false,
+   "visible": true
+  },
+  "border-image gradient": {
+   "supports": true,
+   "visible": true
+  },
+  "border-image-outset": {
+   "supports": true,
+   "visible": true
+  },
+  "border-image-repeat round": {
+   "supports": true,
+   "visible": false
+  },
+  "elliptical border-radius": {
+   "supports": true,
+   "visible": true
+  },
+  "logical elliptical radius": {
+   "supports": true,
+   "visible": true
+  },
+  "column-rule": {
+   "supports": true,
+   "visible": true
+  },
+  "scrollbar-color": {
+   "supports": false,
+   "visible": false
+  },
+  "::-webkit-scrollbar-thumb color": {
+   "supports": null,
+   "visible": true
+  },
+  "text-wrap pretty": {
+   "supports": true,
+   "visible": true
+  },
+  "hanging-punctuation": {
+   "supports": true,
+   "visible": true
+  },
+  "::first-line text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-line text-transform": {
+   "supports": null,
+   "visible": false
+  },
+  "::first-line word-spacing": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-line text-decoration-style": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-line vertical-align (spec: n/a)": {
+   "supports": null,
+   "visible": false
+  },
+  "::first-letter text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-letter text-transform": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-letter vertical-align": {
+   "supports": null,
+   "visible": true
+  },
+  "::first-letter word-spacing (one letter)": {
+   "supports": null,
+   "visible": false
+  },
+  "::placeholder text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::placeholder text-transform": {
+   "supports": null,
+   "visible": true
+  },
+  "::placeholder word-spacing": {
+   "supports": null,
+   "visible": true
+  },
+  "::placeholder text-decoration-style": {
+   "supports": null,
+   "visible": true
+  },
+  "::marker text-shadow": {
+   "supports": null,
+   "visible": false
+  },
+  "::marker text-transform": {
+   "supports": null,
+   "visible": false
+  },
+  "::marker word-spacing": {
+   "supports": null,
+   "visible": true
+  },
+  "::marker text-decoration": {
+   "supports": null,
+   "visible": false
+  },
+  "::selection text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::selection text-decoration": {
+   "supports": null,
+   "visible": false
+  },
+  "::before float": {
+   "supports": null,
+   "visible": true
+  },
+  "::before text-shadow": {
+   "supports": null,
+   "visible": true
+  },
+  "::before vertical-align": {
+   "supports": null,
+   "visible": true
+  },
+  "float inline-start (rtl)": {
+   "supports": true,
+   "effect": true,
+   "right": 300,
+   "pr": 300
+  },
+  "float inline-end (ltr)": {
+   "supports": true,
+   "effect": true
+  },
+  "clear inline-start (rtl)": {
+   "supports": true,
+   "effect": true
+  },
+  "clear both": {
+   "supports": true,
+   "effect": true
+  },
+  "text-wrap balance": {
+   "supports": true,
+   "effect": false,
+   "plain": [
+    238,
+    207
+   ],
+   "balanced": [
+    238,
+    207
+   ]
+  },
+  "line-clamp (-webkit)": {
+   "supports": true,
+   "effect": true,
+   "h": 40
+  },
+  "line-clamp (standard)": {
+   "supports": false,
+   "effect": false,
+   "h": 80
+  },
+  "text-overflow ellipsis": {
+   "supports": true,
+   "effect": true
+  },
+  "hyphens auto (lang en)": {
+   "supports": true,
+   "effect": false,
+   "a": 133,
+   "b": 133
+  },
+  "word-break break-all": {
+   "supports": true,
+   "effect": true
+  },
+  "overflow-wrap anywhere": {
+   "supports": true,
+   "effect": true
+  },
+  "line-break anywhere": {
+   "supports": true,
+   "effect": true
+  },
+  "subgrid": {
+   "supports": true,
+   "effect": true,
+   "w": 100
+  },
+  "grid named areas": {
+   "supports": true,
+   "effect": true
+  },
+  "grid-auto-flow dense": {
+   "supports": true,
+   "effect": true
+  },
+  "place-items center": {
+   "supports": true,
+   "effect": true
+  },
+  "justify-self end (grid)": {
+   "supports": true,
+   "effect": true
+  },
+  "order (flex)": {
+   "supports": true,
+   "effect": true
+  },
+  "gap in rem": {
+   "supports": true,
+   "effect": true
+  },
+  "multi-column span": {
+   "supports": true,
+   "effect": true
+  },
+  "scroll-snap mandatory": {
+   "supports": true,
+   "effect": true,
+   "left": 100
+  },
+  "scroll-behavior smooth": {
+   "supports": true,
+   "effect": true,
+   "top": 29
+  },
+  "overscroll-behavior contain": {
+   "supports": false,
+   "effect": false,
+   "note": "computed only"
+  },
+  "scrollbar-width thin": {
+   "supports": true,
+   "effect": false,
+   "auto": 0,
+   "thin": 0
+  },
+  "scrollbar-width none": {
+   "supports": true,
+   "effect": true
+  },
+  "::-webkit-scrollbar width": {
+   "supports": false,
+   "effect": true,
+   "plain": 0,
+   "styled": 4
+  },
+  "vertical-rl logical inline-size": {
+   "supports": true,
+   "effect": true
+  },
+  "vertical-lr logical inset": {
+   "supports": true,
+   "effect": true
+  },
+  "rtl logical margin": {
+   "supports": true,
+   "effect": true
+  },
+  "text-align start (rtl)": {
+   "supports": true,
+   "effect": true
+  },
+  "writing-mode sideways-rl": {
+   "supports": true,
+   "effect": true
+  },
+  "text-orientation upright": {
+   "supports": true,
+   "effect": false
+  },
+  "unicode-bidi plaintext": {
+   "supports": true,
+   "effect": true
+  },
+  "min-content width": {
+   "supports": true,
+   "effect": true
+  },
+  "fit-content(80px)": {
+   "supports": false,
+   "effect": false,
+   "supportsFunc": false
+  },
+  "stretch keyword": {
+   "supports": true,
+   "effect": true,
+   "unprefixed": true
+  },
+  "dvh units": {
+   "supports": true,
+   "effect": true
+  },
+  "vertical-align super (inline)": {
+   "supports": true,
+   "effect": true
+  },
+  "text-indent": {
+   "supports": true,
+   "effect": true
+  },
+  "cursor url()": {
+   "supports": true,
+   "effect": true,
+   "note": "computed only; a cursor image can't be screenshotted"
+  }
+ }
+}

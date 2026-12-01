@@ -1,3 +1,4 @@
+import { flowGeometryFields } from "../../src/features/editor/utils/flowGeometry";
 import { expect, test, type Frame } from "@playwright/test";
 import type { EditorElementNode } from "../../src/features/editor/types/document";
 import { serializeProject } from "../../src/features/project/utils/serializeProject";
@@ -21,7 +22,7 @@ test.setTimeout(300_000);
 
 const SURFACE = "[data-document-surface]";
 const sized = { preferredWidth: 480, preferredHeight: 270, offsetX: 0, offsetY: 0 };
-const ve = (id: string, src: string): EditorElementNode => ({ id, tag: "iframe", controls: true, muted: true, autoplay: true, aspectRatio: { mode: "ratio", width: 16, height: 9 }, src, dimensions: sized });
+const ve = (id: string, src: string): EditorElementNode => ({ id, tag: "iframe", controls: true, muted: true, autoplay: true, aspectRatio: { mode: "ratio", width: 16, height: 9 }, src, ...flowGeometryFields(sized) });
 
 let layoutry: LaunchedLayoutry | undefined;
 test.afterEach(async () => {
@@ -56,7 +57,7 @@ test("real providers in the desktop Preview: YouTube (Referer), Wistia, Vimeo (D
       ve("live-wistia", "https://fast.wistia.net/embed/iframe/26sk4lmiix?doNotTrack=true"),
       ve("live-vimeo", "https://player.vimeo.com/video/76979871?dnt=1"),
       ve("live-loom", "https://www.loom.com/embed/e8a4ed2c6a104e31bc643f7c8ffe7fcc"),
-      { id: "live-generic", tag: "iframe", src: "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE?autoplay=1&mute=1&generic=1", title: "Generic YouTube", dimensions: sized },
+      { id: "live-generic", tag: "iframe", src: "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE?autoplay=1&mute=1&generic=1", title: "Generic YouTube", ...flowGeometryFields(sized) },
     ],
   };
   const file = serializeProject({ metadata: { id: "00000000-0000-4000-8000-000000000843", name: "BC-08.4 live", createdAt: "2026-11-16T00:00:00.000Z", updatedAt: "2026-11-16T00:00:00.000Z" }, document });

@@ -47,7 +47,7 @@ const fixture: EditorElementNode = {
       tag: "div",
       displayName: "Free box",
       layoutMode: "free",
-      dimensions: { preferredWidth: 600, preferredHeight: 320, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 600, unit: "px" }, height: { value: 320, unit: "px" } },
       children: [freeChild("k-f1", "Back card", 20, 20, "#ef4444"), freeChild("k-f2", "Front card", 80, 50, "#3b82f6")],
     },
   ],

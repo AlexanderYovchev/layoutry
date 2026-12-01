@@ -35,12 +35,12 @@ const fixture: EditorElementNode = {
   id: "page-root",
   tag: "page",
   children: [
-    { id: "free", tag: "div", layoutMode: "free", displayName: "Free", dimensions: { preferredWidth: 600, preferredHeight: 380, offsetX: 0, offsetY: 0 }, children: [p("anchor", 140, 60, 100, 40)] },
+    { id: "free", tag: "div", layoutMode: "free", displayName: "Free", size: { width: { value: 600, unit: "px" }, height: { value: 380, unit: "px" } }, children: [p("anchor", 140, 60, 100, 40)] },
     { id: "flowbox", tag: "div", displayName: "FlowBox", children: [{ id: "flowp", tag: "p", text: "Flow paragraph", displayName: "FlowPara" }] },
-    { id: "free2", tag: "div", layoutMode: "free", displayName: "Free2", dimensions: { preferredWidth: 600, preferredHeight: 200, offsetX: 0, offsetY: 0 }, children: [] },
+    { id: "free2", tag: "div", layoutMode: "free", displayName: "Free2", size: { width: { value: 600, unit: "px" }, height: { value: 200, unit: "px" } }, children: [] },
     { id: "flexbox", tag: "div", displayName: "FlexBox", flowLayout: { display: "flex", flex: { direction: "row", wrap: "nowrap", justifyContent: "start", alignItems: "stretch", rowGap: 0, columnGap: 8 } }, children: [{ id: "flexp", tag: "p", text: "Flex item", displayName: "FlexItem" }] },
     { id: "gridbox", tag: "div", displayName: "GridBox", flowLayout: { display: "grid", grid: { columns: 2, rows: "auto", rowGap: 8, columnGap: 8 } }, children: [{ id: "gridp", tag: "p", text: "Grid item", displayName: "GridItem" }] },
-    { id: "tall", tag: "div", layoutMode: "free", displayName: "Tall", dimensions: { preferredWidth: 600, preferredHeight: 1400, offsetX: 0, offsetY: 0 }, children: [p("deep", 300, 1150, 120, 40)] },
+    { id: "tall", tag: "div", layoutMode: "free", displayName: "Tall", size: { width: { value: 600, unit: "px" }, height: { value: 1400, unit: "px" } }, children: [p("deep", 300, 1150, 120, 40)] },
   ],
 };
 
@@ -59,7 +59,7 @@ async function open(page: Page, document: EditorElementNode = fixture, waitFor =
 const tallFixture: EditorElementNode = {
   id: "page-root",
   tag: "page",
-  children: [{ id: "tall", tag: "div", layoutMode: "free", displayName: "Tall", dimensions: { preferredWidth: 440, preferredHeight: 1500, offsetX: 0, offsetY: 0 }, children: [p("deep", 60, 1100, 120, 40)] }],
+  children: [{ id: "tall", tag: "div", layoutMode: "free", displayName: "Tall", size: { width: { value: 440, unit: "px" }, height: { value: 1500, unit: "px" } }, children: [p("deep", 60, 1100, 120, 40)] }],
 };
 
 /** Presses a Resource Panel tile and starts dragging it (dnd-kit's activation distance); the button stays down. */
@@ -300,7 +300,7 @@ const orderFixture: EditorElementNode = {
       tag: "div",
       layoutMode: "free",
       displayName: "Free",
-      dimensions: { preferredWidth: 600, preferredHeight: 400, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 600, unit: "px" }, height: { value: 400, unit: "px" } },
       children: [
         p("first", 40, 40, 160, 60),
         { ...p("topper", 40, 200, 160, 80), position: { zIndex: 5 } },
@@ -472,10 +472,10 @@ const nestedFixture: EditorElementNode = {
       tag: "div",
       displayName: "VScroller",
       display: { overflow: "auto" },
-      dimensions: { preferredWidth: 420, preferredHeight: 240, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 420, unit: "px" }, height: { value: 240, unit: "px" } },
       children: [
-        { id: "filler", tag: "div", displayName: "Filler", dimensions: { preferredWidth: 300, preferredHeight: 60, offsetX: 0, offsetY: 0 }, children: [] },
-        { id: "vinner", tag: "div", layoutMode: "free", displayName: "VInner", dimensions: { preferredWidth: 300, preferredHeight: 420, offsetX: 0, offsetY: 0 }, children: [p("far", 10, 10, 60, 30)] },
+        { id: "filler", tag: "div", displayName: "Filler", size: { width: { value: 300, unit: "px" }, height: { value: 60, unit: "px" } }, children: [] },
+        { id: "vinner", tag: "div", layoutMode: "free", displayName: "VInner", size: { width: { value: 300, unit: "px" }, height: { value: 420, unit: "px" } }, children: [p("far", 10, 10, 60, 30)] },
       ],
     },
   ],

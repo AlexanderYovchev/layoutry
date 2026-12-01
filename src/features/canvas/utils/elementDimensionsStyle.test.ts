@@ -87,7 +87,7 @@ describe("elementPositionStyle", () => {
     const node: EditorElementNode = {
       id: "n1",
       tag: "p",
-      dimensions: { preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 320, unit: "px" }, height: { value: 180, unit: "px" } },
       freeLayout: { x: 999, y: 999, width: 999, height: 999 },
     };
 
@@ -102,7 +102,7 @@ describe("elementPositionStyle", () => {
     const node: EditorElementNode = {
       id: "n1",
       tag: "p",
-      dimensions: { preferredWidth: 320, preferredHeight: 180, offsetX: -40, offsetY: 0 },
+      size: { width: { value: 320, unit: "px" }, height: { value: 180, unit: "px" } }, flowOffset: { x: -40, y: 0 },
       freeLayout: { x: 16, y: 16, width: 240, height: 80 },
     };
 
@@ -149,7 +149,7 @@ describe("elementPositionStyle — spacing (Checkpoint 3.5)", () => {
     const node: EditorElementNode = {
       id: "n1",
       tag: "div",
-      dimensions: { preferredWidth: 200, preferredHeight: 100, offsetX: -40, offsetY: -10 },
+      size: { width: { value: 200, unit: "px" }, height: { value: 100, unit: "px" } }, flowOffset: { x: -40, y: -10 },
       spacing: { margin: { top: 5, left: 8 } },
     };
     const style = elementPositionStyle(node, "flow");
@@ -203,7 +203,7 @@ describe("elementPositionStyle — authored zero (BC-05.3)", () => {
     const node: EditorElementNode = {
       id: "h",
       tag: "h1",
-      dimensions: { preferredWidth: 200, preferredHeight: 100, offsetX: -40, offsetY: 0 },
+      size: { width: { value: 200, unit: "px" }, height: { value: 100, unit: "px" } }, flowOffset: { x: -40, y: 0 },
       spacing: { margin: { left: 0 } },
     };
     const style = elementPositionStyle(node, "flow");

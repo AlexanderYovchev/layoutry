@@ -1,3 +1,11 @@
+import type { GapValue } from "@/features/editor/types/flowLayout";
+
+/** BC-17.7.A: a legacy px gap prints as before (a px typed gap too); other units are persisted-only until BC-17.7.C. */
+function gapStyle(gap: GapValue): number | undefined {
+  if (typeof gap === "number") return gap;
+  return gap.unit === "px" ? gap.value : undefined;
+}
+
 import { getFlexContainerSettings, getGridContainerSettings } from "@/features/editor/types/flowLayout";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { CSSProperties } from "react";
@@ -60,8 +68,8 @@ export function resolveFlowLayoutStyle(node: EditorElementNode): CSSProperties |
       flexWrap: flex.wrap === "wrap" ? "wrap" : "nowrap",
       justifyContent: JUSTIFY_CONTENT_CSS[flex.justifyContent],
       alignItems: ALIGN_ITEMS_CSS[flex.alignItems],
-      rowGap: flex.rowGap,
-      columnGap: flex.columnGap,
+      rowGap: gapStyle(flex.rowGap),
+      columnGap: gapStyle(flex.columnGap),
     };
     if (flex.alignContent) style.alignContent = ALIGN_CONTENT_CSS[flex.alignContent];
     return style;
@@ -73,8 +81,8 @@ export function resolveFlowLayoutStyle(node: EditorElementNode): CSSProperties |
       display: "grid",
       gridTemplateColumns: gridTrackTemplate(grid.columns),
       gridTemplateRows: grid.rows === "auto" ? undefined : gridTrackTemplate(grid.rows),
-      rowGap: grid.rowGap,
-      columnGap: grid.columnGap,
+      rowGap: gapStyle(grid.rowGap),
+      columnGap: gapStyle(grid.columnGap),
     };
   }
 

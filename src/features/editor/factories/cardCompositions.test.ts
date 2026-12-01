@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { describe, expect, it } from "vitest";
 import {
   createBasicCardNode,
@@ -57,7 +58,7 @@ describe("Basic Card (Checkpoint 1.15.6.4, Part C)", () => {
   });
 
   it("does not stamp a manual dimensions/resize intent", () => {
-    expect(createBasicCardNode().dimensions).toBeUndefined();
+    expect(flowGeometryOf(createBasicCardNode())).toBeUndefined();
   });
 
   it("every node gets its own fresh id, and two separate compositions never share one", () => {
@@ -118,7 +119,7 @@ describe("Horizontal Card (Checkpoint 1.15.6.4, Part E)", () => {
   it("gives the Image a fixed-width flex-basis column via ordinary FlexChildSettings, not a stamped dimensions/manual resize", () => {
     const [image] = createHorizontalCardNode().children!;
     expect(image.flexChild).toEqual({ grow: 0, shrink: 0, basis: 160, alignSelf: "center" });
-    expect(image.dimensions).toBeUndefined();
+    expect(flowGeometryOf(image)).toBeUndefined();
   });
 
   it("the content Container grows to fill the remaining row width", () => {

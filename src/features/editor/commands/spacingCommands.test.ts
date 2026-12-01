@@ -84,7 +84,7 @@ describe("setElementPadding", () => {
             id: "section-1",
             tag: "section",
             layoutMode: "free",
-            dimensions: { preferredWidth: 400, preferredHeight: 300, offsetX: 0, offsetY: 0 },
+            size: { width: { value: 400, unit: "px" }, height: { value: 300, unit: "px" } },
             children: [
               { id: "image-1", tag: "img", freeLayout: { x: 16, y: 16, width: 100, height: 80 } },
               { id: "paragraph-1", tag: "p", freeLayout: { x: 250, y: 150, width: 120, height: 80 } },

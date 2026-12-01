@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { describe, expect, it } from "vitest";
 import {
   createBasicNavbarNode,
@@ -238,7 +239,7 @@ describe("Sidebar Navigation (Checkpoint 1.15.6.3, Part F)", () => {
 
   it("does not stamp a manual dimensions/resize intent — stays naturally resizable", () => {
     const node = createSidebarNavigationNode();
-    expect(node.dimensions).toBeUndefined();
+    expect(flowGeometryOf(node)).toBeUndefined();
   });
 
   it("every node gets its own fresh id, and two separate compositions never share one", () => {

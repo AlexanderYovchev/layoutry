@@ -26,7 +26,7 @@ const fixture: EditorElementNode = {
       id: "box",
       tag: "div",
       layoutMode: "free",
-      dimensions: { preferredWidth: 520, preferredHeight: 360, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 520, unit: "px" }, height: { value: 360, unit: "px" } },
       spacing: { padding: { top: 10, right: 40, bottom: 30, left: 20 } },
       border: { top: side(6), right: side(6), bottom: side(6), left: side(6) },
       children: [

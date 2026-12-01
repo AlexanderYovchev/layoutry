@@ -1,3 +1,4 @@
+import type { MaxSizeValue, MinSizeValue } from "@/features/editor/types/sizing";
 /**
  * CSS min-width/min-height/max-width/max-height — Resize & Sizing
  * Controls (Checkpoint 5.7). A new, top-level, fully-optional field
@@ -29,11 +30,23 @@
  * that gives the whole sizing model real CSS units should widen Width/
  * Height and Min/Max together, not just one of the two.
  */
+/**
+ * BC-17.7.A: each constraint is a legacy px number (format ≤ 4.2 and today's
+ * px-only Inspector, rendered exactly as before) or, from format 4.3, a
+ * property-specific typed size (MinSizeValue / MaxSizeValue — units and
+ * keywords), persisted now and rendered/authored from BC-17.7.D.
+ */
 export interface SizeConstraints {
-  minWidth?: number;
-  minHeight?: number;
-  maxWidth?: number;
-  maxHeight?: number;
+  minWidth?: number | MinSizeValue;
+  minHeight?: number | MinSizeValue;
+  maxWidth?: number | MaxSizeValue;
+  maxHeight?: number | MaxSizeValue;
+}
+
+/** A constraint's px value (legacy number or a px length), or undefined (unset, other unit or keyword). */
+export function constraintPx(value: number | MinSizeValue | MaxSizeValue | undefined): number | undefined {
+  if (typeof value === "number") return value;
+  return value !== undefined && "unit" in value && value.unit === "px" ? value.value : undefined;
 }
 
 /** A node with no sizeConstraints set renders with no explicit min/max CSS at all. */

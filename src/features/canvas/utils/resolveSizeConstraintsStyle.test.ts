@@ -12,7 +12,7 @@ describe("resolveSizeConstraintsStyle", () => {
     const node: EditorElementNode = {
       id: "n1",
       tag: "div",
-      dimensions: { preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 320, unit: "px" }, height: { value: 180, unit: "px" } },
     };
     expect(resolveSizeConstraintsStyle(node, "flow")).toEqual({ maxWidth: "100%", maxHeight: "100%" });
   });
@@ -21,7 +21,7 @@ describe("resolveSizeConstraintsStyle", () => {
     const node: EditorElementNode = {
       id: "n1",
       tag: "div",
-      dimensions: { preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 320, unit: "px" }, height: { value: 180, unit: "px" } },
       freeLayout: { x: 0, y: 0, width: 100, height: 80 },
     };
     expect(resolveSizeConstraintsStyle(node, "free")).toEqual({});
@@ -36,7 +36,7 @@ describe("resolveSizeConstraintsStyle", () => {
     const node: EditorElementNode = {
       id: "n1",
       tag: "div",
-      dimensions: { preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 320, unit: "px" }, height: { value: 180, unit: "px" } },
       sizeConstraints: { maxWidth: 600, maxHeight: 400 },
     };
     expect(resolveSizeConstraintsStyle(node, "flow")).toEqual({
@@ -49,7 +49,7 @@ describe("resolveSizeConstraintsStyle", () => {
     const node: EditorElementNode = {
       id: "n1",
       tag: "div",
-      dimensions: { preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 320, unit: "px" }, height: { value: 180, unit: "px" } },
       sizeConstraints: { minWidth: 100, minHeight: 50 },
     };
     expect(resolveSizeConstraintsStyle(node, "flow")).toEqual({

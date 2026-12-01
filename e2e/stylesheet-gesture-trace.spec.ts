@@ -57,11 +57,9 @@ const fixture: EditorElementNode = {
       tag: "div",
       layoutMode: "free",
       displayName: "Free",
-      dimensions: {
-        preferredWidth: 600,
-        preferredHeight: 500,
-        offsetX: 0,
-        offsetY: 0,
+      size: {
+        width: { value: 600, unit: "px" },
+        height: { value: 500, unit: "px" },
       },
       children: [
         {
@@ -85,11 +83,9 @@ const fixture: EditorElementNode = {
       id: "grad",
       tag: "div",
       displayName: "GradBox",
-      dimensions: {
-        preferredWidth: 300,
-        preferredHeight: 120,
-        offsetX: 0,
-        offsetY: 0,
+      size: {
+        width: { value: 300, unit: "px" },
+        height: { value: 120, unit: "px" },
       },
     },
   ],

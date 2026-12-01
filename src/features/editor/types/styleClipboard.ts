@@ -1,3 +1,4 @@
+import type { ElementSize } from "@/features/editor/types/sizing";
 import type { AspectRatioValue } from "@/features/editor/types/aspectRatio";
 import type { BackgroundSettings } from "@/features/editor/types/background";
 import type { BorderSettings } from "@/features/editor/types/border";
@@ -55,6 +56,8 @@ export interface StyleSnapshot {
   /** Width/height (as the source authored them: its Flow size, or its Free box's size), min/max and aspect ratio. */
   size?: {
     box?: { width: number; height: number };
+    /** BC-17.7.A: a Flow source's authored size that isn't a px pair (relative units, keywords, one axis), carried verbatim to Flow destinations. */
+    flowSize?: ElementSize;
     constraints?: SizeConstraints;
     aspectRatio?: AspectRatioValue;
     logical?: LogicalSizeSettings;

@@ -26,8 +26,14 @@ export const CURRENT_PROJECT_FORMAT_VERSION = 4;
  * - 2 (BC-17.6): the ::first-letter drop cap — display.float and
  *   typography.initialLetter (optional, typed). The step (4,1)→(4,2)
  *   changes no content.
+ * - 3 (BC-17.7.A): the BC-17.7 styling model — independent Width/Height
+ *   (`size` + `flowOffset` replace `dimensions`; the step (4,2)→(4,3)
+ *   relocates every px record exactly), typed sizing values and units,
+ *   extended typography, Flex/Grid, Normal Flow/float/columns, elliptical
+ *   radii, border-image, scroll/scrollbar and image cursors, and the new
+ *   StyleRule groups. Most of it is persisted-only until its BC-17.7 stage.
  */
-export const CURRENT_PROJECT_FORMAT_REVISION = 2;
+export const CURRENT_PROJECT_FORMAT_REVISION = 3;
 /** The first format version that carries formatRevision. */
 export const REVISIONED_FORMAT_VERSION = 4;
 export const PROJECT_FILE_EXTENSION = ".layoutry";

@@ -1,3 +1,4 @@
+import { flowGeometryFields } from "../../src/features/editor/utils/flowGeometry";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
@@ -85,9 +86,9 @@ export function hiddenMediaDocument(base: string): EditorElementNode {
             id: "d-panel",
             tag: "div",
             children: [
-              { id: "v-loop", htmlId: "v-loop", tag: "video", src: clip, loop: true, dimensions: size },
-              { id: "v-auto", htmlId: "v-auto", tag: "video", src: clip, autoplay: true, muted: true, loop: true, dimensions: size },
-              { id: "v-sound", htmlId: "v-sound", tag: "video", src: clip, autoplay: true, loop: true, dimensions: size },
+              { id: "v-loop", htmlId: "v-loop", tag: "video", src: clip, loop: true, ...flowGeometryFields(size) },
+              { id: "v-auto", htmlId: "v-auto", tag: "video", src: clip, autoplay: true, muted: true, loop: true, ...flowGeometryFields(size) },
+              { id: "v-sound", htmlId: "v-sound", tag: "video", src: clip, autoplay: true, loop: true, ...flowGeometryFields(size) },
               { id: "deep-1", tag: "div", children: [{ id: "deep-2", tag: "div", children: [{ id: "a-deep", htmlId: "a-deep", tag: "audio", src: tone, loop: true }] }] },
             ],
           },
@@ -97,8 +98,8 @@ export function hiddenMediaDocument(base: string): EditorElementNode {
             tag: "div",
             initialPreviewVisibility: "hidden",
             children: [
-              { id: "v-hidden-auto", htmlId: "v-hidden-auto", tag: "video", src: clip, autoplay: true, muted: true, loop: true, dimensions: size },
-              { id: "v-hidden-plain", htmlId: "v-hidden-plain", tag: "video", src: clip, loop: true, dimensions: size },
+              { id: "v-hidden-auto", htmlId: "v-hidden-auto", tag: "video", src: clip, autoplay: true, muted: true, loop: true, ...flowGeometryFields(size) },
+              { id: "v-hidden-plain", htmlId: "v-hidden-plain", tag: "video", src: clip, loop: true, ...flowGeometryFields(size) },
             ],
           },
         ],

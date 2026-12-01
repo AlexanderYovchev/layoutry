@@ -538,7 +538,7 @@ describe("useInsertElement — Resource Panel pointer placement (BC-13.6)", () =
       document: {
         ...state.document,
         children: [
-          { id: "free", tag: "div", layoutMode: "free", dimensions: { preferredWidth: 600, preferredHeight: 400, offsetX: 0, offsetY: 0 }, children: [] },
+          { id: "free", tag: "div", layoutMode: "free", size: { width: { value: 600, unit: "px" }, height: { value: 400, unit: "px" } }, children: [] },
           { id: "flow", tag: "div", children: [] },
         ],
       },

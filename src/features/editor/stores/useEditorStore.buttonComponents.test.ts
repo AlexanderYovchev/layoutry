@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createButtonGroupNode,
@@ -74,7 +75,7 @@ describe("Button Components — store integration (Checkpoint 1.15.6.2)", () => 
       useEditorStore.getState().resizeElement("primary-button-1", { preferredWidth: 140, preferredHeight: 48, offsetX: 0, offsetY: 0 });
 
       const resized = findNodeById(useEditorStore.getState().document, "primary-button-1");
-      expect(resized?.dimensions).toEqual({ preferredWidth: 140, preferredHeight: 48, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(resized)).toEqual({ preferredWidth: 140, preferredHeight: 48, offsetX: 0, offsetY: 0 });
     });
 
     it("a Dropdown Button's root resizes correctly inside a Flex-row Nav", () => {
@@ -90,7 +91,7 @@ describe("Button Components — store integration (Checkpoint 1.15.6.2)", () => 
       useEditorStore.getState().resizeElement("dropdown-1", { preferredWidth: 220, preferredHeight: 180, offsetX: 0, offsetY: 0 });
 
       const resized = findNodeById(useEditorStore.getState().document, "dropdown-1");
-      expect(resized?.dimensions).toEqual({ preferredWidth: 220, preferredHeight: 180, offsetX: 0, offsetY: 0 });
+      expect(flowGeometryOf(resized)).toEqual({ preferredWidth: 220, preferredHeight: 180, offsetX: 0, offsetY: 0 });
     });
 
     it("resizing one Button inside a Button Group never resizes its siblings", () => {
@@ -100,9 +101,9 @@ describe("Button Components — store integration (Checkpoint 1.15.6.2)", () => 
 
       useEditorStore.getState().resizeElement(a.id, { preferredWidth: 90, preferredHeight: 44, offsetX: 0, offsetY: 0 });
 
-      expect(findNodeById(useEditorStore.getState().document, a.id)?.dimensions).toBeDefined();
-      expect(findNodeById(useEditorStore.getState().document, b.id)?.dimensions).toBeUndefined();
-      expect(findNodeById(useEditorStore.getState().document, c.id)?.dimensions).toBeUndefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, a.id))).toBeDefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, b.id))).toBeUndefined();
+      expect(flowGeometryOf(findNodeById(useEditorStore.getState().document, c.id))).toBeUndefined();
     });
   });
 

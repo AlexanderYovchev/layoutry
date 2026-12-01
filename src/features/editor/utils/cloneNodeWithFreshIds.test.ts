@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { describe, expect, it } from "vitest";
 import { createBasicTabsNode, createDrawerNode, createModalNode } from "@/features/editor/factories/interactionCompositions";
 import { createDismissibleAlertNode, createManualToastNode, createPopoverNode } from "@/features/editor/factories/feedbackCompositions";
@@ -41,13 +42,13 @@ describe("cloneNodeWithFreshIds", () => {
     const source: EditorElementNode = {
       id: "image-1",
       tag: "img",
-      dimensions: { preferredWidth: 300, preferredHeight: 150, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 300, unit: "px" }, height: { value: 150, unit: "px" } },
       displayName: "Hero Image",
     };
 
     const clone = cloneNodeWithFreshIds(source);
 
-    expect(clone.dimensions).toEqual(source.dimensions);
+    expect(flowGeometryOf(clone)).toEqual(flowGeometryOf(source));
     expect(clone.displayName).toBe("Hero Image");
   });
 
@@ -348,14 +349,14 @@ describe("cloneNodeWithFreshIds", () => {
       tag: "div",
       sizeConstraints: { minWidth: 100, maxWidth: 800 },
       aspectRatioLocked: true,
-      dimensions: { preferredWidth: 320, preferredHeight: 180, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 320, unit: "px" }, height: { value: 180, unit: "px" } },
     };
 
     const clone = cloneNodeWithFreshIds(source);
 
     expect(clone.sizeConstraints).toEqual(source.sizeConstraints);
     expect(clone.aspectRatioLocked).toBe(true);
-    expect(clone.dimensions).toEqual(source.dimensions);
+    expect(flowGeometryOf(clone)).toEqual(flowGeometryOf(source));
   });
 
   it("does not mutate the source tree", () => {
@@ -522,7 +523,7 @@ describe("cloneNodeWithFreshIds", () => {
       // Positioning/dimensions are ordinary authored data, copied verbatim
       // by the clone like any other field — no remapping needed for them.
       expect(clonedDialog.position).toEqual(dialog.position);
-      expect(clonedDialog.dimensions).toEqual(dialog.dimensions);
+      expect(flowGeometryOf(clonedDialog)).toEqual(flowGeometryOf(dialog));
     });
 
     it("Checkpoint 1.15.6.9.1 — a cloned Modal's Dialog derives its own accessible name/description from its own (cloned) heading/paragraph text, independent of the original", () => {

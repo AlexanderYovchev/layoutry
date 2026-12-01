@@ -31,7 +31,24 @@ import type { OutlineSettings } from "@/features/editor/types/outline";
 import type { ProgressLabel, ProgressSegments, ProgressVariant } from "@/features/editor/types/progress";
 import type { StyleAssets } from "@/features/editor/types/styleAssets";
 import type { StyleRule } from "@/features/editor/types/styleRules";
+import type { ElementSize, FlowOffset } from "@/features/editor/types/sizing";
+import type {
+  BorderImageSettings,
+  MultiColumnSettings,
+  ScrollSettings,
+} from "@/features/editor/types/layoutAndBoxExtensions";
 
+/**
+ * BC-17.7.A — NOT document data any more. The px width/height pair plus the
+ * west/north offsets that the Canvas resize gesture, resize bounds and the
+ * px-only Size controls compute in (BC-13). Format ≤ 4.2 stored exactly
+ * this as node.dimensions; from format 4.3 the document stores the
+ * independent node.size (width?/height?) and node.flowOffset instead, and
+ * editor/utils/flowGeometry.ts converts between the two
+ * (flowGeometryOf / withFlowGeometry). Kept as the command/gesture value
+ * type so the px resize behaviour is unchanged in Stage A (OD-4 unit
+ * preservation is BC-17.7.D).
+ */
 export interface ElementDimensions {
   /**
    * The user's own resize intent in pixels — set once by a resize drag and
@@ -76,8 +93,16 @@ export interface EditorElementNode {
   /** Literal text content for text-bearing leaf nodes (e.g. headings, paragraphs, buttons). Unset for structural nodes. */
   text?: string;
   children?: EditorElementNode[];
-  /** Explicit pixel size set via a resize interaction. Unset means the element still sizes itself naturally. Ignored (in favor of freeLayout) while this node is a direct child of a "free" layoutMode parent. */
-  dimensions?: ElementDimensions;
+  /**
+   * BC-17.7.A (format 4.3): the authored Flow width and height, each axis
+   * independent (replaces format ≤ 4.2's coupled px pair
+   * dimensions.preferredWidth/preferredHeight; see types/sizing.ts). Unset
+   * axis = the element sizes itself on that axis. Ignored (in favor of
+   * freeLayout) while this node is a direct child of a "free" parent.
+   */
+  size?: ElementSize;
+  /** BC-17.7.A: the west/north resize shift (format ≤ 4.2 dimensions.offsetX/offsetY), only when non-zero. */
+  flowOffset?: FlowOffset;
   /**
    * This node's own children layout mode (Checkpoint 3.4.4) — "flow"
    * (normal document flow, the default when unset) or "free" (children
@@ -640,4 +665,14 @@ export interface EditorElementNode {
   progressSegments?: ProgressSegments;
   /** Progress only: custom-variant label (N1.2, P-3); kept while native. */
   progressLabel?: ProgressLabel;
+  /*
+   * BC-17.7.A (format 4.3) — persisted, validated foundations; rendered and
+   * authored in later BC-17.7 stages (see types/layoutAndBoxExtensions.ts).
+   */
+  /** Multi-column layout and column-span (OD-2 Normal Flow, BC-17.7.F). */
+  columns?: MultiColumnSettings;
+  /** Scroll snapping, behaviour, overscroll, scroll margin/padding and scrollbars (BC-17.7.G). */
+  scroll?: ScrollSettings;
+  /** Border image and box-decoration-break (BC-17.7.G). */
+  borderImage?: BorderImageSettings;
 }

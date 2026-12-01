@@ -47,14 +47,14 @@ const dropCap = (groups: Record<string, unknown>): EditorElementNode =>
   }) as EditorElementNode;
 
 describe("format 4 revision 2 (drop cap)", () => {
-  it("is the current revision, reached by the steps (4,0)→(4,1)→(4,2)", () => {
-    expect(CURRENT_PROJECT_FORMAT_REVISION).toBe(2);
+  it("is reached by the steps (4,0)→(4,1)→(4,2); BC-17.7.A's (4,2)→(4,3) follows it", () => {
+    expect(CURRENT_PROJECT_FORMAT_REVISION).toBeGreaterThanOrEqual(2);
     expect(PROJECT_REVISION_MIGRATIONS.map((step) => step.from)).toEqual([
-      0, 1,
+      0, 1, 2,
     ]);
   });
 
-  it("migrates a revision 1 file in memory with only the revision changed (the frozen 4.1 fixture)", () => {
+  it("migrates a revision 1 file in memory with only the revision changed (the frozen 4.1 fixture, which has no Flow size; through (4,2)→(4,3) too)", () => {
     const text = readFileSync(
       path.join(
         process.cwd(),
@@ -68,7 +68,7 @@ describe("format 4 revision 2 (drop cap)", () => {
     const raw = JSON.parse(text);
     const result = migrateProjectFile(raw);
     if (!result.ok) throw new Error(result.error.message);
-    expect(result.value).toEqual({ ...raw, formatRevision: 2 });
+    expect(result.value).toEqual({ ...raw, formatRevision: 3 });
     expect(raw.formatRevision).toBe(1);
   });
 
@@ -86,7 +86,9 @@ describe("format 4 revision 2 (drop cap)", () => {
       expect(
         parsed.project.document.children?.[0].styleRules?.[0].groups,
       ).toEqual(groups);
-      expect(serializeProject(parsed.project)).toBe(text);
+      expect(serializeProject(parsed.project)).toBe(
+        text.replace('"formatRevision": 2,', '"formatRevision": 3,'),
+      );
     }
   });
 
@@ -107,7 +109,7 @@ describe("format 4 revision 2 (drop cap)", () => {
     );
   });
 
-  it("the frozen revision 2 fixture (eight targets, parts content, counters, both drop cap modes) re-saves to the very same bytes", () => {
+  it("the frozen revision 2 fixture (eight targets, parts content, counters, both drop cap modes) re-saves to the same bytes apart from its revision (no Flow size: (4,2)→(4,3) moves nothing)", () => {
     const text = readFileSync(
       path.join(
         process.cwd(),
@@ -120,7 +122,9 @@ describe("format 4 revision 2 (drop cap)", () => {
     );
     const parsed = parseProjectFile(text);
     if (!parsed.ok) throw new Error(parsed.error.message);
-    expect(serializeProject(parsed.project)).toBe(text);
+    expect(serializeProject(parsed.project)).toBe(
+      text.replace('"formatRevision": 2,', '"formatRevision": 3,'),
+    );
     const targets = new Set<string>();
     const walk = (node: EditorElementNode) => {
       node.styleRules?.forEach((rule) => targets.add(rule.target));
@@ -139,7 +143,7 @@ describe("format 4 revision 2 (drop cap)", () => {
     ]);
   });
 
-  it("BC-17.6.1 QA-08F: the frozen corrections fixture (Marker content, state pseudo rules, counters, both drop caps, a component root, inactive rules) re-saves byte-exact and keeps every part", () => {
+  it("BC-17.6.1 QA-08F: the frozen corrections fixture (Marker content, state pseudo rules, counters, both drop caps, a component root, inactive rules) re-saves byte-exact apart from its revision and keeps every part", () => {
     const text = readFileSync(
       path.join(
         process.cwd(),
@@ -152,7 +156,9 @@ describe("format 4 revision 2 (drop cap)", () => {
     );
     const parsed = parseProjectFile(text);
     if (!parsed.ok) throw new Error(parsed.error.message);
-    expect(serializeProject(parsed.project)).toBe(text);
+    expect(serializeProject(parsed.project)).toBe(
+      text.replace('"formatRevision": 2,', '"formatRevision": 3,'),
+    );
     const nodes: EditorElementNode[] = [];
     const walk = (node: EditorElementNode) => {
       nodes.push(node);
@@ -189,7 +195,7 @@ describe("format 4 revision 2 (drop cap)", () => {
     ).toEqual(["counter-steps", "counter-outline"]);
   });
 
-  it("BC-17.6.1 QA-08F: a revision 1 file keeps its component-root metadata through the (4,1)→(4,2) step; a newer revision (3) is refused", () => {
+  it("BC-17.6.1 QA-08F: a revision 1 file keeps its component-root metadata through the (4,1)→(4,2) and (4,2)→(4,3) steps; a newer revision (4) is refused", () => {
     const text = readFileSync(
       path.join(
         process.cwd(),
@@ -203,13 +209,13 @@ describe("format 4 revision 2 (drop cap)", () => {
     const parsed = parseProjectFile(text);
     if (!parsed.ok) throw new Error(parsed.error.message);
     expect(serializeProject(parsed.project)).toBe(
-      text.replace('"formatRevision": 1,', '"formatRevision": 2,'),
+      text.replace('"formatRevision": 1,', '"formatRevision": 3,'),
     );
     expect(
       serializeProject(parsed.project).match(/"component": "card"/g),
     ).toHaveLength(2);
     const future = parseProjectFile(
-      withEnvelope(page(), { formatRevision: 3 }),
+      withEnvelope(page(), { formatRevision: 4 }),
     );
     expect(future.ok).toBe(false);
     expect(future.ok ? "" : future.error.code).toBe("unsupported-version");

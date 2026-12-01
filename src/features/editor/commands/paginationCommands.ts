@@ -1,3 +1,4 @@
+import type { DisplaySettings } from "@/features/editor/types/display";
 import { createNavigationLink } from "@/features/editor/commands/navigationLinkCommands";
 import {
   createPaginationEllipsis,
@@ -8,7 +9,6 @@ import {
 import type { BackgroundSettings } from "@/features/editor/types/background";
 import type { BorderSettings } from "@/features/editor/types/border";
 import type { BoxShadowSettings } from "@/features/editor/types/boxShadow";
-import type { CursorValue } from "@/features/editor/types/display";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import { DEFAULT_LINK_HREF, isValidLinkHref } from "@/features/editor/types/link";
 import {
@@ -58,7 +58,7 @@ interface StateLook {
   border?: BorderSettings;
   boxShadow?: BoxShadowSettings;
   color?: string;
-  cursor?: CursorValue;
+  cursor?: DisplaySettings["cursor"];
 }
 
 function getStateLook(node: EditorElementNode): StateLook {

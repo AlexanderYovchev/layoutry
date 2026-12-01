@@ -1,3 +1,4 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
@@ -97,7 +98,7 @@ describe("useConvertContainerToFreeLayout", () => {
     result.current("section-1");
 
     const section = useEditorStore.getState().document.children?.find((c) => c.id === "section-1");
-    expect(section?.dimensions).toEqual({ preferredWidth: 400, preferredHeight: 300, offsetX: 0, offsetY: 0 });
+    expect(flowGeometryOf(section)).toEqual({ preferredWidth: 400, preferredHeight: 300, offsetX: 0, offsetY: 0 });
   });
 
   it("floors the container's own preserved size at the generic minimum when its Flow-rendered size measures smaller (e.g. empty or lightly populated)", () => {
@@ -120,7 +121,7 @@ describe("useConvertContainerToFreeLayout", () => {
     result.current("container-1");
 
     const converted = useEditorStore.getState().document.children?.find((c) => c.id === "container-1");
-    expect(converted?.dimensions).toEqual({
+    expect(flowGeometryOf(converted)).toEqual({
       preferredWidth: 400,
       preferredHeight: DEFAULT_RESIZE_CONSTRAINTS.minHeight,
       offsetX: 0,
@@ -144,7 +145,7 @@ describe("useConvertContainerToFreeLayout", () => {
     result.current("section-x");
 
     const converted = useEditorStore.getState().document.children?.find((c) => c.id === "section-x");
-    expect(converted?.dimensions).toEqual({
+    expect(flowGeometryOf(converted)).toEqual({
       preferredWidth: DEFAULT_RESIZE_CONSTRAINTS.minWidth,
       preferredHeight: DEFAULT_RESIZE_CONSTRAINTS.minHeight,
       offsetX: 0,
@@ -186,7 +187,7 @@ describe("useConvertContainerToFreeLayout", () => {
 
     const inner = useEditorStore.getState().document.children?.find((c) => c.id === "outer")?.children?.[0];
     expect(inner?.freeLayout).toEqual({ x: 20, y: 30, width: 200, height: 100 });
-    expect(inner?.dimensions).toBeUndefined();
+    expect(flowGeometryOf(inner)).toBeUndefined();
   });
 
   it("is one atomic, one-history-entry write", () => {

@@ -105,7 +105,7 @@ const FLOW_DISPLAYS: FlowDisplayMode[] = ["block", "flex", "grid"];
 describe("Resize Compatibility Matrix (Checkpoint 1.15.6.1.1, Workstream C)", () => {
   describe.each(CASES)("$label", ({ Component, node }) => {
     it.each(FLOW_DISPLAYS)("persists a manual resize in Content Layout mode '%s' — width/height are neither reverted nor forced to 100%%", (parentFlowDisplay) => {
-      const resized: EditorElementNode = { ...node, dimensions: { preferredWidth: 222, preferredHeight: 111, offsetX: 0, offsetY: 0 } };
+      const resized: EditorElementNode = { ...node, size: { width: { value: 222, unit: "px" }, height: { value: 111, unit: "px" } } };
 
       const { container } = render(
         <Component node={resized} parentId="parent-1" parentLayoutMode="flow" parentFlowDisplay={parentFlowDisplay} />,

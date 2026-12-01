@@ -57,7 +57,7 @@ describe("ParagraphElement", () => {
       id: "p-1",
       tag: "p",
       text: "Body copy.",
-      dimensions: { preferredWidth: 800, preferredHeight: 120, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 800, unit: "px" }, height: { value: 120, unit: "px" } },
     };
     render(<ParagraphElement node={node} parentId="section-1" parentLayoutMode="flow" parentFlowDisplay="block" />);
     installDocumentStyles(node);
@@ -73,7 +73,7 @@ describe("ParagraphElement", () => {
       id: "p-1",
       tag: "p",
       text: "Body copy.",
-      dimensions: { preferredWidth: 800, preferredHeight: 120, offsetX: 0, offsetY: 0 },
+      size: { width: { value: 800, unit: "px" }, height: { value: 120, unit: "px" } },
       display: { overflowY: "auto" },
     };
     render(<ParagraphElement node={node} parentId="section-1" parentLayoutMode="flow" parentFlowDisplay="block" />);

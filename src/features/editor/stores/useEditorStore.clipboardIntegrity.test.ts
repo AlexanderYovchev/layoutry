@@ -1,3 +1,4 @@
+import { flowGeometryFields } from "@/features/editor/utils/flowGeometry";
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MAX_NAVIGATION_LINKS } from "@/features/editor/commands/navigationLinkCommands";
@@ -36,7 +37,7 @@ const free = (id: string, width: number, height: number, children: EditorElement
   id,
   tag: "div",
   layoutMode: "free",
-  dimensions: { preferredWidth: width, preferredHeight: height, offsetX: 0, offsetY: 0 },
+  ...flowGeometryFields({ preferredWidth: width, preferredHeight: height, offsetX: 0, offsetY: 0 }),
   children,
 });
 
