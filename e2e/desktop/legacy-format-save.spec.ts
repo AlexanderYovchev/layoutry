@@ -33,16 +33,20 @@ import {
  * original (bytes the 6b9a041 build wrote, with Flow sizes and a non-zero
  * resize offset) is protected the same way, and its `dimensions` records
  * arrive in the new file as `size` + `flowOffset` only.
+ * BC-17.7.B: the current format is 4.4 (sideways writing modes); a 4.3
+ * original (the frozen 4.3 fixture, written by the BC-17.7.A build) is
+ * protected the same way and arrives as revision 4 with its content intact.
  */
 
-/** What this build writes (BC-17.7.A: format 4, revision 3). */
-const CURRENT_FORMAT = "4.3";
+/** What this build writes (BC-17.7.B: format 4, revision 4). */
+const CURRENT_FORMAT = "4.4";
 const ORIGINALS = [
   { version: "1.0", fixture: "native-site-original-1.3.layoutry" },
   { version: "2.0", fixture: "project-2-legacy-pagination.layoutry" },
   { version: "4.0", fixture: "project-4.0-styling-foundation.layoutry" },
   { version: "4.1", fixture: "project-4.1-component-identity.layoutry" },
   { version: "4.2", fixture: "project-4.2-flow-sizes.layoutry" },
+  { version: "4.3", fixture: "project-4.3-styling-model.layoutry" },
 ] as const;
 
 for (const { version, fixture } of ORIGINALS) {
@@ -146,6 +150,12 @@ for (const { version, fixture } of ORIGINALS) {
         expect(copied.replace(/\s+/g, "")).toContain('"flowOffset":{"x":12,"y":-8}');
         expect(copied.replace(/\s+/g, "")).toContain('"size":{"height":{"unit":"px","value":200},"width":{"unit":"px","value":320}}');
         expect(await readFile(original, "utf8")).toContain('"dimensions"');
+      }
+      // BC-17.7.B: a 4.3 original moves to 4.4 with every part kept (the step changes no content).
+      if (version === "4.3") {
+        const copied = await readFile(copy, "utf8");
+        for (const id of ["ts-1", "ts-2", "box-ext-h", "rule-kid-p"]) expect(copied, id).toContain(`"id": "${id}"`);
+        expect(await readFile(original, "utf8")).toContain('"formatRevision": 3,');
       }
 
       // The project now lives in a format 3 file: Save writes straight to it.

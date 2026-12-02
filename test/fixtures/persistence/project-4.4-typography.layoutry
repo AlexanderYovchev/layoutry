@@ -1,0 +1,289 @@
+{
+  "format": "layoutry-project",
+  "formatVersion": 4,
+  "formatRevision": 4,
+  "project": {
+    "createdAt": "2026-12-02T00:00:00.000Z",
+    "id": "00000000-0000-4000-8000-0000000017b4",
+    "name": "BC-17.7.B typography",
+    "updatedAt": "2026-12-02T00:00:00.000Z"
+  },
+  "document": {
+    "children": [
+      {
+        "background": {
+          "color": "#0f172a"
+        },
+        "children": [
+          {
+            "id": "card-title",
+            "tag": "h2",
+            "text": "Inherited heading"
+          },
+          {
+            "id": "card-body",
+            "tag": "p",
+            "text": "Own colour",
+            "typography": {
+              "color": "#93c5fd"
+            }
+          },
+          {
+            "children": [
+              {
+                "id": "card-item",
+                "tag": "li",
+                "text": "Item"
+              }
+            ],
+            "id": "card-list",
+            "tag": "ul"
+          }
+        ],
+        "displayName": "Card",
+        "id": "card",
+        "styleRules": [
+          {
+            "condition": {
+              "self": [
+                "hover"
+              ]
+            },
+            "groups": {
+              "typography": {
+                "color": "#fde68a",
+                "wordSpacing": {
+                  "unit": "px",
+                  "value": 4
+                }
+              }
+            },
+            "id": "card-hover",
+            "target": "element"
+          }
+        ],
+        "tag": "div",
+        "typography": {
+          "color": "#f8fafc",
+          "fontFamily": "Georgia, serif",
+          "letterSpacing": {
+            "unit": "px",
+            "value": 1
+          },
+          "lineHeight": {
+            "unit": "unitless",
+            "value": 1.7
+          },
+          "textAlign": "start",
+          "textTransform": "uppercase"
+        }
+      },
+      {
+        "id": "type-b",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "typography": {
+                "textShadow": [
+                  {
+                    "color": "#334155",
+                    "enabled": true,
+                    "id": "fl-1",
+                    "offsetX": {
+                      "unit": "px",
+                      "value": 1
+                    },
+                    "offsetY": {
+                      "unit": "px",
+                      "value": 0
+                    }
+                  }
+                ],
+                "textTransform": "uppercase"
+              }
+            },
+            "id": "type-b-first-line",
+            "target": "first-line"
+          },
+          {
+            "condition": {
+              "self": [
+                "hover"
+              ]
+            },
+            "groups": {
+              "typography": {
+                "fontVariationSettings": [
+                  {
+                    "axis": "wght",
+                    "value": 800
+                  }
+                ],
+                "textDecorationColor": "#2563eb"
+              }
+            },
+            "id": "type-b-hover",
+            "target": "element"
+          }
+        ],
+        "tag": "p",
+        "text": "Stage B paragraph",
+        "typography": {
+          "fontFeatureSettings": [
+            {
+              "tag": "liga",
+              "value": 0
+            },
+            {
+              "tag": "salt",
+              "value": 2
+            }
+          ],
+          "fontKerning": "normal",
+          "fontOpticalSizing": "auto",
+          "fontStretch": {
+            "keyword": "semi-condensed"
+          },
+          "fontVariantCaps": "small-caps",
+          "fontVariantLigatures": {
+            "keyword": "none"
+          },
+          "fontVariantNumeric": {
+            "figure": "oldstyle-nums",
+            "slashedZero": true
+          },
+          "fontVariationSettings": [
+            {
+              "axis": "wght",
+              "value": 550.5
+            },
+            {
+              "axis": "GRAD",
+              "value": -25
+            }
+          ],
+          "hyphens": "auto",
+          "lineBreak": "strict",
+          "overflowWrap": "anywhere",
+          "textDecorationColor": "#dc2626",
+          "textDecorationLine": "underline",
+          "textDecorationStyle": "wavy",
+          "textDecorationThickness": {
+            "unit": "px",
+            "value": 2
+          },
+          "textEmphasis": {
+            "color": "#16a34a",
+            "position": "over right",
+            "style": {
+              "fill": "filled",
+              "shape": "sesame"
+            }
+          },
+          "textIndent": {
+            "unit": "em",
+            "value": -2
+          },
+          "textShadow": [
+            {
+              "blur": {
+                "unit": "px",
+                "value": 2
+              },
+              "color": "rgba(0, 0, 0, 0.4)",
+              "enabled": true,
+              "id": "ts-a",
+              "offsetX": {
+                "unit": "px",
+                "value": 1
+              },
+              "offsetY": {
+                "unit": "px",
+                "value": 1
+              }
+            },
+            {
+              "color": "#ff0000",
+              "enabled": false,
+              "id": "ts-b",
+              "offsetX": {
+                "unit": "px",
+                "value": 4
+              },
+              "offsetY": {
+                "unit": "px",
+                "value": 4
+              }
+            }
+          ],
+          "textUnderlineOffset": {
+            "unit": "em",
+            "value": 0.2
+          },
+          "textUnderlinePosition": "under",
+          "textWrap": "balance",
+          "verticalAlign": {
+            "keyword": "middle"
+          },
+          "whiteSpace": "normal",
+          "wordBreak": "normal",
+          "wordSpacing": {
+            "unit": "px",
+            "value": -1
+          }
+        }
+      },
+      {
+        "id": "clamp",
+        "tag": "p",
+        "text": "Clamped paragraph",
+        "typography": {
+          "lineClamp": 2,
+          "textOverflow": "ellipsis"
+        }
+      },
+      {
+        "id": "sideways",
+        "tag": "p",
+        "text": "Sideways text",
+        "typography": {
+          "direction": "ltr",
+          "textOrientation": "mixed",
+          "unicodeBidi": "isolate",
+          "writingMode": "sideways-lr"
+        }
+      },
+      {
+        "id": "vertical",
+        "tag": "p",
+        "text": "縦書き",
+        "typography": {
+          "writingMode": "sideways-rl"
+        }
+      },
+      {
+        "id": "field",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "typography": {
+                "textTransform": "lowercase",
+                "wordSpacing": {
+                  "unit": "px",
+                  "value": 3
+                }
+              }
+            },
+            "id": "field-ph",
+            "target": "placeholder"
+          }
+        ],
+        "tag": "input"
+      }
+    ],
+    "id": "page-root",
+    "tag": "page"
+  }
+}

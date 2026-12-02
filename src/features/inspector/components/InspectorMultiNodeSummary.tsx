@@ -1,3 +1,8 @@
+import { InspectorTextSection } from "@/features/inspector/components/InspectorTextSection";
+import { InspectorTextDecorationSection } from "@/features/inspector/components/InspectorTextDecorationSection";
+import { InspectorFontFeaturesSection } from "@/features/inspector/components/InspectorFontFeaturesSection";
+import { InspectorTextShadowSection } from "@/features/inspector/components/InspectorTextShadowSection";
+import { InspectorDirectionSection } from "@/features/inspector/components/InspectorDirectionSection";
 import { InspectorBulkBackgroundSection } from "@/features/inspector/components/InspectorBulkBackgroundSection";
 import { InspectorBulkBorderRadiusSection } from "@/features/inspector/components/InspectorBulkBorderRadiusSection";
 import { InspectorBulkBorderSection } from "@/features/inspector/components/InspectorBulkBorderSection";
@@ -67,6 +72,7 @@ import {
   fieldAvailability,
   selectionSubsectionAvailability,
   stateFieldLimitReason,
+  subsectionApplicability,
   stateSubsectionReason,
   targetFieldAllowLists,
   targetFieldReason,
@@ -185,6 +191,11 @@ const SECTION_KEYS: Readonly<
   outline: ["outline", ["outline"]],
   generatedContent: ["generatedContent", []],
   dropCap: ["dropCap", ["typography"]],
+  text: ["text", ["typography"]],
+  textDecoration: ["textDecoration", ["typography"]],
+  fontFeatures: ["fontFeatures", ["typography"]],
+  textShadow: ["textShadow", ["typography"]],
+  direction: ["direction", ["typography"]],
 };
 
 export function InspectorMultiNodeSummary({
@@ -305,13 +316,28 @@ export function InspectorMultiNodeSummary({
       getElementCapabilities(node.tag).supportsChildLayout,
   );
 
+  // BC-17.7.B: typography is offered when every element takes it (text elements, and — OD-3 — containers, lists and dialogs).
+  const typographyOffered = selectedNodes.every(
+    (node, index) =>
+      subsectionApplicability("typography", node, parents[index]).status ===
+      "applicable",
+  );
   const capabilityGatedSections = [
-    capabilities.supportsTypography &&
+    typographyOffered &&
       (uniform("typography") ? (
         fanOut("typography", <InspectorTypographySection node={primary} />)
       ) : (
         <InspectorBulkTypographySection key="typography" nodes={nodes} />
       )),
+    ...(typographyOffered
+      ? [
+          <InspectorTextSection key="text" nodes={nodes} />,
+          <InspectorTextDecorationSection key="textDecoration" nodes={nodes} />,
+          <InspectorFontFeaturesSection key="fontFeatures" nodes={nodes} />,
+          <InspectorTextShadowSection key="textShadow" nodes={nodes} />,
+          <InspectorDirectionSection key="direction" nodes={nodes} />,
+        ]
+      : []),
     capabilities.supportsBackground &&
       (uniform("background") ? (
         fanOut("background", <InspectorBackgroundSection node={primary} />)

@@ -145,6 +145,7 @@ import {
   setElementsBorderAllSidesField as setElementsBorderAllSidesFieldCommand,
   setElementsBorderRadiusAllCorners as setElementsBorderRadiusAllCornersCommand,
   setElementsDimensions as setElementsDimensionsCommand,
+  applyTextEllipsisPreset as applyTextEllipsisPresetCommand,
   bulkPxSizeRefusal,
   setElementsDisplayField as setElementsDisplayFieldCommand,
   setElementsFilterField as setElementsFilterFieldCommand,
@@ -199,6 +200,10 @@ import {
   stateSnapshotOf,
 } from "@/features/editor/commands/stateStylingCommands";
 import { computeInactiveStyling } from "@/features/editor/rules/inactiveStyling";
+import {
+  setElementsTypographyPart as setElementsTypographyPartCommand,
+  type TypographyPart,
+} from "@/features/editor/commands/typographyPartCommands";
 import {
   setDropCapCommand,
   type DropCapMode,
@@ -979,6 +984,10 @@ interface EditorState {
    * wrapper every action below uses) at most one history entry — never
    * one entry per targeted node.
    */
+  /** BC-17.7.B: one part of a structured typography value (emphasis, numeric variants, ligature flags, one OpenType feature, one variation axis), merged into each target's own value. */
+  setElementsTypographyPart: (ids: readonly string[], part: TypographyPart) => void;
+  /** BC-17.7.B: authors text-overflow ellipsis + white-space nowrap + overflow hidden on every target (one Undo step, state-routed). */
+  applyTextEllipsisPreset: (ids: readonly string[]) => void;
   setElementsTypographyField: <K extends keyof TypographySettings>(
     ids: readonly string[],
     field: K,
@@ -4901,6 +4910,18 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       ),
     ),
 
+  setElementsTypographyPart: (ids, part) =>
+    set((state) =>
+      guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsTypographyPartCommand(document, new Set(ids), part),
+      ),
+    ),
+  applyTextEllipsisPreset: (ids) =>
+    set((state) =>
+      guardedBulkStyleMutation(state, ids, (document) =>
+        applyTextEllipsisPresetCommand(document, new Set(ids)),
+      ),
+    ),
   setElementsDisplayField: (ids, field, value) =>
     set((state) =>
       guardedBulkStyleMutation(state, ids, (document) =>

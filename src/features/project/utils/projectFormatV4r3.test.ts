@@ -86,9 +86,10 @@ function walk(
 
 describe("format 4 revision 3 (BC-17.7 styling model)", () => {
   it("is the current revision, reached by the steps (4,0)→(4,1)→(4,2)→(4,3)", () => {
-    expect(CURRENT_PROJECT_FORMAT_REVISION).toBe(3);
+    // BC-17.7.B added (4,3)→(4,4) (sideways writing modes) after this step.
+    expect(CURRENT_PROJECT_FORMAT_REVISION).toBe(4);
     expect(PROJECT_REVISION_MIGRATIONS.map((step) => step.from)).toEqual([
-      0, 1, 2,
+      0, 1, 2, 3,
     ]);
   });
 
@@ -100,7 +101,7 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
     if (!result.ok) throw new Error(result.error.message);
     expect(result.value).toEqual({
       ...(relocate(raw) as Record<string, unknown>),
-      formatRevision: 3,
+      formatRevision: 4,
     });
     expect(JSON.stringify(raw)).toBe(before);
     expect(text.match(/"dimensions"/g)?.length).toBeGreaterThanOrEqual(9);
@@ -160,16 +161,18 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
       expect(parsed.ok, name).toBe(true);
       if (!parsed.ok) continue;
       const saved = serializeProject(parsed.project);
-      expect(saved, name).toContain('"formatRevision": 3,');
+      expect(saved, name).toContain('"formatRevision": 4,');
       expect(saved, name).not.toContain('"dimensions"');
     }
   });
 
-  it("the frozen 4.3 fixture (every new field family and rule group) re-saves to the very same bytes", () => {
+  it("the frozen 4.3 fixture (every new field family and rule group) re-saves to the same bytes apart from its revision (BC-17.7.B: 4.4)", () => {
     const text = fixture("project-4.3-styling-model.layoutry");
     const parsed = parseProjectFile(text);
     if (!parsed.ok) throw new Error(parsed.error.message);
-    expect(serializeProject(parsed.project)).toBe(text);
+    expect(serializeProject(parsed.project)).toBe(
+      text.replace('"formatRevision": 3,', '"formatRevision": 4,'),
+    );
     const nodes: EditorElementNode[] = [];
     walk(parsed.project.document, (node) => nodes.push(node));
     const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -197,7 +200,7 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
     ).toEqual(["aspectRatio", "borderImage", "columns", "scroll", "size"]);
   });
 
-  it("Stage A renders only the legacy forms: the new values are kept but print nothing (persisted-only until their stage)", () => {
+  it("renders the legacy forms and, since BC-17.7.B, the typography extensions; every other new value is kept but prints nothing (persisted-only until its stage)", () => {
     const parsed = parseProjectFile(
       fixture("project-4.3-styling-model.layoutry"),
     );
@@ -209,15 +212,19 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
     const html = result.files.map((file) => file.content).join("\n");
     expect(html).toMatch(/width: 320px/);
     // The fixture's own distinctive values (the base stylesheet itself names some of these properties).
+    // BC-17.7.B: the fixture paragraph's typography extensions now print.
+    for (const printed of [
+      "text-shadow",
+      '"wght" 650',
+      '"smcp" 1',
+      "sesame",
+      "tabular-nums",
+    ])
+      expect(html, printed).toContain(printed);
     for (const unprinted of [
       "dvh",
       "svw",
       "fit-content",
-      "text-shadow",
-      '"wght"',
-      '"smcp"',
-      "sesame",
-      "tabular-nums",
       "grid-template-areas",
       "auto-fill",
       "border-image",
@@ -228,7 +235,6 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
       "column-rule",
       "cursor.png",
       "clear: both",
-      "line-clamp",
       "order: -1",
       "flex-basis: 30%",
       "inline-start",
@@ -236,8 +242,8 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
       expect(html, unprinted).not.toContain(unprinted);
   });
 
-  it("refuses a newer revision (4.4)", () => {
-    const result = parseProjectFile(envelope(page(), 4));
+  it("refuses a newer revision (4.5; BC-17.7.B made 4.4 current)", () => {
+    const result = parseProjectFile(envelope(page(), 5));
     expect(result.ok ? "" : result.error.code).toBe("unsupported-version");
   });
 

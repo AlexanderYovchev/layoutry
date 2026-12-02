@@ -25,6 +25,7 @@ function discardKey(field: InactiveField): SectionSettingsKey | undefined {
 
 const FIELD_LABELS: Record<string, string> = {
   marginLogical: "Logical margins",
+  lineClamp: "Line clamp",
   paddingLogical: "Logical padding",
   borderLogical: "Logical borders",
   insetLogical: "Logical offsets",
@@ -58,7 +59,9 @@ export function InspectorInactiveStylingNotice({
     node.position?.insetLogical !== undefined ||
     node.spacing?.marginLogical !== undefined ||
     node.spacing?.paddingLogical !== undefined ||
-    node.border?.borderLogical !== undefined;
+    node.border?.borderLogical !== undefined ||
+    // BC-17.7.B: a Default line clamp that can't apply here.
+    node.typography?.lineClamp !== undefined;
   const inactive = useMemo(
     () =>
       mayBeInactive

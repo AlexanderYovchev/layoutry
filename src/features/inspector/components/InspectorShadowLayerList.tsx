@@ -21,10 +21,13 @@ interface InspectorShadowLayerListProps {
   onDragMove: (id: string, toIndex: number) => void;
   /** Fires once when the drag gesture ends — `moved` is false for a plain click (nothing to commit) and true after any real reorder. */
   onDragEnd: (moved: boolean) => void;
+  /** BC-17.7.B: the list's accessible name and each row's name prefix (Text shadow reuses the list). */
+  listLabel?: string;
+  itemPrefix?: string;
 }
 
-function layerName(layer: ShadowLayer, index: number): string {
-  return `Shadow ${index + 1}${layer.inset ? " (inset)" : ""}`;
+function layerName(layer: ShadowLayer, index: number, prefix = "Shadow"): string {
+  return `${prefix} ${index + 1}${layer.inset ? " (inset)" : ""}`;
 }
 
 /**
@@ -55,6 +58,8 @@ export function InspectorShadowLayerList({
   onDragStart,
   onDragMove,
   onDragEnd,
+  listLabel = "Shadow layers",
+  itemPrefix = "Shadow",
 }: InspectorShadowLayerListProps) {
   const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
   const draggingRef = useRef<{ id: string; moved: boolean } | null>(null);
@@ -103,10 +108,10 @@ export function InspectorShadowLayerList({
   }
 
   return (
-    <div role="list" aria-label="Shadow layers" className="flex flex-col gap-1">
+    <div role="list" aria-label={listLabel} className="flex flex-col gap-1">
       {layers.map((layer, index) => {
         const isSelected = layer.id === selectedLayerId;
-        const name = layerName(layer, index);
+        const name = layerName(layer, index, itemPrefix);
         return (
           <div
             key={layer.id}

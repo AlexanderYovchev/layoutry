@@ -67,6 +67,9 @@ const TEXT_ALIGN_OPTIONS: { value: TextAlign; label: string }[] = [
   { value: "center", label: "Center" },
   { value: "right", label: "Right" },
   { value: "justify", label: "Justify" },
+  // BC-17.7.B: logical alignment (measured values compare visually: start shows as Left in LTR).
+  { value: "start", label: "Start" },
+  { value: "end", label: "End" },
 ];
 
 const MEASURED = ["font-family", "font-size", "font-weight", "font-style", "text-decoration-line", "color", "text-align", "line-height", "letter-spacing"] as const;

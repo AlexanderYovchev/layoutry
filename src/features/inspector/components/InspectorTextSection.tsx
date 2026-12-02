@@ -1,0 +1,307 @@
+"use client";
+
+import { InspectorNumericValueControl } from "@/features/inspector/components/InspectorNumericValueControl";
+import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
+import {
+  isUnitIn,
+  mapShared,
+  rowState,
+  TypographyKeywordRow,
+  TypographyLengthRow,
+  TypographyNote,
+  TypographyResetButton,
+  useTypographyEditing,
+  type LengthOrKeyword,
+  TypographySubsection,
+} from "@/features/inspector/components/InspectorTypographyControls";
+import {
+  selectStylingCondition,
+  useEditorStore,
+} from "@/features/editor/stores/useEditorStore";
+import { lineClampApplicability } from "@/features/editor/rules/typographyRules";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import type { TextLength } from "@/features/editor/types/sizing";
+import {
+  HYPHENS_VALUES,
+  LINE_BREAK_VALUES,
+  MAX_LINE_CLAMP,
+  OVERFLOW_WRAP_VALUES,
+  TEXT_OVERFLOW_VALUES,
+  TEXT_TRANSFORM_VALUES,
+  TEXT_WRAP_VALUES,
+  VERTICAL_ALIGN_KEYWORDS,
+  WHITE_SPACE_VALUES,
+  WORD_BREAK_VALUES,
+} from "@/features/editor/types/typographyExtensions";
+import type { CssUnit } from "@/features/editor/types/typography";
+
+/** The units a TextLength takes (text indent, word spacing, vertical-align). */
+const TEXT_UNITS = ["px", "rem", "em", "%"] as const;
+const TEXT_CSS_UNITS: readonly CssUnit[] = TEXT_UNITS;
+
+function label(value: string): string {
+  return value
+    .split("-")
+    .map((part, index) =>
+      index === 0 ? part.charAt(0).toUpperCase() + part.slice(1) : part,
+    )
+    .join(" ");
+}
+function optionsOf<V extends string>(
+  values: readonly V[],
+  labels: Partial<Record<V, string>> = {},
+): { value: V; label: string }[] {
+  return values.map((value) => ({
+    value,
+    label: labels[value] ?? label(value),
+  }));
+}
+
+/** A TextLength or a keyword object as a length-row value. */
+function textShape<K extends string>(
+  value: TextLength | { keyword: K },
+): LengthOrKeyword<K> {
+  return "keyword" in value
+    ? { kind: "keyword", keyword: value.keyword }
+    : { kind: "length", value: value.value, unit: value.unit };
+}
+function textLength(shape: {
+  value: number;
+  unit: string;
+}): TextLength | undefined {
+  return isUnitIn(TEXT_UNITS, shape.unit)
+    ? { value: shape.value, unit: shape.unit }
+    : undefined;
+}
+
+/**
+ * BC-17.7.B — the Typography → Text subsection: text transform, word
+ * spacing, text indent, white space, wrapping (wrap / nowrap / balance /
+ * pretty / stable), overflow with the ellipsis preset, line clamp,
+ * hyphenation, word breaking, overflow wrap, line breaking and vertical
+ * alignment. Several elements at once (atomic, one Undo step), in the
+ * selected state or pseudo-element (their allow-lists decide the rows).
+ */
+function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
+  const edit = useTypographyEditing(nodes);
+  const applyEllipsis = useEditorStore(
+    (state) => state.applyTextEllipsisPreset,
+  );
+  const condition = useEditorStore(selectStylingCondition);
+
+  const wordSpacing = mapShared(edit.shared("wordSpacing"), textShape);
+  const textIndent = mapShared(edit.shared("textIndent"), textShape);
+  const verticalAlign = mapShared(edit.shared("verticalAlign"), textShape);
+  const lineClamp = edit.shared("lineClamp");
+  const clampReasons = [
+    ...new Set(
+      nodes
+        .map((node) => lineClampApplicability(node, condition))
+        .filter((result) => result.status !== "applicable")
+        .map((result) => ("reason" in result ? result.reason : "")),
+    ),
+  ];
+
+  return (
+    <>
+      <TypographyKeywordRow
+        edit={edit}
+        field="textTransform"
+        label="Transform"
+        options={optionsOf(TEXT_TRANSFORM_VALUES, {
+          "full-width": "Full width (Firefox only)",
+        })}
+        current={edit.shared("textTransform")}
+        onSelect={(value) => edit.set("textTransform", value)}
+      />
+      <TypographyLengthRow
+        edit={edit}
+        field="wordSpacing"
+        label="Word spacing"
+        units={TEXT_CSS_UNITS}
+        signed
+        keywords={[{ value: "normal", label: "Normal" }]}
+        current={wordSpacing}
+        onCommit={(shape) => {
+          if (shape.kind === "keyword")
+            edit.set("wordSpacing", { keyword: shape.keyword });
+          else {
+            const length = textLength(shape);
+            if (length) edit.set("wordSpacing", length);
+          }
+        }}
+      />
+      <TypographyLengthRow
+        edit={edit}
+        field="textIndent"
+        label="Indent"
+        help="Indents the first line; a negative value creates a hanging first line."
+        units={TEXT_CSS_UNITS}
+        signed
+        current={textIndent}
+        onCommit={(shape) => {
+          const length =
+            shape.kind === "length" ? textLength(shape) : undefined;
+          if (length) edit.set("textIndent", length);
+        }}
+      />
+      <TypographyKeywordRow
+        edit={edit}
+        field="whiteSpace"
+        label="White space"
+        options={optionsOf(WHITE_SPACE_VALUES, { nowrap: "No wrap" })}
+        current={edit.shared("whiteSpace")}
+        onSelect={(value) => edit.set("whiteSpace", value)}
+      />
+      <TypographyKeywordRow
+        edit={edit}
+        field="textWrap"
+        label="Wrap"
+        help="Balance evens out line lengths (Chrome, Firefox, Safari). Pretty avoids a lone word on the last line where the browser finds it worthwhile (Safari; Chrome only for some paragraphs; Firefox wraps normally). Stable shows no change by itself: it keeps earlier lines in place while the text is edited."
+        options={optionsOf(TEXT_WRAP_VALUES, { nowrap: "No wrap" })}
+        current={edit.shared("textWrap")}
+        onSelect={(value) => edit.set("textWrap", value)}
+      />
+      {edit.allowed("textOverflow") && (
+        <div className="flex flex-col gap-1.5">
+          <TypographyKeywordRow
+            edit={edit}
+            field="textOverflow"
+            label="Overflow"
+            help="Ellipsis only shows when the text can't wrap and the box clips it. Use “Truncate with ellipsis” to set all three."
+            options={optionsOf(TEXT_OVERFLOW_VALUES)}
+            current={edit.shared("textOverflow")}
+            onSelect={(value) => edit.set("textOverflow", value)}
+          />
+          <button
+            type="button"
+            onClick={() => applyEllipsis(edit.ids)}
+            className="border-line bg-surface-panel text-fg-secondary hover:border-line-strong hover:text-fg-primary focus-visible:outline-accent self-start rounded-full border px-2.5 py-1 text-[11px] font-medium focus-visible:outline focus-visible:outline-2"
+          >
+            Truncate with ellipsis
+          </button>
+        </div>
+      )}
+      {edit.allowed("lineClamp") && (
+        <InspectorPropertyRow
+          label="Line clamp"
+          variant="stack"
+          help="Shows at most this many lines, ending with an ellipsis."
+          state={rowState(lineClamp, edit.authored("lineClamp"))}
+          reset={
+            <TypographyResetButton
+              edit={edit}
+              field="lineClamp"
+              label="Line clamp"
+            />
+          }
+        >
+          <InspectorNumericValueControl
+            ariaLabel="Line clamp"
+            value={
+              lineClamp.kind === "same" ? (lineClamp.value ?? "auto") : "auto"
+            }
+            keywordPlaceholder={lineClamp.kind === "same" ? "None" : "Mixed"}
+            allowAuto
+            min={1}
+            max={MAX_LINE_CLAMP}
+            step={1}
+            onCommit={(next) => {
+              if (next === "auto") edit.reset("lineClamp");
+              else if (
+                Number.isInteger(next) &&
+                next >= 1 &&
+                next <= MAX_LINE_CLAMP
+              )
+                edit.set("lineClamp", next);
+            }}
+          />
+        </InspectorPropertyRow>
+      )}
+      {edit.allowed("lineClamp") && clampReasons.length > 0 && (
+        <TypographyNote>{clampReasons.join(" ")}</TypographyNote>
+      )}
+      <TypographyKeywordRow
+        edit={edit}
+        field="hyphens"
+        label="Hyphens"
+        help="Automatic hyphenation needs the text's language (Language & direction) and a dictionary in the browser (Chrome and Firefox; Safari on Windows has none)."
+        options={optionsOf(HYPHENS_VALUES)}
+        current={edit.shared("hyphens")}
+        onSelect={(value) => edit.set("hyphens", value)}
+      />
+      <TypographyKeywordRow
+        edit={edit}
+        field="wordBreak"
+        label="Word break"
+        options={optionsOf(WORD_BREAK_VALUES)}
+        current={edit.shared("wordBreak")}
+        onSelect={(value) => edit.set("wordBreak", value)}
+      />
+      <TypographyKeywordRow
+        edit={edit}
+        field="overflowWrap"
+        label="Overflow wrap"
+        options={optionsOf(OVERFLOW_WRAP_VALUES)}
+        current={edit.shared("overflowWrap")}
+        onSelect={(value) => edit.set("overflowWrap", value)}
+      />
+      <TypographyKeywordRow
+        edit={edit}
+        field="lineBreak"
+        label="Line break"
+        help="Line-breaking strictness, mainly for Chinese and Japanese text."
+        options={optionsOf(LINE_BREAK_VALUES)}
+        current={edit.shared("lineBreak")}
+        onSelect={(value) => edit.set("lineBreak", value)}
+      />
+      <TypographyLengthRow
+        edit={edit}
+        field="verticalAlign"
+        label="Vertical align"
+        help="Aligns inline content (and table cells) relative to the line."
+        units={TEXT_CSS_UNITS}
+        signed
+        keywords={optionsOf(VERTICAL_ALIGN_KEYWORDS)}
+        current={verticalAlign}
+        onCommit={(shape) => {
+          if (shape.kind === "keyword")
+            edit.set("verticalAlign", { keyword: shape.keyword });
+          else {
+            const length = textLength(shape);
+            if (length) edit.set("verticalAlign", length);
+          }
+        }}
+      />
+    </>
+  );
+}
+
+/** BC-17.7.B: the subsection, collapsed and unmounted until opened (or matched by a search). */
+export function InspectorTextSection({
+  nodes,
+}: {
+  nodes: readonly EditorElementNode[];
+}) {
+  return (
+    <TypographySubsection
+      label="Text"
+      fields={[
+        "textTransform",
+        "wordSpacing",
+        "textIndent",
+        "whiteSpace",
+        "textWrap",
+        "textOverflow",
+        "lineClamp",
+        "hyphens",
+        "wordBreak",
+        "overflowWrap",
+        "lineBreak",
+        "verticalAlign",
+      ]}
+    >
+      {() => <TextContent nodes={nodes} />}
+    </TypographySubsection>
+  );
+}

@@ -15,6 +15,7 @@ import {
   type TargetCapability,
 } from "@/features/editor/rules/stylingRegistry";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import { lineClampApplicability } from "@/features/editor/rules/typographyRules";
 import {
   isDefaultCondition,
   persistedOnlyStageOf,
@@ -100,6 +101,8 @@ export function computeInactiveStyling(
       node,
       parent,
     ),
+    // BC-17.7.B: a line clamp that can't apply here (kept, explained).
+    ...lineClampInactivity({ kind: "base" }, node.typography, node, null),
   );
 
   for (const rule of node.styleRules ?? []) {
@@ -127,6 +130,15 @@ export function computeInactiveStyling(
     );
     if (!isDefaultCondition(rule.condition))
       result.fields.push(...defaultStateOnlyInactivity(rule));
+    if (rule.target === "element")
+      result.fields.push(
+        ...lineClampInactivity(
+          { kind: "rule", ruleId: rule.id },
+          rule.groups.typography,
+          node,
+          rule.condition,
+        ),
+      );
   }
   return result;
 }
@@ -383,6 +395,22 @@ function contextFieldInactivity(
       ),
     );
   return fields;
+}
+
+/** BC-17.7.B: line clamping only where it can't override a layout (typographyRules.lineClampApplicability). */
+function lineClampInactivity(
+  source: StylingSource,
+  typography: StyleRuleGroups["typography"],
+  node: EditorElementNode,
+  condition: StyleRule["condition"] | null,
+): InactiveField[] {
+  if (typography?.lineClamp === undefined) return [];
+  return fromApplicability(
+    source,
+    "typography",
+    "lineClamp",
+    lineClampApplicability(node, condition),
+  );
 }
 
 /** Direction / writing mode and counter operations are Default-state only (editor limitations). */

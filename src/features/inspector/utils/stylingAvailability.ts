@@ -16,6 +16,7 @@ import {
   type StylingApplicability,
 } from "@/features/editor/rules/stylingContextPredicates";
 import { getStylingCapabilities } from "@/features/editor/rules/stylingRegistry";
+import { isTypographyBridgeContainer } from "@/features/editor/rules/typographyRules";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import { getFlowLayoutSettings } from "@/features/editor/types/flowLayout";
 import { getLayoutMode } from "@/features/editor/types/layout";
@@ -124,7 +125,14 @@ export function subsectionApplicability(
     case "spacing":
       return APPLICABLE;
     case "typography":
+    case "text":
+    case "textDecoration":
+    case "fontFeatures":
+    case "textShadow":
+    case "direction":
       if (capabilities.supportsTypography) return APPLICABLE;
+      // BC-17.7.B (OD-3): container, list and dialog typography reaches the text inside them.
+      if (isTypographyBridgeContainer(node)) return APPLICABLE;
       return TEXTLESS_TAGS.has(node.tag)
         ? inapplicable(`${name} elements have no text of their own to style.`)
         : offered(false);
@@ -188,6 +196,51 @@ const SUBSECTION_RULE_GROUPS: Readonly<
   counters: ["counters"],
   generatedContent: [],
   dropCap: [],
+  text: ["typography"],
+  textDecoration: ["typography"],
+  fontFeatures: ["typography"],
+  textShadow: ["typography"],
+  direction: ["typography"],
+};
+
+/** BC-17.7.B — the typography fields each Stage B subsection edits (a pseudo target shows it only when it allows one of them). */
+const SUBSECTION_TYPOGRAPHY_FIELDS: Partial<
+  Record<InspectorSubsectionId, readonly string[]>
+> = {
+  text: [
+    "textTransform",
+    "wordSpacing",
+    "textIndent",
+    "whiteSpace",
+    "textWrap",
+    "textOverflow",
+    "lineClamp",
+    "hyphens",
+    "wordBreak",
+    "overflowWrap",
+    "lineBreak",
+    "verticalAlign",
+  ],
+  textDecoration: [
+    "textDecorationStyle",
+    "textDecorationColor",
+    "textDecorationThickness",
+    "textUnderlineOffset",
+    "textUnderlinePosition",
+    "textEmphasis",
+  ],
+  fontFeatures: [
+    "fontVariantCaps",
+    "fontVariantNumeric",
+    "fontVariantLigatures",
+    "fontKerning",
+    "fontStretch",
+    "fontOpticalSizing",
+    "fontFeatureSettings",
+    "fontVariationSettings",
+  ],
+  textShadow: ["textShadow"],
+  direction: ["direction", "unicodeBidi", "writingMode", "textOrientation"],
 };
 
 /**
@@ -222,6 +275,17 @@ export function targetSubsectionApplicability(
     capability.groups.has(group),
   );
   if (groups.length === 0)
+    return inapplicable(
+      `${label} doesn't take ${SUBSECTION_LABELS[subsection]} settings.`,
+    );
+  // BC-17.7.B: a Stage B typography subsection needs one of its fields on the target's allow-list.
+  const typographyFields = SUBSECTION_TYPOGRAPHY_FIELDS[subsection];
+  const allowList = capability.fields?.typography;
+  if (
+    typographyFields &&
+    allowList &&
+    !typographyFields.some((field) => allowList.includes(field))
+  )
     return inapplicable(
       `${label} doesn't take ${SUBSECTION_LABELS[subsection]} settings.`,
     );
@@ -316,6 +380,9 @@ const STATE_HIDDEN: Partial<Record<InspectorSubsectionId, string>> = {
     "Transitions per state arrive with motion authoring (BC-17.11); set the transition in Default.",
   counters:
     "Counters can only be changed in the Default state: changing them on hover or focus would renumber unrelated elements.",
+  // BC-17.7.B: approved Default-only (the store refuses them in a state too).
+  direction:
+    "Direction and writing mode can only be set for the Default state: a state-dependent direction would make the logical-side mapping unpredictable. Switch to Default to change them.",
 };
 
 export function stateSubsectionReason(

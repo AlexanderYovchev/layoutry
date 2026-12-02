@@ -4,6 +4,7 @@ import {
   REVISIONED_FORMAT_VERSION,
   type ProjectLoadError,
 } from "@/features/project/types/projectFile";
+import { FORMAT_4_4_WRITING_MODES } from "@/features/editor/types/logicalProperties";
 
 /**
  * Upgrades a parsed `.layoutry` file object one format version, from
@@ -553,10 +554,83 @@ function migrateToIndependentSize(
   return { ...file, formatRevision: 3 };
 }
 
+/** Whether a typography group holds a writing mode only revision 4 has. */
+function hasRevision4WritingMode(groups: unknown): boolean {
+  if (!isPlainObject(groups)) return false;
+  const typography = groups.typography;
+  return (
+    isPlainObject(typography) &&
+    typeof typography.writingMode === "string" &&
+    FORMAT_4_4_WRITING_MODES.includes(typography.writingMode)
+  );
+}
+
+/** Whether one element (its groups, rules and style assets) holds revision 4 content. */
+export function revision4ElementContent(
+  node: Record<string, unknown>,
+): boolean {
+  if (hasRevision4WritingMode(node)) return true;
+  const ruleGroups = (rules: unknown) =>
+    Array.isArray(rules) &&
+    rules.some(
+      (rule) => isPlainObject(rule) && hasRevision4WritingMode(rule.groups),
+    );
+  const stopGroups = (keyframes: unknown) =>
+    Array.isArray(keyframes) &&
+    keyframes.some(
+      (definition) =>
+        isPlainObject(definition) &&
+        Array.isArray(definition.stops) &&
+        definition.stops.some(
+          (stop) => isPlainObject(stop) && hasRevision4WritingMode(stop.groups),
+        ),
+    );
+  if (ruleGroups(node.styleRules)) return true;
+  const assets = node.styleAssets;
+  if (!isPlainObject(assets)) return false;
+  if (stopGroups(assets.keyframes)) return true;
+  return (
+    Array.isArray(assets.presets) &&
+    assets.presets.some((preset) => {
+      const payload = isPlainObject(preset) ? preset.payload : undefined;
+      return (
+        isPlainObject(payload) &&
+        (hasRevision4WritingMode(payload.groups) ||
+          ruleGroups(payload.rules) ||
+          stopGroups(payload.keyframes))
+      );
+    })
+  );
+}
+
+/**
+ * (4,3) → (4,4), BC-17.7.B (B-R1): the sideways-rl / sideways-lr writing
+ * modes. Content-neutral — every revision 3 value means the same in
+ * revision 4. Refuses (migration-failed, file untouched) a file that claims
+ * revision 3 or older but already holds a sideways writing mode anywhere
+ * (element, rules, style assets): an older build could not have written it.
+ */
+function migrateToSidewaysWritingModes(
+  file: Record<string, unknown>,
+): Record<string, unknown> {
+  const pending: unknown[] = [file.document];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (!isPlainObject(node)) continue;
+    if (revision4ElementContent(node))
+      throw new Error(
+        "the file claims format revision 3 or older but contains a sideways writing mode, which only revision 4 has",
+      );
+    if (Array.isArray(node.children)) pending.push(...node.children);
+  }
+  return { ...file, formatRevision: 4 };
+}
+
 export const PROJECT_REVISION_MIGRATIONS: readonly RevisionMigration[] = [
   { from: 0, migrate: migrateToComponentIdentity },
   { from: 1, migrate: migrateToDropCap },
   { from: 2, migrate: migrateToIndependentSize },
+  { from: 3, migrate: migrateToSidewaysWritingModes },
 ];
 
 /** The oldest format this build still opens. */

@@ -47,10 +47,10 @@ const withEnvelope = (
   });
 
 describe("format 4 revision 1 (component identity)", () => {
-  it("is registered as the step (4,0)→(4,1); later revisions follow it (BC-17.6: (4,1)→(4,2); BC-17.7.A: (4,2)→(4,3))", () => {
+  it("is registered as the step (4,0)→(4,1); later revisions follow it (BC-17.6: (4,1)→(4,2); BC-17.7.A: (4,2)→(4,3); BC-17.7.B: (4,3)→(4,4))", () => {
     expect(CURRENT_PROJECT_FORMAT_REVISION).toBeGreaterThanOrEqual(1);
     expect(PROJECT_REVISION_MIGRATIONS.map((step) => step.from)).toEqual([
-      0, 1, 2,
+      0, 1, 2, 3,
     ]);
   });
 

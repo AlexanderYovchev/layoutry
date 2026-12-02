@@ -318,7 +318,7 @@ describe("InspectorNodeSummary — Typography section (Checkpoint 4.2)", () => {
     expect(screen.getByText("Typography")).toBeInTheDocument();
   });
 
-  it("omits the Typography section for a non-text-bearing tag (e.g. a container)", () => {
+  it("BC-17.7.B (OD-3): shows Typography for a container, explaining what reaches the text inside it", () => {
     render(
       <InspectorNodeSummary
         node={{ id: "section-1", tag: "section" }}
@@ -326,7 +326,8 @@ describe("InspectorNodeSummary — Typography section (Checkpoint 4.2)", () => {
       />,
     );
 
-    expect(screen.queryByText("Typography")).not.toBeInTheDocument();
+    expect(screen.getByText("Typography")).toBeInTheDocument();
+    expect(screen.getByText(/reach the text inside this container/)).toBeInTheDocument();
   });
 
   it("omits the Typography section for a media tag", () => {

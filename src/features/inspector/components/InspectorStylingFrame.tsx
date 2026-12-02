@@ -454,8 +454,12 @@ export function InspectorStylingFrame({
           const groups = [
             ...new Set(own.flatMap((subsection) => subsection.groups)),
           ];
-          const merged =
-            own.length === 1 && SUBSECTION_LABELS[own[0].id] === category.label;
+          // A subsection named like its category merges into it (InspectorSection: no
+          // second header): the category header then carries that group's CSS menu —
+          // also when other subsections follow it (BC-17.7.B: Typography → Text, …).
+          const merged = own.some(
+            (subsection) => SUBSECTION_LABELS[subsection.id] === category.label,
+          );
           const isOpen = search
             ? !searchCollapsed.has(category.id)
             : isCategoryExpanded(expanded, category.id);

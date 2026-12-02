@@ -65,7 +65,7 @@ export const INSPECTOR_CATEGORIES: readonly InspectorCategoryDescriptor[] = [
   {
     id: "typography",
     label: "Typography",
-    help: "Font, size, weight, alignment, spacing and colour of text.",
+    help: "Font, size, weight, alignment, spacing and colour of text; wrapping, decoration, font features, shadows and writing direction. On a container, colour, font, style, spacing, transform, alignment and line height reach the text inside it (size and weight don't).",
     groups: ["typography"],
     defaultExpanded: true,
   },
@@ -164,7 +164,13 @@ export type InspectorSubsectionId =
   /** BC-17.6: generated content of ::before, ::after, ::marker. */
   | "generatedContent"
   /** BC-17.6: the ::first-letter drop-cap layout control. */
-  | "dropCap";
+  | "dropCap"
+  /** BC-17.7.B: the Stage B typography subsections. */
+  | "text"
+  | "textDecoration"
+  | "fontFeatures"
+  | "textShadow"
+  | "direction";
 
 export const SUBSECTION_CATEGORY: Readonly<
   Record<InspectorSubsectionId, InspectorCategoryId>
@@ -190,6 +196,11 @@ export const SUBSECTION_CATEGORY: Readonly<
   counters: "counters",
   generatedContent: "counters",
   dropCap: "typography",
+  text: "typography",
+  textDecoration: "typography",
+  fontFeatures: "typography",
+  textShadow: "typography",
+  direction: "typography",
 };
 
 export const SUBSECTION_LABELS: Readonly<
@@ -216,4 +227,9 @@ export const SUBSECTION_LABELS: Readonly<
   counters: "Counters",
   generatedContent: "Generated Content",
   dropCap: "Drop Cap",
+  text: "Text",
+  textDecoration: "Decoration",
+  fontFeatures: "Font features",
+  textShadow: "Text shadow",
+  direction: "Direction & writing mode",
 };

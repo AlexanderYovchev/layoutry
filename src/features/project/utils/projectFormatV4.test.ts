@@ -708,10 +708,6 @@ describe("strict validation of the styling foundation", () => {
 
   it.each([
     ["an unknown direction", { typography: { direction: "auto" } }],
-    [
-      "a sideways writing mode (not admitted before BC-17.7)",
-      { typography: { writingMode: "sideways-rl" } },
-    ],
     ["an unknown dir", { dir: "rtl-ish" }],
     [
       "a logical side with a unit object where a number belongs",
@@ -722,6 +718,14 @@ describe("strict validation of the styling foundation", () => {
     ["an outline style of hidden", { outline: { style: "hidden" } }],
   ])("refuses %s", (_label, fields) => {
     rejected(v4(pageWith(button(fields as never))), "invalid-structure");
+  });
+
+  it("BC-17.7.B (B-R1): a sideways writing mode is valid in revision 4 and refused as forged in an older revision", () => {
+    const sideways = pageWith(
+      button({ typography: { writingMode: "sideways-rl" } } as never),
+    );
+    expect(parseProjectFile(v4(sideways)).ok).toBe(true);
+    rejected(v4(sideways, { formatRevision: 3 }), "migration-failed");
   });
 
   const progress = (extra: Record<string, unknown>) =>

@@ -32,8 +32,11 @@ export const CURRENT_PROJECT_FORMAT_VERSION = 4;
  *   extended typography, Flex/Grid, Normal Flow/float/columns, elliptical
  *   radii, border-image, scroll/scrollbar and image cursors, and the new
  *   StyleRule groups. Most of it is persisted-only until its BC-17.7 stage.
+ * - 4 (BC-17.7.B, B-R1): the sideways-rl / sideways-lr writing modes (an
+ *   enum widening of typography.writingMode, visually verified in three
+ *   engines). The step (4,3)→(4,4) changes no content.
  */
-export const CURRENT_PROJECT_FORMAT_REVISION = 3;
+export const CURRENT_PROJECT_FORMAT_REVISION = 4;
 /** The first format version that carries formatRevision. */
 export const REVISIONED_FORMAT_VERSION = 4;
 export const PROJECT_FILE_EXTENSION = ".layoutry";

@@ -21,6 +21,10 @@ const corpus: unknown[] = [
     lineHeight: { value: 1.5, unit: "unitless" },
   },
   { direction: "rtl", writingMode: "vertical-rl" },
+  // BC-17.7.B (format 4.4): the widened writing-mode enum, valid and invalid.
+  { writingMode: "sideways-lr" },
+  { writingMode: "sideways-rl", textShadow: [] },
+  { writingMode: "sideways-up" },
   { initialLetter: { lines: 3, sink: 2 } },
   { textWrap: "balance" },
   {

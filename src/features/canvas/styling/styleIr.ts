@@ -21,6 +21,15 @@ export type StyleSurface = "design" | "preview" | "export";
  */
 export const STYLE_BUCKET = {
   defaults: 0,
+  /**
+   * BC-17.7.B (OD-3, QA-02): the container typography inheritance bridge.
+   * Order key 1.5 (bucket 0.25, tier 1): after every default presentation
+   * (key 1) and before every authored rule (role groups key 2, an
+   * element's own rules key 3 and up), so a bridge beats a descendant's
+   * BUILT-IN default and loses to anything the descendant authors, in
+   * Design, Preview and Export alike. Never a condition bucket.
+   */
+  bridge: 0.25,
   base: 1,
   ancestor: 2,
   hover: 3,
@@ -65,6 +74,13 @@ export interface StyleSelector {
   conditions?: readonly string[];
   ancestor?: { className: string; condition: string };
   pseudoElement?: string;
+  /**
+   * BC-17.7.B: the subject's DESCENDANTS (the inheritance bridge), printed
+   * :where(<subject, conditions, ancestor> *):not(<BRIDGE_EXCLUDED>) —
+   * specificity (0,1,0) from the :not() class, every element below the
+   * subject except form controls. Never combined with chain/pseudoElement.
+   */
+  descendants?: true;
 }
 
 export interface StyleIrRule {

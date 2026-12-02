@@ -1,4 +1,9 @@
 import { useCallback, useMemo, type ReactNode } from "react";
+import { InspectorTextSection } from "@/features/inspector/components/InspectorTextSection";
+import { InspectorTextDecorationSection } from "@/features/inspector/components/InspectorTextDecorationSection";
+import { InspectorFontFeaturesSection } from "@/features/inspector/components/InspectorFontFeaturesSection";
+import { InspectorTextShadowSection } from "@/features/inspector/components/InspectorTextShadowSection";
+import { InspectorDirectionSection } from "@/features/inspector/components/InspectorDirectionSection";
 import {
   InspectorAccessibilitySection,
   hasAccessibilityFields,
@@ -161,6 +166,32 @@ const SUBSECTIONS: readonly {
     id: "typography",
     groups: ["typography"],
     render: (node) => <InspectorTypographySection node={node} />,
+  },
+  // BC-17.7.B: the Stage B typography subsections (one or several elements).
+  {
+    id: "text",
+    groups: ["typography"],
+    render: (node) => <InspectorTextSection nodes={[node]} />,
+  },
+  {
+    id: "textDecoration",
+    groups: ["typography"],
+    render: (node) => <InspectorTextDecorationSection nodes={[node]} />,
+  },
+  {
+    id: "fontFeatures",
+    groups: ["typography"],
+    render: (node) => <InspectorFontFeaturesSection nodes={[node]} />,
+  },
+  {
+    id: "textShadow",
+    groups: ["typography"],
+    render: (node) => <InspectorTextShadowSection nodes={[node]} />,
+  },
+  {
+    id: "direction",
+    groups: ["typography"],
+    render: (node) => <InspectorDirectionSection nodes={[node]} />,
   },
   {
     id: "background",

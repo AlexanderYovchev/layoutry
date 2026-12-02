@@ -3,7 +3,14 @@
 import { useFieldAllowed } from "@/features/inspector/components/InspectorFieldAllowList";
 
 import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight } from "lucide-react";
+import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
+  ArrowLeftToLine,
+  ArrowRightToLine,
+} from "lucide-react";
 import { useState } from "react";
 import { InspectorColorFieldShell } from "@/features/inspector/components/InspectorColorFieldShell";
 import { InspectorFontFamilyField } from "@/features/inspector/components/InspectorFontFamilyField";
@@ -35,6 +42,7 @@ import {
   type TypographySettings,
 } from "@/features/editor/types/typography";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import { InspectorTypographyInheritanceNote } from "@/features/inspector/components/InspectorTypographyInheritanceNote";
 
 interface InspectorTypographySectionProps {
   node: EditorElementNode;
@@ -105,19 +113,28 @@ const TEXT_DECORATION_VALUE_TO_LABEL: Record<TextDecorationLine, string> = {
   "line-through": "Line Through",
 };
 
-const TEXT_ALIGN_OPTIONS = ["Left", "Center", "Right", "Justify"];
+// BC-17.7.B: logical Start / End follow the writing direction (left in LTR, right in RTL).
+const TEXT_ALIGN_OPTIONS = [
+  "Left",
+  "Center",
+  "Right",
+  "Justify",
+  "Start",
+  "End",
+];
 const TEXT_ALIGN_LABEL_TO_VALUE: Record<string, TextAlign> = {
   Left: "left",
   Center: "center",
   Right: "right",
   Justify: "justify",
+  Start: "start",
+  End: "end",
 };
 const TEXT_ALIGN_VALUE_TO_LABEL: Record<TextAlign, string> = {
   left: "Left",
   center: "Center",
   right: "Right",
   justify: "Justify",
-  // BC-17.7.A: logical start/end (format 4.3) are shown, never offered, until BC-17.7.B.
   start: "Start",
   end: "End",
 };
@@ -126,6 +143,8 @@ const TEXT_ALIGN_ICONS = {
   Center: <AlignCenter className="size-3.5" />,
   Right: <AlignRight className="size-3.5" />,
   Justify: <AlignJustify className="size-3.5" />,
+  Start: <ArrowLeftToLine className="size-3.5" />,
+  End: <ArrowRightToLine className="size-3.5" />,
 };
 
 /**
@@ -267,6 +286,7 @@ export function InspectorTypographySection({
 
   return (
     <InspectorSection cssGroup="typography" label="Typography" defaultOpen>
+      <InspectorTypographyInheritanceNote node={node} />
       {allowed("fontFamily") && (
         <InspectorPropertyRow
           label="Font"

@@ -31,11 +31,13 @@ function document(): EditorElementNode {
       { id: "e-h1", tag: "h1", text: "Heading" },
       { id: "e-p", tag: "p", text: "Paragraph" },
       // Inheritance: the same effective colour, authored on the child in one case and inherited in the other.
-      // A red section: its paragraph keeps its OWN default colour (text elements always have one).
+      // BC-17.7.B (OD-3): a red section's paragraph inherits the red (the container bridge replaces its
+      // built-in default colour) — the same EFFECTIVE colour as a paragraph that authors red itself.
       { id: "e-red-box", tag: "section", typography: { color: "#ff0000" }, children: [{ id: "e-inherits", tag: "p", text: "In red box" }] },
       { id: "e-own-red", tag: "p", text: "Own red", typography: { color: "rgb(255, 0, 0)" } },
       { id: "e-hex-red", tag: "p", text: "Hex red", typography: { color: "#f00" } },
-      // Same authored 2em; the section's 10px is not rendered (containers have no typography), so both render 32px.
+      // Same authored 2em. BC-17.7.B: container typography renders now, so 2em in the 10px section is 20px
+      // (native em inheritance; the bridge never carries font size); 2em in the page is 32px.
       { id: "e-small", tag: "section", typography: { fontSize: { value: 10, unit: "px" } }, children: [{ id: "e-em-a", tag: "p", text: "2em in 10px", typography: { fontSize: { value: 2, unit: "em" } } }] },
       { id: "e-em-b", tag: "p", text: "2em in 16px", typography: { fontSize: { value: 2, unit: "em" } } },
       { id: "e-px-32", tag: "p", text: "32px", typography: { fontSize: { value: 32, unit: "px" } } },
@@ -94,13 +96,19 @@ test("an unset h1 and p read Mixed (32px vs 16px), and editing the Mixed field s
   await expect(fontSize(page)).toHaveValue("24");
 });
 
-test("cascade and units: the same red written two ways is one value; a red section doesn't make its paragraph red; 2em and 32px that both render 32px are one value", async ({ page }) => {
+test("cascade and units: the same red written two ways is one value; an inherited red equals an authored red (OD-3, QA-03); 2em and 32px that both render 32px are one value", async ({ page }) => {
   await select(page, ["e-own-red", "e-hex-red"]);
   await expect(inspector(page).getByRole("textbox", { name: "Text color" })).toHaveValue("#ff0000");
+  // BC-17.7.B: inherited from the red section vs authored red — one effective value.
   await select(page, ["e-inherits", "e-own-red"]);
-  await expect(inspector(page).getByRole("textbox", { name: "Text color" })).toHaveAttribute("placeholder", "Mixed");
-  await select(page, ["e-em-a", "e-em-b", "e-px-32"]);
-  await expect(page.locator(`${SURFACE} [data-node-id="e-em-a"]`)).toHaveCSS("font-size", "32px");
+  await expect(inspector(page).getByRole("textbox", { name: "Text color" })).toHaveValue("#ff0000");
+  // Two paragraphs that author no colour share the single-selection section, which shows AUTHORED
+  // values: "Unset" for both (one inherits red, one keeps its built-in colour — never a false value).
+  await select(page, ["e-inherits", "e-p"]);
+  await expect(inspector(page).getByRole("textbox", { name: "Text color", exact: true })).toHaveAttribute("placeholder", "Unset");
+  await expect(page.locator(`${SURFACE} [data-node-id="e-em-a"]`)).toHaveCSS("font-size", "20px");
+  await select(page, ["e-em-b", "e-px-32"]);
+  await expect(page.locator(`${SURFACE} [data-node-id="e-em-b"]`)).toHaveCSS("font-size", "32px");
   await expect(fontSize(page)).toHaveValue("32");
   // Authored values differ (2em, 2em, 32px): the row is "set", the shown value is the rendered one.
 });

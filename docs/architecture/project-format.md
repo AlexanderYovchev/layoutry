@@ -9,7 +9,7 @@ serves browser storage (PROJECT-1.2, see
 - **Code:** `src/features/project/`. Public API: `src/features/project/index.ts`.
 - **Document schema:** `src/features/editor/schemas/editorDocumentSchema.ts`.
 
-## Structure (format version 4, revision 3)
+## Structure (format version 4, revision 4)
 
 ```json
 {
@@ -173,6 +173,17 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   the other seven pseudo-element targets were already part of revision
   0 (BC-17.2) and are unchanged; BC-17.6 only makes them authorable.
   Frozen fixture: `project-4.2-pseudo-elements.layoutry`.
+- **Revision 4 (BC-17.7.B, B-R1): sideways writing modes.** The
+  typography writing-mode enum gains `sideways-rl` and `sideways-lr`,
+  added only after a three-engine visual check (Chromium, Firefox and
+  WebKit rotate every glyph and progress the lines as specified). The
+  (4,3) → (4,4) step changes no content; a file claiming revision 3 or
+  older that already holds a sideways writing mode (element, rule, keyframe
+  stop or preset) is refused as forged (`migration-failed`). Stage B's
+  typography controls, the OD-3 container inheritance bridge and the
+  pseudo-element allow-list expansion needed no other format change: they
+  activate fields revision 3 already stores. Frozen fixture:
+  `project-4.4-typography.layoutry`.
 - **Revision 3 (BC-17.7.A): the BC-17.7 styling model.** The one shape
   change: a Flow element's resize is no longer one px record
   `dimensions` {preferredWidth, preferredHeight, offsetX, offsetY} but the
@@ -266,7 +277,7 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   `PROJECT_FORMAT_MIGRATIONS`. Today it has three steps, 1 → 2 (BC-05.3),
   2 → 3 (BC-09.2) and 3 → 4 (BC-17.2), then the format 4 revision steps
   ((4,0) → (4,1), BC-17.5.2; (4,1) → (4,2), BC-17.6; (4,2) → (4,3),
-  BC-17.7.A).
+  BC-17.7.A; (4,3) → (4,4), BC-17.7.B).
 
 ### Migration contract
 

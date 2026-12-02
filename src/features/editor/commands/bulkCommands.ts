@@ -557,3 +557,21 @@ function clampDimensions(dimensions: ElementDimensions): ElementDimensions {
     offsetY: dimensions.offsetY,
   };
 }
+
+/**
+ * BC-17.7.B — the text-overflow ellipsis preset: text-overflow ellipsis only
+ * shows when the text can't wrap and overflows a clipping box, and the
+ * compiler never adds those declarations implicitly. So the preset AUTHORS
+ * the three fields explicitly on every target, in one document change (one
+ * Undo step that restores the exact previous representation): typography
+ * textOverflow "ellipsis" and whiteSpace "nowrap", display overflow
+ * "hidden". Every other authored field is kept.
+ */
+export function applyTextEllipsisPreset(
+  root: EditorElementNode,
+  ids: ReadonlySet<string>,
+): EditorElementNode {
+  let next = setElementsTypographyField(root, ids, "textOverflow", "ellipsis");
+  next = setElementsTypographyField(next, ids, "whiteSpace", "nowrap");
+  return setElementsDisplayField(next, ids, "overflow", "hidden");
+}

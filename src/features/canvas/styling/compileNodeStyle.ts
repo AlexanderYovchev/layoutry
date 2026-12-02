@@ -15,6 +15,16 @@ import {
 } from "@/features/canvas/styling/resolveNodeStyleRecipe";
 import { serializeStyleObject } from "@/features/canvas/styling/serializeStyleObject";
 import {
+  bridgeDeclarations,
+  typographyExtensionDeclarations,
+} from "@/features/canvas/styling/typographyDeclarations";
+import { resolveTypographyStyle } from "@/features/canvas/utils/resolveTypographyStyle";
+import {
+  isTypographyBridgeContainer,
+  lineClampApplicability,
+} from "@/features/editor/rules/typographyRules";
+import type { DisplaySettings } from "@/features/editor/types/display";
+import {
   atomSelector,
   conditionBucket,
   orderedRules,
@@ -237,6 +247,14 @@ function needsDropCapContainment(
   );
 }
 
+function hasAuthoredOverflow(display: DisplaySettings | undefined): boolean {
+  return (
+    display?.overflow !== undefined ||
+    display?.overflowX !== undefined ||
+    display?.overflowY !== undefined
+  );
+}
+
 function hasFoundationData(node: EditorElementNode): boolean {
   return (
     node.styleRules !== undefined ||
@@ -445,6 +463,18 @@ function compileRules(
   const { node } = input;
   const rules: StyleIrRule[] = [];
   const inactiveRules = new Set(inactive?.rules.map((entry) => entry.ruleId));
+  // BC-17.7.B (OD-3, QA-02): the Default container typography bridge. Emitted in
+  // the rules phase so the export (which compiles rules separately) gets it too.
+  if (isTypographyBridgeContainer(node)) {
+    const bridge = bridgeDeclarations(node.typography);
+    if (bridge.length > 0)
+      rules.push({
+        bucket: STYLE_BUCKET.bridge,
+        tier: 1,
+        selector: { subject: input.nodeClass, descendants: true },
+        declarations: bridge,
+      });
+  }
   const element = {
     tag: node.tag,
     customProgress:
@@ -486,6 +516,18 @@ function compileRules(
     const groups = activeGroups(rule, inactive);
     const { mediaFit, ...boxGroups } = groups;
     const declarations = [
+      // BC-17.7.B: the format 4.3 typography (clamp support first, so an overflow this rule authors wins).
+      ...validatedFoundation(
+        node.id,
+        typographyExtensionDeclarations(groups.typography, {
+          lineClamp:
+            rule.target === "element" &&
+            lineClampApplicability(node, rule.condition).status ===
+              "applicable",
+          authoredOverflow: hasAuthoredOverflow(groups.display),
+        }),
+        report,
+      ),
       ...validatedDeclarations(
         node.id,
         physicalGroupStyle(node, boxGroups, groupContext),
@@ -506,6 +548,24 @@ function compileRules(
       if (value !== undefined) declarations.push(["content", value, true]);
     }
     const bucket = conditionBucket(rule.condition);
+    // BC-17.7.B (OD-3): a container's Element rule bridges its typography to
+    // its descendants while the rule's condition matches (bridge bucket: below
+    // anything a descendant authors, above its built-in defaults).
+    if (rule.target === "element" && isTypographyBridgeContainer(node)) {
+      const bridge = bridgeDeclarations(groups.typography);
+      if (bridge.length > 0)
+        rules.push({
+          bucket: STYLE_BUCKET.bridge,
+          tier: 1,
+          selector: {
+            subject: input.nodeClass,
+            conditions,
+            ...(ancestor ? { ancestor } : {}),
+            descendants: true,
+          },
+          declarations: bridge,
+        });
+    }
     // BC-17.6.1 QA-04: a floated ::first-letter in a state contains its
     // paragraph only in that state (the Default case is a base declaration).
     // The rule is active here (inactive rules were skipped above), and its
@@ -619,7 +679,21 @@ export function compileBaseDeclarations(
   ) =>
     evaluateContextCapability(capability, node, parent).status === "applicable";
   return plain([
+    // BC-17.7.B: the format 4.3 typography (clamp support first, so an authored overflow wins).
+    ...validatedFoundation(
+      node.id,
+      typographyExtensionDeclarations(node.typography, {
+        lineClamp: lineClampApplicability(node, null).status === "applicable",
+        authoredOverflow: hasAuthoredOverflow(node.display),
+      }),
+      report,
+    ),
     ...validatedDeclarations(node.id, recipeStyle, report, resolveUrl),
+    // BC-17.7.B (OD-3): a container's own typography (container recipes carry none;
+    // text elements already print theirs through their recipe).
+    ...(isTypographyBridgeContainer(node) && node.typography
+      ? validatedDeclarations(node.id, resolveTypographyStyle(node), report)
+      : []),
     ...(needsDropCapContainment(node, parent)
       ? ([["display", "flow-root"]] as const)
       : []),

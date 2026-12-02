@@ -39,6 +39,17 @@ function assertFragment(fragment: string): string {
 const SCOPE_TOKEN = /^[a-z0-9-]+$/;
 
 /**
+ * BC-17.7.B — what the inheritance bridge never reaches: form controls keep
+ * their own built-in colour scheme (a container's light text must not turn a
+ * light button's label invisible). The class is never assigned to any
+ * element; it only gives the bridge its (0,1,0) specificity, so it beats
+ * Export's class-based default presentations (printed earlier) as well as
+ * Design's :where() ones.
+ */
+export const BRIDGE_EXCLUDED =
+  ".ly-bridge-none, button, input, select, textarea, option";
+
+/**
  * A selector as CSS text. With a scope, the rule only matches inside the
  * element carrying data-ly-sheet="<scope>" (the surface that owns the
  * sheet), at zero specificity — so a document sheet can never reach
@@ -46,6 +57,23 @@ const SCOPE_TOKEN = /^[a-z0-9-]+$/;
  */
 export function printSelector(selector: StyleSelector, scope?: string): string {
   const subject = `.${assertClass(selector.subject)}`;
+  if (selector.descendants) {
+    if (selector.chain?.length || selector.pseudoElement || selector.where)
+      throw new StylePrintError(
+        "A descendants selector takes no chain, pseudo-element or :where subject.",
+      );
+    let inner = subject;
+    if (scope !== undefined) {
+      if (!SCOPE_TOKEN.test(scope))
+        throw new StylePrintError(`Refusing to print the scope "${scope}".`);
+      inner += `:where([data-ly-sheet="${scope}"] *)`;
+    }
+    for (const condition of selector.conditions ?? [])
+      inner += `:where(${assertFragment(condition)})`;
+    if (selector.ancestor)
+      inner += `:where(.${assertClass(selector.ancestor.className)}${assertFragment(selector.ancestor.condition)} *)`;
+    return `:where(${inner} *):not(${BRIDGE_EXCLUDED})`;
+  }
   let text = selector.where ? `:where(${subject})` : subject;
   if (scope !== undefined) {
     if (!SCOPE_TOKEN.test(scope))

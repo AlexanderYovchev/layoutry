@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { isNavigableLink, resolveAccessibilityAttributes, resolveDerivedAccessibilityAttributes } from "@/features/editor/rules/accessibilityAttributes";
+import { hasDefaultTypographyBridge } from "@/features/editor/rules/typographyRules";
 import {
   compileBaseDeclarations,
   compileKeyframes,
@@ -605,7 +606,8 @@ function compileExportStyleRules(state: BuildState, document: EditorElementNode)
   const visit = (node: EditorElementNode, ancestors: EditorElementNode[]) => {
     const element = state.elements.get(node.id);
     const context = state.placements.get(node.id);
-    if (element && context && (node.styleRules?.length ?? 0) > 0) {
+    // BC-17.7.B: a container whose Default typography bridges to its descendants has a rule too.
+    if (element && context && ((node.styleRules?.length ?? 0) > 0 || hasDefaultTypographyBridge(node))) {
       const inner = hasInnerMediaElement(node) ? state.innerElements.get(node.id) : undefined;
       const ir = compileNodeStyle({
         node,

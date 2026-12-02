@@ -193,6 +193,35 @@ const BOX_TYPOGRAPHY_FIELDS = [
   "unicodeBidi",
   "writingMode",
   "textOrientation",
+  // BC-17.7.B: generated boxes take the Stage B typography like any element
+  // (O15 probes: text-shadow and vertical-align render in all three engines);
+  // line clamping stays on real block text elements.
+  "textTransform",
+  "wordSpacing",
+  "textIndent",
+  "whiteSpace",
+  "textWrap",
+  "textOverflow",
+  "hyphens",
+  "wordBreak",
+  "overflowWrap",
+  "lineBreak",
+  "verticalAlign",
+  "textShadow",
+  "textDecorationStyle",
+  "textDecorationColor",
+  "textDecorationThickness",
+  "textUnderlineOffset",
+  "textUnderlinePosition",
+  "textEmphasis",
+  "fontVariantCaps",
+  "fontVariantNumeric",
+  "fontVariantLigatures",
+  "fontKerning",
+  "fontStretch",
+  "fontOpticalSizing",
+  "fontFeatureSettings",
+  "fontVariationSettings",
 ] as const;
 const DISPLAY_FIELDS_NO_FLOAT = [
   "display",
@@ -209,6 +238,32 @@ const BEFORE_AFTER_FIELDS: FieldAllowList = {
   display: DISPLAY_FIELDS_NO_FLOAT,
 };
 
+/**
+ * BC-17.7.B (O15) — a field offered on a target that one engine doesn't
+ * render there: shown by the Inspector next to the field. (Fields that render
+ * in at most one engine are not offered at all.)
+ */
+export const TARGET_FIELD_NOTES: Readonly<
+  Partial<Record<StyleTargetId, Readonly<Record<string, string>>>>
+> = {
+  "first-line": {
+    textTransform:
+      "Safari (WebKit) doesn't apply text transform to the first line; Chrome and Firefox do.",
+  },
+  marker: {
+    textTransform:
+      "Safari (WebKit) doesn't apply text transform to list markers; Chrome and Firefox do.",
+    wordSpacing:
+      "Firefox doesn't apply word spacing to list markers; Chrome and Safari do.",
+  },
+  selection: {
+    textDecorationStyle:
+      "Safari (WebKit) doesn't draw decoration styles on selected text; Chrome and Firefox do.",
+    textDecorationColor:
+      "Safari (WebKit) doesn't draw decoration colours on selected text; Chrome and Firefox do.",
+  },
+};
+
 const NON_ELEMENT_TARGET_GROUPS: Readonly<
   Record<Exclude<StyleTargetId, "element">, TargetGroups>
 > = {
@@ -222,6 +277,11 @@ const NON_ELEMENT_TARGET_GROUPS: Readonly<
         "color",
         "letterSpacing",
         "textDecorationLine",
+        // BC-17.7.B (O15: Chromium, Firefox and WebKit render them).
+        "textShadow",
+        "textTransform",
+        "wordSpacing",
+        "textDecorationStyle",
       ],
       filters: ["opacity"],
     },
@@ -233,12 +293,25 @@ const NON_ELEMENT_TARGET_GROUPS: Readonly<
   // Older rules holding counters stay stored and inactive (not printed).
   marker: {
     groups: ["typography"],
-    fields: { typography: [...FONT_FIELDS, "color"] },
+    // BC-17.7.B (O15): text-transform renders in Chromium and Firefox, word
+    // spacing in Chromium and WebKit (notes); text-shadow and decoration on
+    // ::marker render in at most one engine, so they aren't offered.
+    fields: {
+      typography: [...FONT_FIELDS, "color", "textTransform", "wordSpacing"],
+    },
   },
   selection: {
     groups: ["typography", "background"],
     fields: {
-      typography: ["color", "textDecorationLine"],
+      // BC-17.7.B (O15): text-shadow in all three engines; decoration style
+      // and colour in Chromium and Firefox (WebKit note).
+      typography: [
+        "color",
+        "textDecorationLine",
+        "textShadow",
+        "textDecorationStyle",
+        "textDecorationColor",
+      ],
       background: ["color"],
     },
   },
@@ -252,6 +325,14 @@ const NON_ELEMENT_TARGET_GROUPS: Readonly<
         "letterSpacing",
         "lineHeight",
         "textDecorationLine",
+        // BC-17.7.B (O15): text-shadow, word spacing, decoration style in all
+        // three engines; text-transform in Chromium and Firefox (WebKit note).
+        // vertical-align isn't applicable to ::first-line (spec; renders only
+        // in Firefox), so it isn't offered.
+        "textShadow",
+        "wordSpacing",
+        "textDecorationStyle",
+        "textTransform",
       ],
     },
   },
@@ -274,6 +355,10 @@ const NON_ELEMENT_TARGET_GROUPS: Readonly<
         "letterSpacing",
         "textDecorationLine",
         "initialLetter",
+        // BC-17.7.B (O15: all three engines).
+        "textShadow",
+        "textTransform",
+        "verticalAlign",
       ],
       display: ["float"],
     },

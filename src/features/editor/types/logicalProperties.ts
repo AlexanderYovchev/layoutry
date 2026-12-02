@@ -78,12 +78,24 @@ export const UNICODE_BIDI_VALUES = [
 ] as const;
 export type UnicodeBidiValue = (typeof UNICODE_BIDI_VALUES)[number];
 
-/** sideways-rl/-lr are added only if BC-17.7 confirms two engines (O15). */
+/**
+ * BC-17.7.B (B-R1): sideways-rl / sideways-lr were added in project format
+ * 4.4 after a three-engine VISUAL check (Chromium, Firefox and WebKit all
+ * rotate every glyph and progress the lines as specified — BC-17.7.B
+ * Browser Compatibility report); format ≤ 4.3 files can't hold them.
+ */
 export const WRITING_MODE_VALUES = [
   "horizontal-tb",
   "vertical-rl",
   "vertical-lr",
+  "sideways-rl",
+  "sideways-lr",
 ] as const;
+/** The writing modes format revision 4 added (a format ≤ 4.3 file holding one is forged). */
+export const FORMAT_4_4_WRITING_MODES: readonly string[] = [
+  "sideways-rl",
+  "sideways-lr",
+];
 export type WritingModeValue = (typeof WRITING_MODE_VALUES)[number];
 
 export const TEXT_ORIENTATION_VALUES = [

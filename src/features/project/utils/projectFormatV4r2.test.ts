@@ -47,10 +47,10 @@ const dropCap = (groups: Record<string, unknown>): EditorElementNode =>
   }) as EditorElementNode;
 
 describe("format 4 revision 2 (drop cap)", () => {
-  it("is reached by the steps (4,0)→(4,1)→(4,2); BC-17.7.A's (4,2)→(4,3) follows it", () => {
+  it("is reached by the steps (4,0)→(4,1)→(4,2); BC-17.7.A's (4,2)→(4,3) and BC-17.7.B's (4,3)→(4,4) follow it", () => {
     expect(CURRENT_PROJECT_FORMAT_REVISION).toBeGreaterThanOrEqual(2);
     expect(PROJECT_REVISION_MIGRATIONS.map((step) => step.from)).toEqual([
-      0, 1, 2,
+      0, 1, 2, 3,
     ]);
   });
 
@@ -68,7 +68,7 @@ describe("format 4 revision 2 (drop cap)", () => {
     const raw = JSON.parse(text);
     const result = migrateProjectFile(raw);
     if (!result.ok) throw new Error(result.error.message);
-    expect(result.value).toEqual({ ...raw, formatRevision: 3 });
+    expect(result.value).toEqual({ ...raw, formatRevision: 4 });
     expect(raw.formatRevision).toBe(1);
   });
 
@@ -87,7 +87,7 @@ describe("format 4 revision 2 (drop cap)", () => {
         parsed.project.document.children?.[0].styleRules?.[0].groups,
       ).toEqual(groups);
       expect(serializeProject(parsed.project)).toBe(
-        text.replace('"formatRevision": 2,', '"formatRevision": 3,'),
+        text.replace('"formatRevision": 2,', '"formatRevision": 4,'),
       );
     }
   });
@@ -123,7 +123,7 @@ describe("format 4 revision 2 (drop cap)", () => {
     const parsed = parseProjectFile(text);
     if (!parsed.ok) throw new Error(parsed.error.message);
     expect(serializeProject(parsed.project)).toBe(
-      text.replace('"formatRevision": 2,', '"formatRevision": 3,'),
+      text.replace('"formatRevision": 2,', '"formatRevision": 4,'),
     );
     const targets = new Set<string>();
     const walk = (node: EditorElementNode) => {
@@ -157,7 +157,7 @@ describe("format 4 revision 2 (drop cap)", () => {
     const parsed = parseProjectFile(text);
     if (!parsed.ok) throw new Error(parsed.error.message);
     expect(serializeProject(parsed.project)).toBe(
-      text.replace('"formatRevision": 2,', '"formatRevision": 3,'),
+      text.replace('"formatRevision": 2,', '"formatRevision": 4,'),
     );
     const nodes: EditorElementNode[] = [];
     const walk = (node: EditorElementNode) => {
@@ -195,7 +195,7 @@ describe("format 4 revision 2 (drop cap)", () => {
     ).toEqual(["counter-steps", "counter-outline"]);
   });
 
-  it("BC-17.6.1 QA-08F: a revision 1 file keeps its component-root metadata through the (4,1)→(4,2) and (4,2)→(4,3) steps; a newer revision (4) is refused", () => {
+  it("BC-17.6.1 QA-08F: a revision 1 file keeps its component-root metadata through the (4,1)→(4,2) and (4,2)→(4,3) steps; a newer revision (5) is refused", () => {
     const text = readFileSync(
       path.join(
         process.cwd(),
@@ -209,13 +209,13 @@ describe("format 4 revision 2 (drop cap)", () => {
     const parsed = parseProjectFile(text);
     if (!parsed.ok) throw new Error(parsed.error.message);
     expect(serializeProject(parsed.project)).toBe(
-      text.replace('"formatRevision": 1,', '"formatRevision": 3,'),
+      text.replace('"formatRevision": 1,', '"formatRevision": 4,'),
     );
     expect(
       serializeProject(parsed.project).match(/"component": "card"/g),
     ).toHaveLength(2);
     const future = parseProjectFile(
-      withEnvelope(page(), { formatRevision: 4 }),
+      withEnvelope(page(), { formatRevision: 5 }),
     );
     expect(future.ok).toBe(false);
     expect(future.ok ? "" : future.error.code).toBe("unsupported-version");
