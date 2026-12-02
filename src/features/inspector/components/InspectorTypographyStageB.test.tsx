@@ -133,6 +133,53 @@ describe("Stage B subsections", () => {
     });
   });
 
+  it("B-QA-02: a Hover clamp names the higher-ranked state whose display wins over it (it isn't reported inactive)", () => {
+    show(
+      [
+        {
+          id: "p",
+          tag: "p",
+          text: "x",
+          styleRules: [
+            {
+              id: "h",
+              target: "element",
+              condition: { self: ["hover"] },
+              groups: { typography: { lineClamp: 2 } },
+            },
+            {
+              id: "a",
+              target: "element",
+              condition: { self: ["active"] },
+              groups: { display: { display: "inline-block" } },
+            },
+          ],
+        },
+      ],
+      ["p"],
+    );
+    act(() => store().setStylingCondition({ self: ["hover"] }));
+    open("Text");
+    expect(
+      screen.getByText(/The clamp isn't applied while Active applies/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/a state line clamp isn't applied/)).toBeNull();
+  });
+
+  it("B-QA-05: ::before offers the Stage B rows; block-container fields say they need a block display", () => {
+    show([{ id: "p", tag: "p", text: "x" }], ["p"]);
+    act(() => store().setStylingTarget("before"));
+    open("Text");
+    expect(select("Transform")).toBeInTheDocument();
+    // Indent, Wrap and Text overflow (three rows) carry the note.
+    expect(
+      screen.getAllByRole("button", {
+        name: /Applies only when this pseudo-element's Display is Block/,
+      }),
+    ).toHaveLength(3);
+    expect(screen.queryByLabelText("Line clamp")).toBeNull();
+  });
+
   it("::placeholder shows only its allowed rows (O15): Transform and Word spacing, not Wrap", () => {
     show([{ id: "in", tag: "input" }], ["in"]);
     act(() => store().setStylingTarget("placeholder"));
@@ -145,7 +192,7 @@ describe("Stage B subsections", () => {
     expect(hasSubsection("Direction & writing mode")).toBe(false);
   });
 
-  it("multi-selection: differing values read Mixed; one choice sets every element in one Undo step", () => {
+  it("multi-selection: with no rendered surface the values can't be read (Unknown — B-QA-01; effective cases in InspectorTypographyEffective); one choice sets every element in one Undo step", () => {
     show(
       [
         {
@@ -160,7 +207,7 @@ describe("Stage B subsections", () => {
     );
     open("Text");
     expect(
-      within(select("Transform")).getByRole("option", { name: "Mixed" }),
+      within(select("Transform")).getByRole("option", { name: "Unknown" }),
     ).toBeInTheDocument();
     fireEvent.change(select("Transform"), { target: { value: "capitalize" } });
     expect(node("a")?.typography?.textTransform).toBe("capitalize");

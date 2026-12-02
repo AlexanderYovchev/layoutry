@@ -4,7 +4,10 @@ import {
   compileDocumentSheet,
   DocumentStyleCompiler,
 } from "@/features/canvas/styling/documentStyleCompiler";
-import { typographyExtensionDeclarations } from "@/features/canvas/styling/typographyDeclarations";
+import {
+  lineClampDeclarations,
+  typographyExtensionDeclarations,
+} from "@/features/canvas/styling/typographyDeclarations";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { StyleRule } from "@/features/editor/types/styleRules";
 import type { TypographySettings } from "@/features/editor/types/typography";
@@ -23,15 +26,14 @@ const page = (...children: EditorElementNode[]): EditorElementNode => ({
   tag: "page",
   children,
 });
-const decls = (
-  typography: TypographySettings,
-  lineClamp = true,
-  authoredOverflow = false,
-) =>
-  typographyExtensionDeclarations(typography, {
-    lineClamp,
-    authoredOverflow,
-  }).map(([property, value]) => `${property}: ${value}`);
+const decls = (typography: TypographySettings) =>
+  typographyExtensionDeclarations(typography).map(
+    ([property, value]) => `${property}: ${value}`,
+  );
+const clampDecls = (typography: TypographySettings, authoredOverflow = false) =>
+  lineClampDeclarations(typography, authoredOverflow).map(
+    ([property, value]) => `${property}: ${value}`,
+  );
 const hover = (id: string, groups: StyleRule["groups"]): StyleRule => ({
   id,
   target: "element",
@@ -185,17 +187,17 @@ describe("Stage B typography declarations", () => {
     ).toEqual([]);
   });
 
-  it("line clamp: the -webkit- sequence first; an overflow the same rule authors is left to it", () => {
-    expect(decls({ lineClamp: 3 })).toEqual([
+  it("line clamp: the -webkit- sequence (printed separately); an overflow the same rule authors is left to it", () => {
+    expect(clampDecls({ lineClamp: 3 })).toEqual([
       "display: -webkit-box",
       "-webkit-box-orient: vertical",
       "-webkit-line-clamp: 3",
       "overflow: hidden",
     ]);
-    expect(decls({ lineClamp: 3 }, true, true)).not.toContain(
+    expect(clampDecls({ lineClamp: 3 }, true)).not.toContain(
       "overflow: hidden",
     );
-    expect(decls({ lineClamp: 3 }, false)).toEqual([]);
+    expect(decls({ lineClamp: 3 })).toEqual([]);
   });
 });
 
@@ -236,20 +238,101 @@ describe("line clamp context (never overrides an authored display or a layout)",
       }),
     ).not.toContain("line-clamp");
   });
-  it("a Default clamp stays active while a state authors a display (that state's display wins while it matches)", () => {
+  // Text elements take Hover and Active (a Focus rule on a paragraph is inactive), so Active plays
+  // the brief's higher-ranked "Focus Flex" here; ancestor and compound guards are covered too.
+  const active = (id: string, groups: StyleRule["groups"]): StyleRule => ({
+    id,
+    target: "element",
+    condition: { self: ["active"] },
+    groups,
+  });
+  /** The declarations of every rule whose selector contains `marker`. */
+  const rulesWith = (css: string, marker: string) =>
+    css
+      .split("}")
+      .filter((block) => block.includes(marker))
+      .map((block) => block.trim());
+
+  it("B.1: an authored Default display: block no longer replaces the clamp's -webkit-box (the clamp is printed last)", () => {
+    const css = sheet({
+      id: "p",
+      tag: "p",
+      text: "x",
+      display: { display: "block" },
+      typography: { lineClamp: 2 },
+    });
+    expect(css.lastIndexOf("display: -webkit-box")).toBeGreaterThan(
+      css.lastIndexOf("display: block"),
+    );
+  });
+
+  it("B-QA-02: Default Block, Hover clamp 2, Active inline-block — Hover alone clamps; the clamp stands aside while Active matches (no residual declarations)", () => {
+    const node: EditorElementNode = {
+      id: "p",
+      tag: "p",
+      text: "x",
+      display: { display: "block" },
+      styleRules: [
+        hover("h", { typography: { lineClamp: 2 } }),
+        active("f", { display: { display: "inline-block" } }),
+      ],
+    };
+    for (const surface of ["design", "preview"] as const) {
+      const css = compileDocumentSheet(page(node), surface);
+      const clamp = rulesWith(css, "-webkit-line-clamp: 2");
+      expect(clamp).toHaveLength(1);
+      // Every clamp declaration (display, orientation, clamp, overflow) sits in one rule excluded while Focus matches.
+      expect(clamp[0]).toMatch(/:where\(:not\(\*[^{]*active[^{]*\{/);
+      expect(clamp[0]).toContain("overflow: hidden");
+      expect(clamp[0]).toContain("-webkit-box-orient: vertical");
+    }
+    const exported = exportCss(page(node));
+    expect(exported).toMatch(/:where\(:not\(\*:active\)\)/);
+  });
+
+  it("B-QA-02: a lower-ranked state display beats a clamp that authors no display — excluded; a clamp rule authoring block itself outranks it — not excluded", () => {
+    const lower = sheet({
+      id: "p",
+      tag: "p",
+      text: "x",
+      styleRules: [
+        hover("h", { display: { display: "inline" } }),
+        active("f", { typography: { lineClamp: 3 } }),
+      ],
+    });
+    expect(rulesWith(lower, "-webkit-line-clamp: 3")[0]).toContain(":not(");
+    const own = sheet({
+      id: "p",
+      tag: "p",
+      text: "x",
+      styleRules: [
+        hover("h", { display: { display: "inline" } }),
+        active("f", {
+          typography: { lineClamp: 3 },
+          display: { display: "block" },
+        }),
+      ],
+    });
+    expect(rulesWith(own, "-webkit-line-clamp: 3")[0]).not.toContain(":not(");
+  });
+
+  it("B-QA-02: a Default clamp stands aside while a state's non-block display matches; display: none rules are guards too", () => {
     const css = sheet({
       id: "p",
       tag: "p",
       text: "x",
       typography: { lineClamp: 2 },
-      styleRules: [hover("h", { display: { display: "none" } })],
+      styleRules: [hover("h", { display: { display: "inline-block" } })],
     });
-    expect(css).toContain("-webkit-line-clamp: 2");
-    expect(css.indexOf("display: none")).toBeGreaterThan(
-      css.indexOf("display: -webkit-box"),
-    );
+    const clamp = rulesWith(css, "-webkit-line-clamp: 2");
+    expect(clamp).toHaveLength(1);
+    expect(clamp[0]).toContain(":where(:not(*");
+    expect(clamp[0]).toContain("hover");
+    // The base rule carries no clamp declaration at all.
+    expect(rulesWith(css, "-webkit-box-orient")).toHaveLength(1);
   });
-  it("a state clamp is inactive when Default or any state authors a display (its generated display would override it)", () => {
+
+  it("B-QA-02: never overrides an authored non-block display in its own source; a state clamp needs a block Default when it authors no display", () => {
     expect(
       sheet({
         id: "p",
@@ -265,24 +348,64 @@ describe("line clamp context (never overrides an authored display or a layout)",
         tag: "p",
         text: "x",
         styleRules: [
-          hover("h", { typography: { lineClamp: 2 } }),
-          {
-            id: "f",
-            target: "element",
-            condition: { self: ["focus"] },
-            groups: { display: { display: "inline-block" } },
-          },
+          hover("h", {
+            typography: { lineClamp: 2 },
+            display: { display: "inline-block" },
+          }),
         ],
       }),
     ).not.toContain("line-clamp");
+    // Default inline, the clamp's state authors block itself: it applies in that state.
     expect(
       sheet({
         id: "p",
         tag: "p",
         text: "x",
-        styleRules: [hover("h", { typography: { lineClamp: 2 } })],
+        display: { display: "inline" },
+        styleRules: [
+          hover("h", {
+            typography: { lineClamp: 2 },
+            display: { display: "block" },
+          }),
+        ],
       }),
     ).toContain("-webkit-line-clamp: 2");
+  });
+
+  it("B-QA-02: higher-ranked and lower-ranked (ancestor) guards; an unresolved ancestor guard prints nothing; selectors stay bounded (one :not per guard)", () => {
+    const paragraph: EditorElementNode = {
+      id: "p",
+      tag: "p",
+      text: "x",
+      styleRules: [
+        hover("h", { typography: { lineClamp: 2 } }),
+        active("c", { display: { display: "inline-block" } }),
+        {
+          id: "a",
+          target: "element",
+          condition: {
+            ancestor: { scope: { kind: "parent" }, atom: "focus-within" },
+          },
+          groups: { display: { display: "inline" } },
+        },
+        {
+          id: "u",
+          target: "element",
+          condition: {
+            ancestor: { scope: { kind: "component" }, atom: "hover" },
+          },
+          groups: { display: { display: "none" } },
+        },
+      ],
+    };
+    const nested = compileDocumentSheet(
+      page({ id: "wrap", tag: "div", children: [paragraph] }),
+      "preview",
+    );
+    const clamp = rulesWith(nested, "-webkit-line-clamp: 2")[0];
+    expect(clamp.split(":where(:not(").length - 1).toBe(2);
+    expect(clamp).toContain(":where(:not(*:active))");
+    expect(clamp).toContain(":where(:not(.ly-n-wrap:focus-within *))");
   });
 });
 
@@ -310,9 +433,7 @@ describe("OD-3 container typography inheritance bridge", () => {
       /\.ly-n-card \{[^}]*font-size: 30px;[^}]*color: #ffffff;/,
     );
     const bridge =
-      /:where\(\.ly-n-card \*\):not\(\.ly-bridge-none, button, input, select, textarea, option\) \{([^}]*)\}/.exec(
-        css,
-      );
+      /:where\(\.ly-n-card \*\):not\(\.ly-bridge-none\) \{([^}]*)\}/.exec(css);
     expect(bridge?.[1]).toContain("color: inherit;");
     expect(bridge?.[1]).toContain("font-family: inherit;");
     expect(bridge?.[1]).toContain("line-height: inherit;");

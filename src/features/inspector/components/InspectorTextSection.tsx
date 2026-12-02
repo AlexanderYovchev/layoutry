@@ -5,6 +5,7 @@ import { InspectorPropertyRow } from "@/features/inspector/components/InspectorP
 import {
   isUnitIn,
   mapShared,
+  sharedPlaceholder,
   rowState,
   TypographyKeywordRow,
   TypographyLengthRow,
@@ -19,6 +20,14 @@ import {
   useEditorStore,
 } from "@/features/editor/stores/useEditorStore";
 import { lineClampApplicability } from "@/features/editor/rules/typographyRules";
+// A deep import of one pure canvas module, as stateEffectiveStyling does: the Inspector explains the
+// clamp with exactly the guards the compiler prints (B-QA-02).
+import { lineClampGuards } from "@/features/canvas/styling/lineClampCascade";
+import {
+  describeCondition,
+  findConditionRule,
+} from "@/features/editor/commands/stateStylingCommands";
+import { findNodeById } from "@/features/editor/utils/findNodeById";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { TextLength } from "@/features/editor/types/sizing";
 import {
@@ -88,6 +97,11 @@ function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
     (state) => state.applyTextEllipsisPreset,
   );
   const condition = useEditorStore(selectStylingCondition);
+  const documentModel = useEditorStore((state) => state.document);
+  // The real elements (a state's projected node carries the state's groups in place of Default's).
+  const sources = nodes.map(
+    (node) => findNodeById(documentModel, node.id) ?? node,
+  );
 
   const wordSpacing = mapShared(edit.shared("wordSpacing"), textShape);
   const textIndent = mapShared(edit.shared("textIndent"), textShape);
@@ -95,12 +109,29 @@ function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
   const lineClamp = edit.shared("lineClamp");
   const clampReasons = [
     ...new Set(
-      nodes
+      sources
         .map((node) => lineClampApplicability(node, condition))
         .filter((result) => result.status !== "applicable")
         .map((result) => ("reason" in result ? result.reason : "")),
     ),
   ];
+  // B-QA-02: where the clamp applies, the states whose display wins over it while they match.
+  const clampGuards = edit.authored("lineClamp")
+    ? [
+        ...new Set(
+          sources.flatMap((node) =>
+            lineClampApplicability(node, condition).status === "applicable"
+              ? lineClampGuards(
+                  node,
+                  condition === null
+                    ? null
+                    : (findConditionRule(node, condition)?.id ?? ""),
+                ).map((rule) => describeCondition(rule.condition))
+              : [],
+          ),
+        ),
+      ]
+    : [];
 
   return (
     <>
@@ -201,7 +232,9 @@ function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
             value={
               lineClamp.kind === "same" ? (lineClamp.value ?? "auto") : "auto"
             }
-            keywordPlaceholder={lineClamp.kind === "same" ? "None" : "Mixed"}
+            keywordPlaceholder={
+              lineClamp.kind === "same" ? "None" : sharedPlaceholder(lineClamp)
+            }
             allowAuto
             min={1}
             max={MAX_LINE_CLAMP}
@@ -220,6 +253,11 @@ function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
       )}
       {edit.allowed("lineClamp") && clampReasons.length > 0 && (
         <TypographyNote>{clampReasons.join(" ")}</TypographyNote>
+      )}
+      {edit.allowed("lineClamp") && clampGuards.length > 0 && (
+        <TypographyNote>
+          {`The clamp isn't applied while ${clampGuards.join(" or ")} applies: that state's display wins (no clamp styling remains); it applies again when that state ends.`}
+        </TypographyNote>
       )}
       <TypographyKeywordRow
         edit={edit}

@@ -3,6 +3,7 @@ import {
   absoluteAuthoredColor,
   colorFieldValue,
   commonAuthored,
+  physicalTextAlign,
   effectiveRowState,
   effectiveValueOf,
   normalizeCssColor,
@@ -126,5 +127,34 @@ describe("aggregation across the selection", () => {
     expect(effectiveRowState({ kind: "same", value: 16 }, false)).toBe("unset");
     expect(effectiveRowState({ kind: "unresolved" }, true)).toBe("set");
     expect(effectiveRowState({ kind: "same", value: 16 }, true, "bad")).toBe("invalid");
+  });
+});
+
+describe("physicalTextAlign (BC-17.7.B.1, B-QA-07 — the three-engine line-left model)", () => {
+  it("maps logical and line-relative alignment to the physical edge for every writing mode and direction", () => {
+    const cases: [string, string, string, string][] = [
+      ["start", "ltr", "horizontal-tb", "left"],
+      ["start", "rtl", "horizontal-tb", "right"],
+      ["end", "rtl", "horizontal-tb", "left"],
+      ["left", "rtl", "horizontal-tb", "left"],
+      ["start", "ltr", "vertical-rl", "top"],
+      ["start", "rtl", "vertical-rl", "bottom"],
+      ["left", "ltr", "vertical-lr", "top"],
+      ["right", "rtl", "sideways-rl", "bottom"],
+      ["start", "ltr", "sideways-lr", "bottom"],
+      ["start", "rtl", "sideways-lr", "top"],
+      ["left", "ltr", "sideways-lr", "bottom"],
+    ];
+    for (const [align, direction, mode, edge] of cases) expect(physicalTextAlign(align, direction, mode)).toBe(edge);
+  });
+  it("Start in RTL equals Right in LTR; Start in LTR and in RTL differ; center/justify are kept", () => {
+    expect(physicalTextAlign("start", "rtl", "horizontal-tb")).toBe(physicalTextAlign("right", "ltr", "horizontal-tb"));
+    expect(physicalTextAlign("start", "ltr", "horizontal-tb")).not.toBe(physicalTextAlign("start", "rtl", "horizontal-tb"));
+    expect(physicalTextAlign("center", undefined, undefined)).toBe("center");
+  });
+  it("is Unknown (undefined) when the direction or writing mode can't be read", () => {
+    expect(physicalTextAlign("start", undefined, "horizontal-tb")).toBeUndefined();
+    expect(physicalTextAlign("left", "ltr", undefined)).toBeUndefined();
+    expect(physicalTextAlign("left", "ltr", "horizontal-bt")).toBeUndefined();
   });
 });

@@ -78,9 +78,23 @@ export interface StyleSelector {
    * BC-17.7.B: the subject's DESCENDANTS (the inheritance bridge), printed
    * :where(<subject, conditions, ancestor> *):not(<BRIDGE_EXCLUDED>) —
    * specificity (0,1,0) from the :not() class, every element below the
-   * subject except form controls. Never combined with chain/pseudoElement.
+   * subject (B-OD-1: form controls included). Never combined with
+   * chain/pseudoElement.
    */
   descendants?: true;
+  /**
+   * BC-17.7.B.1 (B-QA-02): states under which the rule must NOT match, each
+   * printed :where(:not(…)) — zero specificity, so the rule's precedence is
+   * unchanged. Used by the line clamp to stand aside while a rule whose
+   * display wins matches. Never combined with descendants.
+   */
+  exclusions?: readonly StyleExclusion[];
+}
+
+/** One excluded state: the subject's own condition fragments and/or an ancestor's. */
+export interface StyleExclusion {
+  conditions: readonly string[];
+  ancestor?: { className: string; condition: string };
 }
 
 export interface StyleIrRule {

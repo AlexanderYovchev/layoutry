@@ -39,15 +39,15 @@ function assertFragment(fragment: string): string {
 const SCOPE_TOKEN = /^[a-z0-9-]+$/;
 
 /**
- * BC-17.7.B — what the inheritance bridge never reaches: form controls keep
- * their own built-in colour scheme (a container's light text must not turn a
- * light button's label invisible). The class is never assigned to any
- * element; it only gives the bridge its (0,1,0) specificity, so it beats
- * Export's class-based default presentations (printed earlier) as well as
- * Design's :where() ones.
+ * BC-17.7.B / B.1 (B-OD-1 Option B) — the inheritance bridge reaches form
+ * controls too (buttons, inputs, selects, textareas, options): a container's
+ * typography follows into them, an explicit control typography value still
+ * wins (authored rules print after the bridge), and no background is
+ * compensated. The class is never assigned to any element; it only gives the
+ * bridge its (0,1,0) specificity, so it beats Export's class-based default
+ * presentations (printed earlier) as well as Design's :where() ones.
  */
-export const BRIDGE_EXCLUDED =
-  ".ly-bridge-none, button, input, select, textarea, option";
+export const BRIDGE_EXCLUDED = ".ly-bridge-none";
 
 /**
  * A selector as CSS text. With a scope, the rule only matches inside the
@@ -58,9 +58,14 @@ export const BRIDGE_EXCLUDED =
 export function printSelector(selector: StyleSelector, scope?: string): string {
   const subject = `.${assertClass(selector.subject)}`;
   if (selector.descendants) {
-    if (selector.chain?.length || selector.pseudoElement || selector.where)
+    if (
+      selector.chain?.length ||
+      selector.pseudoElement ||
+      selector.where ||
+      selector.exclusions?.length
+    )
       throw new StylePrintError(
-        "A descendants selector takes no chain, pseudo-element or :where subject.",
+        "A descendants selector takes no chain, pseudo-element, :where subject or exclusions.",
       );
     let inner = subject;
     if (scope !== undefined) {
@@ -86,6 +91,16 @@ export function printSelector(selector: StyleSelector, scope?: string): string {
     text += `:where(${assertFragment(condition)})`;
   if (selector.ancestor)
     text += `:where(.${assertClass(selector.ancestor.className)}${assertFragment(selector.ancestor.condition)} *)`;
+  for (const exclusion of selector.exclusions ?? []) {
+    if (exclusion.conditions.length === 0 && !exclusion.ancestor)
+      throw new StylePrintError("An exclusion needs a condition.");
+    let excluded = "*";
+    for (const condition of exclusion.conditions)
+      excluded += assertFragment(condition);
+    if (exclusion.ancestor)
+      excluded = `.${assertClass(exclusion.ancestor.className)}${assertFragment(exclusion.ancestor.condition)} ${excluded}`;
+    text += `:where(:not(${excluded}))`;
+  }
   if (selector.pseudoElement) {
     if (!/^::-?[a-z][a-z-]*$/.test(selector.pseudoElement))
       throw new StylePrintError(

@@ -7,6 +7,7 @@ import { InspectorResetButton } from "@/features/inspector/components/InspectorR
 import { InspectorSection } from "@/features/inspector/components/InspectorSection";
 import { InspectorSegmentedRow } from "@/features/inspector/components/InspectorSegmentedRow";
 import { InspectorSharedValueNote } from "@/features/inspector/components/InspectorSharedValueNote";
+import { InspectorTypographyInheritanceNote } from "@/features/inspector/components/InspectorTypographyInheritanceNote";
 import { useRenderedStyles } from "@/features/inspector/hooks/useRenderedStyles";
 import {
   absoluteAuthoredColor,
@@ -14,6 +15,7 @@ import {
   commonAuthored,
   effectiveRowState,
   effectiveValueOf,
+  physicalTextAlign,
   pxFieldValue,
   resolveSharedEffective,
   type EffectiveProperty,
@@ -67,12 +69,12 @@ const TEXT_ALIGN_OPTIONS: { value: TextAlign; label: string }[] = [
   { value: "center", label: "Center" },
   { value: "right", label: "Right" },
   { value: "justify", label: "Justify" },
-  // BC-17.7.B: logical alignment (measured values compare visually: start shows as Left in LTR).
+  // BC-17.7.B: logical alignment. B.1 (B-QA-07): compared as the physical edge each element renders.
   { value: "start", label: "Start" },
   { value: "end", label: "End" },
 ];
 
-const MEASURED = ["font-family", "font-size", "font-weight", "font-style", "text-decoration-line", "color", "text-align", "line-height", "letter-spacing"] as const;
+const MEASURED = ["font-family", "font-size", "font-weight", "font-style", "text-decoration-line", "color", "text-align", "line-height", "letter-spacing", "direction", "writing-mode"] as const;
 const length = (css: string): EffectiveProperty => ({ cssProperties: [css], kind: "length" });
 const keyword = (css: string): EffectiveProperty => ({ cssProperties: [css], kind: "keyword" });
 
@@ -84,10 +86,6 @@ function normalizeFamily(value: string): string {
     .join(", ");
 }
 
-/** Layoutry pages are left-to-right (lang="en"), where text-align: start is left and end is right. */
-function normalizeAlign(value: string): string {
-  return value === "start" ? "left" : value === "end" ? "right" : value;
-}
 
 /** A safe font-family list: names, quotes, commas, spaces and hyphens only (no CSS-breaking characters). */
 function isAcceptableFamily(value: string): boolean {
@@ -140,7 +138,18 @@ export function InspectorBulkTypographySection({ nodes }: InspectorBulkTypograph
   const decoration = shared(keyword("text-decoration-line"), (settings) => settings.textDecorationLine, option(TEXT_DECORATION_OPTIONS));
   const authoredColors = typography.map((settings) => absoluteAuthoredColor(settings.color));
   const color = shared({ cssProperties: ["color"], kind: "color" }, (settings) => absoluteAuthoredColor(settings.color), (normalized) => commonAuthored(authoredColors) ?? colorFieldValue(normalized));
-  const textAlign = shared(keyword("text-align"), (settings) => settings.textAlign, option(TEXT_ALIGN_OPTIONS), normalizeAlign);
+  // B-QA-07: each element's alignment as the physical edge it renders (its own direction and writing mode); the
+  // authored value shows when every element authors the same one, else the option for that edge (if any).
+  const authoredAligns = typography.map((settings) => settings.textAlign);
+  const textAlign = resolveSharedEffective(
+    nodes.map((node) => {
+      const row = measured?.get(node.id);
+      const value = effectiveValueOf(node.id, keyword("text-align"), measured, () => undefined);
+      if (value === undefined || !row) return undefined;
+      return physicalTextAlign(value, row["direction"], row["writing-mode"]);
+    }),
+    (normalized) => commonAuthored(authoredAligns) ?? option(TEXT_ALIGN_OPTIONS)(normalized),
+  );
   const lineHeight = shared(length("line-height"), (settings) => authoredPx(settings.lineHeight), pxFieldValue);
   const letterSpacing = shared(length("letter-spacing"), (settings) => authoredPx(settings.letterSpacing), pxFieldValue);
 
@@ -263,6 +272,8 @@ export function InspectorBulkTypographySection({ nodes }: InspectorBulkTypograph
           }}
         />
       </InspectorPropertyRow>
+      {/* B-QA-03: every selected element is attributed; a source that differs is never shown as shared. */}
+      {nodes.length > 0 && <InspectorTypographyInheritanceNote node={nodes[nodes.length - 1]} />}
     </InspectorSection>
   );
 }

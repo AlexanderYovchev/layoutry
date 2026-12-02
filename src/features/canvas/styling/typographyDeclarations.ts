@@ -73,31 +73,38 @@ function emphasisStyle(style: NonNullable<TextEmphasis["style"]>): string {
   return "keyword" in style ? style.keyword : `${style.fill} ${style.shape}`;
 }
 
-export interface TypographyDeclarationOptions {
-  /** Whether line clamping applies in this context (typographyRules.lineClampApplicability). */
-  lineClamp: boolean;
-  /** Whether the same group authors an overflow (then the clamp leaves overflow to it). */
-  authoredOverflow: boolean;
+/**
+ * The line-clamp sequence (display -webkit-box, vertical orientation, the
+ * clamp, and overflow hidden unless the same source authors an overflow).
+ * BC-17.7.B.1: printed LAST in its rule — after the source's own
+ * (block-only, typographyRules.lineClampApplicability) display, which
+ * would otherwise replace -webkit-box and leave a clamp that never clamps.
+ * An authored overflow is left to the author (no overflow declaration).
+ */
+export function lineClampDeclarations(
+  typography: TypographySettings | undefined,
+  authoredOverflow: boolean,
+): GeneratedDeclaration[] {
+  if (typography?.lineClamp === undefined) return [];
+  const out: GeneratedDeclaration[] = [
+    ["display", "-webkit-box"],
+    ["-webkit-box-orient", "vertical"],
+    ["-webkit-line-clamp", String(typography.lineClamp)],
+  ];
+  if (!authoredOverflow) out.push(["overflow", "hidden"]);
+  return out;
 }
 
 /**
- * The format 4.3 typography declarations, in a fixed order. The clamp's
- * supporting declarations come FIRST, so a property the same rule authors
- * (an overflow) is printed later and wins.
+ * The format 4.3 typography declarations, in a fixed order (the line clamp
+ * is printed separately, lineClampDeclarations).
  */
 export function typographyExtensionDeclarations(
   typography: TypographySettings | undefined,
-  options: TypographyDeclarationOptions,
 ): GeneratedDeclaration[] {
   const out: GeneratedDeclaration[] = [];
   if (!typography) return out;
   const t = typography;
-  if (t.lineClamp !== undefined && options.lineClamp) {
-    out.push(["display", "-webkit-box"]);
-    out.push(["-webkit-box-orient", "vertical"]);
-    out.push(["-webkit-line-clamp", String(t.lineClamp)]);
-    if (!options.authoredOverflow) out.push(["overflow", "hidden"]);
-  }
   if (t.textTransform) out.push(["text-transform", t.textTransform]);
   if (t.wordSpacing)
     out.push([

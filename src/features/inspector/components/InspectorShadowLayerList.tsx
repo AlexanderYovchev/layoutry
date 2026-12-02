@@ -21,6 +21,15 @@ interface InspectorShadowLayerListProps {
   onDragMove: (id: string, toIndex: number) => void;
   /** Fires once when the drag gesture ends — `moved` is false for a plain click (nothing to commit) and true after any real reorder. */
   onDragEnd: (moved: boolean) => void;
+  /**
+   * BC-17.7.B.1 (B-QA-08), opt-in: the gesture was interrupted rather than
+   * released — Escape, a cancelled pointer, lost pointer capture, or the
+   * list unmounting mid-drag (its subsection collapsed, the selection,
+   * state or target changed, Preview opened, the project switched). The
+   * caller restores exactly. Without it the list keeps its BC-17.4
+   * contract (an unmount ends the drag as a release would; no cancel path).
+   */
+  onDragCancel?: () => void;
   /** BC-17.7.B: the list's accessible name and each row's name prefix (Text shadow reuses the list). */
   listLabel?: string;
   itemPrefix?: string;
@@ -58,6 +67,7 @@ export function InspectorShadowLayerList({
   onDragStart,
   onDragMove,
   onDragEnd,
+  onDragCancel,
   listLabel = "Shadow layers",
   itemPrefix = "Shadow",
 }: InspectorShadowLayerListProps) {
@@ -67,17 +77,40 @@ export function InspectorShadowLayerList({
   // changed): the drag ends as a pointer release would, so its
   // transaction never stays open.
   const onDragEndRef = useRef(onDragEnd);
+  const onDragCancelRef = useRef(onDragCancel);
   useEffect(() => {
     onDragEndRef.current = onDragEnd;
+    onDragCancelRef.current = onDragCancel;
   });
   useEffect(
     () => () => {
       const dragging = draggingRef.current;
       draggingRef.current = null;
-      if (dragging) onDragEndRef.current(dragging.moved);
+      if (!dragging) return;
+      if (onDragCancelRef.current) onDragCancelRef.current();
+      else onDragEndRef.current(dragging.moved);
     },
     [],
   );
+  // B-QA-08: Escape interrupts an opted-in drag (a document-level listener only while dragging).
+  const cancellable = onDragCancel !== undefined;
+  useEffect(() => {
+    if (!cancellable) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !draggingRef.current) return;
+      event.preventDefault();
+      draggingRef.current = null;
+      onDragCancelRef.current?.();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [cancellable]);
+
+  function handleInterrupted() {
+    if (!draggingRef.current || !onDragCancelRef.current) return;
+    draggingRef.current = null;
+    onDragCancelRef.current();
+  }
 
   function indexFromClientY(clientY: number): number {
     for (let i = 0; i < rowRefs.current.length; i++) {
@@ -155,6 +188,8 @@ export function InspectorShadowLayerList({
               onPointerDown={(event) => handlePointerDown(event, layer.id)}
               onPointerMove={(event) => handlePointerMove(event, layer.id)}
               onPointerUp={handlePointerUp}
+              onPointerCancel={onDragCancel ? handleInterrupted : undefined}
+              onLostPointerCapture={onDragCancel ? handleInterrupted : undefined}
               className="flex h-6 w-4 shrink-0 touch-none items-center justify-center text-zinc-400 disabled:pointer-events-none disabled:opacity-30 enabled:cursor-grab enabled:active:cursor-grabbing dark:text-zinc-500"
             >
               <GripVertical aria-hidden="true" className="size-3.5" />

@@ -182,3 +182,28 @@ export function commonAuthored(values: readonly (string | undefined)[]): string 
   const [first] = values;
   return first !== undefined && values.every((value) => value === first) ? first : undefined;
 }
+
+/**
+ * BC-17.7.B.1 (B-QA-07) — a computed text-align as the PHYSICAL edge it
+ * aligns to, from the element's computed direction and writing mode, so a
+ * multi-selection compares what is visible: Start in RTL and Right in LTR
+ * are the same edge; Start in LTR and Start in RTL are not. CSS text-align
+ * left/right are line-relative (line-left / line-right) and start/end follow
+ * the inline direction; line-left is the physical left in horizontal
+ * writing, the top in vertical-rl / vertical-lr / sideways-rl and the bottom
+ * in sideways-lr (verified in Chromium, Firefox and WebKit). Undefined when
+ * the direction or writing mode can't be read or isn't one of these
+ * (Unknown, never a guess). center / justify / other values are kept.
+ */
+export function physicalTextAlign(textAlign: string, direction: string | undefined, writingMode: string | undefined): string | undefined {
+  const align = textAlign.trim().toLowerCase();
+  const dir = direction?.trim().toLowerCase();
+  const mode = writingMode?.trim().toLowerCase();
+  if (!["left", "right", "start", "end"].includes(align)) return align;
+  if ((dir !== "ltr" && dir !== "rtl") || mode === undefined) return undefined;
+  const lineLeft = align === "left" || (align === "start" && dir === "ltr") || (align === "end" && dir === "rtl");
+  if (mode === "horizontal-tb") return lineLeft ? "left" : "right";
+  if (mode === "vertical-rl" || mode === "vertical-lr" || mode === "sideways-rl") return lineLeft ? "top" : "bottom";
+  if (mode === "sideways-lr") return lineLeft ? "bottom" : "top";
+  return undefined;
+}

@@ -16,8 +16,10 @@ import {
 import { serializeStyleObject } from "@/features/canvas/styling/serializeStyleObject";
 import {
   bridgeDeclarations,
+  lineClampDeclarations,
   typographyExtensionDeclarations,
 } from "@/features/canvas/styling/typographyDeclarations";
+import { lineClampGuards } from "@/features/canvas/styling/lineClampCascade";
 import { resolveTypographyStyle } from "@/features/canvas/utils/resolveTypographyStyle";
 import {
   isTypographyBridgeContainer,
@@ -33,6 +35,7 @@ import {
   STYLE_BUCKET,
   type NodeStyleIR,
   type StyleDiagnostic,
+  type StyleExclusion,
   type StyleIrRule,
   type StyleSelector,
   type StyleSurface,
@@ -480,6 +483,73 @@ function compileRules(
     customProgress:
       node.tag === "progress" && getProgressVariant(node) === "custom",
   };
+  // BC-17.7.B.1 (B-QA-02): a rule's state as an exclusion (null: not compiled, so nothing to exclude).
+  const exclusionOf = (rule: StyleRule): StyleExclusion | null => {
+    if (inactiveRules.has(rule.id)) return null;
+    const conditions = (rule.condition.self ?? []).map((atom) =>
+      atomSelector(atom, input.surface, element),
+    );
+    if (!rule.condition.ancestor) return { conditions };
+    const resolved = resolveAncestorScope(
+      rule.condition.ancestor.scope,
+      input.ancestors,
+    );
+    const className = resolved ? input.classFor(resolved.id) : undefined;
+    if (!resolved || !className) return null;
+    return {
+      conditions,
+      ancestor: {
+        className,
+        condition: atomSelector(rule.condition.ancestor.atom, input.surface, {
+          tag: resolved.tag,
+          customProgress:
+            resolved.tag === "progress" &&
+            getProgressVariant(resolved) === "custom",
+        }),
+      },
+    };
+  };
+  const guardedClamp = (
+    ruleId: string | null,
+    typography: StyleRuleGroups["typography"],
+    authoredOverflow: boolean,
+    bucket: number,
+    selector: Pick<StyleSelector, "conditions" | "ancestor">,
+  ) => {
+    const exclusions = lineClampGuards(node, ruleId)
+      .map(exclusionOf)
+      .filter((exclusion): exclusion is StyleExclusion => exclusion !== null);
+    const clamp = validatedFoundation(
+      node.id,
+      lineClampDeclarations(typography, authoredOverflow),
+      report,
+    );
+    if (clamp.length > 0)
+      rules.push({
+        bucket,
+        tier: 1,
+        selector: {
+          subject: input.nodeClass,
+          ...selector,
+          ...(exclusions.length > 0 ? { exclusions } : {}),
+        },
+        declarations: plain(clamp),
+      });
+  };
+  // A Default clamp that a state's display can beat is its own rule (right after the base rule), standing aside in that state.
+  if (
+    input.only !== "base" &&
+    node.typography?.lineClamp !== undefined &&
+    lineClampApplicability(node, null).status === "applicable" &&
+    lineClampGuards(node, null).length > 0
+  )
+    guardedClamp(
+      null,
+      node.typography,
+      hasAuthoredOverflow(node.display),
+      STYLE_BUCKET.base,
+      {},
+    );
   for (const rule of orderedRules(node.styleRules ?? [])) {
     if (inactiveRules.has(rule.id)) continue;
     const selectors = targetSelectors(rule.target, node, input);
@@ -515,17 +585,18 @@ function compileRules(
     }
     const groups = activeGroups(rule, inactive);
     const { mediaFit, ...boxGroups } = groups;
+    // BC-17.7.B.1 (B-QA-02): the clamp follows the effective cascade (lineClampGuards).
+    const clampApplies =
+      rule.target === "element" &&
+      groups.typography?.lineClamp !== undefined &&
+      lineClampApplicability(node, rule.condition).status === "applicable";
+    const clampGuarded =
+      clampApplies && lineClampGuards(node, rule.id).length > 0;
     const declarations = [
-      // BC-17.7.B: the format 4.3 typography (clamp support first, so an overflow this rule authors wins).
+      // BC-17.7.B: the format 4.3 typography.
       ...validatedFoundation(
         node.id,
-        typographyExtensionDeclarations(groups.typography, {
-          lineClamp:
-            rule.target === "element" &&
-            lineClampApplicability(node, rule.condition).status ===
-              "applicable",
-          authoredOverflow: hasAuthoredOverflow(groups.display),
-        }),
+        typographyExtensionDeclarations(groups.typography),
         report,
       ),
       ...validatedDeclarations(
@@ -543,6 +614,18 @@ function compileRules(
         report,
       ),
     ];
+    // The clamp is printed last (after this rule's own block display); guarded, it is its own rule below.
+    if (clampApplies && !clampGuarded)
+      declarations.push(
+        ...validatedFoundation(
+          node.id,
+          lineClampDeclarations(
+            groups.typography,
+            hasAuthoredOverflow(groups.display),
+          ),
+          report,
+        ),
+      );
     if (rule.content) {
       const value = contentValue(rule.content, groupContext);
       if (value !== undefined) declarations.push(["content", value, true]);
@@ -613,6 +696,14 @@ function compileRules(
           declarations: [...extra, ...plain(declarations)],
         });
     }
+    if (clampGuarded)
+      guardedClamp(
+        rule.id,
+        groups.typography,
+        hasAuthoredOverflow(groups.display),
+        bucket,
+        { conditions, ...(ancestor ? { ancestor } : {}) },
+      );
     // Media fit styles the genuine inner media element, as in the base styling.
     if (mediaFit && input.innerClass) {
       const fitDeclarations = validatedDeclarations(
@@ -678,14 +769,17 @@ export function compileBaseDeclarations(
       | "logicalBorder",
   ) =>
     evaluateContextCapability(capability, node, parent).status === "applicable";
+  // BC-17.7.B.1 (B-QA-02): a Default clamp no state's display can beat is printed last in the base
+  // rule; one a state can beat is compiled as its own guarded rule (compileRules).
+  const baseClamp =
+    node.typography?.lineClamp !== undefined &&
+    lineClampApplicability(node, null).status === "applicable" &&
+    lineClampGuards(node, null).length === 0;
   return plain([
-    // BC-17.7.B: the format 4.3 typography (clamp support first, so an authored overflow wins).
+    // BC-17.7.B: the format 4.3 typography.
     ...validatedFoundation(
       node.id,
-      typographyExtensionDeclarations(node.typography, {
-        lineClamp: lineClampApplicability(node, null).status === "applicable",
-        authoredOverflow: hasAuthoredOverflow(node.display),
-      }),
+      typographyExtensionDeclarations(node.typography),
       report,
     ),
     ...validatedDeclarations(node.id, recipeStyle, report, resolveUrl),
@@ -707,6 +801,16 @@ export function compileBaseDeclarations(
             logicalPadding: applicable("logicalPadding"),
             logicalBorder: applicable("logicalBorder"),
           }),
+          report,
+        )
+      : []),
+    ...(baseClamp
+      ? validatedFoundation(
+          node.id,
+          lineClampDeclarations(
+            node.typography,
+            hasAuthoredOverflow(node.display),
+          ),
           report,
         )
       : []),

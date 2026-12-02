@@ -225,6 +225,43 @@ except React's unitless list, and key order kept so shorthand/longhand
 overrides resolve identically. Nothing is rounded. Colors keep their
 authored notation, and theme colors use Tailwind's exact `oklch()` values.
 
+**Typography inheritance and line clamping (BC-17.7.B, B.1).** These come
+from the one shared compiler, so Design, Preview and Export agree:
+
+- *Container inheritance bridge (OD-3).* A container, list or dialog that
+  sets colour, font family, font style, letter or word spacing, text
+  transform, alignment or line height prints one rule for its
+  descendants, `:where(.<container> *):not(.ly-bridge-none) { … inherit }`.
+  It ranks above built-in default presentations and below anything a
+  descendant sets itself. A state rule on the container prints the same
+  rule under that state. The `.ly-bridge-none` class is never assigned;
+  it only gives the rule its (0,1,0) specificity.
+- *Form controls are bridged (B-OD-1, Option B).* Buttons, inputs,
+  selects, textareas and options inside a container take its bridged
+  typography. A control's own typography still wins. No background is
+  compensated, so a light container colour on a light control is the
+  author's choice.
+- *Font size and weight are never bridged (B-OD-2, Option A).* A
+  container's own font size and weight print on the container. Plain CSS
+  inheritance then carries them. Headings and paragraphs keep their
+  built-in sizes. `em` and `%` sizes resolve against the container (nested
+  containers compound) and `rem` doesn't. Elements with no built-in weight
+  inherit the container's weight. This is verified in Chromium, Firefox
+  and WebKit.
+- *Line clamp (B-QA-02).* The `-webkit-line-clamp` sequence (display
+  `-webkit-box`, vertical orientation, the clamp, and `overflow: hidden`
+  unless the same source sets an overflow) is printed **last** in its
+  rule, after that source's own block display. It applies only where its
+  source renders block, and never on list items, inline text, controls or
+  containers. Some other rule of the element may set a non-block display
+  that wins while both match: a higher-ranked rule, or a lower-ranked one
+  when the clamp's source sets no display. In that case the clamp is its
+  own rule. That rule's selector adds one zero-specificity
+  `:where(:not(<that rule's state>))` per such rule, so the selector size
+  is bounded by the element's own rules. While that rule matches, its
+  display renders and no clamp declaration remains. When it stops
+  matching, the clamp applies again.
+
 **Class names.** Everything generated uses the reserved `ly-` prefix.
 Authored classes using it are dropped with a diagnostic. Numbers come from
 document order, never from random editor ids, so identical documents give

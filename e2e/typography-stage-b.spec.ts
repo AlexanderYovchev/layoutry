@@ -302,16 +302,17 @@ function expectInheritance(result: Awaited<ReturnType<typeof measure>>) {
   expect(result.cardH2["font-weight"]).toBe(result.refH2["font-weight"]);
   expect(result.sizedH2["font-size"]).toBe(result.refH2["font-size"]);
   expect(result.sizedH2["font-weight"]).toBe(result.refH2["font-weight"]);
-  // An explicit child value wins; the nearest container wins; lists inherit; form controls keep theirs.
+  // An explicit child value wins; the nearest container wins; lists inherit.
   expect(result.cardOwn.color).toBe("rgb(0, 255, 0)");
   expect(result.cardOwn["font-family"]).toContain("Georgia");
   expect(result.innerP.color).toBe("rgb(255, 0, 0)");
   expect(result.cardLi.color).toBe("rgb(255, 255, 255)");
-  // Form controls keep their own built-in colour scheme (the bridge excludes them). Their FONT
-  // follows the container natively (the base stylesheet gives controls font: inherit) — plain
-  // CSS inheritance, not the bridge.
-  expect(result.cardButton.color).toBe(result.refButton.color);
+  // B-OD-1 Option B: form controls are bridged too — the card's typography reaches its button
+  // (no background compensation); the reference button outside keeps its own presentation.
+  expect(result.cardButton.color).toBe("rgb(255, 255, 255)");
+  expect(result.refButton["text-transform"]).toBe("none");
   expect(result.cardButton["font-family"]).toContain("Georgia");
+  expect(result.cardButton["text-transform"]).toBe("uppercase");
 }
 
 test("Stage B typography: inheritance, conditional inheritance and visible rendering in Design, Preview and Export", async ({

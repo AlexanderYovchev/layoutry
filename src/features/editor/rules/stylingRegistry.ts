@@ -243,9 +243,21 @@ const BEFORE_AFTER_FIELDS: FieldAllowList = {
  * render there: shown by the Inspector next to the field. (Fields that render
  * in at most one engine are not offered at all.)
  */
+const BLOCK_ONLY_NOTE =
+  "Applies only when this pseudo-element's Display is Block or Inline block (an inline generated box has no lines of its own).";
+const GENERATED_BOX_BLOCK_NOTES: Readonly<Record<string, string>> = {
+  textIndent: BLOCK_ONLY_NOTE,
+  textWrap: BLOCK_ONLY_NOTE,
+  textOverflow: `${BLOCK_ONLY_NOTE} Text overflow also needs Overflow hidden and no wrapping.`,
+};
+
 export const TARGET_FIELD_NOTES: Readonly<
   Partial<Record<StyleTargetId, Readonly<Record<string, string>>>>
 > = {
+  // BC-17.7.B.1 (B-QA-05): three-engine probes — these lay out the lines of a block container,
+  // so an inline generated box (the default) shows no change; every other Stage B field renders.
+  before: GENERATED_BOX_BLOCK_NOTES,
+  after: GENERATED_BOX_BLOCK_NOTES,
   "first-line": {
     textTransform:
       "Safari (WebKit) doesn't apply text transform to the first line; Chrome and Firefox do.",

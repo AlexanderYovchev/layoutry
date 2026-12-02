@@ -13,9 +13,15 @@ import {
   TypographyNote,
   TypographyResetButton,
   useTypographyEditing,
+  sharedPlaceholder,
+  withEffective,
   type SharedField,
   TypographySubsection,
 } from "@/features/inspector/components/InspectorTypographyControls";
+import {
+  listEntryValue,
+  tokenPart,
+} from "@/features/inspector/utils/typographyEffectiveValues";
 import { inspectorFieldClassName } from "@/features/inspector/components/inspectorFieldClassName";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import type { LigatureFlag } from "@/features/editor/commands/typographyPartCommands";
@@ -90,6 +96,25 @@ const LIGATURE_FLAGS: readonly { flag: LigatureFlag; label: string }[] = [
   { flag: "contextual", label: "Contextual alternates" },
 ];
 
+/** The computed keywords of each font-variant-numeric part (B-QA-01). */
+const NUMERIC_TOKENS: Readonly<
+  Record<keyof FontVariantNumeric, readonly string[]>
+> = {
+  figure: ["lining-nums", "oldstyle-nums"],
+  spacing: ["proportional-nums", "tabular-nums"],
+  fraction: ["diagonal-fractions", "stacked-fractions"],
+  ordinal: ["ordinal"],
+  slashedZero: ["slashed-zero"],
+};
+
+/** The computed keywords of each ligature flag (on and off forms). */
+const LIGATURE_TOKENS: Readonly<Record<LigatureFlag, readonly string[]>> = {
+  common: ["common-ligatures", "no-common-ligatures"],
+  discretionary: ["discretionary-ligatures", "no-discretionary-ligatures"],
+  historical: ["historical-ligatures", "no-historical-ligatures"],
+  contextual: ["contextual", "no-contextual"],
+};
+
 /** One value per element (undefined = not set) folded into a SharedField by equality. */
 function sharedOf<T>(values: readonly (T | undefined)[]): SharedField<T> {
   const first = values[0];
@@ -119,16 +144,27 @@ function FontFeaturesContent({
   const [newAxis, setNewAxis] = useState("");
   const [axisError, setAxisError] = useState<string | undefined>(undefined);
 
+  // B-QA-01: every part is checked against what each element renders (multi-selection).
   const numeric = <K extends keyof FontVariantNumeric>(key: K) =>
-    sharedOf(settings.map((current) => current.fontVariantNumeric?.[key]));
+    withEffective(
+      sharedOf(settings.map((current) => current.fontVariantNumeric?.[key])),
+      edit.perNode("fontVariantNumeric", (value) =>
+        tokenPart(value, NUMERIC_TOKENS[key]),
+      ),
+    );
   const ligatures = settings.map((current) => current.fontVariantLigatures);
-  const ligatureMode = sharedOf(
-    ligatures.map((value) =>
-      value === undefined
-        ? undefined
-        : "keyword" in value
-          ? value.keyword
-          : "custom",
+  const ligatureMode = withEffective(
+    sharedOf(
+      ligatures.map((value) =>
+        value === undefined
+          ? undefined
+          : "keyword" in value
+            ? value.keyword
+            : "custom",
+      ),
+    ),
+    edit.perNode("fontVariantLigatures", (value) =>
+      value === "normal" || value === "none" ? value : "custom",
     ),
   );
 
@@ -148,19 +184,29 @@ function FontFeaturesContent({
     ),
   ];
   const featureValue = (tag: FontFeatureTag) =>
-    sharedOf(
-      settings.map(
-        (current) =>
-          current.fontFeatureSettings?.find((entry) => entry.tag === tag)
-            ?.value,
+    withEffective(
+      sharedOf(
+        settings.map(
+          (current) =>
+            current.fontFeatureSettings?.find((entry) => entry.tag === tag)
+              ?.value,
+        ),
+      ),
+      edit.perNode("fontFeatureSettings", (value) =>
+        listEntryValue(value, tag),
       ),
     );
   const axisValue = (axis: string) =>
-    sharedOf(
-      settings.map(
-        (current) =>
-          current.fontVariationSettings?.find((entry) => entry.axis === axis)
-            ?.value,
+    withEffective(
+      sharedOf(
+        settings.map(
+          (current) =>
+            current.fontVariationSettings?.find((entry) => entry.axis === axis)
+              ?.value,
+        ),
+      ),
+      edit.perNode("fontVariationSettings", (value) =>
+        listEntryValue(value, axis),
       ),
     );
   const fullFeatureList = settings.some(
@@ -241,7 +287,9 @@ function FontFeaturesContent({
                   }}
                 >
                   {current.kind !== "same" && (
-                    <option value="__mixed__">Mixed</option>
+                    <option value="__mixed__">
+                      {sharedPlaceholder(current)}
+                    </option>
                   )}
                   <option value="">{title(key)}: default</option>
                   {NUMERIC_CHOICES[key].map((option) => (
@@ -319,7 +367,9 @@ function FontFeaturesContent({
             }}
           >
             {ligatureMode.kind !== "same" && (
-              <option value="__mixed__">Mixed</option>
+              <option value="__mixed__">
+                {sharedPlaceholder(ligatureMode)}
+              </option>
             )}
             <option value="">Not set</option>
             <option value="normal">Normal (font default)</option>
@@ -329,9 +379,14 @@ function FontFeaturesContent({
           {ligatureMode.kind === "same" && ligatureMode.value === "custom" && (
             <div className="mt-1 grid grid-cols-1 gap-1">
               {LIGATURE_FLAGS.map(({ flag, label }) => {
-                const current = sharedOf(
-                  ligatures.map((value) =>
-                    value && !("keyword" in value) ? value[flag] : undefined,
+                const current = withEffective(
+                  sharedOf(
+                    ligatures.map((value) =>
+                      value && !("keyword" in value) ? value[flag] : undefined,
+                    ),
+                  ),
+                  edit.perNode("fontVariantLigatures", (value) =>
+                    tokenPart(value, LIGATURE_TOKENS[flag]),
                   ),
                 );
                 return (
@@ -363,7 +418,9 @@ function FontFeaturesContent({
                     }
                   >
                     {current.kind !== "same" && (
-                      <option value="__mixed__">{label}: mixed</option>
+                      <option value="__mixed__">
+                        {label}: {sharedPlaceholder(current).toLowerCase()}
+                      </option>
                     )}
                     <option value="">{label}: default</option>
                     <option value="on">{label}: on</option>
@@ -464,7 +521,9 @@ function FontFeaturesContent({
                           : "auto"
                       }
                       keywordPlaceholder={
-                        current.kind === "same" ? "—" : "Mixed"
+                        current.kind === "same"
+                          ? "—"
+                          : sharedPlaceholder(current)
                       }
                       min={0}
                       max={MAX_FONT_FEATURE_VALUE}
@@ -568,7 +627,9 @@ function FontFeaturesContent({
                           : "auto"
                       }
                       keywordPlaceholder={
-                        current.kind === "same" ? "—" : "Mixed"
+                        current.kind === "same"
+                          ? "—"
+                          : sharedPlaceholder(current)
                       }
                       min={-MAX_FONT_VARIATION_MAGNITUDE}
                       max={MAX_FONT_VARIATION_MAGNITUDE}

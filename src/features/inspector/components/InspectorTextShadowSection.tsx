@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { InspectorColorFieldShell } from "@/features/inspector/components/InspectorColorFieldShell";
 import { InspectorNumericValueControl } from "@/features/inspector/components/InspectorNumericValueControl";
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
@@ -13,7 +13,12 @@ import {
   useTypographyEditing,
   TypographySubsection,
 } from "@/features/inspector/components/InspectorTypographyControls";
-import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import {
+  selectStylingCondition,
+  selectStylingTarget,
+  useEditorStore,
+} from "@/features/editor/stores/useEditorStore";
+import { canonicalConditionKey } from "@/features/editor/types/styleRules";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { ShadowLayer } from "@/features/editor/types/boxShadow";
 import type { FixedLength } from "@/features/editor/types/sizing";
@@ -28,6 +33,7 @@ import {
   type CssUnit,
 } from "@/features/editor/types/typography";
 import { compareTextShadows } from "@/features/editor/utils/structuredValueComparison";
+import { isStructurallyEqual } from "@/features/editor/utils/isStructurallyEqual";
 import { generateNodeId } from "@/features/editor/utils/generateNodeId";
 import { isValidCssColor } from "@/features/editor/utils/cssColor";
 
@@ -87,6 +93,25 @@ function move(
  * when they differ the section offers to replace them with the first
  * element's shadows or remove them.
  */
+type TransactionSnapshot = ReturnType<
+  typeof useEditorStore.getState
+>["transactionSnapshot"];
+
+/** Whether `snapshot` is still the store's open transaction (B-QA-08: never act on another gesture's). */
+function ownsTransaction(snapshot: TransactionSnapshot): boolean {
+  return (
+    snapshot !== null &&
+    useEditorStore.getState().transactionSnapshot === snapshot
+  );
+}
+
+/** Exact restore of an owned transaction: the snapshot's own document object (nothing reads as unsaved), then it closes. */
+function revertOwned(snapshot: TransactionSnapshot) {
+  if (!snapshot || !ownsTransaction(snapshot)) return;
+  useEditorStore.setState({ document: snapshot.document });
+  useEditorStore.getState().cancelTransaction();
+}
+
 function TextShadowContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
   const edit = useTypographyEditing(nodes);
   const setElementsSettings = useEditorStore(
@@ -94,7 +119,6 @@ function TextShadowContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
   );
   const beginTransaction = useEditorStore((state) => state.beginTransaction);
   const commitTransaction = useEditorStore((state) => state.commitTransaction);
-  const cancelTransaction = useEditorStore((state) => state.cancelTransaction);
   const shared = edit.shared("textShadow", compareTextShadows);
   const first =
     getTypographySettings(nodes[0] ?? { id: "", tag: "p" }).textShadow ?? [];
@@ -104,7 +128,32 @@ function TextShadowContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
     list[0]?.id ?? null,
   );
   const [colorError, setColorError] = useState<string | undefined>(undefined);
-  const pendingMove = useRef<{ id: string; toIndex: number } | null>(null);
+  /**
+   * B-QA-08: the open drag gesture. A single element previews live inside a
+   * transaction this gesture OWNS (the snapshot it opened); every end checks
+   * ownership first, so a stale callback never commits, cancels or writes
+   * into a transaction that the store already abandoned (a state, target or
+   * selection switch restores it; a project switch drops it) or that belongs
+   * to another gesture. A multi-selection writes nothing until release.
+   */
+  const gesture = useRef<{
+    snapshot: TransactionSnapshot;
+    pending: { id: string; toIndex: number } | null;
+    /** What the gesture edits (elements, state, target): a release after any of them changed records nothing. */
+    context: string;
+  } | null>(null);
+
+  const live = !edit.multi && nodes.length === 1;
+  const conditionNow = useEditorStore(selectStylingCondition);
+  const targetNow = useEditorStore(selectStylingTarget);
+  const contextNow = `${edit.ids.join(",")}|${conditionNow ? canonicalConditionKey(conditionNow) : ""}|${targetNow}`;
+  // What the gesture edits changed under it (selection, state, target): it is interrupted — exact restore.
+  useEffect(() => {
+    const current = gesture.current;
+    if (!current || current.context === contextNow) return;
+    gesture.current = null;
+    revertOwned(current.snapshot);
+  }, [contextNow]);
   const selected =
     list.find((entry) => entry.id === selectedId) ?? list[0] ?? null;
 
@@ -133,10 +182,21 @@ function TextShadowContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
     setSelectedId(entry.id);
   }
 
+  function startReorder() {
+    if (live) beginTransaction();
+    gesture.current = {
+      snapshot: live ? useEditorStore.getState().transactionSnapshot : null,
+      pending: null,
+      context: contextNow,
+    };
+  }
+
   function liveReorder(id: string, toIndex: number) {
-    pendingMove.current = { id, toIndex };
-    // Live preview only while one element is edited (a multi-selection commits at the end).
-    if (edit.multi || nodes.length !== 1) return;
+    const current = gesture.current;
+    if (!current) return;
+    current.pending = { id, toIndex };
+    // Live preview only while one element is edited and this gesture still owns its transaction.
+    if (!live || !ownsTransaction(current.snapshot)) return;
     const node = nodes[0];
     setElementsSettings(
       edit.ids,
@@ -151,14 +211,32 @@ function TextShadowContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
   }
 
   function endReorder(moved: boolean) {
-    const pending = pendingMove.current;
-    pendingMove.current = null;
-    if (!edit.multi && nodes.length === 1) {
-      if (moved) commitTransaction();
-      else cancelTransaction();
+    const current = gesture.current;
+    gesture.current = null;
+    if (!current) return;
+    if (current.snapshot !== null) {
+      if (!ownsTransaction(current.snapshot)) return; // abandoned by the store: touch nothing
+      // A drag that ends where it started records nothing (exact restore, no history entry).
+      if (
+        moved &&
+        !isStructurallyEqual(
+          useEditorStore.getState().document,
+          current.snapshot.document,
+        )
+      )
+        commitTransaction();
+      else revertOwned(current.snapshot);
       return;
     }
-    if (moved && pending) commit(move(list, pending.id, pending.toIndex));
+    if (moved && current.pending && current.context === contextNow)
+      commit(move(list, current.pending.id, current.pending.toIndex));
+  }
+
+  /** Escape, a cancelled pointer, lost capture or an unmount mid-drag: exact restore, nothing recorded. */
+  function cancelReorder() {
+    const current = gesture.current;
+    gesture.current = null;
+    if (current) revertOwned(current.snapshot);
   }
 
   const lengthOf = (
@@ -191,8 +269,10 @@ function TextShadowContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
         <div className="flex flex-col gap-1.5">
           <TypographyNote>
             {shared.kind === "unknown"
-              ? "The selected elements' shadows use different units, so whether they look the same depends on the font size."
-              : "The selected elements have different text shadows."}
+              ? "Whether the selected elements' shadows look the same can't be read here (an element isn't rendered or can't be measured in this state)."
+              : shared.kind === "effective"
+                ? `The selected elements render the same shadow (${shared.label}), but each sets it differently.`
+                : "The selected elements render different text shadows."}
           </TypographyNote>
           <div className="flex flex-wrap gap-1.5">
             <button
@@ -258,11 +338,10 @@ function TextShadowContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
             }}
             onDelete={(id) => commit(list.filter((entry) => entry.id !== id))}
             onMove={(id, toIndex) => commit(move(list, id, toIndex))}
-            onDragStart={() => {
-              if (!edit.multi && nodes.length === 1) beginTransaction();
-            }}
+            onDragStart={startReorder}
             onDragMove={liveReorder}
             onDragEnd={endReorder}
+            onDragCancel={cancelReorder}
           />
           {selected && (
             <div className="border-line-subtle flex flex-col gap-1.5 border-t pt-2">
