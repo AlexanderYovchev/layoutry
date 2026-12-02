@@ -124,8 +124,47 @@ export const maxSizeValueSchema = z.union([
   z.strictObject({ keyword: z.enum(MAX_SIZE_KEYWORDS) }),
 ]);
 
+/**
+ * BC-17.7.A.1 (A-QA-01) — an element's persisted Flow axis. Persistence and
+ * authoring are separate: a px length carries ANY finite number, exactly
+ * what format ≤ 4.2 accepted for dimensions.preferredWidth/preferredHeight
+ * (`finite`), so every historically valid file migrates with its numbers
+ * unchanged and renders as before (a value the browser rejects, such as a
+ * negative width, was printed and ignored then and is printed and ignored
+ * now). Every other unit keeps the authoring range (0…1,000,000): no
+ * format ≤ 4.2 file can hold one. Authoring commands keep their own limits
+ * (resize clamps to the tag minimum; BC-17.7.D's typed editing validates
+ * with sizeValueSchema).
+ */
+const flowAxisLengthSchema = z
+  .strictObject({ value: finite, unit: z.enum(SIZE_UNITS) })
+  .refine(
+    (length) =>
+      length.unit === "px" ||
+      (length.value >= 0 && length.value <= MAX_SIZE_MAGNITUDE),
+    { message: `a non-px size must be 0…${MAX_SIZE_MAGNITUDE}` },
+  );
+const flowAxisValueSchema = z.union([
+  flowAxisLengthSchema,
+  z.strictObject({ keyword: z.enum(WIDTH_KEYWORDS) }),
+]);
+
 /** The element's independent Flow width/height (format 4.3). An empty object must be omitted. */
 export const elementSizeSchema = z
+  .strictObject({
+    width: flowAxisValueSchema.optional(),
+    height: flowAxisValueSchema.optional(),
+  })
+  .refine((size) => size.width !== undefined || size.height !== undefined, {
+    message: "an empty size must be omitted",
+  });
+
+/**
+ * A style rule's partial size group (BC-17.7.E): authored values only, so
+ * the property-specific authoring range applies (no history to carry —
+ * format ≤ 4.2 rules could not hold a size).
+ */
+export const ruleSizeSchema = z
   .strictObject({
     width: sizeValueSchema.optional(),
     height: sizeValueSchema.optional(),
@@ -134,12 +173,13 @@ export const elementSizeSchema = z
     message: "an empty size must be omitted",
   });
 
-/** The west/north resize shift: finite, bounded, and only stored when non-zero. */
+/**
+ * The west/north resize shift, only stored when non-zero. Any finite
+ * number (A-QA-01): format ≤ 4.2 accepted any finite dimensions.offsetX/Y,
+ * and the gesture accumulates them without a bound.
+ */
 export const flowOffsetSchema = z
-  .strictObject({
-    x: bounded(-MAX_SIZE_MAGNITUDE, MAX_SIZE_MAGNITUDE),
-    y: bounded(-MAX_SIZE_MAGNITUDE, MAX_SIZE_MAGNITUDE),
-  })
+  .strictObject({ x: finite, y: finite })
   .refine((offset) => offset.x !== 0 || offset.y !== 0, {
     message: "a zero offset must be omitted",
   });
@@ -439,7 +479,31 @@ export const gridChildExtensionFields = {
   alignSelf: z.enum(["auto", "start", "center", "end", "stretch"]).optional(),
   order: z.int().min(-1000).max(1000).optional(),
 };
-/** One owner per grid edge (null = valid). */
+/**
+ * One owner per grid edge WITHIN ONE GROUP (null = valid).
+ *
+ * BC-17.7.A.1 (A-QA-02) — the partial-rule / cascade contract. Each pair
+ * this rejects is two authoring forms of the SAME CSS longhand:
+ * columnSpan and columnEnd both set grid-column-end (span N vs a line);
+ * rowSpan/rowEnd set grid-row-end; `area` sets all four placement
+ * longhands to the area name. (findGridContainerProblem: subgrid and a
+ * template both set grid-template-columns/-rows.) Inside one group — the
+ * Default base group or one rule — two owners for one longhand are
+ * contradictory, so the group is invalid. ACROSS groups there is no
+ * conflict to resolve or store: a rule declares only the fields it holds,
+ * and the existing per-property cascade (D3 rank table) picks, per CSS
+ * longhand, the highest-ranked declaration that matches. A conditional
+ * `columnEnd: 3` over a Default `columnSpan: 2` therefore yields
+ * grid-column-end: 3 while the condition matches, span 2 otherwise; a
+ * conditional `area` over Default start lines yields the area while it
+ * matches; a conditional `subgrid` over a Default template yields subgrid.
+ * Nothing becomes inactive, nothing is deleted, and no Default value is
+ * copied into the rule. For the future compiler/effective-value resolver
+ * (BC-17.7.C/E): within a group, an end line owns grid-*-end and a span of
+ * 1 beside it adds nothing; in a RULE, a present field is a declaration
+ * (an explicit `columnSpan: 1` overrides a Default end line), an absent
+ * field is none.
+ */
 export function findGridChildProblem(child: {
   columnStart?: number | "auto";
   columnSpan?: number;
@@ -796,18 +860,25 @@ const scrollLength = z.strictObject({
   value: bounded(-MAX_SIZE_MAGNITUDE, MAX_SIZE_MAGNITUDE),
   unit: z.enum(["px", "rem", "em", "%"]),
 });
-const scrollEdges = z.strictObject({
-  top: scrollLength.optional(),
-  right: scrollLength.optional(),
-  bottom: scrollLength.optional(),
-  left: scrollLength.optional(),
+/** A.1 (A-QA-06): scroll-padding takes no negative length (CSS Scroll Snap 1); scroll-margin may be negative. */
+const scrollPaddingLength = z.strictObject({
+  value: bounded(0, MAX_SIZE_MAGNITUDE),
+  unit: z.enum(["px", "rem", "em", "%"]),
 });
-const scrollLogicalEdges = z.strictObject({
-  blockStart: scrollLength.optional(),
-  blockEnd: scrollLength.optional(),
-  inlineStart: scrollLength.optional(),
-  inlineEnd: scrollLength.optional(),
-});
+const edgesOf = <T extends z.ZodType>(length: T) =>
+  z.strictObject({
+    top: length.optional(),
+    right: length.optional(),
+    bottom: length.optional(),
+    left: length.optional(),
+  });
+const logicalEdgesOf = <T extends z.ZodType>(length: T) =>
+  z.strictObject({
+    blockStart: length.optional(),
+    blockEnd: length.optional(),
+    inlineStart: length.optional(),
+    inlineEnd: length.optional(),
+  });
 const radiusLength = z.strictObject({
   value: bounded(0, 1000),
   unit: z.enum(["px", "rem", "em", "%"]),
@@ -830,10 +901,10 @@ export const scrollSchema = z
       })
       .optional(),
     snapStop: z.enum(["normal", "always"]).optional(),
-    padding: scrollEdges.optional(),
-    paddingLogical: scrollLogicalEdges.optional(),
-    margin: scrollEdges.optional(),
-    marginLogical: scrollLogicalEdges.optional(),
+    padding: edgesOf(scrollPaddingLength).optional(),
+    paddingLogical: logicalEdgesOf(scrollPaddingLength).optional(),
+    margin: edgesOf(scrollLength).optional(),
+    marginLogical: logicalEdgesOf(scrollLength).optional(),
     behavior: z.enum(["auto", "smooth"]).optional(),
     overscroll: z
       .strictObject({
@@ -906,6 +977,7 @@ function assertSameType<Condition extends true>(): Condition | undefined {
   return undefined;
 }
 assertSameType<Equal<z.infer<typeof elementSizeSchema>, ElementSize>>();
+assertSameType<Equal<z.infer<typeof ruleSizeSchema>, ElementSize>>();
 assertSameType<Equal<z.infer<typeof flowOffsetSchema>, FlowOffset>>();
 assertSameType<Equal<z.infer<typeof trackSizeSchema>, TrackSize>>();
 assertSameType<Equal<z.infer<typeof trackListSchema>, TrackList>>();

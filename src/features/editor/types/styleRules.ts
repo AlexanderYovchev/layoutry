@@ -453,6 +453,34 @@ export type ProjectedStyleGroups = Pick<
   ProjectedStyleGroupKey
 >;
 
+/**
+ * BC-17.7.A.1 (A-QA-05) — the format 4.3 rule groups that are valid,
+ * persisted and kept, but not yet compiled or authorable in any condition,
+ * with the BC-17.7 stage that makes them functional. A stored rule holding
+ * one reports it as "awaiting-stage" (category 3: valid persisted-only
+ * capability), never as "not applicable" (category 2: contextually
+ * inactive) — the data is kept either way.
+ */
+export const PERSISTED_ONLY_GROUP_STAGES: Readonly<
+  Record<Exclude<StyleRuleGroupKey, ProjectedStyleGroupKey>, string>
+> = {
+  size: "BC-17.7.E",
+  aspectRatio: "BC-17.7.E",
+  flowLayout: "BC-17.7.E",
+  flexChild: "BC-17.7.E",
+  gridChild: "BC-17.7.E",
+  columns: "BC-17.7.F",
+  scroll: "BC-17.7.G",
+  borderImage: "BC-17.7.G",
+};
+export function persistedOnlyStageOf(
+  group: StyleRuleGroupKey,
+): string | undefined {
+  const stages: Partial<Record<StyleRuleGroupKey, string>> =
+    PERSISTED_ONLY_GROUP_STAGES;
+  return stages[group];
+}
+
 /** The projected groups of a rule (the format 4.3 groups left out; see PROJECTED_STYLE_GROUP_KEYS). */
 export function projectedGroupsOf(
   groups: StyleRuleGroups,

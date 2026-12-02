@@ -241,7 +241,7 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
     expect(result.ok ? "" : result.error.code).toBe("unsupported-version");
   });
 
-  it("refuses forged and unrepresentable revision 2 files instead of guessing (migration-failed)", () => {
+  it("refuses forged revision 2 files (migration-failed) and structurally invalid ones (invalid-structure) instead of guessing", () => {
     const failing = [
       page({
         id: "a",
@@ -255,38 +255,26 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
         children: [],
         scroll: { behavior: "smooth" },
       }),
-      page({
-        id: "a",
-        tag: "div",
-        children: [],
-        dimensions: { preferredWidth: 10, preferredHeight: 10, offsetX: 0 },
-      }),
-      page({
-        id: "a",
-        tag: "div",
-        children: [],
-        dimensions: { ...dims(10, 10), extra: 1 },
-      }),
-      page({ id: "a", tag: "div", children: [], dimensions: "320x200" }),
-      page({ id: "a", tag: "div", children: [], dimensions: dims(-5, 10) }),
-      page({
-        id: "a",
-        tag: "div",
-        children: [],
-        dimensions: dims(2_000_000, 10),
-      }),
-      page({
-        id: "a",
-        tag: "div",
-        children: [],
-        dimensions: dims(10, 10, 0, -2_000_000),
-      }),
+      // A.1 (A-QA-01): structurally invalid records (3/5 keys, a string)
+      // are left for the strict schema → invalid-structure, as at 6b9a041.
+      // A.1 (A-QA-01): negative/large historically valid numbers now migrate
+      // exactly (projectFormatV4r3Compatibility.test.ts) — no longer here.
     ];
     for (const document of failing) {
       const result = parseProjectFile(envelope(document, 2));
       expect(result.ok ? "" : result.error.code, JSON.stringify(document)).toBe(
         "migration-failed",
       );
+    }
+    for (const dimensions of [
+      { preferredWidth: 10, preferredHeight: 10, offsetX: 0 },
+      { ...dims(10, 10), extra: 1 },
+      "320x200",
+    ]) {
+      const result = parseProjectFile(
+        envelope(page({ id: "a", tag: "div", children: [], dimensions }), 2),
+      );
+      expect(result.ok ? "" : result.error.code).toBe("invalid-structure");
     }
     // A revision 3 file can't carry the old record (strict schema).
     const stale = parseProjectFile(

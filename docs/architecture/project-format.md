@@ -181,10 +181,17 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   auto/min-content/max-content/fit-content/stretch) plus `flowOffset`
   {x, y} (only when non-zero). The (4,2) → (4,3) step relocates every
   record exactly (both axes px, same numbers; a zero offset pair dropped)
-  in one bounded traversal, and refuses (`migration-failed`) a forged
-  file that already has a revision 3 element field, a malformed record, or
-  a value revision 3 can't hold (size outside 0…1,000,000 px, offset
-  outside ±1,000,000 px — no build ever wrote one). Everything else is
+  in one bounded traversal. BC-17.7.A.1 correction: every record revision
+  2 accepted (four finite numbers — including negative sizes, sizes above
+  1,000,000 px, which the Inspector could write, and offsets of any size)
+  migrates unchanged; persistence and authoring are separate (a node's px
+  size axis and `flowOffset` carry any finite number; other units and
+  rule-group sizes keep the authoring range). The step refuses
+  (`migration-failed`) only a forged file carrying revision 3 content — an
+  element field, a rule group, a group field or a revision 3 form of an
+  existing field, in elements, rules or style assets; a malformed record
+  is left for the strict schema (`invalid-structure`, as before 4.3).
+  Everything else is
   additive and optional: typed min/max (legacy px numbers stay valid),
   typed logical sizes, typed gaps and flex-basis, flex/grid order, Grid
   track lists (≤ 24 entries, ≤ 12 tracks and count ≤ 12 per repeat, ≤ 96
@@ -201,8 +208,9 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   (partial flex/grid), flexChild, gridChild, columns, scroll and
   borderImage. Until their BC-17.7 stage these are persisted-only: kept,
   validated and round-tripped, but not rendered or offered (a stored rule
-  holding them is inactive; the Inspector shows a "saved value" note
-  instead of overwriting one). Frozen fixtures:
+  holding them is inactive with the reason "awaiting-stage"; the Inspector
+  shows a "saved value" note instead of overwriting one). Scroll padding
+  is non-negative, scroll margin signed (A.1). Frozen fixtures:
   `project-4.2-flow-sizes.layoutry` (a 4.2 original with its 6b9a041
   export files) and `project-4.3-styling-model.layoutry`.
 - **Format 4 vs 3 (BC-17.2): the styling foundation.** Format 4 revision 0

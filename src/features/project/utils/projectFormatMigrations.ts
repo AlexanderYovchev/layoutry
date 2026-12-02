@@ -4,7 +4,6 @@ import {
   REVISIONED_FORMAT_VERSION,
   type ProjectLoadError,
 } from "@/features/project/types/projectFile";
-import { MAX_SIZE_MAGNITUDE } from "@/features/editor/types/sizing";
 
 /**
  * Upgrades a parsed `.layoutry` file object one format version, from
@@ -248,6 +247,237 @@ export const FORMAT_4_3_ELEMENT_FIELDS = [
   "borderImage",
 ] as const;
 
+/**
+ * BC-17.7.A.1 (A-QA-01) — every other piece of content revision 3 added, as
+ * frozen lists (this step must keep recognising exactly what revision 2
+ * could not hold, whatever later revisions add; projectFormatV4r3.test.ts
+ * checks them against the schema's extension field sets). Field names:
+ */
+export const FORMAT_4_3_RULE_GROUP_KEYS = [
+  "size",
+  "aspectRatio",
+  "flowLayout",
+  "flexChild",
+  "gridChild",
+  "columns",
+  "scroll",
+  "borderImage",
+] as const;
+export const FORMAT_4_3_TYPOGRAPHY_FIELDS = [
+  "textTransform",
+  "wordSpacing",
+  "whiteSpace",
+  "textWrap",
+  "textOverflow",
+  "lineClamp",
+  "textShadow",
+  "textDecorationStyle",
+  "textDecorationColor",
+  "textDecorationThickness",
+  "textUnderlineOffset",
+  "textUnderlinePosition",
+  "fontVariantCaps",
+  "fontVariantNumeric",
+  "fontVariantLigatures",
+  "fontKerning",
+  "fontStretch",
+  "fontOpticalSizing",
+  "fontFeatureSettings",
+  "fontVariationSettings",
+  "textIndent",
+  "hyphens",
+  "wordBreak",
+  "overflowWrap",
+  "lineBreak",
+  "verticalAlign",
+  "textEmphasis",
+] as const;
+export const FORMAT_4_3_GRID_CONTAINER_FIELDS = [
+  "template",
+  "areas",
+  "autoFlow",
+  "autoRows",
+  "autoColumns",
+  "justifyItems",
+  "alignItems",
+  "justifyContent",
+  "alignContent",
+  "subgrid",
+] as const;
+export const FORMAT_4_3_GRID_CHILD_FIELDS = [
+  "columnEnd",
+  "rowEnd",
+  "area",
+  "justifySelf",
+  "alignSelf",
+  "order",
+] as const;
+/** Units only revision 3's typed sizes have (revision ≤ 2 logical sizes used CssUnit). */
+const FORMAT_4_3_ONLY_UNITS = new Set([
+  "dvh",
+  "svh",
+  "lvh",
+  "dvw",
+  "svw",
+  "lvw",
+]);
+
+const hasAny = (settings: unknown, fields: readonly string[]) =>
+  isPlainObject(settings) &&
+  fields.some((field) => Object.hasOwn(settings, field));
+const isTypedValue = (value: unknown) =>
+  value !== undefined && typeof value !== "number";
+
+/**
+ * The first revision 3 content in one set of styling groups (an element's
+ * base groups, or a rule's / keyframe stop's / preset's `groups`), or null:
+ * new fields AND new forms of existing fields (the values revision 2's
+ * strict schema refused). Malformed shapes are left for the schema.
+ */
+function revision3GroupContent(groups: Record<string, unknown>): string | null {
+  const typography = groups.typography;
+  if (hasAny(typography, FORMAT_4_3_TYPOGRAPHY_FIELDS))
+    return "a 4.3 typography field";
+  if (
+    isPlainObject(typography) &&
+    (typography.textAlign === "start" || typography.textAlign === "end")
+  )
+    return "typography.textAlign start/end";
+  const display = groups.display;
+  if (isPlainObject(display)) {
+    if (Object.hasOwn(display, "clear")) return "display.clear";
+    if (display.float === "none") return 'display.float "none"';
+    if (isPlainObject(display.cursor)) return "an image cursor";
+  }
+  const radius = groups.borderRadius;
+  if (isPlainObject(radius)) {
+    const corners = [
+      radius.topLeft,
+      radius.topRight,
+      radius.bottomRight,
+      radius.bottomLeft,
+    ];
+    const logical = radius.radiusLogical;
+    if (isPlainObject(logical))
+      corners.push(
+        logical.startStart,
+        logical.startEnd,
+        logical.endStart,
+        logical.endEnd,
+      );
+    if (
+      corners.some(
+        (corner) => isPlainObject(corner) && Object.hasOwn(corner, "x"),
+      )
+    )
+      return "an elliptical radius";
+  }
+  const constraints = groups.sizeConstraints;
+  if (
+    isPlainObject(constraints) &&
+    [
+      constraints.minWidth,
+      constraints.minHeight,
+      constraints.maxWidth,
+      constraints.maxHeight,
+    ].some(isTypedValue)
+  )
+    return "a typed size constraint";
+  const logicalSize = groups.logicalSize;
+  if (
+    isPlainObject(logicalSize) &&
+    Object.values(logicalSize).some(
+      (value) =>
+        isPlainObject(value) &&
+        (Object.hasOwn(value, "keyword") ||
+          (typeof value.unit === "string" &&
+            FORMAT_4_3_ONLY_UNITS.has(value.unit))),
+    )
+  )
+    return "a typed logical size";
+  const layout = groups.flowLayout;
+  if (isPlainObject(layout)) {
+    if (layout.display === "normal") return 'flowLayout.display "normal"';
+    for (const container of [layout.flex, layout.grid])
+      if (
+        isPlainObject(container) &&
+        (isTypedValue(container.rowGap) || isTypedValue(container.columnGap))
+      )
+        return "a typed gap";
+    if (hasAny(layout.grid, FORMAT_4_3_GRID_CONTAINER_FIELDS))
+      return "a 4.3 grid container field";
+  }
+  const flexChild = groups.flexChild;
+  if (
+    isPlainObject(flexChild) &&
+    (Object.hasOwn(flexChild, "order") || isPlainObject(flexChild.basis))
+  )
+    return "a 4.3 flex item field";
+  if (hasAny(groups.gridChild, FORMAT_4_3_GRID_CHILD_FIELDS))
+    return "a 4.3 grid item field";
+  return null;
+}
+
+/** The first revision 3 content in a rule-shaped `groups` (rule, keyframe stop, preset payload), or null. */
+function revision3RuleGroupsContent(groups: unknown): string | null {
+  if (!isPlainObject(groups)) return null;
+  for (const key of FORMAT_4_3_RULE_GROUP_KEYS)
+    if (Object.hasOwn(groups, key)) return `a "${key}" rule group`;
+  return revision3GroupContent(groups);
+}
+
+function revision3RulesContent(rules: unknown): string | null {
+  if (!Array.isArray(rules)) return null;
+  for (const rule of rules) {
+    const found = isPlainObject(rule)
+      ? revision3RuleGroupsContent(rule.groups)
+      : null;
+    if (found) return found;
+  }
+  return null;
+}
+
+function revision3KeyframesContent(keyframes: unknown): string | null {
+  if (!Array.isArray(keyframes)) return null;
+  for (const definition of keyframes) {
+    if (!isPlainObject(definition) || !Array.isArray(definition.stops))
+      continue;
+    for (const stop of definition.stops) {
+      const found = isPlainObject(stop)
+        ? revision3RuleGroupsContent(stop.groups)
+        : null;
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/** The first revision 3 content anywhere in one element (its own fields, groups, rules and style assets), or null. */
+export function revision3ElementContent(
+  node: Record<string, unknown>,
+): string | null {
+  for (const field of FORMAT_4_3_ELEMENT_FIELDS)
+    if (Object.hasOwn(node, field)) return `"${field}"`;
+  const own =
+    revision3GroupContent(node) ?? revision3RulesContent(node.styleRules);
+  if (own) return own;
+  const assets = node.styleAssets;
+  if (!isPlainObject(assets)) return null;
+  const keyframes = revision3KeyframesContent(assets.keyframes);
+  if (keyframes) return keyframes;
+  if (Array.isArray(assets.presets))
+    for (const preset of assets.presets) {
+      const payload = isPlainObject(preset) ? preset.payload : undefined;
+      if (!isPlainObject(payload)) continue;
+      const found =
+        revision3RuleGroupsContent(payload.groups) ??
+        revision3RulesContent(payload.rules) ??
+        revision3KeyframesContent(payload.keyframes);
+      if (found) return found;
+    }
+  return null;
+}
+
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -264,14 +494,22 @@ function isFiniteNumber(value: unknown): value is number {
  * component markers, counters, every other field are carried as they are,
  * so the generated CSS is byte-identical.
  *
- * Throws (load fails with `migration-failed`, file untouched) when:
- * - the file already carries a revision 3 element field (forged);
- * - a `dimensions` record is not exactly four finite numbers, or a value
- *   lies outside what revision 3 can hold (width/height 0…1,000,000 px,
- *   offset ±1,000,000 px). Revision ≤ 2 accepted any finite number, but
- *   no build ever wrote a negative or larger size (resize clamps to the
- *   tag's minimum), so such a file is hand-edited; refusing is safer than
- *   guessing a value.
+ * Every historically valid record migrates (A.1, A-QA-01): revision ≤ 2
+ * accepted exactly four finite numbers (strict, all required), and so does
+ * this step — fractional, zero, negative, very large values and offsets of
+ * any size are relocated with their numbers unchanged (node.size's px axis
+ * and flowOffset carry any finite number), so the printed CSS is the same
+ * bytes and renders the same. No value is clamped, defaulted or dropped.
+ *
+ * Throws (load fails with `migration-failed`, file untouched) only when
+ * the file already carries revision 3 content (forged or hand-edited): a
+ * revision 3 element field, rule group, group field, or a revision 3 form
+ * of an existing field, in the element, its rules or its style assets
+ * (revision3ElementContent) — the same "an older build could not have
+ * written it" refusal as 2 → 3 and 3 → 4. A `dimensions` record that
+ * revision ≤ 2 itself refused (not exactly four finite numbers) is left
+ * untouched for the strict schema, which refuses it (invalid-structure),
+ * as the migration contract prescribes for malformed input.
  *
  * One bounded, iterative traversal of the document (depth and node count
  * are already bounded by the structure scan that runs before migrations).
@@ -283,39 +521,24 @@ function migrateToIndependentSize(
   while (pending.length > 0) {
     const node = pending.pop();
     if (!isPlainObject(node)) continue;
-    for (const field of FORMAT_4_3_ELEMENT_FIELDS) {
-      if (Object.hasOwn(node, field))
-        throw new Error(
-          `the file claims format revision 2 or older but contains "${field}", which only revision 3 has`,
-        );
-    }
-    if (Object.hasOwn(node, "dimensions")) {
-      const dimensions = node.dimensions;
-      if (!isPlainObject(dimensions))
-        throw new Error('an element\'s "dimensions" is not a size record');
+    const newer = revision3ElementContent(node);
+    if (newer)
+      throw new Error(
+        `the file claims format revision 2 or older but contains ${newer}, which only revision 3 has`,
+      );
+    const dimensions = node.dimensions;
+    // A record revision ≤ 2 itself refused (not exactly four finite numbers)
+    // is left as it is: the strict revision 3 schema then refuses the file
+    // with invalid-structure — the very code 6b9a041 gave it (A.1 oracle).
+    if (
+      isPlainObject(dimensions) &&
+      Object.keys(dimensions).length === 4 &&
+      isFiniteNumber(dimensions.preferredWidth) &&
+      isFiniteNumber(dimensions.preferredHeight) &&
+      isFiniteNumber(dimensions.offsetX) &&
+      isFiniteNumber(dimensions.offsetY)
+    ) {
       const { preferredWidth, preferredHeight, offsetX, offsetY } = dimensions;
-      if (
-        Object.keys(dimensions).length !== 4 ||
-        !isFiniteNumber(preferredWidth) ||
-        !isFiniteNumber(preferredHeight) ||
-        !isFiniteNumber(offsetX) ||
-        !isFiniteNumber(offsetY)
-      )
-        throw new Error(
-          'an element\'s "dimensions" is not four finite numbers',
-        );
-      const inSize = (value: number) =>
-        value >= 0 && value <= MAX_SIZE_MAGNITUDE;
-      const inOffset = (value: number) => Math.abs(value) <= MAX_SIZE_MAGNITUDE;
-      if (
-        !inSize(preferredWidth) ||
-        !inSize(preferredHeight) ||
-        !inOffset(offsetX) ||
-        !inOffset(offsetY)
-      )
-        throw new Error(
-          'an element\'s "dimensions" holds a size this version cannot represent',
-        );
       delete node.dimensions;
       node.size = {
         width: { value: preferredWidth, unit: "px" },

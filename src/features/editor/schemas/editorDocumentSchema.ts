@@ -13,6 +13,7 @@ import {
   minConstraintSchema,
   multiColumnSchema,
   radiusValueSchema,
+  ruleSizeSchema,
   scrollSchema,
   typographyExtensionFields,
 } from "@/features/editor/schemas/extendedStylingSchemas";
@@ -226,11 +227,23 @@ const flowLayoutSchema = z.strictObject({
   flex: flexContainerBase.optional(),
   grid: gridContainerBase.superRefine(gridProblem).optional(),
 });
-/** A rule's partial container layout (BC-17.5.2 D1): Flex/Grid fields only, never a display mode. */
+const nonEmpty = (value: object) => Object.keys(value).length > 0;
+const EMPTY_GROUP = { message: "an empty group must be omitted" };
+/**
+ * A rule's partial container layout (BC-17.5.2 D1): Flex/Grid fields only,
+ * never a display mode. Partial: a rule declares only the fields it
+ * overrides; the cross-field rules apply within the rule only (see
+ * findGridChildProblem for the cascade contract). A.1 (A-QA-02): an empty
+ * nested group must be omitted, like every other rule group.
+ */
 const ruleFlowLayoutSchema = z
   .strictObject({
-    flex: flexContainerBase.partial().optional(),
-    grid: gridContainerBase.partial().superRefine(gridProblem).optional(),
+    flex: flexContainerBase.partial().refine(nonEmpty, EMPTY_GROUP).optional(),
+    grid: gridContainerBase
+      .partial()
+      .superRefine(gridProblem)
+      .refine(nonEmpty, EMPTY_GROUP)
+      .optional(),
   })
   .refine((layout) => layout.flex !== undefined || layout.grid !== undefined, {
     message: "an empty layout group must be omitted",
@@ -289,7 +302,7 @@ const mediaFitSchema = z.strictObject({
   objectPositionY: objectPositionAxisSchema.optional(),
 });
 
-const typographySchema = z.strictObject({
+const typographyBaseFields = {
   fontFamily: z.string().optional(),
   fontSize: cssLengthSchema.optional(),
   fontWeight: z
@@ -319,9 +332,53 @@ const typographySchema = z.strictObject({
       message: "sink can't exceed lines",
     })
     .optional(),
-  // BC-17.7.A (format 4.3): typography extensions (QA-05 font variations).
+};
+const typographyBaseSchema = z.strictObject(typographyBaseFields);
+// BC-17.7.A (format 4.3): typography extensions (QA-05 font variations).
+/** The full strict typography schema (also the equivalence oracle of the dispatched one in its tests). */
+export const typographyFullSchema = z.strictObject({
+  ...typographyBaseFields,
   ...typographyExtensionFields,
 });
+const TYPOGRAPHY_EXTENSION_KEYS: ReadonlySet<string> = new Set(
+  Object.keys(typographyExtensionFields),
+);
+
+/**
+ * BC-17.7.A.1 (A-QA-07) — key-dispatched typography validation. Zod checks
+ * every key of an object's shape for each object, so the ~30 optional 4.3
+ * extension keys tripled the cost of every typography object (19,000
+ * objects: 20 → 63 ms) on open, on every save (serializeProject re-parses
+ * its own output), on recovery snapshots and on export. An object holding
+ * no extension key is validated by the base strict schema, any other by
+ * the full strict schema. Acceptance is exactly the full schema's: without
+ * an extension key every extension field is absent, and the full schema
+ * checks the remaining keys with the very same field schemas the base one
+ * uses; unknown keys are rejected by both. Issues are forwarded with their
+ * paths (equivalence tests: typographyDispatch.test.ts).
+ */
+const typographySchema = z
+  .custom<TypographySettings>()
+  .superRefine((value, context) => {
+    let hasExtension = false;
+    if (typeof value === "object" && value !== null)
+      // for…in, like Zod's own strict key check (inherited enumerable keys included).
+      for (const key in value)
+        if (TYPOGRAPHY_EXTENSION_KEYS.has(key)) {
+          hasExtension = true;
+          break;
+        }
+    const result = (
+      hasExtension ? typographyFullSchema : typographyBaseSchema
+    ).safeParse(value);
+    if (!result.success)
+      for (const issue of result.error.issues)
+        context.addIssue({
+          code: "custom",
+          path: issue.path,
+          message: issue.message,
+        });
+  });
 
 const gradientStopSchema = z.strictObject({
   id: nonEmptyString,
@@ -555,7 +612,7 @@ const styleRuleGroupsSchema = z.strictObject({
   counters: counterOperationsSchema.optional(),
   // BC-17.7.A (format 4.3): partial state geometry/layout groups and the new
   // BC-17.7 groups (kept, inactive until their stage).
-  size: elementSizeSchema.optional(),
+  size: ruleSizeSchema.optional(),
   aspectRatio: aspectRatioSchema.optional(),
   flowLayout: ruleFlowLayoutSchema.optional(),
   flexChild: flexChildBase
@@ -778,6 +835,10 @@ assertSameType<Equal<z.infer<typeof gridChildSchema>, GridChildSettings>>();
 assertSameType<Equal<z.infer<typeof spacingSchema>, ElementSpacing>>();
 assertSameType<Equal<z.infer<typeof mediaFitSchema>, MediaFitSettings>>();
 assertSameType<Equal<z.infer<typeof typographySchema>, TypographySettings>>();
+// The real drift guard for the dispatched schema (z.custom carries the type as given).
+assertSameType<
+  Equal<z.infer<typeof typographyFullSchema>, TypographySettings>
+>();
 assertSameType<Equal<z.infer<typeof gradientSchema>, GradientSettings>>();
 assertSameType<Equal<z.infer<typeof backgroundSchema>, BackgroundSettings>>();
 assertSameType<Equal<z.infer<typeof borderSchema>, BorderSettings>>();

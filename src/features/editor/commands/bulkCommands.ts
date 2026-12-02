@@ -505,16 +505,43 @@ export function setElementsAspectRatio(
  * push a non-resizable tag or an under-floor size the same way a single
  * drag/Inspector edit already can't.
  */
+/**
+ * BC-17.7.A.1 (A-QA-04) — why a bulk px size can't be applied, or
+ * undefined. Ordinary multi-selection styling is all-or-nothing (BC-10): if
+ * ANY targeted resizable element holds a saved size the px editing must not
+ * overwrite (a relative unit, a keyword, or a single axis — OD-4 is
+ * BC-17.7.D), the whole operation is refused rather than applied to the
+ * others. Clearing (undefined) is a reset and always applies. Non-resizable
+ * tags are not size targets at all (unchanged since 1.15.2).
+ */
+export function bulkPxSizeRefusal(
+  root: EditorElementNode,
+  ids: ReadonlySet<string>,
+  dimensions: ElementDimensions | undefined,
+): string | undefined {
+  if (dimensions === undefined) return undefined;
+  const pending: EditorElementNode[] = [root];
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    if (ids.has(node.id) && canResizeElement(node.tag) && hasNonPxFlowSize(node))
+      return BULK_PX_SIZE_REFUSAL;
+    if (node.children) pending.push(...node.children);
+  }
+  return undefined;
+}
+export const BULK_PX_SIZE_REFUSAL =
+  "Width and height weren't changed: at least one selected element uses a saved size this version keeps but can't edit yet (a relative unit, a keyword or a single axis). Nothing was changed.";
+
 export function setElementsDimensions(
   root: EditorElementNode,
   ids: ReadonlySet<string>,
   dimensions: ElementDimensions | undefined,
 ): EditorElementNode {
+  // A.1: all or nothing — a direct command call can't partially apply either.
+  if (bulkPxSizeRefusal(root, ids, dimensions)) return root;
   const safeDimensions = dimensions ? clampDimensions(dimensions) : undefined;
   return updateNodesByIds(root, ids, (node) => {
     if (!canResizeElement(node.tag)) return node;
-    // BC-17.7.A: never overwrite a relative/keyword size with px (OD-4, BC-17.7.D); clearing is allowed.
-    if (safeDimensions && hasNonPxFlowSize(node)) return node;
     if (safeDimensions === undefined && node.size === undefined && node.flowOffset === undefined) return node;
     if (safeDimensions && dimensionsEqual(flowGeometryOf(node), safeDimensions)) return node;
     return withFlowGeometry(node, safeDimensions);

@@ -68,15 +68,23 @@ describe("QA-07 property-specific sizing", () => {
       false,
     );
     expect(valid(div({ size: { width: { keyword: "none" } } }))).toBe(false);
-    expect(valid(div({ size: { width: px(-1) } }))).toBe(false);
-    expect(valid(div({ size: { width: px(1_000_001) } }))).toBe(false);
+    // A.1 (A-QA-01): an element's persisted px axis carries any finite number
+    // (format ≤ 4.2's dimensions acceptance); every other unit keeps the range.
+    expect(valid(div({ size: { width: px(-1) } }))).toBe(true);
+    expect(valid(div({ size: { width: px(1_000_001) } }))).toBe(true);
+    expect(valid(div({ size: { width: { value: -1, unit: "%" } } }))).toBe(
+      false,
+    );
+    expect(
+      valid(div({ size: { width: { value: 1_000_001, unit: "rem" } } })),
+    ).toBe(false);
     expect(valid(div({ size: {} }))).toBe(false);
     expect(
       valid(div({ size: { width: { value: 1, unit: "px", extra: 1 } } })),
     ).toBe(false);
   });
 
-  it("the Flow offset is finite, bounded and stored only when non-zero; the old dimensions record is gone", () => {
+  it("the Flow offset is finite and stored only when non-zero; the old dimensions record is gone", () => {
     expect(
       valid(
         div({
@@ -86,7 +94,8 @@ describe("QA-07 property-specific sizing", () => {
       ),
     ).toBe(true);
     expect(valid(div({ flowOffset: { x: 0, y: 0 } }))).toBe(false);
-    expect(valid(div({ flowOffset: { x: 2_000_000, y: 0 } }))).toBe(false);
+    // A.1 (A-QA-01): format ≤ 4.2 offsets were unbounded finite numbers.
+    expect(valid(div({ flowOffset: { x: 2_000_000, y: 0 } }))).toBe(true);
     expect(
       valid(
         div({
@@ -606,5 +615,23 @@ describe("box, scroll and cursor extensions — untrusted files", () => {
     );
     expect(valid(rule({ flowLayout: {} }))).toBe(false);
     expect(valid(rule({ size: {} }))).toBe(false);
+    // A rule's size has no history to carry: the authoring range applies.
+    expect(valid(rule({ size: { width: px(-1) } }))).toBe(false);
+    expect(valid(rule({ size: { width: px(1_000_001) } }))).toBe(false);
+  });
+});
+
+describe("A-QA-06 (BC-17.7.A.1): signed vs non-negative scroll edges", () => {
+  it("scroll-margin may be negative; scroll-padding may not (CSS Scroll Snap 1)", () => {
+    const len = (value: number) => ({ value, unit: "px" });
+    expect(valid(div({ scroll: { margin: { top: len(-8) } } }))).toBe(true);
+    expect(
+      valid(div({ scroll: { marginLogical: { blockStart: len(-8) } } })),
+    ).toBe(true);
+    expect(valid(div({ scroll: { padding: { top: len(8) } } }))).toBe(true);
+    expect(valid(div({ scroll: { padding: { top: len(-8) } } }))).toBe(false);
+    expect(
+      valid(div({ scroll: { paddingLogical: { inlineEnd: len(-1) } } })),
+    ).toBe(false);
   });
 });

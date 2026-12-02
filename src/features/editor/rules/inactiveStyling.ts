@@ -17,6 +17,7 @@ import {
 import type { EditorElementNode } from "@/features/editor/types/document";
 import {
   isDefaultCondition,
+  persistedOnlyStageOf,
   STYLE_RULE_GROUP_KEYS,
   type AncestorScope,
   type StyleRule,
@@ -48,6 +49,8 @@ export type InactiveReason =
   | "ancestor-unresolved"
   | "ancestor-state-not-applicable"
   | "group-not-applicable"
+  /** BC-17.7.A.1 (A-QA-05): a valid format 4.3 group kept for its BC-17.7 stage (not compiled, not authorable yet). */
+  | "awaiting-stage"
   | "field-not-applicable"
   | "context-inapplicable"
   | "context-limitation";
@@ -289,6 +292,16 @@ function groupFieldInactivity(
   const source: StylingSource = { kind: "rule", ruleId: rule.id };
   const fields: InactiveField[] = [];
   for (const group of authoredGroups(rule.groups)) {
+    const stage = persistedOnlyStageOf(group);
+    if (stage) {
+      fields.push({
+        source,
+        group,
+        reason: "awaiting-stage",
+        message: `Saved with the project; ${group} styling in rules takes effect with ${stage}.`,
+      });
+      continue;
+    }
     if (!target.groups.has(group)) {
       fields.push({
         source,

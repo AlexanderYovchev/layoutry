@@ -145,6 +145,7 @@ import {
   setElementsBorderAllSidesField as setElementsBorderAllSidesFieldCommand,
   setElementsBorderRadiusAllCorners as setElementsBorderRadiusAllCornersCommand,
   setElementsDimensions as setElementsDimensionsCommand,
+  bulkPxSizeRefusal,
   setElementsDisplayField as setElementsDisplayFieldCommand,
   setElementsFilterField as setElementsFilterFieldCommand,
   setElementsMediaFitField as setElementsMediaFitFieldCommand,
@@ -4976,11 +4977,14 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       ),
     ),
   setElementsDimensions: (ids, dimensions) =>
-    set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) =>
+    set((state) => {
+      // BC-17.7.A.1 (A-QA-04): refuse the whole edit, with a notice, before anything is written.
+      const refusal = bulkPxSizeRefusal(state.document, new Set(ids), dimensions);
+      if (refusal) return nextEditorNoticeState(state, refusal);
+      return guardedBulkStyleMutation(state, ids, (document) =>
         setElementsDimensionsCommand(document, new Set(ids), dimensions),
-      ),
-    ),
+      );
+    }),
 
   undo: () => {
     interruptBeforeCommand(get().past.length > 0);

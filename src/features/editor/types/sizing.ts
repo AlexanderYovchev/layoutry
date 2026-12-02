@@ -46,7 +46,11 @@ export const SIZE_UNITS = [
 ] as const;
 export type SizeUnit = (typeof SIZE_UNITS)[number];
 
-/** A non-negative size length. Bounded (security, not UX): |value| ≤ 1e6. */
+/**
+ * A non-negative size length, |value| ≤ 1e6 when authored. A.1 (A-QA-01):
+ * an element's persisted node.size px axis carries any finite number (the
+ * format ≤ 4.2 acceptance it migrates from; elementSizeSchema).
+ */
 export interface SizeLength {
   value: number;
   unit: SizeUnit;
