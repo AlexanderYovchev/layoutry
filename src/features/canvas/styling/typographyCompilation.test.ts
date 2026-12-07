@@ -407,6 +407,140 @@ describe("line clamp context (never overrides an authored display or a layout)",
     expect(clamp).toContain(":where(:not(*:active))");
     expect(clamp).toContain(":where(:not(.ly-n-wrap:focus-within *))");
   });
+  describe("B1-QA-01: the clamp follows the WINNING display", () => {
+    const parentState = (
+      id: string,
+      groups: StyleRule["groups"],
+    ): StyleRule => ({
+      id,
+      target: "element",
+      condition: {
+        ancestor: { scope: { kind: "parent" }, atom: "hover" },
+      },
+      groups,
+    });
+    const nested = (paragraph: EditorElementNode) =>
+      compileDocumentSheet(
+        page({ id: "wrap", tag: "div", children: [paragraph] }),
+        "preview",
+      );
+
+    it("Default Block, Hover clamp, a matching lower-ranked inline display, a higher-ranked Active Block: the clamp follows Active's Block (printed after it), never suppressed by the inline that doesn't win", () => {
+      const css = nested({
+        id: "p",
+        tag: "p",
+        text: "x",
+        display: { display: "block" },
+        styleRules: [
+          hover("h", { typography: { lineClamp: 2 } }),
+          parentState("x", { display: { display: "inline" } }),
+          active("ac", { display: { display: "block" } }),
+        ],
+      });
+      const clamps = rulesWith(css, "-webkit-line-clamp: 2");
+      expect(clamps).toHaveLength(2);
+      // Default's Block carries the clamp only while neither display rule above it matches.
+      expect(clamps[0]).toContain(":where(*:hover)");
+      expect(clamps[0]).toContain(":where(:not(.ly-n-wrap:hover *))");
+      expect(clamps[0]).toContain(":where(:not(*:active))");
+      // Active's Block carries it whenever Active and Hover match — the inline below it can't win then.
+      expect(clamps[1]).toMatch(/:where\(\*:active\):where\(\*:hover\) \{/);
+      expect(clamps[1]).not.toContain(":not(");
+      expect(css.indexOf(".ly-n-p:where(:active) {")).toBeLessThan(
+        css.indexOf(":where(*:active):where(*:hover)"),
+      );
+    });
+
+    it("Default Inline-block, Hover clamp, Active Block: the clamp applies only while Active's Block wins", () => {
+      const css = sheet({
+        id: "p",
+        tag: "p",
+        text: "x",
+        display: { display: "inline-block" },
+        styleRules: [
+          hover("h", { typography: { lineClamp: 2 } }),
+          active("ac", { display: { display: "block" } }),
+        ],
+      });
+      const clamps = rulesWith(css, "-webkit-line-clamp");
+      expect(clamps).toHaveLength(1);
+      expect(clamps[0]).toMatch(/:where\(\*:active\):where\(\*:hover\) \{/);
+    });
+
+    it("a clamp state that authors a non-block display still clamps when a higher-ranked Block wins; never when its own display wins", () => {
+      const css = sheet({
+        id: "p",
+        tag: "p",
+        text: "x",
+        styleRules: [
+          hover("h", {
+            typography: { lineClamp: 3 },
+            display: { display: "inline-block" },
+          }),
+          active("ac", { display: { display: "block" } }),
+        ],
+      });
+      const clamps = rulesWith(css, "-webkit-line-clamp: 3");
+      expect(clamps).toHaveLength(1);
+      expect(clamps[0]).toMatch(/:where\(\*:active\):where\(\*:hover\) \{/);
+    });
+
+    it("overlapping clamps: the higher-ranked source's value wins where both match; the plain case keeps its inline form", () => {
+      const css = sheet({
+        id: "p",
+        tag: "p",
+        text: "x",
+        typography: { lineClamp: 5 },
+        styleRules: [
+          hover("h", { typography: { lineClamp: 2 } }),
+          active("ac", { typography: { lineClamp: 4 } }),
+        ],
+      });
+      expect(css.indexOf("-webkit-line-clamp: 5")).toBeLessThan(
+        css.indexOf("-webkit-line-clamp: 2"),
+      );
+      expect(css.indexOf("-webkit-line-clamp: 2")).toBeLessThan(
+        css.indexOf("-webkit-line-clamp: 4"),
+      );
+      expect(css).not.toContain(":not(");
+      expect(css).toMatch(
+        /\.ly-n-p:where\(:active\) \{[^}]*-webkit-line-clamp: 4;/,
+      );
+    });
+
+    it("removing a clamp (resetting its authored value — the model has no 'none') removes every clamp declaration; another source's clamp then applies alone", () => {
+      const base: EditorElementNode = {
+        id: "p",
+        tag: "p",
+        text: "x",
+        styleRules: [
+          hover("h", { typography: { lineClamp: 2 } }),
+          active("ac", { display: { display: "inline" } }),
+        ],
+      };
+      expect(sheet(base)).toContain("-webkit-line-clamp: 2");
+      expect(sheet({ ...base, styleRules: [base.styleRules![1]] })).not.toMatch(
+        /line-clamp|-webkit-box|overflow: hidden/,
+      );
+    });
+
+    it("bounded: carriers × clamp sources rules, one :not() per display rule above the carrier", () => {
+      const styleRules: StyleRule[] = [
+        hover("h", { typography: { lineClamp: 2 } }),
+        active("ac", {
+          display: { display: "block" },
+          typography: { lineClamp: 3 },
+        }),
+        parentState("x", { display: { display: "none" } }),
+      ];
+      const css = nested({ id: "p", tag: "p", text: "x", styleRules });
+      const clampRules = rulesWith(css, "-webkit-line-clamp");
+      // Carriers: Default, Active. Sources: Hover, Active. Default×Active is impossible (Active is its guard).
+      expect(clampRules).toHaveLength(3);
+      for (const rule of clampRules)
+        expect(rule.split(":not(").length - 1).toBeLessThanOrEqual(2);
+    });
+  });
 });
 
 describe("OD-3 container typography inheritance bridge", () => {

@@ -1,10 +1,5 @@
 import type { StylingApplicability } from "@/features/editor/rules/stylingContextPredicates";
 import type { EditorElementNode } from "@/features/editor/types/document";
-import {
-  canonicalConditionKey,
-  isDefaultCondition,
-  type StyleCondition,
-} from "@/features/editor/types/styleRules";
 import type { TypographySettings } from "@/features/editor/types/typography";
 
 /*
@@ -97,28 +92,22 @@ const inapplicable = (reason: string): StylingApplicability => ({
 
 /**
  * Line clamping (the -webkit-line-clamp sequence: display -webkit-box,
- * vertical box orientation, the clamp, overflow hidden) — where it can be
- * compiled without overriding an AUTHORED display or another layout model.
- * BC-17.7.B.1 (B-QA-02): decided by the EFFECTIVE winning cascade, not by
- * whether any state anywhere authors a display:
+ * vertical box orientation, the clamp, overflow hidden) — where it can ever
+ * be compiled without overriding an AUTHORED display or another layout
+ * model. Element-wide (the same answer for Default and every state):
  * - only block text elements (paragraphs, headings, captions, legends) —
  *   never a list item (it would lose its marker), inline text, buttons,
  *   form controls or containers (Layoutry containers are flex columns, F1):
  *   no silent layout switch;
- * - the clamp's own source must render block: the rule (or Default) that
- *   holds the clamp authors no display other than block, and — when that
- *   rule authors no display — Default authors none other than block either;
- * - every OTHER Element rule that authors a non-block display and can win
- *   while the clamp's rule matches (canvas lineClampGuards: a higher-ranked
- *   one, or a lower-ranked one when the clamp's rule authors no display) is
- *   excluded from the clamp's selector, so while that rule matches its
- *   display wins and NO clamp declaration remains (no residual overflow or
- *   box orientation); when it stops matching the clamp applies again.
- * Inapplicable settings are kept and reported inactive.
+ * - some source must be able to render block: Default's display is block
+ *   or unset, or an Element rule authors display: block.
+ * WHEN a clamp renders is decided by the effective winning cascade
+ * (BC-17.7.B.1.1, B1-QA-01, canvas lineClampPlan): while the winning
+ * display is block and some matching source authors a clamp. Inapplicable
+ * settings are kept and reported inactive.
  */
 export function lineClampApplicability(
   node: EditorElementNode,
-  condition: StyleCondition | null,
 ): StylingApplicability {
   if (!LINE_CLAMP_TEXT_TAGS.has(node.tag))
     return inapplicable(
@@ -128,26 +117,17 @@ export function lineClampApplicability(
           ? "Line clamping would replace this container's layout (Layoutry containers lay out their children as a column), so it applies to paragraphs and headings only."
           : "Line clamping applies to paragraphs and headings.",
     );
-  const nonBlock = (display: string | undefined) =>
-    display !== undefined && display !== "block";
-  const inState = condition !== null && !isDefaultCondition(condition);
-  const key = inState ? canonicalConditionKey(condition) : "";
-  const ownDisplay = inState
-    ? (node.styleRules ?? []).find(
-        (rule) =>
-          rule.target === "element" &&
-          canonicalConditionKey(rule.condition) === key,
-      )?.groups.display?.display
-    : node.display?.display;
-  if (nonBlock(ownDisplay))
-    return inapplicable(
-      inState
-        ? "This state authors a display other than block, so its line clamp isn't applied (the authored display is kept)."
-        : "Line clamping needs block display; this element's authored display is kept, so the clamp isn't applied.",
+  const defaultDisplay = node.display?.display;
+  const blockSomewhere =
+    defaultDisplay === undefined ||
+    defaultDisplay === "block" ||
+    (node.styleRules ?? []).some(
+      (rule) =>
+        rule.target === "element" && rule.groups.display?.display === "block",
     );
-  if (inState && ownDisplay === undefined && nonBlock(node.display?.display))
+  if (!blockSomewhere)
     return inapplicable(
-      "This element's Default display isn't block, so a state line clamp isn't applied (the authored display is kept).",
+      "Line clamping needs a Block display, and neither Default nor any state of this element renders one, so the clamp isn't applied (the authored display is kept).",
     );
   return APPLICABLE;
 }

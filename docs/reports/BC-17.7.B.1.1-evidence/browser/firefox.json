@@ -1,0 +1,500 @@
+{
+ "browserName": "firefox",
+ "design": {
+  "card-0": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "18px",
+   "font-weight": "600"
+  },
+  "card-1": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "16px",
+   "font-weight": "700"
+  },
+  "card-2": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "20px",
+   "font-weight": "600"
+  },
+  "stat-0": {
+   "color": "rgb(113, 113, 122)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "13px",
+   "font-weight": "700"
+  },
+  "stat-1": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "28px",
+   "font-weight": "700"
+  },
+  "gcard-0": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "18px",
+   "font-weight": "600"
+  },
+  "gcard-1": {
+   "color": "rgb(0, 170, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "16px",
+   "font-weight": "700"
+  },
+  "ta": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "ta-own": {
+   "color": "rgb(0, 0, 255)",
+   "font-family": "Arial, sans-serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "sel": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "opt": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "opt-own": {
+   "color": "rgb(0, 0, 255)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "btn-dis": {
+   "color": "rgb(200, 0, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "500"
+  },
+  "btn-dis::before": {
+   "color": "rgb(200, 0, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "500"
+  },
+  "ref-select": {
+   "color": "oklch(0.21 0.006 285.885)",
+   "font-family": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+   "text-transform": "none",
+   "font-size": "14px",
+   "font-weight": "400"
+  },
+  "ref-opt": {
+   "color": "oklch(0.21 0.006 285.885)",
+   "font-family": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+   "text-transform": "none",
+   "font-size": "14px",
+   "font-weight": "400"
+  },
+  "ref-ta": {
+   "color": "oklch(0.21 0.006 285.885)",
+   "font-family": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+   "text-transform": "none",
+   "font-size": "14px",
+   "font-weight": "400"
+  }
+ },
+ "designClamp": {
+  "aHover": {
+   "height": 40,
+   "clamp": "2",
+   "overflow": "hidden"
+  },
+  "aParentHover": {
+   "height": 140,
+   "clamp": "none",
+   "overflow": "visible"
+  },
+  "aActive": {
+   "height": 140,
+   "clamp": "none",
+   "overflow": "visible"
+  },
+  "bHover": {
+   "height": 140,
+   "clamp": "none",
+   "overflow": "visible"
+  }
+ },
+ "preview": {
+  "card-0": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "18px",
+   "font-weight": "600"
+  },
+  "card-1": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "16px",
+   "font-weight": "700"
+  },
+  "card-2": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "20px",
+   "font-weight": "600"
+  },
+  "stat-0": {
+   "color": "rgb(113, 113, 122)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "13px",
+   "font-weight": "700"
+  },
+  "stat-1": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "28px",
+   "font-weight": "700"
+  },
+  "gcard-0": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "18px",
+   "font-weight": "600"
+  },
+  "gcard-1": {
+   "color": "rgb(0, 170, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "16px",
+   "font-weight": "700"
+  },
+  "ta": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "ta-own": {
+   "color": "rgb(0, 0, 255)",
+   "font-family": "Arial, sans-serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "sel": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "opt": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "opt-own": {
+   "color": "rgb(0, 0, 255)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "btn-dis": {
+   "color": "rgb(200, 0, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "500"
+  },
+  "btn-dis::before": {
+   "color": "rgb(200, 0, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "500"
+  },
+  "ref-select": {
+   "color": "oklch(0.21 0.006 285.885)",
+   "font-family": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+   "text-transform": "none",
+   "font-size": "14px",
+   "font-weight": "400"
+  },
+  "ref-opt": {
+   "color": "oklch(0.21 0.006 285.885)",
+   "font-family": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+   "text-transform": "none",
+   "font-size": "14px",
+   "font-weight": "400"
+  },
+  "ref-ta": {
+   "color": "oklch(0.21 0.006 285.885)",
+   "font-family": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+   "text-transform": "none",
+   "font-size": "14px",
+   "font-weight": "400"
+  }
+ },
+ "previewClamp": {
+  "a": {
+   "rest": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "hover": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "active": {
+    "height": 40,
+    "clamp": "2",
+    "overflow": "hidden"
+   },
+   "released": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "left": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   }
+  },
+  "b": {
+   "rest": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "hover": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "active": {
+    "height": 40,
+    "clamp": "2",
+    "overflow": "hidden"
+   },
+   "released": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "left": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   }
+  }
+ },
+ "export": {
+  "card-0": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "18px",
+   "font-weight": "600"
+  },
+  "card-1": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "16px",
+   "font-weight": "700"
+  },
+  "card-2": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "20px",
+   "font-weight": "600"
+  },
+  "stat-0": {
+   "color": "rgb(113, 113, 122)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "13px",
+   "font-weight": "700"
+  },
+  "stat-1": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "28px",
+   "font-weight": "700"
+  },
+  "gcard-0": {
+   "color": "rgb(24, 24, 27)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "18px",
+   "font-weight": "600"
+  },
+  "gcard-1": {
+   "color": "rgb(0, 170, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "16px",
+   "font-weight": "700"
+  },
+  "ta": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "ta-own": {
+   "color": "rgb(0, 0, 255)",
+   "font-family": "Arial, sans-serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "sel": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "opt": {
+   "color": "rgb(255, 128, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "opt-own": {
+   "color": "rgb(0, 0, 255)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "700"
+  },
+  "btn-dis": {
+   "color": "rgb(200, 0, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "500"
+  },
+  "btn-dis::before": {
+   "color": "rgb(200, 0, 0)",
+   "font-family": "Georgia, serif",
+   "text-transform": "uppercase",
+   "font-size": "14px",
+   "font-weight": "500"
+  },
+  "ref-select": {
+   "color": "oklch(0.21 0.006 285.885)",
+   "font-family": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+   "text-transform": "none",
+   "font-size": "14px",
+   "font-weight": "400"
+  },
+  "ref-opt": {
+   "color": "oklch(0.21 0.006 285.885)",
+   "font-family": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+   "text-transform": "none",
+   "font-size": "14px",
+   "font-weight": "400"
+  },
+  "ref-ta": {
+   "color": "oklch(0.21 0.006 285.885)",
+   "font-family": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+   "text-transform": "none",
+   "font-size": "14px",
+   "font-weight": "400"
+  }
+ },
+ "exportClamp": {
+  "a": {
+   "rest": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "hover": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "active": {
+    "height": 40,
+    "clamp": "2",
+    "overflow": "hidden"
+   },
+   "released": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "left": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   }
+  },
+  "b": {
+   "rest": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "hover": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "active": {
+    "height": 40,
+    "clamp": "2",
+    "overflow": "hidden"
+   },
+   "released": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   },
+   "left": {
+    "height": 140,
+    "clamp": "none",
+    "overflow": "visible"
+   }
+  }
+ }
+}

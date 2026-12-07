@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { forcedStateTargets } from "@/features/canvas/styling/forcedStateTargets";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import type { StyleCondition } from "@/features/editor/types/styleRules";
+import {
+  findAncestorChain,
+  findNodeById,
+} from "@/features/editor/utils/findNodeById";
 import {
   inheritedTypography,
   sameAttribution,
@@ -239,5 +245,224 @@ describe("inheritedTypography", () => {
     expect(sameAttribution(a, a)).toBe(true);
     expect(sameAttribution(a, b)).toBe(false);
     expect(sameAttribution(a, undefined)).toBe(false);
+  });
+
+  describe("B1-QA-02: several states matching at once (the simulation's own targets)", () => {
+    const HOVER = { self: ["hover" as const] };
+    const tree = (
+      paragraph: Partial<EditorElementNode> = {},
+    ): EditorElementNode => ({
+      id: "page-root",
+      tag: "page",
+      children: [
+        {
+          id: "outer",
+          tag: "section",
+          displayName: "Outer",
+          typography: {
+            fontFamily: "Georgia",
+            letterSpacing: { value: 1, unit: "px" },
+          },
+          children: [
+            {
+              id: "card",
+              tag: "div",
+              displayName: "Card",
+              typography: { color: "#ffffff" },
+              styleRules: [
+                {
+                  id: "ch",
+                  target: "element",
+                  condition: HOVER,
+                  groups: { typography: { color: "#ffff00" } },
+                },
+                {
+                  id: "ca",
+                  target: "element",
+                  condition: { self: ["active"] },
+                  groups: {
+                    typography: { color: "#ff0000", fontFamily: "Arial" },
+                  },
+                },
+              ],
+              children: [{ id: "p", tag: "p", text: "x", ...paragraph }],
+            },
+          ],
+        },
+      ],
+    });
+    const attribution = (
+      document: EditorElementNode,
+      ids: string[],
+      condition: StyleCondition | null,
+    ) => {
+      const node = findNodeById(document, "p")!;
+      return fields(
+        inheritedTypography(
+          node,
+          [...findAncestorChain(document, "p")].reverse(),
+          condition,
+          forcedStateTargets(document, ids, condition),
+        ),
+      );
+    };
+
+    it("a selected ancestor is forced by its own selection: the paragraph's colour comes from Card's Hover, other fields from their own sources", () => {
+      const document = tree();
+      const result = attribution(document, ["card", "p"], HOVER);
+      expect(result.color).toMatchObject({
+        kind: "bridge",
+        source: { id: "card", condition: "Hover" },
+      });
+      // Card's Active is a conditional override above its Hover (D3 order), not the winner.
+      expect(result.color?.conditional).toEqual(["Active on Card"]);
+      expect(result.fontFamily).toMatchObject({
+        kind: "bridge",
+        source: { id: "outer", condition: "Default" },
+      });
+      expect(result.letterSpacing).toMatchObject({ source: { id: "outer" } });
+      // Only the paragraph selected: Card isn't forced, its Default renders.
+      expect(attribution(document, ["p"], HOVER).color).toMatchObject({
+        source: { id: "card", condition: "Default" },
+      });
+    });
+
+    it("the paragraph's own Parent-hover rule matches through that overlap and wins over the inherited value (explicit descendant override)", () => {
+      const document = tree({
+        styleRules: [
+          {
+            id: "ph",
+            target: "element",
+            condition: {
+              ancestor: { scope: { kind: "parent" }, atom: "hover" },
+            },
+            groups: { typography: { color: "#00ff00" } },
+          },
+        ],
+      });
+      expect(attribution(document, ["card", "p"], HOVER).color).toMatchObject({
+        kind: "local",
+        source: { id: "p", condition: "Parent hover" },
+      });
+      // Without the overlap the parent isn't hovered: the paragraph's rule is only conditional.
+      const alone = attribution(document, ["p"], HOVER).color;
+      expect(alone).toMatchObject({
+        kind: "bridge",
+        source: { id: "card", condition: "Default" },
+      });
+      expect(alone?.ownConditional).toEqual(["Parent hover"]);
+    });
+
+    it("conditional precedence: Card's Active (ranked above Hover) wins when both are forced on Card", () => {
+      const document = tree();
+      const result = attribution(document, ["card", "p"], {
+        self: ["hover", "active"],
+      });
+      // A hover+active compound isn't authorable on a container: nothing is forced, Default renders (as Design shows).
+      expect(result.color).toMatchObject({
+        source: { id: "card", condition: "Default" },
+      });
+      const forced = new Map([["card", ["hover" as const, "active" as const]]]);
+      const node = findNodeById(document, "p")!;
+      const both = fields(
+        inheritedTypography(
+          node,
+          [...findAncestorChain(document, "p")].reverse(),
+          HOVER,
+          forced,
+        ),
+      );
+      expect(both.color).toMatchObject({
+        source: { id: "card", condition: "Active" },
+      });
+      expect(both.fontFamily).toMatchObject({
+        source: { id: "card", condition: "Active" },
+      });
+    });
+
+    it("two selected paragraphs editing Parent hover: each forces its own parent, so the inner one inherits Card's Hover through its unhovered-colour section", () => {
+      const document: EditorElementNode = {
+        id: "page-root",
+        tag: "page",
+        children: [
+          {
+            id: "card",
+            tag: "div",
+            displayName: "Card",
+            typography: { color: "#ffffff" },
+            styleRules: [
+              {
+                id: "ch",
+                target: "element",
+                condition: HOVER,
+                groups: { typography: { color: "#ffff00" } },
+              },
+            ],
+            children: [
+              { id: "p1", tag: "p", text: "a" },
+              {
+                id: "inner",
+                tag: "section",
+                displayName: "Inner",
+                typography: { letterSpacing: { value: 2, unit: "px" } },
+                children: [{ id: "p", tag: "p", text: "b" }],
+              },
+            ],
+          },
+        ],
+      };
+      const PARENT_HOVER: StyleCondition = {
+        ancestor: { scope: { kind: "parent" }, atom: "hover" },
+      };
+      expect(
+        attribution(document, ["p1", "p"], PARENT_HOVER).color,
+      ).toMatchObject({
+        kind: "bridge",
+        source: { id: "card", condition: "Hover" },
+      });
+      // Only the inner paragraph selected: its parent (Inner) is hovered, Card isn't.
+      expect(attribution(document, ["p"], PARENT_HOVER).color).toMatchObject({
+        source: { id: "card", condition: "Default" },
+      });
+    });
+
+    it("deactivation: leaving the state (no condition) returns every source to Default", () => {
+      const document = tree();
+      expect(attribution(document, ["card", "p"], null).color).toMatchObject({
+        source: { id: "card", condition: "Default" },
+        conditional: ["Hover on Card", "Active on Card"],
+      });
+    });
+
+    it("a dialog's Open is an interaction state Design shows only when forced, and it isn't authorable yet (BC-17.14): it stays conditional even with Open selected — exactly what Design shows", () => {
+      const document: EditorElementNode = {
+        id: "page-root",
+        tag: "page",
+        children: [
+          {
+            id: "dlg",
+            tag: "dialog",
+            typography: { color: "#000000" },
+            styleRules: [
+              {
+                id: "o",
+                target: "element",
+                condition: { self: ["open"] },
+                groups: { typography: { color: "#ff00ff" } },
+              },
+            ],
+            children: [{ id: "p", tag: "p", text: "x" }],
+          },
+        ],
+      };
+      expect(attribution(document, ["p"], null).color).toMatchObject({
+        kind: "bridge",
+        source: { id: "dlg", condition: "Default" },
+        conditional: ["Open on Dialog"],
+      });
+      expect(
+        attribution(document, ["dlg", "p"], { self: ["open"] }).color,
+      ).toMatchObject({ source: { id: "dlg", condition: "Default" } });
+    });
   });
 });

@@ -1757,6 +1757,25 @@ function liveStyleEntries(
  * before the selector changes). No history entry; an exact rollback reuses
  * the snapshot's document object (not dirty; Redo kept).
  */
+/**
+ * B1-QA-05: an open merged edit (an Inspector edit session) that changed the
+ * document, recorded as one Undo entry (Redo cleared, like any edit) when a
+ * command ends it without its own commit; nothing when it changed nothing or
+ * when a live styling gesture owns the transaction (abandonedStylingGesture
+ * restores that one).
+ */
+function closedEditSession(state: EditorState): Partial<EditorState> {
+  const open = state.transactionSnapshot;
+  if (
+    open === null ||
+    open !== state.historyMergeSnapshot ||
+    selectActiveLiveGesture(state) !== null ||
+    isStructurallyEqual(state.document, open.document)
+  )
+    return {};
+  return { past: [...state.past, open], future: [] };
+}
+
 function abandonedStylingGesture(state: EditorState): Partial<EditorState> {
   const gesture = selectActiveLiveGesture(state);
   if (
@@ -3023,6 +3042,11 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       // unrecorded live value (it used to stay in the document, dirty and
       // not undoable, once the transaction was dropped below).
       ...abandonedStylingGesture(state),
+      // BC-17.7.B.1.1 (B1-QA-05): an open Inspector EDIT session (typed or
+      // stepped values in a merged transaction) is closed as its own Undo
+      // entry — as every other command closes it (pushHistory, BC-01.6 D1) —
+      // never dropped with its live value left unrecorded.
+      ...closedEditSession(state),
       liveGesture: null,
       editorMode: "preview",
       runtimeVisibility: buildInitialRuntimeVisibility(state.document),

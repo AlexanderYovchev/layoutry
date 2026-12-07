@@ -102,7 +102,7 @@ export function computeInactiveStyling(
       parent,
     ),
     // BC-17.7.B: a line clamp that can't apply here (kept, explained).
-    ...lineClampInactivity({ kind: "base" }, node.typography, node, null),
+    ...lineClampInactivity({ kind: "base" }, node.typography, node),
   );
 
   for (const rule of node.styleRules ?? []) {
@@ -136,7 +136,6 @@ export function computeInactiveStyling(
           { kind: "rule", ruleId: rule.id },
           rule.groups.typography,
           node,
-          rule.condition,
         ),
       );
   }
@@ -402,14 +401,13 @@ function lineClampInactivity(
   source: StylingSource,
   typography: StyleRuleGroups["typography"],
   node: EditorElementNode,
-  condition: StyleRule["condition"] | null,
 ): InactiveField[] {
   if (typography?.lineClamp === undefined) return [];
   return fromApplicability(
     source,
     "typography",
     "lineClamp",
-    lineClampApplicability(node, condition),
+    lineClampApplicability(node),
   );
 }
 

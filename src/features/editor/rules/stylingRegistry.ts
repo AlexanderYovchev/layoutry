@@ -249,6 +249,9 @@ const GENERATED_BOX_BLOCK_NOTES: Readonly<Record<string, string>> = {
   textIndent: BLOCK_ONLY_NOTE,
   textWrap: BLOCK_ONLY_NOTE,
   textOverflow: `${BLOCK_ONLY_NOTE} Text overflow also needs Overflow hidden and no wrapping.`,
+  // BC-17.7.B.1.1 (B1-QA-04): the inverse — vertical-align positions an inline box in its line.
+  verticalAlign:
+    "Applies only while this pseudo-element's Display is Inline (the default) or Inline block; a block generated box isn't aligned in a line.",
 };
 
 export const TARGET_FIELD_NOTES: Readonly<

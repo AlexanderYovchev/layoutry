@@ -1,6 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
+// A pure canvas module (the Inspector import boundary): the simulation's own targets.
+import {
+  createNodeIndex,
+  forcedStateTargets,
+} from "@/features/canvas/styling/forcedStateTargets";
 import {
   selectStylingCondition,
   selectStylingTarget,
@@ -8,10 +13,6 @@ import {
 } from "@/features/editor/stores/useEditorStore";
 import { isTypographyBridgeContainer } from "@/features/editor/rules/typographyRules";
 import type { EditorElementNode } from "@/features/editor/types/document";
-import {
-  findAncestorChain,
-  findNodeById,
-} from "@/features/editor/utils/findNodeById";
 import {
   inheritedTypography,
   sameAttribution,
@@ -88,17 +89,22 @@ export function InspectorTypographyInheritanceNote({
   );
   const { entries, containers } = useMemo(() => {
     if (target !== "element") return { entries: [], containers: 0 };
+    // B1-QA-06: one document walk for every lookup below (not one per selected element).
+    const index = createNodeIndex(documentModel);
     const reals = ids
-      .map((id) => findNodeById(documentModel, id))
+      .map((id) => index.node(id))
       .filter((real): real is EditorElementNode => real !== undefined);
     const containerCount = reals.filter(isTypographyBridgeContainer).length;
     if (containerCount > 0) return { entries: [], containers: containerCount };
+    // B1-QA-02: the states Design really shows (the simulation's own targets for this selection).
+    const forced = forcedStateTargets(
+      documentModel,
+      selectionIds,
+      condition,
+      index,
+    );
     const perNode = reals.map((real) =>
-      inheritedTypography(
-        real,
-        [...findAncestorChain(documentModel, real.id)].reverse(),
-        condition,
-      ),
+      inheritedTypography(real, index.ancestors(real.id), condition, forced),
     );
     const fields = [
       ...new Set(perNode.flatMap((list) => list.map((entry) => entry.field))),
@@ -113,7 +119,7 @@ export function InspectorTypographyInheritanceNote({
       }),
       containers: 0,
     };
-  }, [documentModel, ids, condition, target]);
+  }, [documentModel, ids, selectionIds, condition, target]);
 
   if (target !== "element") return null;
   if (containers > 0)

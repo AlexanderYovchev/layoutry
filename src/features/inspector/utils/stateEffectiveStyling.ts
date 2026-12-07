@@ -223,8 +223,18 @@ export function effectiveStateStyling(
   condition: StyleCondition | null,
   /** BC-17.6: a pseudo-element target cascades its own rules; its Default is its Default rule. */
   targetId: StyleTargetId = "element",
+  /**
+   * BC-17.7.B.1.1 (B1-QA-02): the Design simulation's own targets
+   * (forcedStateTargets: element id → forced atoms). When given, they decide
+   * what is forced on the element and on each ancestor — including overlaps
+   * the edited condition alone doesn't show (a selected ancestor forced by
+   * its own selection). Without it, `condition` is forced as before.
+   */
+  forced?: ReadonlyMap<string, readonly StateAtom[]>,
 ): EffectiveStateStyling {
-  const selfForced = new Set<StateAtom>(condition?.self ?? []);
+  const selfForced = new Set<StateAtom>(
+    forced ? (forced.get(node.id) ?? []) : (condition?.self ?? []),
+  );
   const forcedAncestor =
     condition?.ancestor &&
     resolveAncestorScope(condition.ancestor.scope, ancestors);
@@ -247,11 +257,13 @@ export function effectiveStateStyling(
       );
       if (!resolved) continue; // inactive: never compiled
       const forcedOnIt = new Set<StateAtom>(
-        forcedAncestor &&
-          forcedAncestor.id === resolved.id &&
-          condition?.ancestor
-          ? [condition.ancestor.atom]
-          : [],
+        forced
+          ? (forced.get(resolved.id) ?? [])
+          : forcedAncestor &&
+              forcedAncestor.id === resolved.id &&
+              condition?.ancestor
+            ? [condition.ancestor.atom]
+            : [],
       );
       matches.push(
         atomMatch(resolved, rule.condition.ancestor.atom, forcedOnIt),

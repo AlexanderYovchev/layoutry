@@ -7,22 +7,12 @@ import {
   documentInnerClass,
   documentNodeClass,
 } from "@/features/canvas/styling/documentStyleCompiler";
-import { conditionAuthorability } from "@/features/editor/commands/stateStylingCommands";
-import { resolveAncestorScope } from "@/features/editor/rules/inactiveStyling";
+import { forcedStateTargets } from "@/features/canvas/styling/forcedStateTargets";
 import {
   selectActiveLiveGesture,
   selectStylingCondition,
   useEditorStore,
 } from "@/features/editor/stores/useEditorStore";
-import type { EditorElementNode } from "@/features/editor/types/document";
-import type {
-  StateAtom,
-  StyleCondition,
-} from "@/features/editor/types/styleRules";
-import {
-  findAncestorChain,
-  findNodeById,
-} from "@/features/editor/utils/findNodeById";
 
 /**
  * BC-17.5 — forced Design state simulation (BC-17.1.3 Report 1 §6.8).
@@ -49,32 +39,8 @@ import {
 
 const FORCE_ATTRIBUTE = "data-ly-force";
 
-/** Element id → the atoms forced on it, for the current selection and condition. */
-export function forcedStateTargets(
-  document: EditorElementNode,
-  ids: readonly string[],
-  condition: StyleCondition | null,
-): Map<string, StateAtom[]> {
-  const targets = new Map<string, StateAtom[]>();
-  if (!condition) return targets;
-  const add = (id: string, atoms: readonly StateAtom[]) =>
-    targets.set(id, [...new Set([...(targets.get(id) ?? []), ...atoms])]);
-  for (const id of ids) {
-    const node = findNodeById(document, id);
-    if (!node) continue;
-    const ancestors = findAncestorChain(document, id).reverse();
-    if (!conditionAuthorability(node, ancestors, condition).ok) continue;
-    if (condition.self && condition.self.length > 0) add(id, condition.self);
-    if (condition.ancestor) {
-      const resolved = resolveAncestorScope(
-        condition.ancestor.scope,
-        ancestors,
-      );
-      if (resolved) add(resolved.id, [condition.ancestor.atom]);
-    }
-  }
-  return targets;
-}
+// BC-17.7.B.1.1: the targets live in a pure module (the Inspector reads them too).
+export { forcedStateTargets };
 
 function clearForced(root: ParentNode) {
   for (const element of root.querySelectorAll(`[${FORCE_ATTRIBUTE}]`))

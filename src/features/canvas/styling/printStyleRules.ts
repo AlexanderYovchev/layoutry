@@ -1,4 +1,5 @@
 import type {
+  StyleExclusion,
   StyleIrRule,
   StyleSelector,
 } from "@/features/canvas/styling/styleIr";
@@ -62,10 +63,11 @@ export function printSelector(selector: StyleSelector, scope?: string): string {
       selector.chain?.length ||
       selector.pseudoElement ||
       selector.where ||
-      selector.exclusions?.length
+      selector.exclusions?.length ||
+      selector.requires?.length
     )
       throw new StylePrintError(
-        "A descendants selector takes no chain, pseudo-element, :where subject or exclusions.",
+        "A descendants selector takes no chain, pseudo-element, :where subject, exclusions or requirements.",
       );
     let inner = subject;
     if (scope !== undefined) {
@@ -91,16 +93,10 @@ export function printSelector(selector: StyleSelector, scope?: string): string {
     text += `:where(${assertFragment(condition)})`;
   if (selector.ancestor)
     text += `:where(.${assertClass(selector.ancestor.className)}${assertFragment(selector.ancestor.condition)} *)`;
-  for (const exclusion of selector.exclusions ?? []) {
-    if (exclusion.conditions.length === 0 && !exclusion.ancestor)
-      throw new StylePrintError("An exclusion needs a condition.");
-    let excluded = "*";
-    for (const condition of exclusion.conditions)
-      excluded += assertFragment(condition);
-    if (exclusion.ancestor)
-      excluded = `.${assertClass(exclusion.ancestor.className)}${assertFragment(exclusion.ancestor.condition)} ${excluded}`;
-    text += `:where(:not(${excluded}))`;
-  }
+  for (const required of selector.requires ?? [])
+    text += `:where(${stateSelector(required)})`;
+  for (const exclusion of selector.exclusions ?? [])
+    text += `:where(:not(${stateSelector(exclusion)}))`;
   if (selector.pseudoElement) {
     if (!/^::-?[a-z][a-z-]*$/.test(selector.pseudoElement))
       throw new StylePrintError(
@@ -109,6 +105,17 @@ export function printSelector(selector: StyleSelector, scope?: string): string {
     text += selector.pseudoElement;
   }
   return text;
+}
+
+/** One state as a complex selector for the subject: "*<conditions>", after ".<ancestor><condition> " when ancestor-scoped. */
+function stateSelector(state: StyleExclusion): string {
+  if (state.conditions.length === 0 && !state.ancestor)
+    throw new StylePrintError("A state selector needs a condition.");
+  let text = "*";
+  for (const condition of state.conditions) text += assertFragment(condition);
+  return state.ancestor
+    ? `.${assertClass(state.ancestor.className)}${assertFragment(state.ancestor.condition)} ${text}`
+    : text;
 }
 
 function printDeclarations(

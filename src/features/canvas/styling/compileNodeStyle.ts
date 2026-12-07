@@ -19,7 +19,10 @@ import {
   lineClampDeclarations,
   typographyExtensionDeclarations,
 } from "@/features/canvas/styling/typographyDeclarations";
-import { lineClampGuards } from "@/features/canvas/styling/lineClampCascade";
+import {
+  lineClampPlan,
+  type LineClampCombination,
+} from "@/features/canvas/styling/lineClampCascade";
 import { resolveTypographyStyle } from "@/features/canvas/utils/resolveTypographyStyle";
 import {
   isTypographyBridgeContainer,
@@ -457,6 +460,35 @@ function activeGroups(
   return result;
 }
 
+/** B1-QA-01: the element's line-clamp plan (none for an element that can't clamp). */
+function clampPlanOf(node: EditorElementNode): LineClampCombination[] {
+  return lineClampApplicability(node).status === "applicable"
+    ? lineClampPlan(node)
+    : [];
+}
+
+/** One combination's clamp sequence (overflow left to its clamp source when that source authors one). */
+function combinationDeclarations(
+  node: EditorElementNode,
+  combination: LineClampCombination,
+  report: (diagnostic: StyleDiagnostic) => void,
+): CssDeclaration[] {
+  return plain(
+    validatedFoundation(
+      node.id,
+      lineClampDeclarations(
+        { lineClamp: combination.lineClamp },
+        hasAuthoredOverflow(
+          combination.source === null
+            ? node.display
+            : combination.source.groups.display,
+        ),
+      ),
+      report,
+    ),
+  );
+}
+
 function compileRules(
   input: CompileNodeStyleInput,
   groupContext: GroupDeclarationContext,
@@ -509,47 +541,42 @@ function compileRules(
       },
     };
   };
-  const guardedClamp = (
-    ruleId: string | null,
-    typography: StyleRuleGroups["typography"],
-    authoredOverflow: boolean,
-    bucket: number,
-    selector: Pick<StyleSelector, "conditions" | "ancestor">,
-  ) => {
-    const exclusions = lineClampGuards(node, ruleId)
-      .map(exclusionOf)
-      .filter((exclusion): exclusion is StyleExclusion => exclusion !== null);
-    const clamp = validatedFoundation(
-      node.id,
-      lineClampDeclarations(typography, authoredOverflow),
-      report,
+  // BC-17.7.B.1.1 (B1-QA-01): the clamp follows the winning display (lineClampPlan).
+  const clampPlan = clampPlanOf(node);
+  const compiled = (rule: StyleRule | null) =>
+    rule === null || exclusionOf(rule) !== null;
+  const pushCombination = (combination: LineClampCombination) => {
+    if (!compiled(combination.carrier) || !compiled(combination.source)) return;
+    const states = [combination.carrier, combination.source].filter(
+      (rule, index, all): rule is StyleRule =>
+        rule !== null && all.indexOf(rule) === index,
     );
-    if (clamp.length > 0)
+    const requires = states
+      .map(exclusionOf)
+      .filter((state): state is StyleExclusion => state !== null);
+    const exclusions = combination.guards
+      .map(exclusionOf)
+      .filter((state): state is StyleExclusion => state !== null);
+    const declarations = combinationDeclarations(node, combination, report);
+    if (declarations.length > 0)
       rules.push({
-        bucket,
+        bucket:
+          combination.after === null
+            ? STYLE_BUCKET.base
+            : conditionBucket(combination.after.condition),
         tier: 1,
         selector: {
           subject: input.nodeClass,
-          ...selector,
+          ...(requires.length > 0 ? { requires } : {}),
           ...(exclusions.length > 0 ? { exclusions } : {}),
         },
-        declarations: plain(clamp),
+        declarations,
       });
   };
-  // A Default clamp that a state's display can beat is its own rule (right after the base rule), standing aside in that state.
-  if (
-    input.only !== "base" &&
-    node.typography?.lineClamp !== undefined &&
-    lineClampApplicability(node, null).status === "applicable" &&
-    lineClampGuards(node, null).length > 0
-  )
-    guardedClamp(
-      null,
-      node.typography,
-      hasAuthoredOverflow(node.display),
-      STYLE_BUCKET.base,
-      {},
-    );
+  // Combinations printed after Default's own rule (a separate rule: Default's own clamp, with guards).
+  for (const combination of clampPlan)
+    if (combination.after === null && !combination.inline)
+      pushCombination(combination);
   for (const rule of orderedRules(node.styleRules ?? [])) {
     if (inactiveRules.has(rule.id)) continue;
     const selectors = targetSelectors(rule.target, node, input);
@@ -585,13 +612,10 @@ function compileRules(
     }
     const groups = activeGroups(rule, inactive);
     const { mediaFit, ...boxGroups } = groups;
-    // BC-17.7.B.1 (B-QA-02): the clamp follows the effective cascade (lineClampGuards).
-    const clampApplies =
-      rule.target === "element" &&
-      groups.typography?.lineClamp !== undefined &&
-      lineClampApplicability(node, rule.condition).status === "applicable";
-    const clampGuarded =
-      clampApplies && lineClampGuards(node, rule.id).length > 0;
+    // B1-QA-01: this rule's clamp combinations (inline ones end its own declarations).
+    const combinations = clampPlan.filter(
+      (combination) => combination.after?.id === rule.id,
+    );
     const declarations = [
       // BC-17.7.B: the format 4.3 typography.
       ...validatedFoundation(
@@ -614,18 +638,12 @@ function compileRules(
         report,
       ),
     ];
-    // The clamp is printed last (after this rule's own block display); guarded, it is its own rule below.
-    if (clampApplies && !clampGuarded)
-      declarations.push(
-        ...validatedFoundation(
-          node.id,
-          lineClampDeclarations(
-            groups.typography,
-            hasAuthoredOverflow(groups.display),
-          ),
-          report,
-        ),
-      );
+    // The clamp is printed last (after this rule's own block display).
+    for (const combination of combinations)
+      if (combination.inline)
+        declarations.push(
+          ...combinationDeclarations(node, combination, report),
+        );
     if (rule.content) {
       const value = contentValue(rule.content, groupContext);
       if (value !== undefined) declarations.push(["content", value, true]);
@@ -696,14 +714,8 @@ function compileRules(
           declarations: [...extra, ...plain(declarations)],
         });
     }
-    if (clampGuarded)
-      guardedClamp(
-        rule.id,
-        groups.typography,
-        hasAuthoredOverflow(groups.display),
-        bucket,
-        { conditions, ...(ancestor ? { ancestor } : {}) },
-      );
+    for (const combination of combinations)
+      if (!combination.inline) pushCombination(combination);
     // Media fit styles the genuine inner media element, as in the base styling.
     if (mediaFit && input.innerClass) {
       const fitDeclarations = validatedDeclarations(
@@ -771,10 +783,9 @@ export function compileBaseDeclarations(
     evaluateContextCapability(capability, node, parent).status === "applicable";
   // BC-17.7.B.1 (B-QA-02): a Default clamp no state's display can beat is printed last in the base
   // rule; one a state can beat is compiled as its own guarded rule (compileRules).
-  const baseClamp =
-    node.typography?.lineClamp !== undefined &&
-    lineClampApplicability(node, null).status === "applicable" &&
-    lineClampGuards(node, null).length === 0;
+  const baseClamp = clampPlanOf(node).find(
+    (combination) => combination.after === null && combination.inline,
+  );
   return plain([
     // BC-17.7.B: the format 4.3 typography.
     ...validatedFoundation(
@@ -804,16 +815,7 @@ export function compileBaseDeclarations(
           report,
         )
       : []),
-    ...(baseClamp
-      ? validatedFoundation(
-          node.id,
-          lineClampDeclarations(
-            node.typography,
-            hasAuthoredOverflow(node.display),
-          ),
-          report,
-        )
-      : []),
+    ...(baseClamp ? combinationDeclarations(node, baseClamp, report) : []),
   ]);
 }
 

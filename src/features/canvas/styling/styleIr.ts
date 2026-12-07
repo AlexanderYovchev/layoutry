@@ -89,6 +89,13 @@ export interface StyleSelector {
    * display wins matches. Never combined with descendants.
    */
   exclusions?: readonly StyleExclusion[];
+  /**
+   * BC-17.7.B.1.1 (B1-QA-01): states that must ALL hold for the rule to
+   * match, each printed :where(…) — zero specificity. Used by a line-clamp
+   * combination gated by two sources' states (each may be an ancestor
+   * state). Never combined with descendants.
+   */
+  requires?: readonly StyleExclusion[];
 }
 
 /** One excluded state: the subject's own condition fragments and/or an ancestor's. */

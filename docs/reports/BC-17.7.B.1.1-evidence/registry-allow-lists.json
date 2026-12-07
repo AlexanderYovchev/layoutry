@@ -1,0 +1,279 @@
+{
+ "before": {
+  "groups": [
+   "typography",
+   "background",
+   "border",
+   "borderRadius",
+   "boxShadow",
+   "filters",
+   "display",
+   "position",
+   "spacing",
+   "sizeConstraints",
+   "logicalSize",
+   "transform",
+   "transition",
+   "outline",
+   "counters"
+  ],
+  "fields": {
+   "typography": [
+    "fontFamily",
+    "fontSize",
+    "fontWeight",
+    "fontStyle",
+    "color",
+    "textAlign",
+    "lineHeight",
+    "letterSpacing",
+    "textDecorationLine",
+    "direction",
+    "unicodeBidi",
+    "writingMode",
+    "textOrientation",
+    "textTransform",
+    "wordSpacing",
+    "textIndent",
+    "whiteSpace",
+    "textWrap",
+    "textOverflow",
+    "hyphens",
+    "wordBreak",
+    "overflowWrap",
+    "lineBreak",
+    "verticalAlign",
+    "textShadow",
+    "textDecorationStyle",
+    "textDecorationColor",
+    "textDecorationThickness",
+    "textUnderlineOffset",
+    "textUnderlinePosition",
+    "textEmphasis",
+    "fontVariantCaps",
+    "fontVariantNumeric",
+    "fontVariantLigatures",
+    "fontKerning",
+    "fontStretch",
+    "fontOpticalSizing",
+    "fontFeatureSettings",
+    "fontVariationSettings"
+   ],
+   "display": [
+    "display",
+    "visibility",
+    "overflow",
+    "overflowX",
+    "overflowY",
+    "pointerEvents",
+    "cursor",
+    "userSelect"
+   ]
+  },
+  "notes": {
+   "textIndent": "Applies only when this pseudo-element's Display is Block or Inline block (an inline generated box has no lines of its own).",
+   "textWrap": "Applies only when this pseudo-element's Display is Block or Inline block (an inline generated box has no lines of its own).",
+   "textOverflow": "Applies only when this pseudo-element's Display is Block or Inline block (an inline generated box has no lines of its own). Text overflow also needs Overflow hidden and no wrapping."
+  }
+ },
+ "after": {
+  "groups": [
+   "typography",
+   "background",
+   "border",
+   "borderRadius",
+   "boxShadow",
+   "filters",
+   "display",
+   "position",
+   "spacing",
+   "sizeConstraints",
+   "logicalSize",
+   "transform",
+   "transition",
+   "outline",
+   "counters"
+  ],
+  "fields": {
+   "typography": [
+    "fontFamily",
+    "fontSize",
+    "fontWeight",
+    "fontStyle",
+    "color",
+    "textAlign",
+    "lineHeight",
+    "letterSpacing",
+    "textDecorationLine",
+    "direction",
+    "unicodeBidi",
+    "writingMode",
+    "textOrientation",
+    "textTransform",
+    "wordSpacing",
+    "textIndent",
+    "whiteSpace",
+    "textWrap",
+    "textOverflow",
+    "hyphens",
+    "wordBreak",
+    "overflowWrap",
+    "lineBreak",
+    "verticalAlign",
+    "textShadow",
+    "textDecorationStyle",
+    "textDecorationColor",
+    "textDecorationThickness",
+    "textUnderlineOffset",
+    "textUnderlinePosition",
+    "textEmphasis",
+    "fontVariantCaps",
+    "fontVariantNumeric",
+    "fontVariantLigatures",
+    "fontKerning",
+    "fontStretch",
+    "fontOpticalSizing",
+    "fontFeatureSettings",
+    "fontVariationSettings"
+   ],
+   "display": [
+    "display",
+    "visibility",
+    "overflow",
+    "overflowX",
+    "overflowY",
+    "pointerEvents",
+    "cursor",
+    "userSelect"
+   ]
+  },
+  "notes": {
+   "textIndent": "Applies only when this pseudo-element's Display is Block or Inline block (an inline generated box has no lines of its own).",
+   "textWrap": "Applies only when this pseudo-element's Display is Block or Inline block (an inline generated box has no lines of its own).",
+   "textOverflow": "Applies only when this pseudo-element's Display is Block or Inline block (an inline generated box has no lines of its own). Text overflow also needs Overflow hidden and no wrapping."
+  }
+ },
+ "first-line": {
+  "groups": [
+   "typography",
+   "background"
+  ],
+  "fields": {
+   "typography": [
+    "fontFamily",
+    "fontSize",
+    "fontWeight",
+    "fontStyle",
+    "color",
+    "letterSpacing",
+    "lineHeight",
+    "textDecorationLine",
+    "textShadow",
+    "wordSpacing",
+    "textDecorationStyle",
+    "textTransform"
+   ]
+  },
+  "notes": {
+   "textTransform": "Safari (WebKit) doesn't apply text transform to the first line; Chrome and Firefox do."
+  }
+ },
+ "first-letter": {
+  "groups": [
+   "typography",
+   "background",
+   "border",
+   "borderRadius",
+   "boxShadow",
+   "spacing",
+   "display"
+  ],
+  "fields": {
+   "typography": [
+    "fontFamily",
+    "fontSize",
+    "fontWeight",
+    "fontStyle",
+    "color",
+    "lineHeight",
+    "letterSpacing",
+    "textDecorationLine",
+    "initialLetter",
+    "textShadow",
+    "textTransform",
+    "verticalAlign"
+   ],
+   "display": [
+    "float"
+   ]
+  },
+  "notes": {}
+ },
+ "placeholder": {
+  "groups": [
+   "typography",
+   "filters"
+  ],
+  "fields": {
+   "typography": [
+    "fontFamily",
+    "fontSize",
+    "fontWeight",
+    "fontStyle",
+    "color",
+    "letterSpacing",
+    "textDecorationLine",
+    "textShadow",
+    "textTransform",
+    "wordSpacing",
+    "textDecorationStyle"
+   ],
+   "filters": [
+    "opacity"
+   ]
+  },
+  "notes": {}
+ },
+ "marker": {
+  "groups": [
+   "typography"
+  ],
+  "fields": {
+   "typography": [
+    "fontFamily",
+    "fontSize",
+    "fontWeight",
+    "fontStyle",
+    "color",
+    "textTransform",
+    "wordSpacing"
+   ]
+  },
+  "notes": {
+   "textTransform": "Safari (WebKit) doesn't apply text transform to list markers; Chrome and Firefox do.",
+   "wordSpacing": "Firefox doesn't apply word spacing to list markers; Chrome and Safari do."
+  }
+ },
+ "selection": {
+  "groups": [
+   "typography",
+   "background"
+  ],
+  "fields": {
+   "typography": [
+    "color",
+    "textDecorationLine",
+    "textShadow",
+    "textDecorationStyle",
+    "textDecorationColor"
+   ],
+   "background": [
+    "color"
+   ]
+  },
+  "notes": {
+   "textDecorationStyle": "Safari (WebKit) doesn't draw decoration styles on selected text; Chrome and Firefox do.",
+   "textDecorationColor": "Safari (WebKit) doesn't draw decoration colours on selected text; Chrome and Firefox do."
+  }
+ }
+}

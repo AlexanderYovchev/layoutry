@@ -133,7 +133,7 @@ describe("Stage B subsections", () => {
     });
   });
 
-  it("B-QA-02: a Hover clamp names the higher-ranked state whose display wins over it (it isn't reported inactive)", () => {
+  it("B-QA-02 / B1-QA-01: a Hover clamp names the state whose display stops it, and says when it can never apply", () => {
     show(
       [
         {
@@ -161,8 +161,13 @@ describe("Stage B subsections", () => {
     act(() => store().setStylingCondition({ self: ["hover"] }));
     open("Text");
     expect(
-      screen.getByText(/The clamp isn't applied while Active applies/),
+      screen.getByText(/The clamp isn't applied while Active wins the display/),
     ).toBeInTheDocument();
+    // B1-QA-01: a clamp whose own non-block display always wins never applies — said so.
+    act(() =>
+      store().setElementsSettings(["p"], "display", { display: "inline" }),
+    );
+    expect(screen.getByText(/This clamp never applies/)).toBeInTheDocument();
     expect(screen.queryByText(/a state line clamp isn't applied/)).toBeNull();
   });
 
@@ -177,6 +182,12 @@ describe("Stage B subsections", () => {
         name: /Applies only when this pseudo-element's Display is Block/,
       }),
     ).toHaveLength(3);
+    // B1-QA-04: vertical-align is the inverse (inline generated boxes only).
+    expect(
+      screen.getByRole("button", {
+        name: /Applies only while this pseudo-element's Display is Inline/,
+      }),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Line clamp")).toBeNull();
   });
 

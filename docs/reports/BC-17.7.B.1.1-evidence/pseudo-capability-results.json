@@ -1,0 +1,3078 @@
+{
+ "generated": "2026-12-03T06:37:07.997Z",
+ "fields": [
+  "textTransform",
+  "wordSpacing",
+  "textIndent",
+  "whiteSpace",
+  "textWrap",
+  "textOverflow",
+  "hyphens",
+  "wordBreak",
+  "overflowWrap",
+  "lineBreak",
+  "verticalAlign",
+  "lineClamp",
+  "textDecorationStyle",
+  "textDecorationColor",
+  "textDecorationThickness",
+  "textUnderlineOffset",
+  "textUnderlinePosition",
+  "textEmphasis",
+  "textShadow",
+  "fontVariantCaps",
+  "fontVariantNumeric",
+  "fontVariantLigatures",
+  "fontKerning",
+  "fontStretch",
+  "fontOpticalSizing",
+  "fontFeatureSettings",
+  "fontVariationSettings",
+  "direction",
+  "unicodeBidi",
+  "writingMode",
+  "textOrientation"
+ ],
+ "targets": [
+  "before",
+  "after",
+  "before (display: block)",
+  "first-line",
+  "first-letter",
+  "placeholder",
+  "marker",
+  "selection"
+ ],
+ "engines": {
+  "chromium": {
+   "before": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": true,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": true,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": true,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": true,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": true,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "after": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": true,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": true,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": true,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": true,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": true,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "before (display: block)": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": true,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": true,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": true,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": true,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": true,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": true,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "first-line": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": false,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": true,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": false,
+     "supports": true
+    }
+   },
+   "first-letter": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": true,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": false,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": false,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": false,
+     "supports": true
+    }
+   },
+   "placeholder": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": true,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": true,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": false,
+     "supports": true
+    }
+   },
+   "marker": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": false,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": false,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": false,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": true,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "selection": {
+    "textTransform": {
+     "visible": false,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": false,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": false,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": false,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": false,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": false,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": false,
+     "supports": true
+    }
+   }
+  },
+  "firefox": {
+   "before": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": true,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": true,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": true,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": false
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": true,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": true,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "after": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": true,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": true,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": true,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": false
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": true,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": true,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "before (display: block)": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": true,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": true,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": true,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": false
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": true,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": true,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": true,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "first-line": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": true,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": false,
+     "supports": false
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": true,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": false,
+     "supports": true
+    }
+   },
+   "first-letter": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": false,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": true,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": false,
+     "supports": false
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": false,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": false,
+     "supports": true
+    }
+   },
+   "placeholder": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": true,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": false,
+     "supports": false
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": true,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": false,
+     "supports": true
+    }
+   },
+   "marker": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": false,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": false,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": false,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": false,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": false
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": true,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "selection": {
+    "textTransform": {
+     "visible": false,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": false,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": false
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": false,
+     "supports": false
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": false,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": false,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": false,
+     "supports": true
+    }
+   }
+  },
+  "webkit": {
+   "before": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": true,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": true
+    },
+    "wordBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": true,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": true,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "after": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": true,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": true
+    },
+    "wordBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": true,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": true,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "before (display: block)": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": true,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": true,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": true
+    },
+    "wordBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": true,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": true,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": true,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "first-line": {
+    "textTransform": {
+     "visible": false,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": true,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": true
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": true,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "first-letter": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": false,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": true
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": true,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": false,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": true,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "placeholder": {
+    "textTransform": {
+     "visible": true,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": true,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": true,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": true
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": true,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": true,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": true,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": true,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": false,
+     "supports": true
+    }
+   },
+   "marker": {
+    "textTransform": {
+     "visible": false,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": true,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": true
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": false,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": false,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": false,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": false,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": true,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": true,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": true,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": true,
+     "supports": true
+    }
+   },
+   "selection": {
+    "textTransform": {
+     "visible": false,
+     "supports": true
+    },
+    "wordSpacing": {
+     "visible": false,
+     "supports": true
+    },
+    "textIndent": {
+     "visible": false,
+     "supports": true
+    },
+    "whiteSpace": {
+     "visible": false,
+     "supports": true
+    },
+    "textWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "textOverflow": {
+     "visible": false,
+     "supports": true
+    },
+    "hyphens": {
+     "visible": false,
+     "supports": true
+    },
+    "wordBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "overflowWrap": {
+     "visible": false,
+     "supports": true
+    },
+    "lineBreak": {
+     "visible": false,
+     "supports": true
+    },
+    "verticalAlign": {
+     "visible": false,
+     "supports": true
+    },
+    "lineClamp": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationStyle": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationColor": {
+     "visible": false,
+     "supports": true
+    },
+    "textDecorationThickness": {
+     "visible": false,
+     "supports": true
+    },
+    "textUnderlineOffset": {
+     "visible": false,
+     "supports": true
+    },
+    "textUnderlinePosition": {
+     "visible": false,
+     "supports": true
+    },
+    "textEmphasis": {
+     "visible": false,
+     "supports": true
+    },
+    "textShadow": {
+     "visible": true,
+     "supports": true
+    },
+    "fontVariantCaps": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantNumeric": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariantLigatures": {
+     "visible": false,
+     "supports": true
+    },
+    "fontKerning": {
+     "visible": false,
+     "supports": true
+    },
+    "fontStretch": {
+     "visible": false,
+     "supports": true
+    },
+    "fontOpticalSizing": {
+     "visible": false,
+     "supports": true
+    },
+    "fontFeatureSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "fontVariationSettings": {
+     "visible": false,
+     "supports": true
+    },
+    "direction": {
+     "visible": false,
+     "supports": true
+    },
+    "unicodeBidi": {
+     "visible": false,
+     "supports": true
+    },
+    "writingMode": {
+     "visible": false,
+     "supports": true
+    },
+    "textOrientation": {
+     "visible": false,
+     "supports": true
+    }
+   }
+  }
+ }
+}

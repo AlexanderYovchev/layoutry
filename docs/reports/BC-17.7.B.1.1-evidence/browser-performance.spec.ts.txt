@@ -1,0 +1,213 @@
+// BC-17.7.B.1.1 (B1-QA-06) — browser-side Inspector performance, the SAME
+// harness against two production builds (next build / next start):
+//   PERF_URL=http://localhost:3000 (corrected tree) and http://localhost:3001
+//   (the Stage B baseline, 72c6e79).
+// To run: copy this file (stored as .txt so the app typecheck skips it) into e2e/ as
+//   zz-browser-performance.spec.ts and
+//   PERF_URL=<url> PERF_LABEL=<label> npx playwright test e2e/zz-browser-performance.spec.ts --project=chromium
+// Writes test-results/bc17-7-b11-perf/<label>.json.
+//
+// Document: 50 cards (typography + a Hover rule) × 4 sections × 5 paragraphs
+// = 1,000 paragraphs, 1,251 nodes. Selections of 2, 50 and 250 paragraphs
+// are made with Shift+click on the Canvas (the same UI path in both builds).
+// Each timed action runs in the page: the change is dispatched, then two
+// animation frames are awaited, so the time covers React's render, layout
+// effects (computed-style measurement), the stylesheet update and the next
+// paint. getComputedStyle calls and stylesheet mutations are counted by
+// wrapping the APIs during the action only.
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { serializeProject } from "../src/features/project/utils/serializeProject";
+import type { EditorElementNode } from "../src/features/editor/types/document";
+
+const URL = process.env.PERF_URL ?? "http://localhost:3000";
+const LABEL = process.env.PERF_LABEL ?? "current";
+const ROUNDS = 5;
+const px = (value: number) => ({ value, unit: "px" as const });
+
+function documentOf(): EditorElementNode {
+  const cards: EditorElementNode[] = [];
+  let n = 0;
+  for (let c = 0; c < 50; c += 1) {
+    const sections: EditorElementNode[] = [];
+    for (let s = 0; s < 4; s += 1) {
+      const paragraphs: EditorElementNode[] = [];
+      for (let p = 0; p < 5; p += 1) {
+        n += 1;
+        paragraphs.push({
+          id: `p${n}`,
+          tag: "p",
+          text: `Paragraph ${n}`,
+          ...(n === 1
+            ? {
+                typography: {
+                  textShadow: [
+                    { id: "s1", enabled: true, offsetX: px(1), offsetY: px(1), color: "#000000" },
+                    { id: "s2", enabled: true, offsetX: px(2), offsetY: px(2), color: "#ff0000" },
+                    { id: "s3", enabled: true, offsetX: px(3), offsetY: px(3), color: "#0000ff" },
+                  ],
+                },
+              }
+            : {}),
+        });
+      }
+      sections.push({ id: `s${c}-${s}`, tag: "section", typography: { letterSpacing: px(1) }, children: paragraphs });
+    }
+    cards.push({
+      id: `c${c}`,
+      tag: "div",
+      typography: { color: "#334155", fontFamily: "Georgia, serif" },
+      styleRules: [{ id: `ch${c}`, target: "element", condition: { self: ["hover"] }, groups: { typography: { color: "#ffcc00" } } }],
+      children: sections,
+    });
+  }
+  return { id: "page-root", tag: "page", children: cards };
+}
+
+async function hydrated(page: Page) {
+  await page.waitForFunction(() => {
+    const main = document.querySelector("main");
+    return !!main && Object.keys(main).some((key) => key.startsWith("__reactProps"));
+  });
+}
+
+/** Installs counters for getComputedStyle and stylesheet writes (reset before each action). */
+async function instrument(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as Record<string, unknown>;
+    if (w.__lyPerf) return;
+    const counts = { gcs: 0, sheetText: 0, sheetChars: 0, rules: 0 };
+    w.__lyPerf = counts;
+    const original = window.getComputedStyle.bind(window);
+    window.getComputedStyle = (element: Element, pseudo?: string | null) => {
+      counts.gcs += 1;
+      return original(element, pseudo);
+    };
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        const target = record.target.nodeType === 3 ? record.target.parentNode : record.target;
+        if (target instanceof HTMLStyleElement) {
+          counts.sheetText += 1;
+          counts.sheetChars += target.textContent?.length ?? 0;
+        }
+      }
+    });
+    observer.observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+    for (const name of ["insertRule", "deleteRule", "replaceSync"] as const) {
+      const proto = CSSStyleSheet.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+      const fn = proto[name];
+      proto[name] = function (this: CSSStyleSheet, ...args: unknown[]) {
+        counts.rules += 1;
+        return fn.apply(this, args);
+      };
+    }
+  });
+}
+
+/** Runs `action` in the page and returns the time to the second animation frame plus the counters. */
+async function timed(page: Page, action: string, arg: string) {
+  return page.evaluate(
+    async ([body, value]) => {
+      const counts = (window as unknown as { __lyPerf: Record<string, number> }).__lyPerf;
+      for (const key of Object.keys(counts)) counts[key] = 0;
+      const run = new Function("value", body) as (value: string) => void;
+      const start = performance.now();
+      run(value);
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return { ms: Math.round((performance.now() - start) * 10) / 10, ...counts };
+    },
+    [action, arg] as const,
+  );
+}
+
+const SET_STATE = `
+  const select = document.querySelector('select[aria-label="Styling state"]');
+  const option = [...select.options].find((o) => o.textContent === value);
+  select.value = option.value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));`;
+const SET_TRANSFORM = `
+  const select = document.querySelector('select[aria-label="Transform"]');
+  select.value = value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));`;
+
+const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+
+test("Inspector effective-value refresh, attribution and gestures in a production browser", async ({ page }) => {
+  test.setTimeout(900_000);
+  await page.setViewportSize({ width: 1600, height: 1200 });
+  await page.goto(URL);
+  await hydrated(page);
+  const file = serializeProject({
+    metadata: { id: "00000000-0000-4000-8000-000000000611", name: "B1-QA-06", createdAt: "2026-12-03T00:00:00.000Z", updatedAt: "2026-12-03T00:00:00.000Z" },
+    document: documentOf(),
+  });
+  await page.getByTestId("project-import-input").setInputFiles({ name: "perf.layoutry", mimeType: "application/json", buffer: Buffer.from(file) });
+  const node = (id: string) => page.locator(`[data-document-surface] [data-node-id="${id}"]`);
+  await node("p1000").waitFor({ state: "attached", timeout: 120_000 });
+  await instrument(page);
+  const result: Record<string, unknown> = { label: LABEL, url: URL };
+
+  for (const size of [2, 50, 250]) {
+    await page.mouse.click(5, 5);
+    // Paragraphs spread over the document (every 4th), Shift+click to extend.
+    const ids = Array.from({ length: size }, (_, index) => `p${1 + index * 4}`);
+    await node(ids[0]).click({ position: { x: 2, y: 2 } });
+    for (const id of ids.slice(1)) await node(id).click({ position: { x: 2, y: 2 }, modifiers: ["Shift"] });
+    // Open the Text subsection (Stage B and B.1: lazily mounted rows).
+    const text = page.locator("button[aria-expanded]").filter({ hasText: /^Text$/ });
+    if ((await text.getAttribute("aria-expanded")) !== "true") await text.click();
+    await expect(page.getByRole("combobox", { name: "Transform", exact: true })).toBeVisible();
+    const state: unknown[] = [];
+    const edit: unknown[] = [];
+    for (let round = 0; round < ROUNDS; round += 1) {
+      state.push(await timed(page, SET_STATE, "Hover"));
+      state.push(await timed(page, SET_STATE, "Default"));
+      edit.push(await timed(page, SET_TRANSFORM, round % 2 === 0 ? "uppercase" : "lowercase"));
+    }
+    result[`selection${size}`] = {
+      stateChangeMedianMs: median(state.map((entry) => (entry as { ms: number }).ms)),
+      editMedianMs: median(edit.map((entry) => (entry as { ms: number }).ms)),
+      stateChange: state,
+      edit,
+    };
+    // Undo the edits so every round starts from the same document.
+    for (let round = 0; round < ROUNDS; round += 1) await page.keyboard.press("Control+z");
+  }
+
+  // A container typography edit (one card's text transform — a bridged field): the stylesheet work it causes.
+  await page.mouse.click(5, 5);
+  await node("c3").click({ position: { x: 3, y: 3 } });
+  const cardText = page.locator("button[aria-expanded]").filter({ hasText: /^Text$/ });
+  if ((await cardText.getAttribute("aria-expanded")) !== "true") await cardText.click();
+  const container: unknown[] = [];
+  for (let round = 0; round < ROUNDS; round += 1)
+    container.push(await timed(page, SET_TRANSFORM, round % 2 === 0 ? "uppercase" : "lowercase"));
+  result.containerFontEdit = { medianMs: median(container.map((entry) => (entry as { ms: number }).ms)), runs: container };
+
+  // Text-shadow reorder drag on p1 (single element, live): 30 pointer moves.
+  await page.mouse.click(5, 5);
+  await node("p1").click({ position: { x: 2, y: 2 } });
+  const shadow = page.locator("button[aria-expanded]").filter({ hasText: /^Text shadow$/ });
+  if ((await shadow.getAttribute("aria-expanded")) !== "true") await shadow.click();
+  const grip = page.getByRole("button", { name: "Drag to reorder Text shadow 1" });
+  const box = await grip.boundingBox();
+  if (!box) throw new Error("no grip");
+  const drags: number[] = [];
+  for (let round = 0; round < ROUNDS; round += 1) {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    const start = Date.now();
+    for (let step = 0; step < 30; step += 1)
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + (step % 2 === 0 ? 70 : 0));
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    drags.push(Date.now() - start);
+    await page.mouse.up();
+    await page.keyboard.press("Control+z");
+  }
+  result.shadowDrag30Moves = { medianMs: median(drags), runs: drags };
+
+  const out = path.join("test-results", "bc17-7-b11-perf");
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, `${LABEL}.json`), JSON.stringify(result, null, 1));
+});

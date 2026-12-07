@@ -6,39 +6,104 @@ import {
 } from "@/features/editor/types/styleRules";
 
 /**
- * BC-17.7.B.1 (B-QA-02) — the Element rules whose authored display would
- * WIN over a line clamp while both match, so the clamp must not apply
- * while they match. `ruleId` is the clamp's own rule (null: the clamp is a
- * Default value). A rule is a guard when it is another Element rule that
- * authors a display other than block and either ranks above the clamp's
- * source in the compiler's emission order, or ranks below it while the
- * clamp's source authors no display of its own (then the lower-ranked
- * display is what renders). The compiler prints one :not() per guard
- * (bounded by the element's own rules, never a combination of them); the
- * Inspector names them ("isn't applied while Active applies"). A guard
- * whose rule isn't compiled (inactive, an unresolved ancestor scope) prints
- * no exclusion (the compiler's exclusionOf); it only moves the clamp into
- * its own rule, which renders the same.
+ * BC-17.7.B.1.1 (B1-QA-01) — line clamping by the EFFECTIVE winning
+ * cascade. The clamp renders exactly when, among the element's matching
+ * sources (Default and its Element rules, in the compiler's emission order
+ * — D3 ranks included):
+ * - the WINNING display (the highest-ranked matching source that authors a
+ *   display; Default's, or the tag's own block when none does) is block, and
+ * - some matching source authors a clamp (the highest-ranked one gives N).
+ *
+ * The plan lists one combination per (block-display carrier, clamp source):
+ * - carrier: a source whose display is block — Default when its display is
+ *   block or unset, or an Element rule authoring display: block;
+ * - guards: every display-authoring rule ranked ABOVE the carrier (block or
+ *   not): while one of them matches, it (or its own combination) decides;
+ * - the combination prints, right after the higher-ranked of carrier and
+ *   clamp source, `display: -webkit-box`, the vertical orientation, the
+ *   clamp and `overflow: hidden` (unless the clamp's source authors an
+ *   overflow), gated by both sources' states and excluding the guards. So
+ *   the -webkit-box always follows the display it replaces, a higher-ranked
+ *   display (incompatible OR block) is never overridden, and nothing of the
+ *   clamp remains while no combination matches. Among matching
+ *   combinations the later-printed one (higher-ranked clamp source) sets N.
+ * A combination whose clamp source authors a display and ranks above the
+ * carrier can never match (that source would be one of its guards) and is
+ * dropped. Size: at most carriers × clamp sources rules, each with at most
+ * one :not() per display-authoring rule — bounded by the element's own
+ * rules, never by combinations of states.
+ * `null` stands for Default throughout. The plan is computed from the
+ * authored model; the compiler drops guards it doesn't compile and skips
+ * combinations whose carrier or source it doesn't compile.
  */
-export function lineClampGuards(
-  node: EditorElementNode,
-  ruleId: string | null,
-): StyleRule[] {
+export interface LineClampCombination {
+  carrier: StyleRule | null;
+  source: StyleRule | null;
+  /** Display-authoring rules ranked above the carrier. */
+  guards: StyleRule[];
+  /** The source the combination is printed after (the higher-ranked of carrier and clamp source). */
+  after: StyleRule | null;
+  /**
+   * The combination's selector is exactly `after`'s own (no guards, and the
+   * other source is Default or `after` itself): the declarations go at the
+   * end of that rule instead of a rule of their own.
+   */
+  inline: boolean;
+  lineClamp: number;
+}
+
+export function lineClampPlan(node: EditorElementNode): LineClampCombination[] {
   const ordered = orderedRules(node.styleRules ?? []).filter(
     (rule) => rule.target === "element" && !isDefaultCondition(rule.condition),
   );
-  const ownIndex =
-    ruleId === null ? -1 : ordered.findIndex((rule) => rule.id === ruleId);
-  const ownDisplay =
-    ruleId === null
-      ? node.display?.display
-      : ordered[ownIndex]?.groups.display?.display;
-  return ordered.filter((rule, index) => {
-    if (rule.id === ruleId) return false;
-    const display = rule.groups.display?.display;
-    if (display === undefined || display === "block") return false;
-    // The clamp's source authors its own (block) display and outranks this one: its display renders.
-    if (ownDisplay !== undefined && index < ownIndex) return false;
-    return true;
-  });
+  const rank = (rule: StyleRule | null) =>
+    rule === null ? -1 : ordered.indexOf(rule);
+  const displayOf = (rule: StyleRule | null) =>
+    rule === null ? node.display?.display : rule.groups.display?.display;
+  const clampOf = (rule: StyleRule | null) =>
+    rule === null
+      ? node.typography?.lineClamp
+      : rule.groups.typography?.lineClamp;
+  const displayRules = ordered.filter((rule) => displayOf(rule) !== undefined);
+  const carriers: (StyleRule | null)[] = [
+    ...(displayOf(null) === undefined || displayOf(null) === "block"
+      ? [null]
+      : []),
+    ...ordered.filter((rule) => displayOf(rule) === "block"),
+  ];
+  const sources: (StyleRule | null)[] = [null, ...ordered].filter(
+    (rule) => clampOf(rule) !== undefined,
+  );
+  const plan: LineClampCombination[] = [];
+  for (const carrier of carriers) {
+    const guards = displayRules.filter((rule) => rank(rule) > rank(carrier));
+    for (const source of sources) {
+      // A clamp source that authors a display above the carrier would itself win the display.
+      if (source !== null && source !== carrier && guards.includes(source))
+        continue;
+      const lineClamp = clampOf(source);
+      if (lineClamp === undefined) continue;
+      plan.push({
+        carrier,
+        source,
+        guards,
+        after: rank(source) > rank(carrier) ? source : carrier,
+        inline:
+          guards.length === 0 &&
+          (carrier === null || source === null || carrier === source),
+        lineClamp,
+      });
+    }
+  }
+  return plan;
+}
+
+/** The plan's combinations for one clamp source (null: Default) — for the Inspector's explanation. */
+export function lineClampCombinationsOf(
+  node: EditorElementNode,
+  source: StyleRule | null,
+): LineClampCombination[] {
+  return lineClampPlan(node).filter(
+    (combination) => combination.source === source,
+  );
 }

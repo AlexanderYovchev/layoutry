@@ -12,6 +12,7 @@ import type { EditorElementNode } from "@/features/editor/types/document";
 import {
   canonicalConditionKey,
   isDefaultCondition,
+  type StateAtom,
   type StyleCondition,
 } from "@/features/editor/types/styleRules";
 import { getElementDisplayName } from "@/features/editor/utils/elementDisplayName";
@@ -131,12 +132,27 @@ export function inheritedTypography(
   /** Root first, the element's parent last. */
   ancestors: readonly EditorElementNode[],
   condition: StyleCondition | null,
+  /**
+   * BC-17.7.B.1.1 (B1-QA-02): the Design simulation's targets
+   * (forcedStateTargets for the current selection and condition). With
+   * them, every element and ancestor is evaluated in exactly the state
+   * Design shows — several states matching at once included (a selected
+   * ancestor forced by its own selection, an ancestor state forced for
+   * another selected element). Without them, the edited condition alone.
+   */
+  forced?: ReadonlyMap<string, readonly StateAtom[]>,
 ): InheritedTypography[] {
   const editedKey =
     condition && !isDefaultCondition(condition)
       ? canonicalConditionKey(condition)
       : "";
-  const own = effectiveStateStyling(node, ancestors, condition);
+  const own = effectiveStateStyling(
+    node,
+    ancestors,
+    condition,
+    "element",
+    forced,
+  );
   // One cascade per ancestor (all fields), computed only when a field needs it.
   const cache = new Map<string, EffectiveStateStyling>();
   const effectiveOf = (index: number) => {
@@ -147,7 +163,9 @@ export function inheritedTypography(
       result = effectiveStateStyling(
         ancestor,
         chain,
-        ancestorCondition(ancestor, ancestors, condition),
+        forced ? null : ancestorCondition(ancestor, ancestors, condition),
+        "element",
+        forced,
       );
       cache.set(ancestor.id, result);
     }

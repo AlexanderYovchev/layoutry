@@ -22,13 +22,14 @@ import {
 import { lineClampApplicability } from "@/features/editor/rules/typographyRules";
 // A deep import of one pure canvas module, as stateEffectiveStyling does: the Inspector explains the
 // clamp with exactly the guards the compiler prints (B-QA-02).
-import { lineClampGuards } from "@/features/canvas/styling/lineClampCascade";
+import { lineClampCombinationsOf } from "@/features/canvas/styling/lineClampCascade";
 import {
   describeCondition,
   findConditionRule,
 } from "@/features/editor/commands/stateStylingCommands";
 import { findNodeById } from "@/features/editor/utils/findNodeById";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import type { StyleCondition } from "@/features/editor/types/styleRules";
 import type { TextLength } from "@/features/editor/types/sizing";
 import {
   HYPHENS_VALUES,
@@ -91,6 +92,32 @@ function textLength(shape: {
  * alignment. Several elements at once (atomic, one Undo step), in the
  * selected state or pseudo-element (their allow-lists decide the rows).
  */
+/**
+ * B1-QA-01: for the edited clamp source (Default or the edited state's rule),
+ * whether any combination of the compiler's plan can render it, and the
+ * states whose non-block display can stop it.
+ */
+function explainClamp(
+  nodes: readonly EditorElementNode[],
+  condition: StyleCondition | null,
+): { never: boolean; blockedBy: string[] } {
+  let never = false;
+  const blockedBy = new Set<string>();
+  for (const node of nodes) {
+    if (lineClampApplicability(node).status !== "applicable") continue;
+    const source =
+      condition === null ? null : findConditionRule(node, condition);
+    if (source === undefined) continue;
+    const combinations = lineClampCombinationsOf(node, source);
+    if (combinations.length === 0) never = true;
+    for (const combination of combinations)
+      for (const guard of combination.guards)
+        if (guard.groups.display?.display !== "block")
+          blockedBy.add(describeCondition(guard.condition));
+  }
+  return { never, blockedBy: [...blockedBy] };
+}
+
 function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
   const edit = useTypographyEditing(nodes);
   const applyEllipsis = useEditorStore(
@@ -110,28 +137,16 @@ function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
   const clampReasons = [
     ...new Set(
       sources
-        .map((node) => lineClampApplicability(node, condition))
+        .map((node) => lineClampApplicability(node))
         .filter((result) => result.status !== "applicable")
         .map((result) => ("reason" in result ? result.reason : "")),
     ),
   ];
-  // B-QA-02: where the clamp applies, the states whose display wins over it while they match.
-  const clampGuards = edit.authored("lineClamp")
-    ? [
-        ...new Set(
-          sources.flatMap((node) =>
-            lineClampApplicability(node, condition).status === "applicable"
-              ? lineClampGuards(
-                  node,
-                  condition === null
-                    ? null
-                    : (findConditionRule(node, condition)?.id ?? ""),
-                ).map((rule) => describeCondition(rule.condition))
-              : [],
-          ),
-        ),
-      ]
-    : [];
+  // B1-QA-01: the edited clamp follows the winning display — name the states whose
+  // non-block display stops it, or say it never applies (the compiler's own plan).
+  const clampExplanation = edit.authored("lineClamp")
+    ? explainClamp(sources, condition)
+    : { never: false, blockedBy: [] };
 
   return (
     <>
@@ -254,11 +269,19 @@ function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
       {edit.allowed("lineClamp") && clampReasons.length > 0 && (
         <TypographyNote>{clampReasons.join(" ")}</TypographyNote>
       )}
-      {edit.allowed("lineClamp") && clampGuards.length > 0 && (
+      {edit.allowed("lineClamp") && clampExplanation.never && (
         <TypographyNote>
-          {`The clamp isn't applied while ${clampGuards.join(" or ")} applies: that state's display wins (no clamp styling remains); it applies again when that state ends.`}
+          This clamp never applies: whenever it matches, a display other than
+          Block wins.
         </TypographyNote>
       )}
+      {edit.allowed("lineClamp") &&
+        !clampExplanation.never &&
+        clampExplanation.blockedBy.length > 0 && (
+          <TypographyNote>
+            {`The clamp isn't applied while ${clampExplanation.blockedBy.join(" or ")} wins the display (a display other than Block; no clamp styling remains). It applies whenever a Block display wins.`}
+          </TypographyNote>
+        )}
       <TypographyKeywordRow
         edit={edit}
         field="hyphens"
