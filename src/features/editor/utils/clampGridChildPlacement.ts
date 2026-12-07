@@ -14,16 +14,28 @@ import type { GridChildSettings, GridContainerSettings } from "@/features/editor
  * and ceilinged at the track count when known — a span of 0 or a
  * negative span would render nothing, which is exactly the "invisible
  * child" this exists to prevent.
+ *
+ * BC-17.7.C: every other field (end lines, named area, self alignment,
+ * order) is preserved unchanged — this used to rebuild the object from
+ * the four legacy fields and silently drop them. An axis's track count is
+ * only "known" while the preset alone defines it: a typed template, named
+ * areas or a subgrid axis make the explicit grid something only the
+ * browser resolves, so the axis is floored at 1 and never ceilinged. End
+ * lines are bounded by the schema and may legitimately name implicit
+ * lines, so they are never clamped.
  */
 export function clampGridChildPlacement(
   settings: GridChildSettings,
   grid: GridContainerSettings,
 ): GridChildSettings {
+  const columnCount = grid.template?.columns || grid.areas || grid.subgrid?.columns ? "auto" : grid.columns;
+  const rowCount = grid.template?.rows || grid.areas || grid.subgrid?.rows ? "auto" : grid.rows;
   return {
-    columnStart: clampTrackStart(settings.columnStart, grid.columns),
-    columnSpan: clampTrackSpan(settings.columnSpan, grid.columns),
-    rowStart: clampTrackStart(settings.rowStart, grid.rows),
-    rowSpan: clampTrackSpan(settings.rowSpan, grid.rows),
+    ...settings,
+    columnStart: clampTrackStart(settings.columnStart, columnCount),
+    columnSpan: clampTrackSpan(settings.columnSpan, columnCount),
+    rowStart: clampTrackStart(settings.rowStart, rowCount),
+    rowSpan: clampTrackSpan(settings.rowSpan, rowCount),
   };
 }
 

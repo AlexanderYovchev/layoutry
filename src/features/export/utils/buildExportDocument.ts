@@ -22,7 +22,7 @@ import {
 import { counterCssIdentifiers } from "@/features/editor/types/counters";
 import { canParentAcceptChild } from "@/features/editor/rules/insertionRules";
 import { editorElementNodeSchema } from "@/features/editor/schemas/editorDocumentSchema";
-import { getFlowLayoutSettings } from "@/features/editor/types/flowLayout";
+import { getFlowLayoutSettings, parentGridItemAlignmentOf } from "@/features/editor/types/flowLayout";
 import { getInputType } from "@/features/editor/types/input";
 import { getInteractions } from "@/features/editor/types/interactions";
 import { getLayoutMode } from "@/features/editor/types/layout";
@@ -43,7 +43,7 @@ import { SVG_CIRCLE_GEOMETRY, SVG_RECTANGLE_GEOMETRY, SVG_STAR_POINTS, SVG_TRIAN
 import { DEFAULT_PROJECT_LIMITS, type ProjectLimits } from "@/features/project/rules/projectLimits";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { ContainerLayoutMode } from "@/features/editor/types/layout";
-import type { FlowDisplayMode } from "@/features/editor/types/flowLayout";
+import type { FlowDisplayMode, ParentGridItemAlignment } from "@/features/editor/types/flowLayout";
 import type { ExportDiagnostic, ExportDiagnosticCode, ExportDiagnosticSeverity } from "@/features/export/types/exportDiagnostic";
 import type { ExportAsset, ExportAttribute, ExportDocument, ExportElement, ExportInteraction, ExportNode, ExportStyleRule } from "@/features/export/types/exportIr";
 import { buildExportBehaviors } from "@/features/export/utils/buildExportBehaviors";
@@ -70,6 +70,8 @@ const RESERVED_CLASS_PREFIX = "ly-";
 interface Placement {
   parentLayoutMode: ContainerLayoutMode;
   parentFlowDisplay: FlowDisplayMode;
+  /** BC-17.7.C: the parent Grid's item alignment (see ElementStyleContext.parentGridItems). */
+  parentGridItems?: ParentGridItemAlignment;
 }
 
 interface BuildState {
@@ -340,7 +342,9 @@ function childPlacement(node: EditorElementNode): Placement {
   const layoutMode = getLayoutMode(node);
   // A Free container's retained flowLayout must never reach its children
   // (see DocumentNodeRenderer): Free children are positioned by freeLayout.
-  return { parentLayoutMode: layoutMode, parentFlowDisplay: layoutMode === "free" ? "block" : getFlowLayoutSettings(node).display };
+  const parentFlowDisplay = layoutMode === "free" ? "block" : getFlowLayoutSettings(node).display;
+  const parentGridItems = parentFlowDisplay === "grid" ? parentGridItemAlignmentOf(node) : undefined;
+  return { parentLayoutMode: layoutMode, parentFlowDisplay, ...(parentGridItems ? { parentGridItems } : {}) };
 }
 
 function buildChildren(state: BuildState, node: EditorElementNode): ExportNode[] {

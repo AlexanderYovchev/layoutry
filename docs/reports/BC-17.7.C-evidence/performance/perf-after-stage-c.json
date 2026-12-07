@@ -1,0 +1,9 @@
+{
+ "N": 1000,
+ "fullCompileMs": 33.32,
+ "templateEditMs": 5.89,
+ "templateEditCompiled": 2,
+ "alignmentEditCompiled": 1002,
+ "alignmentEditMs": 61.09,
+ "exportMs": 50.94
+}

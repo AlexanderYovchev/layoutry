@@ -256,6 +256,10 @@ import {
   subtreeHasEmbeddedData,
 } from "@/features/editor/rules/documentSaveLimitGuard";
 import { clampGridChildPlacement } from "@/features/editor/utils/clampGridChildPlacement";
+import {
+  isLayoutSettingsKind,
+  layoutSettingsRefusal,
+} from "@/features/editor/rules/layoutSettingsValidation";
 import { fixtureDocument } from "@/features/editor/fixtureDocument";
 import { cloneNodeWithFreshIds } from "@/features/editor/utils/cloneNodeWithFreshIds";
 import {
@@ -3249,15 +3253,20 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       ),
     ),
 
+  // BC-17.7.C (QA-04): every layout write is validated before mutation.
   setFlexContainerSettings: (containerId, settings) =>
-    set((state) =>
-      guardedStyleMutation(state, containerId, (document) =>
+    set((state) => {
+      const refusal = layoutSettingsRefusal("flexContainer", settings);
+      if (refusal) return nextEditorNoticeState(state, refusal);
+      return guardedStyleMutation(state, containerId, (document) =>
         setFlexContainerSettingsCommand(document, containerId, settings),
-      ),
-    ),
+      );
+    }),
 
   setFlexContainerSettingsLive: (containerId, settings) =>
     set((state) => {
+      const refusal = layoutSettingsRefusal("flexContainer", settings);
+      if (refusal) return nextEditorNoticeState(state, refusal);
       const protection = getStyleProtection(state.document, containerId);
       if (protection.protected)
         return nextEditorNoticeState(
@@ -3274,14 +3283,18 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     }),
 
   setGridContainerSettings: (containerId, settings) =>
-    set((state) =>
-      guardedStyleMutation(state, containerId, (document) =>
+    set((state) => {
+      const refusal = layoutSettingsRefusal("gridContainer", settings);
+      if (refusal) return nextEditorNoticeState(state, refusal);
+      return guardedStyleMutation(state, containerId, (document) =>
         setGridContainerSettingsCommand(document, containerId, settings),
-      ),
-    ),
+      );
+    }),
 
   setGridContainerSettingsLive: (containerId, settings) =>
     set((state) => {
+      const refusal = layoutSettingsRefusal("gridContainer", settings);
+      if (refusal) return nextEditorNoticeState(state, refusal);
       const protection = getStyleProtection(state.document, containerId);
       if (protection.protected)
         return nextEditorNoticeState(
@@ -3312,11 +3325,13 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     ),
 
   setFlexChildSettings: (nodeId, settings) =>
-    set((state) =>
-      guardedStyleMutation(state, nodeId, (document) =>
+    set((state) => {
+      const refusal = layoutSettingsRefusal("flexChild", settings);
+      if (refusal) return nextEditorNoticeState(state, refusal);
+      return guardedStyleMutation(state, nodeId, (document) =>
         setFlexChildSettingsCommand(document, nodeId, settings),
-      ),
-    ),
+      );
+    }),
 
   // Grid track bounds are only cheaply known here (the parent is one
   // findParentId/findNodeById lookup away), so the clamp lives at this
@@ -3333,6 +3348,8 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
 
       const clamped: GridChildSettings | undefined =
         settings && grid ? clampGridChildPlacement(settings, grid) : settings;
+      const refusal = layoutSettingsRefusal("gridChild", clamped);
+      if (refusal) return nextEditorNoticeState(state, refusal);
 
       return guardedStyleMutation(state, nodeId, (document) =>
         setGridChildSettingsCommand(document, nodeId, clamped),
@@ -4822,6 +4839,11 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // matching guardedBulkStyleMutation's own doc comment.
   setElementsSettings: (ids, key, value, options) =>
     set((state) => {
+      // BC-17.7.C (QA-04): a layout record is validated before any element is written.
+      if (isLayoutSettingsKind(key)) {
+        const refusal = layoutSettingsRefusal(key, value);
+        if (refusal) return nextEditorNoticeState(state, refusal);
+      }
       // BC-17.4.1: a logical write must be offered on EVERY target (Free layout stays physical): otherwise nothing changes (no partial edit).
       const capability = logicalWriteCapability(key, value);
       if (capability) {

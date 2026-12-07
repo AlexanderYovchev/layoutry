@@ -2,31 +2,63 @@
 
 import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useState } from "react";
+import { cn } from "@/lib/utils";
+import { inspectorFieldClassName } from "@/features/inspector/components/inspectorFieldClassName";
 import { InspectorNumberFieldRow } from "@/features/inspector/components/InspectorNumberFieldRow";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { InspectorSection } from "@/features/inspector/components/InspectorSection";
 import { InspectorSegmentedRow } from "@/features/inspector/components/InspectorSegmentedRow";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
-import { DEFAULT_GRID_CHILD_SETTINGS, getGridChildSettings } from "@/features/editor/types/flowLayout";
+import { DEFAULT_GRID_CHILD_SETTINGS, getFlowLayoutSettings, getGridChildSettings } from "@/features/editor/types/flowLayout";
 import type { GridChildSettings } from "@/features/editor/types/flowLayout";
+import { MAX_GRID_LINE } from "@/features/editor/types/gridTracks";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import { gridAreaNames } from "@/features/editor/utils/gridTemplateEditing";
 
 interface InspectorGridChildSectionProps {
   /** The selected node — rendered only when its own parent's resolved flowLayout.display is "grid" (see InspectorNodeSummary). */
   node: EditorElementNode;
+  /** BC-17.7.C: the parent Grid (its named areas and auto-flow), when known. */
+  parent?: EditorElementNode;
 }
 
 const START_MODE_OPTIONS = ["Auto", "Fixed"];
+const END_MODE_OPTIONS = ["Span", "Line"];
+const SELF_OPTIONS = ["Auto", "Start", "Center", "End", "Stretch"];
+type SelfAlignment = NonNullable<GridChildSettings["justifySelf"]>;
+const SELF_BY_LABEL: Record<string, SelfAlignment> = { Auto: "auto", Start: "start", Center: "center", End: "end", Stretch: "stretch" };
+const SELF_LABEL: Record<SelfAlignment, string> = { auto: "Auto", start: "Start", center: "Center", end: "End", stretch: "Stretch" };
+const ORDER_LIMIT = 1000;
+const DEFAULTED_FIELDS = ["columnStart", "columnSpan", "rowStart", "rowSpan"] as const;
+const EXTENSION_FIELDS = ["columnEnd", "rowEnd", "area", "justifySelf", "alignSelf", "order"] as const;
+
+/** Every placement at its default and no BC-17.7.C field: the record is removed (BC-05.2). */
+function isAtDefault(settings: GridChildSettings): boolean {
+  return DEFAULTED_FIELDS.every((key) => settings[key] === DEFAULT_GRID_CHILD_SETTINGS[key]) && EXTENSION_FIELDS.every((key) => settings[key] === undefined);
+}
+
+/** A grid line: a non-zero integer within ±100 (0 doesn't exist; it becomes 1). */
+function gridLine(value: number): number {
+  const line = Math.max(-MAX_GRID_LINE, Math.min(MAX_GRID_LINE, Math.round(value)));
+  return line === 0 ? 1 : line;
+}
 
 /**
- * A Grid child's own column/row placement (Checkpoint 3.5) — mutually
- * exclusive with InspectorFreeGeometryFields and InspectorFlexChildSection
- * (see InspectorNodeSummary). Column/row start toggle between "Auto" (grid
- * auto-placement) and a fixed track number; the store action clamps the
- * committed value against the parent's current track count, so this UI
- * stays permissive rather than duplicating that bounds logic.
+ * A Grid child's own placement (Checkpoint 3.5) — mutually exclusive with
+ * InspectorFreeGeometryFields and InspectorFlexChildSection (see
+ * InspectorNodeSummary). Column/row start toggle between "Auto" (grid
+ * auto-placement) and a fixed line; the store clamps a committed value
+ * against the parent's preset track count (never against a typed
+ * template), so this UI stays permissive rather than duplicating that.
+ *
+ * BC-17.7.C: each axis ends by a Span (as before) or an explicit end Line
+ * (span 1 — one owner for the end edge, A1-2); a named Area from the
+ * parent's areas places the item on all four edges instead (choosing one
+ * resets the lines in the same write, so the record is never
+ * contradictory); Justify/Align self override the parent's item
+ * alignment; Order is visual only.
  */
-export function InspectorGridChildSection({ node }: InspectorGridChildSectionProps) {
+export function InspectorGridChildSection({ node, parent }: InspectorGridChildSectionProps) {
   const setGridChildSettings = useFanOutSetter("gridChild", useEditorStore((state) => state.setGridChildSettings));
   const gridChild = getGridChildSettings(node);
   const [columnStartFixed, setColumnStartFixed] = useState(() => gridChild.columnStart !== "auto");
@@ -50,22 +82,34 @@ export function InspectorGridChildSection({ node }: InspectorGridChildSectionPro
     setRowStartFixed(gridChild.rowStart !== "auto");
   }
 
+  const parentGrid = parent ? getFlowLayoutSettings(parent).grid : undefined;
+  const parentAreas = gridAreaNames(parentGrid?.areas);
+  const areaMissing = gridChild.area !== undefined && !parentAreas.includes(gridChild.area);
+
+  function write(next: GridChildSettings) {
+    setGridChildSettings(node.id, isAtDefault(next) ? undefined : next);
+  }
+
   function commit(patch: Partial<GridChildSettings>) {
     setGridChildSettings(node.id, { ...gridChild, ...patch });
   }
 
   // BC-05.2 reset, as in InspectorFlexChildSection: a field is authored when
-  // the record exists and differs from the model default; resetting writes
-  // the default back, and the record is removed once nothing differs.
-  const isAuthored = (field: keyof GridChildSettings) => node.gridChild !== undefined && node.gridChild[field] !== DEFAULT_GRID_CHILD_SETTINGS[field];
+  // the record exists and differs from the model default (the BC-17.7.C
+  // fields default to absent); resetting writes the default back, and the
+  // record is removed once nothing differs.
+  const defaultOf = (field: keyof GridChildSettings) => (field in DEFAULT_GRID_CHILD_SETTINGS ? DEFAULT_GRID_CHILD_SETTINGS[field] : undefined);
+  const isAuthored = (field: keyof GridChildSettings) => node.gridChild !== undefined && node.gridChild[field] !== defaultOf(field);
   const stateOf = (field: keyof GridChildSettings) => (isAuthored(field) ? "set" : "unset");
 
   function resetField(field: keyof GridChildSettings) {
-    const next: GridChildSettings = { ...gridChild, [field]: DEFAULT_GRID_CHILD_SETTINGS[field] };
-    const allDefault = (Object.keys(DEFAULT_GRID_CHILD_SETTINGS) as (keyof GridChildSettings)[]).every((key) => next[key] === DEFAULT_GRID_CHILD_SETTINGS[key]);
+    const next: GridChildSettings = { ...gridChild };
+    const fallback = defaultOf(field);
+    if (fallback === undefined) delete next[field];
+    else Object.assign(next, { [field]: fallback });
     if (field === "columnStart") setColumnStartFixed(false);
     if (field === "rowStart") setRowStartFixed(false);
-    setGridChildSettings(node.id, allDefault ? undefined : next);
+    write(next);
   }
 
   function resetAll() {
@@ -78,68 +122,170 @@ export function InspectorGridChildSection({ node }: InspectorGridChildSectionPro
     <InspectorResetButton onReset={() => resetField(field)} disabled={!isAuthored(field)} label={`Reset ${label}`} />
   );
 
+  /** One axis's start + end controls (hidden while a named area places the item). */
+  function axis(kind: "column" | "row") {
+    const isColumn = kind === "column";
+    const Name = isColumn ? "Column" : "Row";
+    const startField = isColumn ? "columnStart" : "rowStart";
+    const spanField = isColumn ? "columnSpan" : "rowSpan";
+    const endField = isColumn ? "columnEnd" : "rowEnd";
+    const startFixed = isColumn ? columnStartFixed : rowStartFixed;
+    const setStartFixed = isColumn ? setColumnStartFixed : setRowStartFixed;
+    const start = gridChild[startField];
+    const end = gridChild[endField];
+    return (
+      <>
+        <InspectorSegmentedRow
+          label={`${Name} start`}
+          state={stateOf(startField)}
+          reset={fieldReset(startField, `${kind} start`)}
+          options={START_MODE_OPTIONS}
+          activeOption={startFixed ? "Fixed" : "Auto"}
+          onSelect={(option) => {
+            const fixed = option === "Fixed";
+            setStartFixed(fixed);
+            commit({ [startField]: fixed ? (start === "auto" ? 1 : start) : "auto" });
+          }}
+        />
+        {startFixed && (
+          <InspectorNumberFieldRow
+            live
+            label={`${Name} start value`}
+            value={typeof start === "number" ? start : 1}
+            onCommit={(value) => commit({ [startField]: Math.max(1, Math.round(value)) })}
+          />
+        )}
+        <InspectorSegmentedRow
+          label={`${Name} end`}
+          state={stateOf(endField)}
+          reset={fieldReset(endField, `${kind} end`)}
+          help={`End the ${kind} after a number of tracks (Span) or at an explicit grid line (Line). A line can be negative to count from the end.`}
+          options={END_MODE_OPTIONS}
+          activeOption={end === undefined ? "Span" : "Line"}
+          onSelect={(option) => {
+            if (option === "Line" && end === undefined) {
+              const from = typeof start === "number" ? start : 1;
+              commit({ [endField]: gridLine(from + gridChild[spanField]), [spanField]: 1 });
+            }
+            if (option === "Span" && end !== undefined) {
+              const next: GridChildSettings = { ...gridChild };
+              delete next[endField];
+              write(next);
+            }
+          }}
+        />
+        {end === undefined ? (
+          <InspectorNumberFieldRow
+            live
+            label={`${Name} span`}
+            state={stateOf(spanField)}
+            reset={fieldReset(spanField, `${kind} span`)}
+            value={gridChild[spanField]}
+            onCommit={(value) => commit({ [spanField]: Math.max(1, Math.round(value)) })}
+          />
+        ) : (
+          <InspectorNumberFieldRow live label={`${Name} end line`} value={end} onCommit={(value) => commit({ [endField]: gridLine(value), [spanField]: 1 })} />
+        )}
+      </>
+    );
+  }
+
   return (
     <InspectorSection cssGroup="gridChild"
       label="Grid item"
       defaultOpen
       actions={<InspectorResetButton onReset={resetAll} disabled={node.gridChild === undefined} label="Reset grid item" />}
     >
+      {(parentAreas.length > 0 || gridChild.area !== undefined) && (
+        <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
+          <label htmlFor={`${node.id}-grid-area`} className="text-zinc-500 dark:text-zinc-400">
+            Area
+          </label>
+          <div className="flex items-center gap-1">
+            <select
+              id={`${node.id}-grid-area`}
+              value={gridChild.area ?? ""}
+              onChange={(event) => {
+                const area = event.target.value;
+                if (area === "") {
+                  const next: GridChildSettings = { ...gridChild };
+                  delete next.area;
+                  write(next);
+                  return;
+                }
+                // A named area owns all four edges (A1-2): the lines are reset in the same write.
+                const next: GridChildSettings = { ...gridChild, area, columnStart: "auto", columnSpan: 1, rowStart: "auto", rowSpan: 1 };
+                delete next.columnEnd;
+                delete next.rowEnd;
+                setColumnStartFixed(false);
+                setRowStartFixed(false);
+                setGridChildSettings(node.id, next);
+              }}
+              className={cn(inspectorFieldClassName, "w-32 px-1 text-xs")}
+            >
+              <option value="">None (lines)</option>
+              {parentAreas.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+              {areaMissing && gridChild.area !== undefined && <option value={gridChild.area}>{gridChild.area} (not in the parent)</option>}
+            </select>
+            {fieldReset("area", "area")}
+          </div>
+        </div>
+      )}
+      {gridChild.area !== undefined ? (
+        <p className="px-0.5 text-[11px] text-fg-secondary">
+          {areaMissing
+            ? `The parent grid has no area named "${gridChild.area}", so the browser places this item in new implicit tracks. Choose one of the parent's areas, or None to place it by lines.`
+            : "The area places this item. Choose None to place it by lines."}
+        </p>
+      ) : (
+        <>
+          {axis("column")}
+          {axis("row")}
+        </>
+      )}
       <InspectorSegmentedRow
-        label="Column start"
-        state={stateOf("columnStart")}
-        reset={fieldReset("columnStart", "column start")}
-        options={START_MODE_OPTIONS}
-        activeOption={columnStartFixed ? "Fixed" : "Auto"}
+        label="Justify self"
+        state={stateOf("justifySelf")}
+        reset={fieldReset("justifySelf", "justify self")}
+        help="Aligns this item horizontally inside its cell, overriding the grid's Justify items. Anything but Stretch sizes the item to its content (never wider than the cell)."
+        options={SELF_OPTIONS}
+        activeOption={SELF_LABEL[gridChild.justifySelf ?? "auto"]}
         onSelect={(option) => {
-          const fixed = option === "Fixed";
-          setColumnStartFixed(fixed);
-          commit({ columnStart: fixed ? (gridChild.columnStart === "auto" ? 1 : gridChild.columnStart) : "auto" });
+          const value = SELF_BY_LABEL[option];
+          if (value === "auto") resetField("justifySelf");
+          else commit({ justifySelf: value });
         }}
       />
-      {columnStartFixed && (
-        <InspectorNumberFieldRow
-          live
-          label="Column start value"
-          value={typeof gridChild.columnStart === "number" ? gridChild.columnStart : 1}
-          onCommit={(value) => commit({ columnStart: Math.max(1, Math.round(value)) })}
-        />
-      )}
-      <InspectorNumberFieldRow
-        live
-        label="Column span"
-        state={stateOf("columnSpan")}
-        reset={fieldReset("columnSpan", "column span")}
-        value={gridChild.columnSpan}
-        onCommit={(value) => commit({ columnSpan: Math.max(1, Math.round(value)) })}
-      />
       <InspectorSegmentedRow
-        label="Row start"
-        state={stateOf("rowStart")}
-        reset={fieldReset("rowStart", "row start")}
-        options={START_MODE_OPTIONS}
-        activeOption={rowStartFixed ? "Fixed" : "Auto"}
+        label="Align self"
+        state={stateOf("alignSelf")}
+        reset={fieldReset("alignSelf", "align self")}
+        help="Aligns this item vertically inside its cell, overriding the grid's Align items."
+        options={SELF_OPTIONS}
+        activeOption={SELF_LABEL[gridChild.alignSelf ?? "auto"]}
         onSelect={(option) => {
-          const fixed = option === "Fixed";
-          setRowStartFixed(fixed);
-          commit({ rowStart: fixed ? (gridChild.rowStart === "auto" ? 1 : gridChild.rowStart) : "auto" });
+          const value = SELF_BY_LABEL[option];
+          if (value === "auto") resetField("alignSelf");
+          else commit({ alignSelf: value });
         }}
       />
-      {rowStartFixed && (
-        <InspectorNumberFieldRow
-          live
-          label="Row start value"
-          value={typeof gridChild.rowStart === "number" ? gridChild.rowStart : 1}
-          onCommit={(value) => commit({ rowStart: Math.max(1, Math.round(value)) })}
-        />
-      )}
       <InspectorNumberFieldRow
         live
-        label="Row span"
-        state={stateOf("rowSpan")}
-        reset={fieldReset("rowSpan", "row span")}
-        value={gridChild.rowSpan}
-        onCommit={(value) => commit({ rowSpan: Math.max(1, Math.round(value)) })}
+        label="Order"
+        state={stateOf("order")}
+        reset={fieldReset("order", "order")}
+        value={gridChild.order ?? 0}
+        onCommit={(value) => commit({ order: Math.max(-ORDER_LIMIT, Math.min(ORDER_LIMIT, Math.round(value))) })}
       />
+      {(gridChild.order !== undefined || parentGrid?.autoFlow?.dense) && (
+        <p className="px-0.5 text-[11px] text-fg-secondary">
+          {parentGrid?.autoFlow?.dense ? "Dense packing and Order change" : "Order changes"} the visual position only. The Structure panel, reading order and keyboard order keep the document order.
+        </p>
+      )}
     </InspectorSection>
   );
 }

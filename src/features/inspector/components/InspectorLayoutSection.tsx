@@ -1,10 +1,12 @@
 "use client";
 
-import { InspectorSavedValueNote } from "@/features/inspector/components/InspectorSavedValueNote";
+import { InspectorGapRow, gapAsLength, lengthAsGap, sameGap } from "@/features/inspector/components/InspectorGapRow";
+import { InspectorGridContainerControls } from "@/features/inspector/components/InspectorGridContainerControls";
+import { InspectorUnitSelect } from "@/features/inspector/components/InspectorUnitSelect";
+import { SIZE_UNITS, type SizeUnit } from "@/features/editor/types/sizing";
 import { useFanOutSetter, useIsFanOut } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useState } from "react";
 import { InspectorLinkToggle } from "@/features/inspector/components/InspectorLinkToggle";
-import { InspectorNumberFieldRow } from "@/features/inspector/components/InspectorNumberFieldRow";
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { InspectorSliderField } from "@/features/inspector/components/InspectorSliderField";
@@ -15,17 +17,16 @@ import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { getLayoutMode, resolveChildResizePolicy } from "@/features/editor/types/layout";
 import {
   DEFAULT_FLEX_SETTINGS,
-  DEFAULT_GRID_SETTINGS,
   getFlexContainerSettings,
   getFlowLayoutSettings,
-  getGridContainerSettings,
 } from "@/features/editor/types/flowLayout";
 import type {
+  AlignContent,
   AlignItems,
+  FlexContainerSettings,
   FlexDirection,
   FlexWrap,
   FlowDisplayMode,
-  GridTrackPreset,
   JustifyContent,
 } from "@/features/editor/types/flowLayout";
 import type { EditorElementNode } from "@/features/editor/types/document";
@@ -33,6 +34,8 @@ import type { EditorElementNode } from "@/features/editor/types/document";
 interface InspectorLayoutSectionProps {
   /** The selected node — rendered only when it can contain children (see InspectorNodeSummary). */
   node: EditorElementNode;
+  /** BC-17.7.C: the container's own parent (a Grid's subgrid toggles appear only inside a parent Grid). */
+  parent?: EditorElementNode;
 }
 
 const LAYOUT_MODE_OPTIONS = ["Flow", "Free"];
@@ -42,8 +45,16 @@ const DIRECTION_OPTIONS = ["Row", "Column"];
 const WRAP_OPTIONS = ["No wrap", "Wrap"];
 const JUSTIFY_OPTIONS = ["Start", "Center", "End", "Space between", "Space around", "Space evenly"];
 const ALIGN_OPTIONS = ["Start", "Center", "End", "Stretch"];
-const GRID_COLUMN_OPTIONS = ["1", "2", "3", "4"];
-const GRID_ROW_OPTIONS = ["Auto", "1", "2", "3", "4"];
+const ALIGN_CONTENT_OPTIONS = ["Default", "Start", "Center", "End", "Space between", "Space around", "Stretch"];
+const ALIGN_CONTENT_BY_LABEL: Record<string, AlignContent | undefined> = {
+  Default: undefined,
+  Start: "start",
+  Center: "center",
+  End: "end",
+  "Space between": "space-between",
+  "Space around": "space-around",
+  Stretch: "stretch",
+};
 
 const DISPLAY_LABEL_TO_VALUE: Record<string, FlowDisplayMode> = { Block: "block", Flex: "flex", Grid: "grid" };
 // BC-17.7.A: "normal" (format 4.3) is shown, never offered, until BC-17.7.F.
@@ -80,7 +91,7 @@ const ALIGN_VALUE_TO_LABEL: Record<AlignItems, string> = { start: "Start", cente
  * matching the spec's explicit "do not show active Flex/Grid controls in
  * Free mode" requirement.
  */
-export function InspectorLayoutSection({ node }: InspectorLayoutSectionProps) {
+export function InspectorLayoutSection({ node, parent }: InspectorLayoutSectionProps) {
   const convertToFreeLayout = useConvertContainerToFreeLayout();
   const convertToFlowLayoutSingle = useEditorStore((state) => state.convertToFlowLayout);
   const convertToFlowLayoutFanOut = useFanOutSetter("convertToFlow", (id: string) => convertToFlowLayoutSingle(id));
@@ -156,8 +167,9 @@ export function InspectorLayoutSection({ node }: InspectorLayoutSectionProps) {
             />
           )}
           {display === "grid" && (
-            <GridContainerControls
+            <InspectorGridContainerControls
               node={node}
+              parent={parent}
               onChange={(settings) => setGridContainerSettings(node.id, settings)}
             />
           )}
@@ -175,7 +187,7 @@ interface FlexContainerControlsProps {
 function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
   const setFlexContainerSettingsLive = useFanOutSetter("flexContainer", useEditorStore((state) => state.setFlexContainerSettingsLive), { live: true });
   const flex = getFlexContainerSettings(node);
-  const [gapLinked, setGapLinked] = useState(() => flex.rowGap === flex.columnGap);
+  const [gapLinked, setGapLinked] = useState(() => sameGap(flex.rowGap, flex.columnGap));
 
   // Re-derives the Gap linked/unlinked toggle only when the *selection*
   // itself changes — see InspectorGridChildSection/InspectorFlexChildSection/
@@ -186,7 +198,7 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
   const [lastNodeId, setLastNodeId] = useState(node.id);
   if (node.id !== lastNodeId) {
     setLastNodeId(node.id);
-    setGapLinked(flex.rowGap === flex.columnGap);
+    setGapLinked(sameGap(flex.rowGap, flex.columnGap));
   }
 
   // BC-05.2 reset: these settings are a full record (every field always
@@ -236,6 +248,24 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
         activeOption={ALIGN_VALUE_TO_LABEL[flex.alignItems]}
         onSelect={(option) => onChange({ ...flex, alignItems: ALIGN_LABEL_TO_VALUE[option] })}
       />
+      <InspectorSegmentedRow
+        label="Align content"
+        state={flex.alignContent ? "set" : "unset"}
+        reset={
+          <InspectorResetButton
+            onReset={() => onChange(withoutAlignContent(flex))}
+            disabled={flex.alignContent === undefined}
+            label="Reset align content"
+          />
+        }
+        help="Distributes wrapped lines across the container. It has an effect only when Wrap is on and the items form more than one line."
+        options={ALIGN_CONTENT_OPTIONS}
+        activeOption={Object.keys(ALIGN_CONTENT_BY_LABEL).find((label) => ALIGN_CONTENT_BY_LABEL[label] === flex.alignContent) ?? "Default"}
+        onSelect={(option) => {
+          const value = ALIGN_CONTENT_BY_LABEL[option];
+          onChange(value ? { ...flex, alignContent: value } : withoutAlignContent(flex));
+        }}
+      />
       <InspectorPropertyRow
         label="Gap"
         variant="stack"
@@ -243,36 +273,47 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
         reset={flexReset("gap", "rowGap", "columnGap")}
         secondary={<InspectorLinkToggle linked={gapLinked} onToggle={() => setGapLinked((prev) => !prev)} />}
       >
-        {typeof flex.rowGap !== "number" || typeof flex.columnGap !== "number" ? (
-          // BC-17.7.A: a typed gap (format 4.3) is kept, not edited, until BC-17.7.C.
-          <InspectorSavedValueNote label="Gap" />
+        {gapLinked && typeof flex.rowGap === "number" ? (
+          // The px slider, as before; BC-17.7.C adds the unit choice beside it.
+          <div className="flex w-full min-w-0 items-center gap-1">
+            <div className="min-w-0 flex-1">
+              <InspectorSliderField
+                label="Gap (all)"
+                value={flex.rowGap}
+                min={0}
+                max={128}
+                unit="px"
+                onLiveChange={(value) => setFlexContainerSettingsLive(node.id, { ...flex, rowGap: value, columnGap: value })}
+                onCommit={(value) => onChange({ ...flex, rowGap: Math.max(0, value), columnGap: Math.max(0, value) })}
+              />
+            </div>
+            <InspectorUnitSelect<SizeUnit>
+              unit="px"
+              allowedUnits={SIZE_UNITS}
+              label="Gap (all) unit"
+              onChange={(unit) => {
+                const gap = lengthAsGap({ value: gapAsLength(flex.rowGap).value, unit });
+                onChange({ ...flex, rowGap: gap, columnGap: gap });
+              }}
+            />
+          </div>
         ) : gapLinked ? (
-          <InspectorSliderField
-            label="Gap (all)"
-            value={flex.rowGap}
-            min={0}
-            max={128}
-            unit="px"
-            onLiveChange={(value) => setFlexContainerSettingsLive(node.id, { ...flex, rowGap: value, columnGap: value })}
-            onCommit={(value) => onChange({ ...flex, rowGap: Math.max(0, value), columnGap: Math.max(0, value) })}
-          />
+          <InspectorGapRow label="Gap (all)" value={flex.rowGap} onCommit={(gap) => onChange({ ...flex, rowGap: gap, columnGap: gap })} />
         ) : (
           <div className="flex w-full flex-col gap-1.5">
-            <InspectorNumberFieldRow
-              live
+            <InspectorGapRow
               label="Row gap"
               state={flexState("rowGap")}
               reset={flexReset("row gap", "rowGap")}
               value={flex.rowGap}
-              onCommit={(value) => onChange({ ...flex, rowGap: Math.max(0, value) })}
+              onCommit={(rowGap) => onChange({ ...flex, rowGap })}
             />
-            <InspectorNumberFieldRow
-              live
+            <InspectorGapRow
               label="Column gap"
               state={flexState("columnGap")}
               reset={flexReset("column gap", "columnGap")}
               value={flex.columnGap}
-              onCommit={(value) => onChange({ ...flex, columnGap: Math.max(0, value) })}
+              onCommit={(columnGap) => onChange({ ...flex, columnGap })}
             />
           </div>
         )}
@@ -281,64 +322,9 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
   );
 }
 
-interface GridContainerControlsProps {
-  node: EditorElementNode;
-  onChange: (settings: ReturnType<typeof getGridContainerSettings>) => void;
-}
-
-function GridContainerControls({ node, onChange }: GridContainerControlsProps) {
-  const grid = getGridContainerSettings(node);
-
-  // BC-05.2 reset, as for Flex: authored = differs from the model default.
-  type GridField = keyof typeof DEFAULT_GRID_SETTINGS;
-  const gridState = (field: GridField) => (grid[field] !== DEFAULT_GRID_SETTINGS[field] ? "set" : "unset");
-  const gridReset = (label: string, field: GridField) => (
-    <InspectorResetButton onReset={() => onChange({ ...grid, [field]: DEFAULT_GRID_SETTINGS[field] })} disabled={gridState(field) === "unset"} label={`Reset ${label}`} />
-  );
-
-  return (
-    <>
-      <InspectorSegmentedRow
-        label="Columns"
-        state={gridState("columns")}
-        reset={gridReset("columns", "columns")}
-        options={GRID_COLUMN_OPTIONS}
-        activeOption={String(grid.columns)}
-        onSelect={(option) => onChange({ ...grid, columns: Number(option) as GridTrackPreset })}
-      />
-      <InspectorSegmentedRow
-        label="Rows"
-        state={gridState("rows")}
-        reset={gridReset("rows", "rows")}
-        options={GRID_ROW_OPTIONS}
-        activeOption={grid.rows === "auto" ? "Auto" : String(grid.rows)}
-        onSelect={(option) =>
-          onChange({ ...grid, rows: option === "Auto" ? "auto" : (Number(option) as GridTrackPreset) })
-        }
-      />
-      {typeof grid.rowGap !== "number" || typeof grid.columnGap !== "number" ? (
-        // BC-17.7.A: a typed gap (format 4.3) is kept, not edited, until BC-17.7.C.
-        <InspectorSavedValueNote label="Gap" />
-      ) : (
-      <>
-      <InspectorNumberFieldRow
-        live
-        label="Row gap"
-        state={gridState("rowGap")}
-        reset={gridReset("row gap", "rowGap")}
-        value={grid.rowGap}
-        onCommit={(value) => onChange({ ...grid, rowGap: Math.max(0, value) })}
-      />
-      <InspectorNumberFieldRow
-        live
-        label="Column gap"
-        state={gridState("columnGap")}
-        reset={gridReset("column gap", "columnGap")}
-        value={grid.columnGap}
-        onCommit={(value) => onChange({ ...grid, columnGap: Math.max(0, value) })}
-      />
-      </>
-      )}
-    </>
-  );
+/** Align content is optional (absent = the CSS default, normal): removing it never stores undefined. */
+function withoutAlignContent(flex: FlexContainerSettings): FlexContainerSettings {
+  const next: FlexContainerSettings = { ...flex };
+  delete next.alignContent;
+  return next;
 }

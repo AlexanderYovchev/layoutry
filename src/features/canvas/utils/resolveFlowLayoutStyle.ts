@@ -1,12 +1,6 @@
-import type { GapValue } from "@/features/editor/types/flowLayout";
-
-/** BC-17.7.A: a legacy px gap prints as before (a px typed gap too); other units are persisted-only until BC-17.7.C. */
-function gapStyle(gap: GapValue): number | undefined {
-  if (typeof gap === "number") return gap;
-  return gap.unit === "px" ? gap.value : undefined;
-}
-
+import { autoTracksCss, gapCss, gridAreasCss, presetTrackCss, trackListCss } from "@/features/canvas/utils/gridTrackCss";
 import { getFlexContainerSettings, getGridContainerSettings } from "@/features/editor/types/flowLayout";
+import type { FlowDisplayMode } from "@/features/editor/types/flowLayout";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { CSSProperties } from "react";
 
@@ -35,8 +29,51 @@ const ALIGN_CONTENT_CSS: Record<string, CSSProperties["alignContent"]> = {
   stretch: "stretch",
 };
 
-function gridTrackTemplate(count: number): string {
-  return `repeat(${count}, minmax(0, 1fr))`;
+/**
+ * BC-17.7.C — a Grid container. The legacy part prints exactly as before
+ * (display, the column/row presets as `repeat(n, minmax(0, 1fr))`, the
+ * gaps); the format 4.3 fields print after it:
+ * - a typed template wins over the preset of its axis (the preset stays
+ *   stored as the fallback a removed template returns to);
+ * - a subgrid axis prints `subgrid` only when the parent is itself a Grid
+ *   (CSS treats subgrid on a non-grid-item as `none`, which would silently
+ *   discard the preset, so the preset prints instead and the Inspector
+ *   explains the inactive toggle);
+ * - areas, auto-flow (+ dense), implicit track sizes and the four
+ *   alignment properties print their values verbatim (Grid uses the
+ *   logical start/end keywords directly, not flex-start/flex-end).
+ */
+function resolveGridContainerStyle(node: EditorElementNode, parentFlowDisplay: FlowDisplayMode): CSSProperties {
+  const grid = getGridContainerSettings(node);
+  const isSubgridHost = parentFlowDisplay === "grid";
+  const style: CSSProperties = {
+    display: "grid",
+    gridTemplateColumns:
+      grid.subgrid?.columns && isSubgridHost
+        ? "subgrid"
+        : grid.template?.columns
+          ? trackListCss(grid.template.columns)
+          : presetTrackCss(grid.columns),
+    gridTemplateRows:
+      grid.subgrid?.rows && isSubgridHost
+        ? "subgrid"
+        : grid.template?.rows
+          ? trackListCss(grid.template.rows)
+          : grid.rows === "auto"
+            ? undefined
+            : presetTrackCss(grid.rows),
+    rowGap: gapCss(grid.rowGap),
+    columnGap: gapCss(grid.columnGap),
+  };
+  if (grid.areas) style.gridTemplateAreas = gridAreasCss(grid.areas);
+  if (grid.autoFlow) style.gridAutoFlow = grid.autoFlow.dense ? `${grid.autoFlow.direction} dense` : grid.autoFlow.direction;
+  if (grid.autoRows) style.gridAutoRows = autoTracksCss(grid.autoRows);
+  if (grid.autoColumns) style.gridAutoColumns = autoTracksCss(grid.autoColumns);
+  if (grid.justifyItems) style.justifyItems = grid.justifyItems;
+  if (grid.alignItems) style.alignItems = grid.alignItems;
+  if (grid.justifyContent) style.justifyContent = grid.justifyContent;
+  if (grid.alignContent) style.alignContent = grid.alignContent;
+  return style;
 }
 
 /**
@@ -55,8 +92,15 @@ function gridTrackTemplate(count: number): string {
  * with no wrap/justify/align exposed, since Block is meant to be the
  * simple, predictable option; those become available once display is
  * actually "flex".
+ *
+ * BC-17.7.C: typed gaps (any size unit) print for Flex and Grid; a legacy
+ * px number prints exactly as before.
  */
-export function resolveFlowLayoutStyle(node: EditorElementNode): CSSProperties | undefined {
+export function resolveFlowLayoutStyle(
+  node: EditorElementNode,
+  /** BC-17.7.C: the node's own parent display — subgrid applies only inside a parent Grid. */
+  parentFlowDisplay: FlowDisplayMode = "block",
+): CSSProperties | undefined {
   const flowLayout = node.flowLayout;
   if (!flowLayout) return undefined;
 
@@ -68,23 +112,14 @@ export function resolveFlowLayoutStyle(node: EditorElementNode): CSSProperties |
       flexWrap: flex.wrap === "wrap" ? "wrap" : "nowrap",
       justifyContent: JUSTIFY_CONTENT_CSS[flex.justifyContent],
       alignItems: ALIGN_ITEMS_CSS[flex.alignItems],
-      rowGap: gapStyle(flex.rowGap),
-      columnGap: gapStyle(flex.columnGap),
+      rowGap: gapCss(flex.rowGap),
+      columnGap: gapCss(flex.columnGap),
     };
     if (flex.alignContent) style.alignContent = ALIGN_CONTENT_CSS[flex.alignContent];
     return style;
   }
 
-  if (flowLayout.display === "grid") {
-    const grid = getGridContainerSettings(node);
-    return {
-      display: "grid",
-      gridTemplateColumns: gridTrackTemplate(grid.columns),
-      gridTemplateRows: grid.rows === "auto" ? undefined : gridTrackTemplate(grid.rows),
-      rowGap: gapStyle(grid.rowGap),
-      columnGap: gapStyle(grid.columnGap),
-    };
-  }
+  if (flowLayout.display === "grid") return resolveGridContainerStyle(node, parentFlowDisplay);
 
   // "block" — a flex column with no configurable wrap/justify/align, see
   // the function's own doc comment above.

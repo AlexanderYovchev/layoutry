@@ -114,6 +114,8 @@ const SUBSECTIONS: readonly {
     node: EditorElementNode,
     isFreeChild: boolean,
     inState: boolean,
+    /** BC-17.7.C: the parent as the props describe it (subgrid, grid-item area names). */
+    parent: EditorElementNode | undefined,
   ) => ReactNode;
 }[] = [
   {
@@ -129,7 +131,9 @@ const SUBSECTIONS: readonly {
   {
     id: "layout",
     groups: ["layout"],
-    render: (node) => <InspectorLayoutSection node={node} />,
+    render: (node, _isFreeChild, _inState, parent) => (
+      <InspectorLayoutSection node={node} parent={parent} />
+    ),
   },
   {
     id: "flexChild",
@@ -139,7 +143,9 @@ const SUBSECTIONS: readonly {
   {
     id: "gridChild",
     groups: ["gridChild"],
-    render: (node) => <InspectorGridChildSection node={node} />,
+    render: (node, _isFreeChild, _inState, parent) => (
+      <InspectorGridChildSection node={node} parent={parent} />
+    ),
   },
   {
     id: "size",
@@ -345,6 +351,7 @@ export function InspectorNodeSummary({
             viewNode,
             isFreeChild && target === "element",
             projected,
+            parent,
           ),
       })),
     [node, viewNode, parent, isFreeChild, inState, target, projected],

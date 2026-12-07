@@ -167,7 +167,9 @@ describe("InspectorLayoutSection — Flow display: Block/Flex/Grid (Checkpoint 3
 
     fireEvent.click(screen.getByRole("button", { name: "Column" }));
     fireEvent.click(screen.getByRole("button", { name: "Wrap" }));
-    fireEvent.click(screen.getByRole("button", { name: "Space between" }));
+    // BC-17.7.C: Align content offers "Space between" too — scope to Justify content.
+    const justifyGroup = screen.getByRole("group", { name: "Justify content" });
+    fireEvent.click(within(justifyGroup).getByRole("button", { name: "Space between" }));
     const alignGroup = screen.getByRole("group", { name: "Align items" });
     fireEvent.click(within(alignGroup).getByRole("button", { name: "Center" }));
 

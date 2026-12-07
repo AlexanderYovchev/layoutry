@@ -279,6 +279,32 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   ((4,0) → (4,1), BC-17.5.2; (4,1) → (4,2), BC-17.6; (4,2) → (4,3),
   BC-17.7.A; (4,3) → (4,4), BC-17.7.B).
 
+### Inactive styling and capability expansion (owner decision B2-OD-2)
+
+Inactive styling is **computed, never persisted**. A stored, valid value
+is inactive when the capability registry doesn't apply it in the node's
+current state, for example a pseudo-element field outside that target's
+allow-list. It is kept, validated and saved unchanged, but not compiled.
+
+When a later version **expands the capability registry**, previously
+inactive, valid authored styling that the registry now accepts **activates
+automatically** (B2-OD-2, Option A, approved in BC-17.7.B.2.1):
+
+- All authored data is preserved. Nothing is rewritten, stripped or
+  flagged.
+- No suppression flag, schema change or migration is added for it, and the
+  format revision does not change because of it.
+- The resulting appearance change is an **intended compatibility change**.
+  Each expansion documents it in its checkpoint report.
+- Such values can exist in editor-saved files. Older versions couldn't
+  author them through their controls, but they preserved them when opening
+  and saving externally authored projects.
+
+Precedent and evidence: BC-17.7.B (persisted-only typography activated) and
+BC-17.7.B.2 (pseudo-element allow-lists widened). The historical 4.4
+fixture comparison is in
+`docs/reports/BC-17.7.B.2.1-evidence/activation/`.
+
 ### Migration contract
 
 Every future migration must:

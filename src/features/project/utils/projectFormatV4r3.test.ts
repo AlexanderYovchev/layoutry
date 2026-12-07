@@ -200,7 +200,7 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
     ).toEqual(["aspectRatio", "borderImage", "columns", "scroll", "size"]);
   });
 
-  it("renders the legacy forms and, since BC-17.7.B, the typography extensions; every other new value is kept but prints nothing (persisted-only until its stage)", () => {
+  it("renders the legacy forms and, since BC-17.7.B, the typography extensions and, since BC-17.7.C, the Flexbox/Grid extensions (B2-OD-2 activation); every other new value is kept but prints nothing (persisted-only until its stage)", () => {
     const parsed = parseProjectFile(
       fixture("project-4.3-styling-model.layoutry"),
     );
@@ -219,14 +219,24 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
       '"smcp" 1',
       "sesame",
       "tabular-nums",
+      // BC-17.7.C (intended compatibility change, owner decision B2-OD-2):
+      // the fixture's stored Flexbox/Grid values now render.
+      "fit-content(20rem)",
+      "repeat(auto-fill, 80px)",
+      'grid-template-areas: "head head head head" "side main main .";',
+      "grid-auto-flow: row dense;",
+      "grid-area: main;",
+      "grid-column: 2 / 4;",
+      "grid-template-columns: subgrid;",
+      "order: -1",
+      "flex-basis: 30%",
+      "row-gap: 1rem",
+      "column-gap: 2vw",
     ])
       expect(html, printed).toContain(printed);
     for (const unprinted of [
       "dvh",
       "svw",
-      "fit-content",
-      "grid-template-areas",
-      "auto-fill",
       "border-image",
       "scroll-snap",
       "scrollbar-color",
@@ -235,8 +245,6 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
       "column-rule",
       "cursor.png",
       "clear: both",
-      "order: -1",
-      "flex-basis: 30%",
       "inline-start",
     ])
       expect(html, unprinted).not.toContain(unprinted);

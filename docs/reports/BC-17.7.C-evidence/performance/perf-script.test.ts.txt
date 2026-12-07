@@ -1,0 +1,28 @@
+// @vitest-environment node
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { DocumentStyleCompiler } from "@/features/canvas/styling/documentStyleCompiler";
+import { exportHtmlCss } from "@/features/export/utils/exportHtmlCss";
+import type { EditorElementNode } from "@/features/editor/types/document";
+const N = 1000;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const grid = (g: any): EditorElementNode => ({ id: "page-root", tag: "page", children: [
+  { id: "grid", tag: "div", flowLayout: { display: "grid", grid: { columns: 4, rows: "auto", rowGap: 8, columnGap: 8, ...g } },
+    children: Array.from({ length: N }, (_, i) => ({ id: `i${i}`, tag: "p", text: `Item ${i}` })) },
+  { id: "flex", tag: "div", flowLayout: { display: "flex" }, children: Array.from({ length: 10 }, (_, i) => ({ id: `x${i}`, tag: "p", text: "x" })) },
+] });
+const time = (f: () => void, runs = 5) => { const t: number[] = []; for (let r = 0; r < runs; r++) { const s = performance.now(); f(); t.push(performance.now() - s); } t.sort((a, b) => a - b); return +t[Math.floor(runs / 2)].toFixed(2); };
+it("perf", () => {
+  const out: Record<string, unknown> = { N };
+  const base = grid({});
+  out.fullCompileMs = time(() => new DocumentStyleCompiler("design").update(base));
+  const tpl = grid({ template: { columns: [{ id: "a", kind: "repeat", count: "auto-fill", tracks: [{ kind: "length", length: { value: 120, unit: "px" } }] }] } });
+  const c = new DocumentStyleCompiler("design"); c.update(base);
+  out.templateEditMs = time(() => { c.update(tpl); c.update(base); }) ;
+  c.update(base); c.update(tpl); out.templateEditCompiled = c.lastStats.compiled;
+  const al = grid({ justifyItems: "center" });
+  c.update(base); c.update(al); out.alignmentEditCompiled = c.lastStats.compiled;
+  out.alignmentEditMs = time(() => { c.update(al); c.update(base); });
+  out.exportMs = time(() => exportHtmlCss(tpl, { mode: "standalone" }), 3);
+  writeFileSync(process.env.ZZ_OUT ?? "perf.json", JSON.stringify(out, null, 1));
+});

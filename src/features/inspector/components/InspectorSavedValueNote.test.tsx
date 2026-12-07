@@ -92,16 +92,19 @@ describe("saved-value notes (persisted-only format 4.3 values)", () => {
     expect(screen.getByLabelText("Max Width")).toHaveValue(600);
   });
 
-  it("Layout: a typed gap withholds the gap controls (Flex and Grid); legacy numbers keep them", () => {
+  it("Layout: since BC-17.7.C a typed gap is edited in place with its unit (Flex and Grid); no saved-value note", () => {
     const typed = { rowGap: { value: 1, unit: "rem" }, columnGap: 12 };
     for (const display of ["flex", "grid"] as const) {
       const { unmount } = render(
         <InspectorLayoutSection node={flexGrid(typed, display)} />,
       );
       expect(
-        screen.getByRole("note", { name: "Gap uses a saved value" }),
-      ).toBeInTheDocument();
-      expect(screen.queryByLabelText(/row gap/i)).toBeNull();
+        screen.queryByRole("note", { name: "Gap uses a saved value" }),
+      ).toBeNull();
+      expect(screen.getByLabelText("Row gap")).toHaveValue(1);
+      expect(screen.getByLabelText("Row gap unit")).toHaveValue("rem");
+      expect(screen.getByLabelText("Column gap")).toHaveValue(12);
+      expect(screen.getByLabelText("Column gap unit")).toHaveValue("px");
       unmount();
       const legacy = render(
         <InspectorLayoutSection

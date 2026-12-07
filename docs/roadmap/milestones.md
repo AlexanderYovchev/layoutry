@@ -62,9 +62,30 @@ within a milestone are scoped and approved when that milestone starts.
   `docs/reports/BC-17.7.B.2-evidence/final-coverage-matrix.txt`; the
   combinations still excluded are single-engine or inapplicable. That is
   50 new combinations; BC-17.7.B.2.1 adds 3 more on text-area placeholders.
-  Open owner decision: whether stored values that earlier versions kept
-  inactive should start rendering (B2-QA-01). Stage C (Grid) is next, after
-  review.
+  Owner decision **B2-OD-2 (Option A)**: a capability-registry expansion
+  activates previously inactive, valid stored styling automatically, an
+  intended compatibility change with no flag, schema change or migration
+  (policy in `docs/architecture/project-format.md`). Cumulative coverage:
+  53 newly enabled property-target combinations. Stage C (Grid) is next,
+  after review.
+- **BC-17.7.C — Advanced Flexbox and Grid (implemented, awaiting external
+  QA review):**
+  - Flex additions: align-content, typed gaps, basis in any unit or
+    keyword, and order.
+  - Grid track editor for typed tracks: repeat, auto-fill/auto-fit,
+    minmax and fit-content, validated per QA-04 before any write.
+  - Named-areas matrix editor and atomic, undoable presets.
+  - Auto flow, dense packing and implicit tracks.
+  - Item and content alignment; subgrid, active only inside a parent Grid.
+  - Grid item placement by area or end line, plus self alignment and order.
+  - Multi-selection reports Shared, Mixed or Unknown (QA-03).
+  - The same compiler serves Design, Preview and Export, verified in three
+    engines.
+  - Format 4.4 is unchanged. Under B2-OD-2, stored grid and flex values in
+    the frozen 4.3 fixture now render.
+  - Layout set by conditional rule groups stays persisted-only (Stage E).
+
+  Reports: `docs/reports/BC-17.7.C-*.txt`.
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).

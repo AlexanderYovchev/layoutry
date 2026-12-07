@@ -56,16 +56,22 @@ describe("inspector field index", () => {
     expect(
       searchInspectorFields("animation", everywhere)?.scheduled[0].checkpoint,
     ).toBe("BC-17.11");
-    // BC-17.7.B: Stage B typography is implemented (indexed, not scheduled); layout still is.
+    // BC-17.7.B: Stage B typography is implemented (indexed, not scheduled); multi-column layout still is.
     expect(found("text-transform")).toContain("textTransform");
     expect(found("writing mode")).toContain("writingMode");
     expect(
       searchInspectorFields("text-transform", everywhere)?.scheduled,
     ).toEqual([]);
     expect(
-      searchInspectorFields("grid-template-areas", everywhere)?.scheduled[0]
-        .checkpoint,
+      searchInspectorFields("columns", everywhere)?.scheduled[0].checkpoint,
     ).toBe("BC-17.7");
+    // BC-17.7.C: the Flexbox/Grid properties are indexed fields now.
+    expect(found("grid-template-areas")).toContain("gridAreas");
+    expect(found("dense")).toContain("gridAutoFlow");
+    expect(found("grid-area")).toContain("gridArea");
+    expect(
+      searchInspectorFields("grid-template-areas", everywhere)?.scheduled,
+    ).toEqual([]);
     // BC-17.6: generated content and the drop cap are implemented fields now.
     expect(found("generated content")).toContain("generatedContent");
     expect(found("drop cap")).toContain("dropCap");

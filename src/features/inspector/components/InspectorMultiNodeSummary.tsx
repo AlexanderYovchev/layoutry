@@ -1,4 +1,5 @@
 import { InspectorTextSection } from "@/features/inspector/components/InspectorTextSection";
+import { compareContainerLayouts } from "@/features/inspector/utils/layoutComparison";
 import { InspectorTextDecorationSection } from "@/features/inspector/components/InspectorTextDecorationSection";
 import { InspectorFontFeaturesSection } from "@/features/inspector/components/InspectorFontFeaturesSection";
 import { InspectorTextShadowSection } from "@/features/inspector/components/InspectorTextShadowSection";
@@ -478,7 +479,10 @@ export function InspectorMultiNodeSummary({
     noneFreeChild &&
       parentDisplays.every((display) => display === "grid") &&
       (uniform("gridChild") ? (
-        fanOut("gridChild", <InspectorGridChildSection node={primary} />)
+        fanOut(
+          "gridChild",
+          <InspectorGridChildSection node={primary} parent={parents[0]} />,
+        )
       ) : (
         <InspectorMixedSectionPanel
           key="gridChild"
@@ -503,10 +507,23 @@ export function InspectorMultiNodeSummary({
 
   // Layout (the containers' own Flow/Flex/Grid settings): the real editor
   // when uniform; otherwise an explicit choice to adopt the primary's.
+  // BC-17.7.C (QA-03): the Mixed panel says what is Shared/Mixed/Unknown.
+  const layoutAspects =
+    allContainers && !uniform("layout") ? compareContainerLayouts(nodes) : null;
   const layoutSection =
     allContainers &&
     (uniform("layout") ? (
-      fanOut("layout", <InspectorLayoutSection node={primary} />)
+      fanOut(
+        "layout",
+        <InspectorLayoutSection
+          node={primary}
+          parent={
+            parentDisplays.every((display) => display === parentDisplays[0])
+              ? parents[0]
+              : undefined
+          }
+        />,
+      )
     ) : (
       <InspectorMixedSectionPanel
         key="layout"
@@ -521,9 +538,34 @@ export function InspectorMultiNodeSummary({
           },
         ]}
         note={
-          nodes.some((node) => getLayoutMode(node) === "free")
-            ? "Free-layout containers can't adopt a Flow layout together here: convert them one at a time."
-            : "Each container keeps its own layout until you choose this. Afterwards they can be edited together."
+          <>
+            {layoutAspects && (
+              <span
+                className="mb-1 block"
+                role="list"
+                aria-label="Layout comparison"
+              >
+                {layoutAspects.map((line) => (
+                  <span key={line.label} role="listitem" className="block">
+                    {line.label}:{" "}
+                    <span className="text-fg-primary font-medium">
+                      {line.status}
+                    </span>
+                  </span>
+                ))}
+                {layoutAspects.some((line) => line.status === "Unknown") && (
+                  <span className="mt-0.5 block">
+                    Unknown: auto-fill/auto-fit tracks and lengths in different
+                    units depend on each container&apos;s size, which isn&apos;t
+                    measured here.
+                  </span>
+                )}
+              </span>
+            )}
+            {nodes.some((node) => getLayoutMode(node) === "free")
+              ? "Free-layout containers can't adopt a Flow layout together here: convert them one at a time."
+              : "Each container keeps its own layout until you choose this. Afterwards they can be edited together."}
+          </>
         }
       />
     ));

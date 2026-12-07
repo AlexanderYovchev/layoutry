@@ -59,7 +59,10 @@ import {
 import { evaluateContextCapability } from "@/features/editor/rules/stylingContextPredicates";
 import { counterOperationRefs } from "@/features/editor/types/counters";
 import type { EditorElementNode } from "@/features/editor/types/document";
-import type { FlowDisplayMode } from "@/features/editor/types/flowLayout";
+import {
+  parentGridItemAlignmentOf,
+  type FlowDisplayMode,
+} from "@/features/editor/types/flowLayout";
 import type { ContainerLayoutMode } from "@/features/editor/types/layout";
 import {
   getPaginationParts,
@@ -843,9 +846,16 @@ export function compileNodeStyle(input: CompileNodeStyleInput): NodeStyleIR {
     input.onDiagnostic?.(diagnostic);
   };
   const isPreview = input.surface !== "design";
+  const parent = input.ancestors.at(-1);
+  // BC-17.7.C: a grid item's fill follows its parent Grid's item alignment.
+  const parentGridItems =
+    input.parentFlowDisplay === "grid" && parent
+      ? parentGridItemAlignmentOf(parent)
+      : undefined;
   const context = {
     parentLayoutMode: input.parentLayoutMode,
     parentFlowDisplay: input.parentFlowDisplay,
+    ...(parentGridItems ? { parentGridItems } : {}),
     isPreview,
   };
   const groupContext: GroupDeclarationContext = {
@@ -854,7 +864,6 @@ export function compileNodeStyle(input: CompileNodeStyleInput): NodeStyleIR {
     counterIdentifiers: input.counterIdentifiers,
   };
   const rules: StyleIrRule[] = [];
-  const parent = input.ancestors.at(-1);
   const inactive = hasFoundationData(node)
     ? computeInactiveStyling(node, input.ancestors)
     : undefined;

@@ -170,3 +170,32 @@ export function getFlexChildSettings(node: { flexChild?: FlexChildSettings }): F
 export function getGridChildSettings(node: { gridChild?: GridChildSettings }): GridChildSettings {
   return node.gridChild ?? DEFAULT_GRID_CHILD_SETTINGS;
 }
+
+/**
+ * BC-17.7.C — a Grid container's own item alignment, as its children's
+ * style context needs it (justify-items / align-items decide whether an
+ * unresized grid item keeps its 100% track fill). Undefined when the
+ * container is not a Flow Grid or sets neither (the stretch default).
+ */
+export interface ParentGridItemAlignment {
+  justify?: GridItemAlignment;
+  align?: GridItemAlignment;
+}
+
+export function parentGridItemAlignmentOf(parent: {
+  layoutMode?: "flow" | "free";
+  flowLayout?: FlowLayoutSettings;
+}): ParentGridItemAlignment | undefined {
+  if (parent.layoutMode === "free" || parent.flowLayout?.display !== "grid") return undefined;
+  const grid = parent.flowLayout.grid;
+  if (!grid?.justifyItems && !grid?.alignItems) return undefined;
+  return {
+    ...(grid.justifyItems ? { justify: grid.justifyItems } : {}),
+    ...(grid.alignItems ? { align: grid.alignItems } : {}),
+  };
+}
+
+/** A stable key of a ParentGridItemAlignment for the incremental compiler's cache keys ("" for none). */
+export function parentGridItemAlignmentKey(alignment: ParentGridItemAlignment | undefined): string {
+  return alignment ? `${alignment.justify ?? ""}/${alignment.align ?? ""}` : "";
+}

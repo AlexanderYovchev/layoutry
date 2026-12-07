@@ -257,7 +257,7 @@ const flexChildBase = z.strictObject({
   alignSelf: z.enum(["auto", "start", "center", "end", "stretch"]),
   order: z.int().min(-1000).max(1000).optional(),
 });
-const flexChildSchema = flexChildBase;
+export const flexChildSchema = flexChildBase;
 
 const gridChildBase = z.strictObject({
   columnStart: z.union([finite, z.literal("auto")]),
@@ -273,7 +273,7 @@ const gridChildProblem = (
   const problem = findGridChildProblem(child);
   if (problem) context.addIssue({ code: "custom", message: problem });
 };
-const gridChildSchema = gridChildBase.superRefine(gridChildProblem);
+export const gridChildSchema = gridChildBase.superRefine(gridChildProblem);
 
 // Project format 2 (BC-05.3): each side optional; an absent side is unset and
 // 0 is an authored value. Format 1 files are migrated before this runs.
@@ -862,3 +862,12 @@ assertSameType<Equal<z.infer<typeof styleAssetsSchema>, StyleAssets>>();
 assertSameType<
   Equal<z.infer<typeof editorElementNodeSchema>, EditorElementNode>
 >();
+
+/**
+ * BC-17.7.C (QA-04): the container records as the store validates one
+ * before writing it (the same rules a saved file must satisfy), so an
+ * invalid track list, area matrix or gap is refused before mutation.
+ */
+export const flexContainerSettingsSchema = flexContainerBase;
+export const gridContainerSettingsSchema =
+  gridContainerBase.superRefine(gridProblem);

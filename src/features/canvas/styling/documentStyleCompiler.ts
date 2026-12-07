@@ -22,6 +22,8 @@ import { counterCssIdentifiers } from "@/features/editor/types/counters";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import {
   getFlowLayoutSettings,
+  parentGridItemAlignmentKey,
+  parentGridItemAlignmentOf,
   type FlowDisplayMode,
 } from "@/features/editor/types/flowLayout";
 import {
@@ -301,11 +303,13 @@ export class DocumentStyleCompiler {
       parentFlowDisplay: FlowDisplayMode,
       ancestors: EditorElementNode[],
       parentPath: number,
+      parentGridKey: string,
     ) => {
       visited.add(node.id);
       stats.visited += 1;
       const path = pathHash(parentPath, node);
-      const skipKey = `${parentLayoutMode}|${parentFlowDisplay}|${parentPath}`;
+      // BC-17.7.C: a grid item also depends on its parent Grid's item alignment.
+      const skipKey = `${parentLayoutMode}|${parentFlowDisplay}|${parentPath}|${parentGridKey}`;
       const entry = this.entries.get(node.id);
       const isLive = live?.nodeIds.has(node.id) === true;
       if (
@@ -324,6 +328,7 @@ export class DocumentStyleCompiler {
         parentLayoutMode,
         parentFlowDisplay,
         parentPath,
+        parentGridKey,
       );
       const strict = hasRoleGroupRules(effective);
       let ir = entry?.ir;
@@ -378,11 +383,22 @@ export class DocumentStyleCompiler {
           ? "block"
           : getFlowLayoutSettings(node).display;
       const nextAncestors = [...ancestors, node];
+      const childGridKey =
+        childFlowDisplay === "grid"
+          ? parentGridItemAlignmentKey(parentGridItemAlignmentOf(node))
+          : "";
       for (const child of node.children ?? [])
-        visit(child, childLayoutMode, childFlowDisplay, nextAncestors, path);
+        visit(
+          child,
+          childLayoutMode,
+          childFlowDisplay,
+          nextAncestors,
+          path,
+          childGridKey,
+        );
     };
 
-    visit(document, "flow", "block", [], 0);
+    visit(document, "flow", "block", [], 0, "");
 
     const remove = (id: string) => {
       if (visited.has(id)) return;
@@ -404,8 +420,9 @@ export class DocumentStyleCompiler {
     parentLayoutMode: ContainerLayoutMode,
     parentFlowDisplay: FlowDisplayMode,
     parentPath: number,
+    parentGridKey: string,
   ): string {
-    let key = `${parentLayoutMode}|${parentFlowDisplay}`;
+    let key = `${parentLayoutMode}|${parentFlowDisplay}|${parentGridKey}`;
     if (hasAncestorRules(node)) key += `|p${parentPath}`;
     // The identifiers of exactly the counters this node references (its counter dependencies).
     const refs = counterRefsOf(node);
