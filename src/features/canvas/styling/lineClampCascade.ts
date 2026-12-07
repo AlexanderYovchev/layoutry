@@ -3,6 +3,7 @@ import type { EditorElementNode } from "@/features/editor/types/document";
 import {
   isDefaultCondition,
   type StyleRule,
+  type StyleTargetId,
 } from "@/features/editor/types/styleRules";
 
 /**
@@ -37,6 +38,8 @@ import {
  * combinations whose carrier or source it doesn't compile.
  */
 export interface LineClampCombination {
+  /** BC-17.7.B.2: the clamped box — the element, or its ::before / ::after generated box. */
+  target: StyleTargetId;
   carrier: StyleRule | null;
   source: StyleRule | null;
   /** Display-authoring rules ranked above the carrier. */
@@ -52,9 +55,23 @@ export interface LineClampCombination {
   lineClamp: number;
 }
 
-export function lineClampPlan(node: EditorElementNode): LineClampCombination[] {
+/**
+ * BC-17.7.B.2 (B2-OD-1): the same plan for a ::before / ::after generated
+ * box. Its Default is its own Default rule (a rule that always matches, the
+ * lowest rank), and an unset display is INLINE (the generated box's own
+ * default), so only a rule authoring display: block carries a clamp — an
+ * inline generated box is never turned into a box. The originating
+ * element's own display is never involved.
+ */
+export function lineClampPlan(
+  node: EditorElementNode,
+  target: StyleTargetId = "element",
+): LineClampCombination[] {
+  const element = target === "element";
   const ordered = orderedRules(node.styleRules ?? []).filter(
-    (rule) => rule.target === "element" && !isDefaultCondition(rule.condition),
+    (rule) =>
+      rule.target === target &&
+      (!element || !isDefaultCondition(rule.condition)),
   );
   const rank = (rule: StyleRule | null) =>
     rule === null ? -1 : ordered.indexOf(rule);
@@ -64,16 +81,21 @@ export function lineClampPlan(node: EditorElementNode): LineClampCombination[] {
     rule === null
       ? node.typography?.lineClamp
       : rule.groups.typography?.lineClamp;
+  /** Always matches: the element's Default (null) or a pseudo-element's Default rule. */
+  const always = (rule: StyleRule | null) =>
+    rule === null || isDefaultCondition(rule.condition);
   const displayRules = ordered.filter((rule) => displayOf(rule) !== undefined);
   const carriers: (StyleRule | null)[] = [
-    ...(displayOf(null) === undefined || displayOf(null) === "block"
+    ...(element &&
+    (displayOf(null) === undefined || displayOf(null) === "block")
       ? [null]
       : []),
     ...ordered.filter((rule) => displayOf(rule) === "block"),
   ];
-  const sources: (StyleRule | null)[] = [null, ...ordered].filter(
-    (rule) => clampOf(rule) !== undefined,
-  );
+  const sources: (StyleRule | null)[] = [
+    ...(element ? [null] : []),
+    ...ordered,
+  ].filter((rule) => clampOf(rule) !== undefined);
   const plan: LineClampCombination[] = [];
   for (const carrier of carriers) {
     const guards = displayRules.filter((rule) => rank(rule) > rank(carrier));
@@ -84,13 +106,14 @@ export function lineClampPlan(node: EditorElementNode): LineClampCombination[] {
       const lineClamp = clampOf(source);
       if (lineClamp === undefined) continue;
       plan.push({
+        target,
         carrier,
         source,
         guards,
         after: rank(source) > rank(carrier) ? source : carrier,
         inline:
           guards.length === 0 &&
-          (carrier === null || source === null || carrier === source),
+          (always(carrier) || always(source) || carrier === source),
         lineClamp,
       });
     }
@@ -102,8 +125,9 @@ export function lineClampPlan(node: EditorElementNode): LineClampCombination[] {
 export function lineClampCombinationsOf(
   node: EditorElementNode,
   source: StyleRule | null,
+  target: StyleTargetId = "element",
 ): LineClampCombination[] {
-  return lineClampPlan(node).filter(
+  return lineClampPlan(node, target).filter(
     (combination) => combination.source === source,
   );
 }

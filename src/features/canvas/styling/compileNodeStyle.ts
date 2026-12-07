@@ -462,9 +462,12 @@ function activeGroups(
 
 /** B1-QA-01: the element's line-clamp plan (none for an element that can't clamp). */
 function clampPlanOf(node: EditorElementNode): LineClampCombination[] {
-  return lineClampApplicability(node).status === "applicable"
-    ? lineClampPlan(node)
-    : [];
+  // BC-17.7.B.2 (B2-OD-1): the element and its ::before / ::after generated boxes.
+  return (["element", "before", "after"] as const).flatMap((target) =>
+    lineClampApplicability(node, target).status === "applicable"
+      ? lineClampPlan(node, target)
+      : [],
+  );
 }
 
 /** One combination's clamp sequence (overflow left to its clamp source when that source authors one). */
@@ -547,9 +550,20 @@ function compileRules(
     rule === null || exclusionOf(rule) !== null;
   const pushCombination = (combination: LineClampCombination) => {
     if (!compiled(combination.carrier) || !compiled(combination.source)) return;
+    // A pseudo-element's generated box: its own selector; not rendered here → nothing.
+    let pseudoElement: string | undefined;
+    if (combination.target !== "element") {
+      const targets = targetSelectors(combination.target, node, input);
+      if (typeof targets === "string") return;
+      pseudoElement = targets[0]?.pseudoElement;
+      if (pseudoElement === undefined) return;
+    }
+    // A source that always matches (Default, a pseudo-element's Default rule) adds no gate.
     const states = [combination.carrier, combination.source].filter(
       (rule, index, all): rule is StyleRule =>
-        rule !== null && all.indexOf(rule) === index,
+        rule !== null &&
+        !isDefaultCondition(rule.condition) &&
+        all.indexOf(rule) === index,
     );
     const requires = states
       .map(exclusionOf)
@@ -569,6 +583,7 @@ function compileRules(
           subject: input.nodeClass,
           ...(requires.length > 0 ? { requires } : {}),
           ...(exclusions.length > 0 ? { exclusions } : {}),
+          ...(pseudoElement ? { pseudoElement } : {}),
         },
         declarations,
       });

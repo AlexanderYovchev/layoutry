@@ -1,0 +1,36 @@
+BC-17.7.B.2 — FINAL PSEUDO-ELEMENT TYPOGRAPHY COVERAGE (before → after B2-OD-1)
+Cell: <offered before><offered after> <C F W visible in the B.1.1 matrix>. OO = offered before and after; -O = NEWLY ENABLED; -- = still excluded.
+Narrow-probe overrides (B.2 evidence) are marked *: placeholder font fields with a variable font, first-line features/numeric with fractions, marker kerning with a kerning pair; marker results depend on the marker kind (see Report 1).
+
+Field                    | before       | after        | first-line   | first-letter | placeholder  | marker       | selection    
+textTransform            | OO +++       | OO +++       | OO ++-       | OO +++       | OO +++       | OO ++-       | -- ---       
+wordSpacing              | OO +++       | OO +++       | OO +++       | -- +--       | OO +++       | OO +-+       | -- ---       
+textIndent               | OO ---       | OO ---       | -- ---       | -- ---       | -O +-+       | -- ---       | -- ---       
+whiteSpace               | OO +++       | OO +++       | -- --+       | -- ---       | -- ---       | -- ---       | -- ---       
+textWrap                 | OO ---       | OO ---       | -- ---       | -- ---       | -O +++       | -- ---       | -- ---       
+textOverflow             | OO ---       | OO ---       | -- ---       | -- ---       | -- ---       | -- ---       | -- ---       
+hyphens                  | OO ++-       | OO ++-       | -- ---       | -- ---       | -- ---       | -- ---       | -- ---       
+wordBreak                | OO +++       | OO +++       | -- ---       | -- ---       | -- ---       | -- ---       | -- ---       
+overflowWrap             | OO +++       | OO +++       | -- ---       | -- ---       | -- ---       | -- ---       | -- ---       
+lineBreak                | OO +++       | OO +++       | -- ---       | -- ---       | -- ---       | -- ---       | -- ---       
+verticalAlign            | OO +++       | OO +++       | -- -+-       | OO +++       | -- -+-       | -- ---       | -- ---       
+lineClamp                | -O +++       | -O +++       | -- ---       | -- ---       | -- ---       | -- ---       | -- ---       
+textDecorationStyle      | OO +++       | OO +++       | OO +++       | -O +++       | OO +++       | -- ---       | OO ++-       
+textDecorationColor      | OO +++       | OO +++       | -O +++       | -O +++       | -O +++       | -- ---       | OO ++-       
+textDecorationThickness  | OO +++       | OO +++       | -O +++       | -O +++       | -O +++       | -- ---       | -O ++-       
+textUnderlineOffset      | OO +++       | OO +++       | -O +++       | -O +++       | -O +++       | -- ---       | -O ++-       
+textUnderlinePosition    | OO +++       | OO +++       | -O +++       | -O +++       | -O +++       | -- ---       | -- -+-       
+textEmphasis             | OO +++       | OO +++       | -- --+       | -- --+       | -O +-+       | -O ++-       | -- ---       
+textShadow               | OO +++       | OO +++       | OO +++       | OO +++       | OO +++       | -O ++-       | OO +++       
+fontVariantCaps          | OO +++       | OO +++       | -O +++       | -O +++       | -O +++       | -O +++       | -- ---       
+fontVariantNumeric       | OO +++       | OO +++       | -O +++*      | -O ++-       | -O +++*      | -O +++       | -- ---       
+fontVariantLigatures     | OO +++       | OO +++       | -O +++       | -- ---       | -O +++       | -O +++       | -- ---       
+fontKerning              | OO ++-       | OO ++-       | -O ++-       | -- ---       | -O ++-       | -O +++*      | -- ---       
+fontStretch              | OO +++       | OO +++       | -O +++       | -O +++       | -O +++       | -O +++       | -- ---       
+fontOpticalSizing        | OO ---       | OO ---       | -- ---       | -- ---       | -- ---       | -- ---       | -- ---       
+fontFeatureSettings      | OO +++       | OO +++       | -O +++*      | -O ++-       | -O +++*      | -O +++       | -- ---       
+fontVariationSettings    | OO +++       | OO +++       | -O +++       | -O +++       | -O +++*      | -O +++       | -- ---       
+direction                | OO ---       | OO ---       | -- ---       | -- ---       | -- ---       | -O ++-       | -- ---       
+unicodeBidi              | OO ---       | OO ---       | -- ---       | -- ---       | -- ---       | -- ---       | -- ---       
+writingMode              | OO +++       | OO +++       | -- --+       | -- --+       | -- ---       | -- ---       | -- ---       
+textOrientation          | OO +++       | OO +++       | -- --+       | -- --+       | -- ---       | -O +++       | -- ---       

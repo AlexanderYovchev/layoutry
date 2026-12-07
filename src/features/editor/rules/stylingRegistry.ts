@@ -194,8 +194,10 @@ const BOX_TYPOGRAPHY_FIELDS = [
   "writingMode",
   "textOrientation",
   // BC-17.7.B: generated boxes take the Stage B typography like any element
-  // (O15 probes: text-shadow and vertical-align render in all three engines);
-  // line clamping stays on real block text elements.
+  // (O15 probes: text-shadow and vertical-align render in all three engines).
+  // BC-17.7.B.2 (B2-OD-1): line clamping too, on a BLOCK generated box only
+  // (the winning-display plan, canvas lineClampPlan).
+  "lineClamp",
   "textTransform",
   "wordSpacing",
   "textIndent",
@@ -249,10 +251,18 @@ const GENERATED_BOX_BLOCK_NOTES: Readonly<Record<string, string>> = {
   textIndent: BLOCK_ONLY_NOTE,
   textWrap: BLOCK_ONLY_NOTE,
   textOverflow: `${BLOCK_ONLY_NOTE} Text overflow also needs Overflow hidden and no wrapping.`,
+  // BC-17.7.B.2 (B2-OD-1): the clamp needs a Block generated box (an inline one is never switched to a box).
+  lineClamp:
+    "Clamps only while this pseudo-element's winning Display is Block (set Display to Block); an inline generated box is never turned into a box.",
   // BC-17.7.B.1.1 (B1-QA-04): the inverse — vertical-align positions an inline box in its line.
   verticalAlign:
     "Applies only while this pseudo-element's Display is Inline (the default) or Inline block; a block generated box isn't aligned in a line.",
 };
+
+const WEBKIT_KERNING =
+  "Safari (WebKit) on Windows showed no kerning change here (the same on ordinary text); Chrome and Firefox apply it to";
+const MARKER_TEXT_ONLY =
+  "Shows on marker TEXT (a custom marker); a plain bullet or number may show no change, and Safari (WebKit) draws its native marker in place of custom marker text.";
 
 export const TARGET_FIELD_NOTES: Readonly<
   Partial<Record<StyleTargetId, Readonly<Record<string, string>>>>
@@ -264,18 +274,46 @@ export const TARGET_FIELD_NOTES: Readonly<
   "first-line": {
     textTransform:
       "Safari (WebKit) doesn't apply text transform to the first line; Chrome and Firefox do.",
+    // BC-17.7.B.2 (B2-OD-1, O15 evidence: BC-17.7.B.1.1 matrix).
+    fontKerning: `${WEBKIT_KERNING} the first line.`,
+  },
+  "first-letter": {
+    fontVariantNumeric:
+      "Safari (WebKit) doesn't apply number forms to the first letter; Chrome and Firefox do.",
+    fontFeatureSettings:
+      "Safari (WebKit) doesn't apply OpenType features to the first letter; Chrome and Firefox do.",
+  },
+  placeholder: {
+    textIndent:
+      "Firefox doesn't indent placeholder text; Chrome and Safari do.",
+    textEmphasis:
+      "Firefox doesn't draw emphasis marks on placeholder text; Chrome and Safari do.",
+    fontKerning: `${WEBKIT_KERNING} placeholder text.`,
   },
   marker: {
     textTransform:
       "Safari (WebKit) doesn't apply text transform to list markers; Chrome and Firefox do.",
     wordSpacing:
       "Firefox doesn't apply word spacing to list markers; Chrome and Safari do.",
+    // BC-17.7.B.2 (B2-OD-1): marker typography is context-dependent (narrow probe).
+    textShadow: `${MARKER_TEXT_ONLY} Safari (WebKit) draws no marker text shadow; Chrome and Firefox do.`,
+    textEmphasis: `${MARKER_TEXT_ONLY} Safari (WebKit) draws no emphasis marks on markers; Chrome and Firefox do.`,
+    direction: `${MARKER_TEXT_ONLY} Safari (WebKit) keeps the marker's direction; Chrome and Firefox follow it.`,
+    fontVariantCaps: MARKER_TEXT_ONLY,
+    fontVariationSettings: MARKER_TEXT_ONLY,
+    textOrientation:
+      "Applies only in a vertical writing mode (set on the list item).",
   },
   selection: {
     textDecorationStyle:
       "Safari (WebKit) doesn't draw decoration styles on selected text; Chrome and Firefox do.",
     textDecorationColor:
       "Safari (WebKit) doesn't draw decoration colours on selected text; Chrome and Firefox do.",
+    // BC-17.7.B.2 (B2-OD-1).
+    textDecorationThickness:
+      "Safari (WebKit) doesn't draw decoration thickness on selected text; Chrome and Firefox do.",
+    textUnderlineOffset:
+      "Safari (WebKit) doesn't apply underline offsets to selected text; Chrome and Firefox do.",
   },
 };
 
@@ -297,6 +335,22 @@ const NON_ELEMENT_TARGET_GROUPS: Readonly<
         "textTransform",
         "wordSpacing",
         "textDecorationStyle",
+        // BC-17.7.B.2 (B2-OD-1): O15 in the B.1.1 matrix and the B.2 narrow
+        // probe (font fields with a variable font on the input).
+        "textIndent",
+        "textWrap",
+        "textDecorationColor",
+        "textDecorationThickness",
+        "textUnderlineOffset",
+        "textUnderlinePosition",
+        "textEmphasis",
+        "fontVariantCaps",
+        "fontVariantNumeric",
+        "fontVariantLigatures",
+        "fontKerning",
+        "fontStretch",
+        "fontFeatureSettings",
+        "fontVariationSettings",
       ],
       filters: ["opacity"],
     },
@@ -309,10 +363,31 @@ const NON_ELEMENT_TARGET_GROUPS: Readonly<
   marker: {
     groups: ["typography"],
     // BC-17.7.B (O15): text-transform renders in Chromium and Firefox, word
-    // spacing in Chromium and WebKit (notes); text-shadow and decoration on
-    // ::marker render in at most one engine, so they aren't offered.
+    // spacing in Chromium and WebKit (notes). BC-17.7.B.2: text shadow and
+    // emphasis render on marker TEXT in Chromium and Firefox (Stage B's probe
+    // used a plain number marker, which no engine shadows); decoration on
+    // ::marker renders in no engine, so it isn't offered.
     fields: {
-      typography: [...FONT_FIELDS, "color", "textTransform", "wordSpacing"],
+      typography: [
+        ...FONT_FIELDS,
+        "color",
+        "textTransform",
+        "wordSpacing",
+        // BC-17.7.B.2 (B2-OD-1): O15 on marker TEXT (B.1.1 matrix + B.2 narrow
+        // probe: custom/inside markers; context note). Direction and
+        // orientation stay Default-only (the store refuses them in a state).
+        "textShadow",
+        "textEmphasis",
+        "fontVariantCaps",
+        "fontVariantNumeric",
+        "fontVariantLigatures",
+        "fontKerning",
+        "fontStretch",
+        "fontFeatureSettings",
+        "fontVariationSettings",
+        "direction",
+        "textOrientation",
+      ],
     },
   },
   selection: {
@@ -326,6 +401,9 @@ const NON_ELEMENT_TARGET_GROUPS: Readonly<
         "textShadow",
         "textDecorationStyle",
         "textDecorationColor",
+        // BC-17.7.B.2 (B2-OD-1): Chromium and Firefox (WebKit note).
+        "textDecorationThickness",
+        "textUnderlineOffset",
       ],
       background: ["color"],
     },
@@ -348,6 +426,19 @@ const NON_ELEMENT_TARGET_GROUPS: Readonly<
         "wordSpacing",
         "textDecorationStyle",
         "textTransform",
+        // BC-17.7.B.2 (B2-OD-1): O15 (B.1.1 matrix; features/numeric in the
+        // B.2 narrow probe with fractions on the first line).
+        "textDecorationColor",
+        "textDecorationThickness",
+        "textUnderlineOffset",
+        "textUnderlinePosition",
+        "fontVariantCaps",
+        "fontVariantNumeric",
+        "fontVariantLigatures",
+        "fontKerning",
+        "fontStretch",
+        "fontFeatureSettings",
+        "fontVariationSettings",
       ],
     },
   },
@@ -374,6 +465,17 @@ const NON_ELEMENT_TARGET_GROUPS: Readonly<
         "textShadow",
         "textTransform",
         "verticalAlign",
+        // BC-17.7.B.2 (B2-OD-1): O15 (B.1.1 matrix).
+        "textDecorationStyle",
+        "textDecorationColor",
+        "textDecorationThickness",
+        "textUnderlineOffset",
+        "textUnderlinePosition",
+        "fontVariantCaps",
+        "fontVariantNumeric",
+        "fontStretch",
+        "fontFeatureSettings",
+        "fontVariationSettings",
       ],
       display: ["float"],
     },

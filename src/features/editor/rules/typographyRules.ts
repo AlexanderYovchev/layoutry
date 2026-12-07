@@ -1,5 +1,6 @@
 import type { StylingApplicability } from "@/features/editor/rules/stylingContextPredicates";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import type { StyleTargetId } from "@/features/editor/types/styleRules";
 import type { TypographySettings } from "@/features/editor/types/typography";
 
 /*
@@ -108,7 +109,28 @@ const inapplicable = (reason: string): StylingApplicability => ({
  */
 export function lineClampApplicability(
   node: EditorElementNode,
+  /**
+   * BC-17.7.B.2 (B2-OD-1): the clamped box — the element, or its ::before /
+   * ::after generated box. A generated box is inline unless a rule of that
+   * pseudo-element (its Default or a state) sets Display: Block; it is
+   * never switched to a box implicitly, and the originating element's
+   * layout is untouched.
+   */
+  target: StyleTargetId = "element",
 ): StylingApplicability {
+  if (target !== "element") {
+    if (target !== "before" && target !== "after")
+      return inapplicable("Line clamping applies to generated boxes and text.");
+    const block = (node.styleRules ?? []).some(
+      (rule) =>
+        rule.target === target && rule.groups.display?.display === "block",
+    );
+    return block
+      ? APPLICABLE
+      : inapplicable(
+          "Line clamping a generated box needs Display: Block on this pseudo-element (Default or a state); an inline generated box is never turned into a box, so the clamp isn't applied.",
+        );
+  }
   if (!LINE_CLAMP_TEXT_TAGS.has(node.tag))
     return inapplicable(
       node.tag === "li"

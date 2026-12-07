@@ -24,6 +24,7 @@ import {
   type StyleRule,
   type StyleRuleGroupKey,
   type StyleRuleGroups,
+  type StyleTargetId,
 } from "@/features/editor/types/styleRules";
 
 /**
@@ -130,12 +131,18 @@ export function computeInactiveStyling(
     );
     if (!isDefaultCondition(rule.condition))
       result.fields.push(...defaultStateOnlyInactivity(rule));
-    if (rule.target === "element")
+    // BC-17.7.B.2: and the ::before / ::after generated boxes.
+    if (
+      rule.target === "element" ||
+      rule.target === "before" ||
+      rule.target === "after"
+    )
       result.fields.push(
         ...lineClampInactivity(
           { kind: "rule", ruleId: rule.id },
           rule.groups.typography,
           node,
+          rule.target,
         ),
       );
   }
@@ -401,13 +408,14 @@ function lineClampInactivity(
   source: StylingSource,
   typography: StyleRuleGroups["typography"],
   node: EditorElementNode,
+  target: StyleTargetId = "element",
 ): InactiveField[] {
   if (typography?.lineClamp === undefined) return [];
   return fromApplicability(
     source,
     "typography",
     "lineClamp",
-    lineClampApplicability(node),
+    lineClampApplicability(node, target),
   );
 }
 

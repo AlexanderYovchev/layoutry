@@ -111,7 +111,7 @@ describe("Default and state routing", () => {
     expect(node("p")?.typography?.writingMode).toBe("sideways-lr");
   });
 
-  it("pseudo-element allow-lists decide (O15): ::placeholder takes text shadow and transform, not wrapping; ::marker takes no text shadow", () => {
+  it("pseudo-element allow-lists decide (O15): ::placeholder takes text shadow and transform, not white space; ::marker takes no decoration style (B.2: still excluded)", () => {
     load(
       { id: "in", tag: "input" },
       { id: "ul", tag: "ul", children: [{ id: "li", tag: "li", text: "x" }] },
@@ -130,14 +130,12 @@ describe("Default and state routing", () => {
       "textTransform",
     ]);
     const before = store().document;
-    store().setElementsTypographyField(["in"], "textWrap", "balance");
+    store().setElementsTypographyField(["in"], "whiteSpace", "pre");
     expect(store().document).toBe(before);
     select("li");
     store().setStylingTarget("marker");
     const markerBefore = store().document;
-    store().setElementsTypographyField(["li"], "textShadow", [
-      { id: "s", enabled: true, offsetX: px(1), offsetY: px(1), color: "#000" },
-    ]);
+    store().setElementsTypographyField(["li"], "textDecorationStyle", "wavy");
     expect(store().document).toBe(markerBefore);
     store().setElementsTypographyField(["li"], "textTransform", "uppercase");
     expect(

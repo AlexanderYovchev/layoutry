@@ -51,6 +51,17 @@ within a milestone are scoped and approved when that milestone starts.
   ([export-ui.md](../architecture/export-ui.md),
   [report](../reports/export-1.4-export-ui.txt)). Tailwind (EXPORT-1.5),
   React and Vue follow, each after review.
+- **BC-17.7 — CSS capability expansion (stages A–H):** Stage A (model,
+  format 4.3), Stage B (advanced typography, container inheritance, format
+  4.4) and corrections B.1 / B.1.1 are complete. BC-17.7.B.2 implements
+  owner decision **B2-OD-1 (Option A)**: every pseudo-element typography
+  capability that renders visibly in Chromium plus at least one other
+  engine (O15) and is practically applicable is now offered. That includes
+  line clamping on a Block `::before` / `::after` generated box. The final
+  property-by-target coverage is in
+  `docs/reports/BC-17.7.B.2-evidence/final-coverage-matrix.txt`; the
+  combinations still excluded are single-engine or inapplicable. Stage C
+  (Grid) is next, after review.
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).

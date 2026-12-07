@@ -1,0 +1,80 @@
+{
+ "browserName": "chromium",
+ "design": {
+  "visible": {
+   "fl-caps": true,
+   "fl-thick": true,
+   "lt-num": true,
+   "ph-axis": true,
+   "mk-shadow": true,
+   "mk-caps": true,
+   "sel-thick": true
+  },
+  "rest": {
+   "height": 60,
+   "clamp": "2"
+  },
+  "twin": {
+   "height": 120,
+   "clamp": "none"
+  }
+ },
+ "preview": {
+  "visible": {
+   "fl-caps": true,
+   "fl-thick": true,
+   "lt-num": true,
+   "ph-axis": true,
+   "mk-shadow": true,
+   "mk-caps": true,
+   "sel-thick": true
+  },
+  "rest": {
+   "height": 60,
+   "clamp": "2"
+  },
+  "twin": {
+   "height": 120,
+   "clamp": "none"
+  }
+ },
+ "previewPress": {
+  "active": {
+   "height": 128,
+   "clamp": "none"
+  },
+  "recovered": {
+   "height": 60,
+   "clamp": "2"
+  }
+ },
+ "export": {
+  "visible": {
+   "fl-caps": true,
+   "fl-thick": true,
+   "lt-num": true,
+   "ph-axis": true,
+   "mk-shadow": true,
+   "mk-caps": true,
+   "sel-thick": true
+  },
+  "rest": {
+   "height": 60,
+   "clamp": "2"
+  },
+  "twin": {
+   "height": 120,
+   "clamp": "none"
+  }
+ },
+ "exportPress": {
+  "active": {
+   "height": 128,
+   "clamp": "none"
+  },
+  "recovered": {
+   "height": 60,
+   "clamp": "2"
+  }
+ }
+}

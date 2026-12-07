@@ -1,0 +1,281 @@
+{
+ "generated": "2026-12-07T05:39:07.015Z",
+ "engines": {
+  "chromium": {
+   "placeholder:fontVariationSettings": {
+    "visible": true
+   },
+   "placeholder:fontFeatureSettings": {
+    "visible": true
+   },
+   "placeholder:fontVariantNumeric": {
+    "visible": true
+   },
+   "placeholder:fontVariantCaps": {
+    "visible": true
+   },
+   "placeholder:fontStretch": {
+    "visible": false
+   },
+   "marker:disc outside:textShadow": {
+    "visible": false
+   },
+   "marker:disc outside:textEmphasis": {
+    "visible": true
+   },
+   "marker:disc outside:direction": {
+    "visible": false
+   },
+   "marker:disc outside:fontVariantCaps": {
+    "visible": false
+   },
+   "marker:disc outside:fontVariationSettings": {
+    "visible": false
+   },
+   "marker:decimal outside:textShadow": {
+    "visible": false
+   },
+   "marker:decimal outside:textEmphasis": {
+    "visible": true
+   },
+   "marker:decimal outside:direction": {
+    "visible": false
+   },
+   "marker:decimal outside:fontVariantCaps": {
+    "visible": false
+   },
+   "marker:decimal outside:fontVariationSettings": {
+    "visible": false
+   },
+   "marker:string inside:textShadow": {
+    "visible": true
+   },
+   "marker:string inside:textEmphasis": {
+    "visible": true
+   },
+   "marker:string inside:direction": {
+    "visible": true
+   },
+   "marker:string inside:fontVariantCaps": {
+    "visible": true
+   },
+   "marker:string inside:fontVariationSettings": {
+    "visible": true
+   },
+   "first-line:fontFeatureSettings": {
+    "visible": true
+   },
+   "first-line:fontVariantNumeric": {
+    "visible": true
+   },
+   "marker:kerning": {
+    "visible": true
+   },
+   "before-clamp:inline (default)": {
+    "visible": true,
+    "on": {
+     "height": 64,
+     "clamp": "2"
+    }
+   },
+   "before-clamp:block box": {
+    "visible": true,
+    "on": {
+     "height": 64,
+     "clamp": "2"
+    }
+   },
+   "before-clamp:block box, later inline wins": {
+    "visible": false,
+    "on": {
+     "height": 176,
+     "clamp": "2"
+    }
+   }
+  },
+  "firefox": {
+   "placeholder:fontVariationSettings": {
+    "visible": true
+   },
+   "placeholder:fontFeatureSettings": {
+    "visible": true
+   },
+   "placeholder:fontVariantNumeric": {
+    "visible": true
+   },
+   "placeholder:fontVariantCaps": {
+    "visible": true
+   },
+   "placeholder:fontStretch": {
+    "visible": false
+   },
+   "marker:disc outside:textShadow": {
+    "visible": false
+   },
+   "marker:disc outside:textEmphasis": {
+    "visible": false
+   },
+   "marker:disc outside:direction": {
+    "visible": false
+   },
+   "marker:disc outside:fontVariantCaps": {
+    "visible": false
+   },
+   "marker:disc outside:fontVariationSettings": {
+    "visible": false
+   },
+   "marker:decimal outside:textShadow": {
+    "visible": false
+   },
+   "marker:decimal outside:textEmphasis": {
+    "visible": true
+   },
+   "marker:decimal outside:direction": {
+    "visible": false
+   },
+   "marker:decimal outside:fontVariantCaps": {
+    "visible": false
+   },
+   "marker:decimal outside:fontVariationSettings": {
+    "visible": false
+   },
+   "marker:string inside:textShadow": {
+    "visible": true
+   },
+   "marker:string inside:textEmphasis": {
+    "visible": true
+   },
+   "marker:string inside:direction": {
+    "visible": true
+   },
+   "marker:string inside:fontVariantCaps": {
+    "visible": true
+   },
+   "marker:string inside:fontVariationSettings": {
+    "visible": true
+   },
+   "first-line:fontFeatureSettings": {
+    "visible": true
+   },
+   "first-line:fontVariantNumeric": {
+    "visible": true
+   },
+   "marker:kerning": {
+    "visible": true
+   },
+   "before-clamp:inline (default)": {
+    "visible": true,
+    "on": {
+     "height": 64,
+     "clamp": "2"
+    }
+   },
+   "before-clamp:block box": {
+    "visible": true,
+    "on": {
+     "height": 64,
+     "clamp": "2"
+    }
+   },
+   "before-clamp:block box, later inline wins": {
+    "visible": false,
+    "on": {
+     "height": 176,
+     "clamp": "2"
+    }
+   }
+  },
+  "webkit": {
+   "placeholder:fontVariationSettings": {
+    "visible": true
+   },
+   "placeholder:fontFeatureSettings": {
+    "visible": true
+   },
+   "placeholder:fontVariantNumeric": {
+    "visible": true
+   },
+   "placeholder:fontVariantCaps": {
+    "visible": true
+   },
+   "placeholder:fontStretch": {
+    "visible": false
+   },
+   "marker:disc outside:textShadow": {
+    "visible": false
+   },
+   "marker:disc outside:textEmphasis": {
+    "visible": false
+   },
+   "marker:disc outside:direction": {
+    "visible": true
+   },
+   "marker:disc outside:fontVariantCaps": {
+    "visible": false
+   },
+   "marker:disc outside:fontVariationSettings": {
+    "visible": false
+   },
+   "marker:decimal outside:textShadow": {
+    "visible": false
+   },
+   "marker:decimal outside:textEmphasis": {
+    "visible": false
+   },
+   "marker:decimal outside:direction": {
+    "visible": true
+   },
+   "marker:decimal outside:fontVariantCaps": {
+    "visible": false
+   },
+   "marker:decimal outside:fontVariationSettings": {
+    "visible": false
+   },
+   "marker:string inside:textShadow": {
+    "visible": false
+   },
+   "marker:string inside:textEmphasis": {
+    "visible": false
+   },
+   "marker:string inside:direction": {
+    "visible": false
+   },
+   "marker:string inside:fontVariantCaps": {
+    "visible": true
+   },
+   "marker:string inside:fontVariationSettings": {
+    "visible": true
+   },
+   "first-line:fontFeatureSettings": {
+    "visible": true
+   },
+   "first-line:fontVariantNumeric": {
+    "visible": true
+   },
+   "marker:kerning": {
+    "visible": true
+   },
+   "before-clamp:inline (default)": {
+    "visible": true,
+    "on": {
+     "height": 64,
+     "clamp": "2"
+    }
+   },
+   "before-clamp:block box": {
+    "visible": true,
+    "on": {
+     "height": 64,
+     "clamp": "2"
+    }
+   },
+   "before-clamp:block box, later inline wins": {
+    "visible": false,
+    "on": {
+     "height": 176,
+     "clamp": "2"
+    }
+   }
+  }
+ }
+}

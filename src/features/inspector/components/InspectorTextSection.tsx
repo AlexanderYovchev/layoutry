@@ -17,6 +17,7 @@ import {
 } from "@/features/inspector/components/InspectorTypographyControls";
 import {
   selectStylingCondition,
+  selectStylingTarget,
   useEditorStore,
 } from "@/features/editor/stores/useEditorStore";
 import { lineClampApplicability } from "@/features/editor/rules/typographyRules";
@@ -29,7 +30,10 @@ import {
 } from "@/features/editor/commands/stateStylingCommands";
 import { findNodeById } from "@/features/editor/utils/findNodeById";
 import type { EditorElementNode } from "@/features/editor/types/document";
-import type { StyleCondition } from "@/features/editor/types/styleRules";
+import type {
+  StyleCondition,
+  StyleTargetId,
+} from "@/features/editor/types/styleRules";
 import type { TextLength } from "@/features/editor/types/sizing";
 import {
   HYPHENS_VALUES,
@@ -100,15 +104,21 @@ function textLength(shape: {
 function explainClamp(
   nodes: readonly EditorElementNode[],
   condition: StyleCondition | null,
+  /** BC-17.7.B.2: the element, or the ::before / ::after generated box. */
+  target: StyleTargetId,
 ): { never: boolean; blockedBy: string[] } {
   let never = false;
   const blockedBy = new Set<string>();
   for (const node of nodes) {
-    if (lineClampApplicability(node).status !== "applicable") continue;
+    if (lineClampApplicability(node, target).status !== "applicable") continue;
     const source =
-      condition === null ? null : findConditionRule(node, condition);
+      target === "element"
+        ? condition === null
+          ? null
+          : findConditionRule(node, condition)
+        : findConditionRule(node, condition ?? {}, target);
     if (source === undefined) continue;
-    const combinations = lineClampCombinationsOf(node, source);
+    const combinations = lineClampCombinationsOf(node, source, target);
     if (combinations.length === 0) never = true;
     for (const combination of combinations)
       for (const guard of combination.guards)
@@ -124,6 +134,7 @@ function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
     (state) => state.applyTextEllipsisPreset,
   );
   const condition = useEditorStore(selectStylingCondition);
+  const target = useEditorStore(selectStylingTarget);
   const documentModel = useEditorStore((state) => state.document);
   // The real elements (a state's projected node carries the state's groups in place of Default's).
   const sources = nodes.map(
@@ -137,7 +148,7 @@ function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
   const clampReasons = [
     ...new Set(
       sources
-        .map((node) => lineClampApplicability(node))
+        .map((node) => lineClampApplicability(node, target))
         .filter((result) => result.status !== "applicable")
         .map((result) => ("reason" in result ? result.reason : "")),
     ),
@@ -145,7 +156,7 @@ function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
   // B1-QA-01: the edited clamp follows the winning display — name the states whose
   // non-block display stops it, or say it never applies (the compiler's own plan).
   const clampExplanation = edit.authored("lineClamp")
-    ? explainClamp(sources, condition)
+    ? explainClamp(sources, condition, target)
     : { never: false, blockedBy: [] };
 
   return (
@@ -232,7 +243,12 @@ function TextContent({ nodes }: { nodes: readonly EditorElementNode[] }) {
         <InspectorPropertyRow
           label="Line clamp"
           variant="stack"
-          help="Shows at most this many lines, ending with an ellipsis."
+          help={[
+            "Shows at most this many lines, ending with an ellipsis.",
+            edit.note("lineClamp"),
+          ]
+            .filter(Boolean)
+            .join(" ")}
           state={rowState(lineClamp, edit.authored("lineClamp"))}
           reset={
             <TypographyResetButton

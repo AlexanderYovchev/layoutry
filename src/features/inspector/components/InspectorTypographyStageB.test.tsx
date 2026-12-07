@@ -188,10 +188,16 @@ describe("Stage B subsections", () => {
         name: /Applies only while this pseudo-element's Display is Inline/,
       }),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Line clamp")).toBeNull();
+    // B.2 (B2-OD-1): line clamp is offered on a generated box, with its Block-only note.
+    expect(screen.getByLabelText("Line clamp")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: /Clamps only while this pseudo-element's winning Display is Block/,
+      }),
+    ).toBeInTheDocument();
   });
 
-  it("::placeholder shows only its allowed rows (O15): Transform and Word spacing, not Wrap", () => {
+  it("::placeholder shows only its allowed rows (O15): Transform, Word spacing and (B.2) Wrap, not White space", () => {
     show([{ id: "in", tag: "input" }], ["in"]);
     act(() => store().setStylingTarget("placeholder"));
     open("Text");
@@ -199,7 +205,8 @@ describe("Stage B subsections", () => {
     expect(
       screen.getByRole("combobox", { name: "Word spacing kind" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: "Wrap" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Wrap" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "White space" })).toBeNull();
     expect(hasSubsection("Direction & writing mode")).toBe(false);
   });
 
