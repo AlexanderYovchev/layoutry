@@ -260,6 +260,13 @@ import {
   isLayoutSettingsKind,
   layoutSettingsRefusal,
 } from "@/features/editor/rules/layoutSettingsValidation";
+import {
+  applyLayoutPatch,
+  fanOutLayoutPatch,
+  layoutPatchRefusal,
+  type LayoutPatchWrite,
+} from "@/features/editor/commands/layoutPatchCommands";
+import { gridPlacementNotes } from "@/features/editor/utils/gridPlacementNotes";
 import { fixtureDocument } from "@/features/editor/fixtureDocument";
 import { cloneNodeWithFreshIds } from "@/features/editor/utils/cloneNodeWithFreshIds";
 import {
@@ -1008,6 +1015,23 @@ interface EditorState {
     ids: readonly string[],
     key: K,
     value: SectionSettingsValues[K],
+    /**
+     * BC-17.7.C.1 (C-QA-02): `fanOutFrom` is the element a fanned-out
+     * single-selection section shows. A Flexbox/Grid record it writes is
+     * turned into the fields that changed on that element and merged into
+     * each element's own record (setElementsLayoutPatch), never written whole.
+     */
+    options?: { live?: boolean; fanOutFrom?: string },
+  ) => void;
+  /**
+   * BC-17.7.C.1 (C-QA-02): a per-field Flexbox/Grid edit on every element in
+   * `ids` (layoutPatchCommands): each element's other fields are kept. Every
+   * destination is validated first; one refusal changes nothing (notice, no
+   * history). One history entry; `live` records none (a gesture).
+   */
+  setElementsLayoutPatch: (
+    ids: readonly string[],
+    write: LayoutPatchWrite,
     options?: { live?: boolean },
   ) => void;
   setElementsBackgroundField: <
@@ -2263,10 +2287,12 @@ function pasteStyleIntoSelection(
       ? ` Uses the existing counter${reusedCounterNames.length > 1 ? "s" : ""} ${reusedCounterNames.map((name) => `"${name}"`).join(", ")}.`
       : "";
   const skippedLabels = [...result.skipped, ...new Set(stateSkips)];
+  // BC-17.7.C.1 (C-QA-05): valid placements the destination doesn't resolve yet are named, never clamped or dropped.
+  const placement = gridPlacementNotes(state.document, result.document, ids);
   const message =
     skippedLabels.length > 0
-      ? stylePastedWithSkipsNotice(skippedLabels) + reuse
-      : reuse.trim();
+      ? stylePastedWithSkipsNotice(skippedLabels) + reuse + placement
+      : (reuse + placement).trim();
   const notice = message ? nextEditorNoticeState(state, message) : {};
   return { ...pushHistory(state), document: result.document, ...notice };
 }
@@ -4837,7 +4863,15 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // sections 17-18): if ANY targeted id is style-protected, the WHOLE bulk
   // mutation is blocked — none of the unprotected targets change either —
   // matching guardedBulkStyleMutation's own doc comment.
-  setElementsSettings: (ids, key, value, options) =>
+  setElementsSettings: (ids, key, value, options) => {
+    // BC-17.7.C.1 (C-QA-02): a fanned-out layout section's write becomes a per-field patch.
+    const patch = options?.fanOutFrom
+      ? fanOutLayoutPatch(get().document, options.fanOutFrom, key, value)
+      : null;
+    if (patch) {
+      get().setElementsLayoutPatch(ids, patch, { live: options?.live });
+      return;
+    }
     set((state) => {
       // BC-17.7.C (QA-04): a layout record is validated before any element is written.
       if (isLayoutSettingsKind(key)) {
@@ -4877,6 +4911,35 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
         );
       const document = routedLiveWrite(state, ids, (current) =>
         applySectionSettings(current, ids, key, value),
+      );
+      if (!isDocumentNode(document)) return document;
+      return document === state.document
+        ? {}
+        : {
+            document,
+            ...recordLiveGesture(state, liveStyleEntries(state, ids)),
+          };
+    });
+  },
+
+  setElementsLayoutPatch: (ids, write, options) =>
+    set((state) => {
+      const refusal = layoutPatchRefusal(state.document, ids, write);
+      if (refusal) return nextEditorNoticeState(state, refusal);
+      if (!options?.live)
+        return guardedBulkStyleMutation(state, ids, (document) =>
+          applyLayoutPatch(document, ids, write),
+        );
+      const protections = ids.map((id) =>
+        getStyleProtection(state.document, id),
+      );
+      if (protections.some((result) => result.protected))
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice(protections, true),
+        );
+      const document = routedLiveWrite(state, ids, (current) =>
+        applyLayoutPatch(current, ids, write),
       );
       if (!isDocumentNode(document)) return document;
       return document === state.document

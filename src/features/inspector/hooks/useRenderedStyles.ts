@@ -44,10 +44,17 @@ function sameMeasurements(a: MeasuredStyles, b: MeasuredStyles): boolean {
  * - When nothing changed, the previous object is kept, so a section
  *   doesn't re-render for nothing.
  * Display only: nothing measured is ever written to the document.
+ *
+ * BC-17.7.C.1 (C-QA-01): `observeResize` also re-reads when a measured
+ * element's box changes size without a document change (the canvas width,
+ * a parent's resize): resolved grid tracks and percentage gaps depend on
+ * it. One ResizeObserver for all the elements; its initial notification
+ * (sent for every observed element) is skipped — that read just happened.
  */
 export function useRenderedStyles(
   nodeIds: readonly string[],
   cssProperties: readonly string[],
+  options?: { observeResize?: boolean },
 ): MeasuredStyles | null {
   const documentModel = useEditorStore((state) => state.document);
   // BC-17.5.1: measurements belong to the edited state (the Design simulation changes computed values).
@@ -62,6 +69,27 @@ export function useRenderedStyles(
   } | null>(null);
   // Re-read after the simulation has applied (or removed) data-ly-force, never before it.
   const simulationRevision = useSimulationRevision();
+  const observeResize = options?.observeResize === true;
+  const [resizeRevision, setResizeRevision] = useState(0);
+
+  useLayoutEffect(() => {
+    if (!observeResize || nodeIds.length === 0 || typeof ResizeObserver === "undefined") return;
+    let initial = true;
+    const observer = new ResizeObserver(() => {
+      if (initial) {
+        initial = false;
+        return;
+      }
+      setResizeRevision((revision) => revision + 1);
+    });
+    for (const nodeId of nodeIds) {
+      const target = window.document.querySelector<HTMLElement>(`[data-document-surface] [data-node-id="${CSS.escape(nodeId)}"]`);
+      if (target) observer.observe(target);
+    }
+    return () => observer.disconnect();
+    // The observed elements are the ones the measurement reads (same key); re-observe when the Canvas re-renders them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [observeResize, key, documentModel]);
 
   useLayoutEffect(() => {
     if (nodeIds.length === 0) return;
@@ -97,7 +125,7 @@ export function useRenderedStyles(
     );
     // nodeIds/cssProperties are captured by `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, documentModel, simulationRevision]);
+  }, [key, documentModel, simulationRevision, resizeRevision]);
 
   return measured && measured.key === key ? measured.styles : null;
 }

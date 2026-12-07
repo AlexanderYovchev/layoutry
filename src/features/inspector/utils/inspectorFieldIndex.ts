@@ -226,6 +226,21 @@ export const INSPECTOR_FIELDS: readonly InspectorFieldDescriptor[] = [
     ["justify-items", "place-items"],
     ["horizontal item alignment"],
   ),
+  // BC-17.7.C.1 (C-QA-06): the combined place-* rows (both longhands in one write).
+  field(
+    "placeItems",
+    "Place items",
+    "layout",
+    ["place-items"],
+    ["align and justify items", "center items"],
+  ),
+  field(
+    "placeContent",
+    "Place content",
+    "layout",
+    ["place-content"],
+    ["align and justify content", "center content"],
+  ),
   field(
     "subgrid",
     "Subgrid",
@@ -287,6 +302,13 @@ export const INSPECTOR_FIELDS: readonly InspectorFieldDescriptor[] = [
     "gridChild",
     ["justify-self", "align-self", "place-self"],
     ["cell alignment"],
+  ),
+  field(
+    "placeSelf",
+    "Place self",
+    "gridChild",
+    ["place-self"],
+    ["align and justify self", "center in cell"],
   ),
   field(
     "gridOrder",

@@ -1,10 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { InspectorGapRow, gapAsLength, lengthAsGap, sameGap } from "@/features/inspector/components/InspectorGapRow";
 import { InspectorGridContainerControls } from "@/features/inspector/components/InspectorGridContainerControls";
 import { InspectorUnitSelect } from "@/features/inspector/components/InspectorUnitSelect";
 import { SIZE_UNITS, type SizeUnit } from "@/features/editor/types/sizing";
 import { useFanOutSetter, useIsFanOut } from "@/features/inspector/components/InspectorSectionFanOut";
+import { FLEX_PLACE_CONTENT_OPTIONS, placeContentOption, placeContentValue } from "@/features/inspector/utils/placeAlignment";
 import { useState } from "react";
 import { InspectorLinkToggle } from "@/features/inspector/components/InspectorLinkToggle";
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
@@ -36,6 +39,8 @@ interface InspectorLayoutSectionProps {
   node: EditorElementNode;
   /** BC-17.7.C: the container's own parent (a Grid's subgrid toggles appear only inside a parent Grid). */
   parent?: EditorElementNode;
+  /** BC-17.7.C.1 (C-QA-01): a multi-selection's note (resolved track geometry that differs between the containers). */
+  note?: ReactNode;
 }
 
 const LAYOUT_MODE_OPTIONS = ["Flow", "Free"];
@@ -91,7 +96,7 @@ const ALIGN_VALUE_TO_LABEL: Record<AlignItems, string> = { start: "Start", cente
  * matching the spec's explicit "do not show active Flex/Grid controls in
  * Free mode" requirement.
  */
-export function InspectorLayoutSection({ node, parent }: InspectorLayoutSectionProps) {
+export function InspectorLayoutSection({ node, parent, note }: InspectorLayoutSectionProps) {
   const convertToFreeLayout = useConvertContainerToFreeLayout();
   const convertToFlowLayoutSingle = useEditorStore((state) => state.convertToFlowLayout);
   const convertToFlowLayoutFanOut = useFanOutSetter("convertToFlow", (id: string) => convertToFlowLayoutSingle(id));
@@ -126,6 +131,7 @@ export function InspectorLayoutSection({ node, parent }: InspectorLayoutSectionP
 
   return (
     <InspectorSection cssGroup="layout" label="Content Layout" defaultOpen>
+      {note}
       <InspectorSegmentedRow
         label="Layout mode"
         help="Flow keeps elements in reading order and respects this checkpoint's own child-containment rules. Free lets you position elements freely, like on a canvas — overlap becomes possible here, deliberately."
@@ -230,6 +236,27 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
         activeOption={flex.wrap === "wrap" ? "Wrap" : "No wrap"}
         onSelect={(option) => onChange({ ...flex, wrap: WRAP_LABEL_TO_VALUE[option] })}
       />
+      {/* BC-17.7.C.1 (C-QA-06): place-content needs several lines (align-content), so it is offered only while Wrap is on. */}
+      {flex.wrap === "wrap" && (
+        <InspectorSegmentedRow
+          label="Place content"
+          state={flexState("justifyContent") === "set" || flex.alignContent !== undefined ? "set" : "unset"}
+          reset={
+            <InspectorResetButton
+              onReset={() => onChange(withoutAlignContent({ ...flex, justifyContent: DEFAULT_FLEX_SETTINGS.justifyContent }))}
+              disabled={flexState("justifyContent") === "unset" && flex.alignContent === undefined}
+              label="Reset place content"
+            />
+          }
+          help="Sets Justify content and Align content together (CSS place-content), with the values both accept. Shows a value only while both agree."
+          options={[...FLEX_PLACE_CONTENT_OPTIONS]}
+          activeOption={placeContentOption(flex.justifyContent, flex.alignContent)}
+          onSelect={(option) => {
+            const place = placeContentValue(option);
+            if (place?.value) onChange({ ...flex, justifyContent: place.value, alignContent: place.value });
+          }}
+        />
+      )}
       <InspectorSegmentedRow
         label="Justify content"
         state={flexState("justifyContent")}

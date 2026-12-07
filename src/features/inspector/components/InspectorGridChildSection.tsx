@@ -1,6 +1,7 @@
 "use client";
 
 import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
+import { PLACE_ITEMS_OPTIONS, placeItemsOption, placeItemsValue } from "@/features/inspector/utils/placeAlignment";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { inspectorFieldClassName } from "@/features/inspector/components/inspectorFieldClassName";
@@ -247,6 +248,39 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
           {axis("row")}
         </>
       )}
+      {/* BC-17.7.C.1 (C-QA-06): both self-alignment longhands in one write; Default removes both. */}
+      <InspectorSegmentedRow
+        label="Place self"
+        state={isAuthored("justifySelf") || isAuthored("alignSelf") ? "set" : "unset"}
+        reset={
+          <InspectorResetButton
+            onReset={() => {
+              const next: GridChildSettings = { ...gridChild };
+              delete next.justifySelf;
+              delete next.alignSelf;
+              write(next);
+            }}
+            disabled={!isAuthored("justifySelf") && !isAuthored("alignSelf")}
+            label="Reset place self"
+          />
+        }
+        help="Sets Justify self and Align self together (CSS place-self). Shows a value only while both agree; edit them separately below."
+        options={[...PLACE_ITEMS_OPTIONS]}
+        activeOption={placeItemsOption(gridChild.justifySelf, gridChild.alignSelf)}
+        onSelect={(option) => {
+          const place = placeItemsValue(option);
+          if (!place) return;
+          const next: GridChildSettings = { ...gridChild };
+          if (place.value) {
+            next.justifySelf = place.value;
+            next.alignSelf = place.value;
+          } else {
+            delete next.justifySelf;
+            delete next.alignSelf;
+          }
+          write(next);
+        }}
+      />
       <InspectorSegmentedRow
         label="Justify self"
         state={stateOf("justifySelf")}

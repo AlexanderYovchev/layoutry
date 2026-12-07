@@ -115,7 +115,8 @@ export const GRID_LAYOUT_PRESETS: readonly { id: GridLayoutPresetId; label: stri
   { id: "equal-4", label: "4 equal columns", description: "repeat(4, minmax(0, 1fr))" },
   { id: "sidebar", label: "Sidebar", description: "240px sidebar + flexible content" },
   { id: "holy-grail", label: "Holy grail", description: "header, navigation, main, aside and footer areas" },
-  { id: "auto-fill-cards", label: "Responsive cards", description: "repeat(auto-fill, minmax(160px, 1fr))" },
+  // BC-17.7.C.1 (C-QA-04): every card track is at least 160px, so a container narrower than 160px overflows (the Inspector says so under the tracks).
+  { id: "auto-fill-cards", label: "Responsive cards", description: "repeat(auto-fill, minmax(160px, 1fr)) — at least 160px per card" },
 ];
 
 const length = (value: number): TrackSize => ({ kind: "length", length: { value, unit: "px" } });

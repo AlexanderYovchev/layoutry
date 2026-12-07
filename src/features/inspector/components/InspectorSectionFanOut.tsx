@@ -47,5 +47,6 @@ export function useFanOutSetter<K extends SectionSettingsKey>(
   const ids = useContext(FanOutContext);
   const setElementsSettings = useEditorStore((state) => state.setElementsSettings);
   if (!ids) return setter;
-  return (_nodeId, value) => setElementsSettings(ids, key, value, options);
+  // BC-17.7.C.1 (C-QA-02): the shown element identifies the edit — a Flexbox/Grid record becomes the changed fields only.
+  return (nodeId, value) => setElementsSettings(ids, key, value, { ...options, fanOutFrom: nodeId });
 }

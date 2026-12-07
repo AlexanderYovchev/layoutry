@@ -72,7 +72,8 @@ export function InspectorGridTrackListEditor({ axis, list, onCommit }: Inspector
   }
 
   const replace = (index: number, entry: TrackListEntry) => commit(replaceTrackEntry(list, index, entry));
-  const hasAutoRepeat = list.some((entry) => entry.kind === "repeat" && typeof entry.count !== "number");
+  const autoRepeat = list.find((entry): entry is Extract<TrackListEntry, { kind: "repeat" }> => entry.kind === "repeat" && typeof entry.count !== "number");
+  const hasAutoRepeat = autoRepeat !== undefined;
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5" role="group" aria-label={`${axis} tracks`}>
@@ -110,7 +111,7 @@ export function InspectorGridTrackListEditor({ axis, list, onCommit }: Inspector
                 </button>
               </div>
               {entry.kind === "track" ? (
-                <InspectorGridTrackSizeField label={name} value={entry.size} onChange={(size) => replace(index, { ...entry, size })} />
+                <InspectorGridTrackSizeField label={name} value={entry.size} fixedOnly={hasAutoRepeat} onChange={(size) => replace(index, { ...entry, size })} />
               ) : (
                 <div className="flex min-w-0 flex-col gap-1">
                   <label className="flex min-w-0 items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -138,7 +139,8 @@ export function InspectorGridTrackListEditor({ axis, list, onCommit }: Inspector
                         <InspectorGridTrackSizeField
                           label={`${name}, track ${at + 1}`}
                           value={size}
-                          fixedOnly={typeof entry.count !== "number"}
+                          // BC-17.7.C.1 (C-QA-03): with an auto-fill/auto-fit repeat anywhere in the list, EVERY track must be a fixed size (CSS <auto-track-list>), not only the repeated ones.
+                          fixedOnly={hasAutoRepeat || typeof entry.count !== "number"}
                           onChange={(next) => replace(index, { ...entry, tracks: entry.tracks.map((current, i) => (i === at ? next : current)) })}
                         />
                       </div>
@@ -159,7 +161,7 @@ export function InspectorGridTrackListEditor({ axis, list, onCommit }: Inspector
                     onClick={() =>
                       replace(index, {
                         ...entry,
-                        tracks: [...entry.tracks, typeof entry.count === "number" ? FLEXIBLE_TRACK : { kind: "length", length: { value: 100, unit: "px" } }],
+                        tracks: [...entry.tracks, typeof entry.count === "number" && !hasAutoRepeat ? FLEXIBLE_TRACK : { kind: "length", length: { value: 100, unit: "px" } }],
                       })
                     }
                     className={TEXT_BUTTON}
@@ -183,6 +185,13 @@ export function InspectorGridTrackListEditor({ axis, list, onCommit }: Inspector
       {error && (
         <p role="alert" className="px-0.5 text-[11px] text-red-600 dark:text-red-400">
           Not applied: {error}.
+        </p>
+      )}
+      {/* BC-17.7.C.1 (C-QA-04): an auto-repeat always keeps one repetition, so its fixed minimum can be wider than a narrow container. */}
+      {autoRepeat && (
+        <p className="px-0.5 text-[11px] text-fg-secondary">
+          The browser always keeps at least one {trackListCss([autoRepeat])} track{autoRepeat.tracks.length > 1 ? " group" : ""}: in a container narrower than its minimum (plus the other
+          tracks and gaps), the grid overflows the container. For narrow containers, lower the minimum.
         </p>
       )}
       {hasAutoRepeat && !list.every((entry) => (entry.kind === "track" ? isFixedSize(entry.size) : entry.tracks.every(isFixedSize))) && (

@@ -119,7 +119,8 @@ describe("clampGridChildPlacement (BC-17.7.C)", () => {
   const item = { columnStart: 5, columnSpan: 6, rowStart: 4, rowSpan: 3, columnEnd: 8, area: undefined, order: 2 } as const;
 
   it("bounds an axis only while the preset alone defines it, and preserves every other field", () => {
-    expect(clampGridChildPlacement(item, gridSettings({ columns: 3, rows: 2 }))).toEqual({ ...item, columnStart: 3, columnSpan: 3, rowStart: 2, rowSpan: 2 });
+    // BC-17.7.C.1 (C-QA-05): the column axis has an end line, so its start line is kept (ceilinging only the start widened the item).
+    expect(clampGridChildPlacement(item, gridSettings({ columns: 3, rows: 2 }))).toEqual({ ...item, columnSpan: 3, rowStart: 2, rowSpan: 2 });
     const templated = clampGridChildPlacement(item, gridSettings({ columns: 3, template: { columns: [fr(1)] }, areas: [["a"]] }));
     expect(templated).toMatchObject({ columnStart: 5, columnSpan: 6, rowStart: 4, rowSpan: 3, columnEnd: 8, order: 2 });
     expect(clampGridChildPlacement({ ...item, columnStart: -3, columnSpan: 0 }, gridSettings({ subgrid: { columns: true } }))).toMatchObject({ columnStart: 1, columnSpan: 1 });

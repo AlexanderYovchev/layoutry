@@ -23,6 +23,12 @@ import type { GridChildSettings, GridContainerSettings } from "@/features/editor
  * browser resolves, so the axis is floored at 1 and never ceilinged. End
  * lines are bounded by the schema and may legitimately name implicit
  * lines, so they are never clamped.
+ *
+ * BC-17.7.C.1 (C-QA-05): an axis placed by an explicit end line is a pair
+ * of authored lines, so its start isn't ceilinged either — ceilinging only
+ * the start (start 4 / end 5 in a 2-column grid becoming 2 / 5) silently
+ * widened the item to three tracks. Lines past the explicit grid are valid
+ * CSS: the browser adds implicit tracks, exactly as for the end line.
  */
 export function clampGridChildPlacement(
   settings: GridChildSettings,
@@ -32,9 +38,9 @@ export function clampGridChildPlacement(
   const rowCount = grid.template?.rows || grid.areas || grid.subgrid?.rows ? "auto" : grid.rows;
   return {
     ...settings,
-    columnStart: clampTrackStart(settings.columnStart, columnCount),
+    columnStart: clampTrackStart(settings.columnStart, settings.columnEnd === undefined ? columnCount : "auto"),
     columnSpan: clampTrackSpan(settings.columnSpan, columnCount),
-    rowStart: clampTrackStart(settings.rowStart, rowCount),
+    rowStart: clampTrackStart(settings.rowStart, settings.rowEnd === undefined ? rowCount : "auto"),
     rowSpan: clampTrackSpan(settings.rowSpan, rowCount),
   };
 }

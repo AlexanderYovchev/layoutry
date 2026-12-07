@@ -1,31 +1,26 @@
 import type { EditorElementNode } from "@/features/editor/types/document";
-import {
-  getFlexContainerSettings,
-  getFlowLayoutSettings,
-  getGridContainerSettings,
-  type GapValue,
-  type GridContainerSettings,
-} from "@/features/editor/types/flowLayout";
-import type { TrackList } from "@/features/editor/types/gridTracks";
+import { getFlowLayoutSettings, getGridContainerSettings } from "@/features/editor/types/flowLayout";
 import { getLayoutMode } from "@/features/editor/types/layout";
-import { FLEXIBLE_TRACK } from "@/features/editor/utils/gridTemplateEditing";
+import type { SharedValue } from "@/features/inspector/types/sharedValue";
+import type { MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
 import {
-  compareGridAreas,
-  compareLengths,
-  compareTrackLists,
-  type Comparison,
-} from "@/features/editor/utils/structuredValueComparison";
-import { stableJson } from "@/features/inspector/utils/sectionUniformity";
+  effectiveSubgrid,
+  sharedLayoutValue,
+  sharedStructural,
+  trackStructure,
+  type LayoutField,
+} from "@/features/inspector/utils/layoutEffectiveValues";
 
 /*
- * BC-17.7.C (QA-03) — what a multi-selection of Flex or Grid containers
- * shares, aspect by aspect, for the Mixed layout panel. Values are
- * compared structurally (track entry ids ignored, a fixed repeat() equal
- * to its expansion, a preset equal to the typed list it prints). Some
- * comparisons can't be decided without layout — an auto-fill/auto-fit
- * group against a different track list, or lengths in different units
- * (16px vs 1rem) — and those are reported as Unknown: nothing is measured
- * here, and an authored value is never shown in place of a measurement.
+ * BC-17.7.C (QA-03), corrected in BC-17.7.C.1 (C-QA-01) — what a
+ * multi-selection of Flex or Grid containers shares, aspect by aspect.
+ * Every aspect is compared on EFFECTIVE values (layoutEffectiveValues: the
+ * browser-computed values of the rendered elements, normalized), except
+ * the two that are about authoring rather than rendering and say so in
+ * their label: the authored track structure (sizing functions, entry ids
+ * ignored) and whether a subgrid axis is active (the compiler's own rule).
+ * The resolved track geometry and the authored structure are separate
+ * lines. Unknown only when an element can't be read.
  */
 
 export type LayoutAspectStatus = "Shared" | "Mixed" | "Unknown";
@@ -35,53 +30,52 @@ export interface LayoutAspectLine {
   status: LayoutAspectStatus;
 }
 
-const STATUS: Record<Comparison, LayoutAspectStatus> = { equal: "Shared", different: "Mixed", unknown: "Unknown" };
-
-/** Any difference wins over an undecidable pair; all equal is Shared. */
-function combine(results: readonly Comparison[]): Comparison {
-  if (results.includes("different")) return "different";
-  return results.includes("unknown") ? "unknown" : "equal";
+export function statusOf(shared: SharedValue<unknown>): LayoutAspectStatus {
+  if (shared.kind === "mixed") return "Mixed";
+  if (shared.kind === "unresolved") return "Unknown";
+  return "Shared";
 }
 
-function against<T>(values: readonly T[], compare: (a: T, b: T) => Comparison): LayoutAspectStatus {
-  return STATUS[combine(values.slice(1).map((value) => compare(values[0], value)))];
+/** Several fields as one aspect: any Mixed wins, then any Unknown, else Shared. */
+function aspect(label: string, results: readonly SharedValue<unknown>[]): LayoutAspectLine {
+  const statuses = results.map(statusOf);
+  const status: LayoutAspectStatus = statuses.includes("Mixed") ? "Mixed" : statuses.includes("Unknown") ? "Unknown" : "Shared";
+  return { label, status };
 }
 
-const exact = (a: unknown, b: unknown): Comparison => (stableJson(a) === stableJson(b) ? "equal" : "different");
-
-const gapLength = (gap: GapValue) => (typeof gap === "number" ? { value: gap, unit: "px" } : gap);
-const compareGaps = (a: GapValue, b: GapValue) => compareLengths(gapLength(a), gapLength(b));
-
-/** The tracks an axis prints: the typed list, else the preset as repeat(n, minmax(0, 1fr)), else none (auto rows). */
-function effectiveTracks(grid: GridContainerSettings, axis: "columns" | "rows"): TrackList | undefined {
-  const list = grid.template?.[axis];
-  if (list) return list;
-  const preset = grid[axis];
-  return preset === "auto" ? undefined : [{ id: "preset", kind: "repeat", count: preset, tracks: [FLEXIBLE_TRACK] }];
-}
-
-/** Per-aspect status lines, or null when the containers aren't all Flow Flex or all Flow Grid. */
-export function compareContainerLayouts(nodes: readonly EditorElementNode[]): LayoutAspectLine[] | null {
+/**
+ * Per-aspect status lines, or null when the containers aren't all Flow Flex
+ * or all Flow Grid. `parents[i]` is nodes[i]'s parent; `measured` must
+ * include the containers (useRenderedStyles with LAYOUT_MEASURED_PROPERTIES).
+ */
+export function compareContainerLayouts(
+  nodes: readonly EditorElementNode[],
+  parents: readonly (EditorElementNode | undefined)[],
+  measured: MeasuredStyles | null,
+): LayoutAspectLine[] | null {
   if (nodes.length < 2 || nodes.some((node) => getLayoutMode(node) === "free")) return null;
+  const ids = nodes.map((node) => node.id);
+  const shared = (field: LayoutField) => sharedLayoutValue(ids, field, measured);
   const displays = nodes.map((node) => getFlowLayoutSettings(node).display);
   if (displays.every((display) => display === "grid")) {
     const grids = nodes.map(getGridContainerSettings);
     return [
-      { label: "Column tracks", status: against(grids, (a, b) => compareTrackLists(effectiveTracks(a, "columns"), effectiveTracks(b, "columns"))) },
-      { label: "Row tracks", status: against(grids, (a, b) => compareTrackLists(effectiveTracks(a, "rows"), effectiveTracks(b, "rows"))) },
-      { label: "Named areas", status: against(grids, (a, b) => compareGridAreas(a.areas, b.areas)) },
-      { label: "Gaps", status: against(grids, (a, b) => combine([compareGaps(a.rowGap, b.rowGap), compareGaps(a.columnGap, b.columnGap)])) },
-      { label: "Auto flow and implicit tracks", status: against(grids, (a, b) => exact([a.autoFlow, a.autoRows, a.autoColumns], [b.autoFlow, b.autoRows, b.autoColumns])) },
-      { label: "Alignment", status: against(grids, (a, b) => exact([a.justifyItems, a.alignItems, a.justifyContent, a.alignContent], [b.justifyItems, b.alignItems, b.justifyContent, b.alignContent])) },
-      { label: "Subgrid", status: against(grids, (a, b) => exact(a.subgrid, b.subgrid)) },
+      aspect("Column tracks (rendered)", [shared("columnTracks")]),
+      aspect("Column track structure (authored)", [sharedStructural(grids.map((grid) => trackStructure(grid, "columns")))]),
+      aspect("Row tracks (rendered)", [shared("rowTracks")]),
+      aspect("Row track structure (authored)", [sharedStructural(grids.map((grid) => trackStructure(grid, "rows")))]),
+      aspect("Named areas", [shared("areas")]),
+      aspect("Gaps", [shared("rowGap"), shared("columnGap")]),
+      aspect("Auto flow and implicit tracks", [shared("autoFlow"), shared("autoRows"), shared("autoColumns")]),
+      aspect("Alignment", [shared("justifyItems"), shared("alignItems"), shared("justifyContent"), shared("alignContent")]),
+      aspect("Subgrid (active axes)", [sharedStructural(nodes.map((node, index) => effectiveSubgrid(node, parents[index])))]),
     ];
   }
   if (displays.every((display) => display === "flex")) {
-    const flexes = nodes.map(getFlexContainerSettings);
     return [
-      { label: "Direction and wrap", status: against(flexes, (a, b) => exact([a.direction, a.wrap], [b.direction, b.wrap])) },
-      { label: "Alignment", status: against(flexes, (a, b) => exact([a.justifyContent, a.alignItems, a.alignContent], [b.justifyContent, b.alignItems, b.alignContent])) },
-      { label: "Gaps", status: against(flexes, (a, b) => combine([compareGaps(a.rowGap, b.rowGap), compareGaps(a.columnGap, b.columnGap)])) },
+      aspect("Direction and wrap", [shared("flexDirection"), shared("flexWrap")]),
+      aspect("Alignment", [shared("justifyContent"), shared("alignItems"), shared("alignContent")]),
+      aspect("Gaps", [shared("rowGap"), shared("columnGap")]),
     ];
   }
   return null;

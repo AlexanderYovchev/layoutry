@@ -1,5 +1,14 @@
 import { InspectorTextSection } from "@/features/inspector/components/InspectorTextSection";
-import { compareContainerLayouts } from "@/features/inspector/utils/layoutComparison";
+import { InspectorBulkLayoutItemSection } from "@/features/inspector/components/InspectorBulkLayoutItemSection";
+import { InspectorBulkLayoutSection } from "@/features/inspector/components/InspectorBulkLayoutSection";
+import { useRenderedStyles } from "@/features/inspector/hooks/useRenderedStyles";
+import { statusOf } from "@/features/inspector/utils/layoutComparison";
+import {
+  LAYOUT_MEASURED_PROPERTIES,
+  noKnownDifference,
+  sharedLayoutValue,
+  type LayoutField,
+} from "@/features/inspector/utils/layoutEffectiveValues";
 import { InspectorTextDecorationSection } from "@/features/inspector/components/InspectorTextDecorationSection";
 import { InspectorFontFeaturesSection } from "@/features/inspector/components/InspectorFontFeaturesSection";
 import { InspectorTextShadowSection } from "@/features/inspector/components/InspectorTextShadowSection";
@@ -317,6 +326,69 @@ export function InspectorMultiNodeSummary({
       getElementCapabilities(node.tag).supportsChildLayout,
   );
 
+  // BC-17.7.C.1 (C-QA-01): Flexbox/Grid multi-selection compares EFFECTIVE
+  // values — one measurement pass (one getComputedStyle per element) over
+  // the selected elements and their parents (a self alignment of "auto" and
+  // a percentage basis resolve against the parent), refreshed on document,
+  // selection, styling-state and size changes. Nothing is measured when no
+  // layout section applies.
+  const flowChildDisplay =
+    noneFreeChild &&
+    (parentDisplays.every((display) => display === "flex")
+      ? "flex"
+      : parentDisplays.every((display) => display === "grid")
+        ? "grid"
+        : null);
+  const parentIds = parents.map((parent) => parent?.id);
+  const layoutMeasuredIds =
+    allContainers || flowChildDisplay
+      ? [
+          ...new Set([
+            ...ids,
+            ...parentIds.filter((id): id is string => id !== undefined),
+          ]),
+        ]
+      : [];
+  const layoutMeasured = useRenderedStyles(
+    layoutMeasuredIds,
+    LAYOUT_MEASURED_PROPERTIES,
+    { observeResize: true },
+  );
+  const containerDisplays = nodes.map(
+    (node) => getFlowLayoutSettings(node).display,
+  );
+  const sameFlowDisplay =
+    noneFreeContainer &&
+    (containerDisplays.every((display) => display === "grid")
+      ? "grid"
+      : containerDisplays.every((display) => display === "flex")
+        ? "flex"
+        : null);
+  // A fanned-out editor needs equal authored settings AND no known difference in what renders
+  // (1em gaps under different font sizes, percentage gaps in different boxes...). The resolved
+  // track geometry is not a setting: containers of different sizes resolve the same tracks
+  // differently, which the section says in a note instead.
+  const CONTAINER_SETTING_FIELDS: Readonly<Record<"grid" | "flex", readonly LayoutField[]>> = {
+    grid: ["justifyItems", "alignItems", "justifyContent", "alignContent", "rowGap", "columnGap", "areas", "autoFlow", "autoRows", "autoColumns"],
+    flex: ["flexDirection", "flexWrap", "justifyContent", "alignItems", "alignContent", "rowGap", "columnGap"],
+  };
+  const layoutUniform =
+    uniform("layout") &&
+    (!sameFlowDisplay ||
+      noKnownDifference(ids, CONTAINER_SETTING_FIELDS[sameFlowDisplay], layoutMeasured));
+  const flexChildUniform =
+    uniform("flexChild") &&
+    noKnownDifference(ids, ["flexGrow", "flexShrink", "flexBasis", "alignSelf", "order"], layoutMeasured, parentIds);
+  const gridChildUniform =
+    uniform("gridChild") &&
+    noKnownDifference(ids, ["columnStart", "columnEnd", "rowStart", "rowEnd", "justifySelf", "alignSelf", "order"], layoutMeasured, parentIds);
+  const trackGeometryNote =
+    sameFlowDisplay === "grid"
+      ? (["columnTracks", "rowTracks"] as const)
+          .map((field) => ({ field, status: statusOf(sharedLayoutValue(ids, field, layoutMeasured)) }))
+          .filter((entry) => entry.status !== "Shared")
+      : [];
+
   // BC-17.7.B: typography is offered when every element takes it (text elements, and — OD-3 — containers, lists and dialogs).
   const typographyOffered = selectedNodes.every(
     (node, index) =>
@@ -455,14 +527,15 @@ export function InspectorMultiNodeSummary({
       )),
     noneFreeChild &&
       parentDisplays.every((display) => display === "flex") &&
-      (uniform("flexChild") ? (
+      (flexChildUniform ? (
         fanOut("flexChild", <InspectorFlexChildSection node={primary} />)
       ) : (
-        <InspectorMixedSectionPanel
+        <InspectorBulkLayoutItemSection
           key="flexChild"
-          label="Flex Child"
-          cssGroup="flexChild"
-          description="The selected elements have different Flex child settings, or sit in differently laid out containers."
+          kind="flex"
+          nodes={nodes}
+          parents={parents}
+          measured={layoutMeasured}
           actions={[
             {
               label: `Use ${primaryName}'s Flex child settings on all`,
@@ -478,17 +551,18 @@ export function InspectorMultiNodeSummary({
       )),
     noneFreeChild &&
       parentDisplays.every((display) => display === "grid") &&
-      (uniform("gridChild") ? (
+      (gridChildUniform ? (
         fanOut(
           "gridChild",
           <InspectorGridChildSection node={primary} parent={parents[0]} />,
         )
       ) : (
-        <InspectorMixedSectionPanel
+        <InspectorBulkLayoutItemSection
           key="gridChild"
-          label="Grid Child"
-          cssGroup="gridChild"
-          description="The selected elements have different Grid placement, or sit in differently laid out grids."
+          kind="grid"
+          nodes={nodes}
+          parents={parents}
+          measured={layoutMeasured}
           actions={[
             {
               label: `Use ${primaryName}'s Grid placement on all`,
@@ -500,19 +574,24 @@ export function InspectorMultiNodeSummary({
               onSelect: () => setElementsSettings(ids, "gridChild", undefined),
             },
           ]}
-          note="A placement is clamped to each element's own grid, as for a single element."
         />
       )),
   ].filter(Boolean);
 
   // Layout (the containers' own Flow/Flex/Grid settings): the real editor
   // when uniform; otherwise an explicit choice to adopt the primary's.
-  // BC-17.7.C (QA-03): the Mixed panel says what is Shared/Mixed/Unknown.
-  const layoutAspects =
-    allContainers && !uniform("layout") ? compareContainerLayouts(nodes) : null;
+  // BC-17.7.C.1 (C-QA-01/02): uniform means equal authored settings AND no
+  // known effective difference; all-Grid or all-Flex containers that differ
+  // get per-field bulk rows on effective values (InspectorBulkLayoutSection);
+  // mixed displays or Free containers keep the explicit Mixed panel.
+  const usePrimaryLayout = {
+    label: `Use ${primaryName}'s layout on all`,
+    disabled: nodes.some((node) => getLayoutMode(node) === "free"),
+    onSelect: () => applyPrimaryLayout(ids, primary),
+  };
   const layoutSection =
     allContainers &&
-    (uniform("layout") ? (
+    (layoutUniform ? (
       fanOut(
         "layout",
         <InspectorLayoutSection
@@ -522,50 +601,41 @@ export function InspectorMultiNodeSummary({
               ? parents[0]
               : undefined
           }
+          note={
+            trackGeometryNote.length > 0 && (
+              <p className="px-0.5 text-[11px] text-fg-secondary">
+                {trackGeometryNote
+                  .map(
+                    (entry) =>
+                      `Rendered ${entry.field === "columnTracks" ? "column" : "row"} tracks: ${entry.status}`,
+                  )
+                  .join(". ")}
+                . The containers share these settings; their resolved track sizes
+                depend on each container&apos;s own size and content.
+              </p>
+            )
+          }
         />,
       )
+    ) : sameFlowDisplay ? (
+      <InspectorBulkLayoutSection
+        key="layout"
+        nodes={nodes}
+        parents={parents}
+        measured={layoutMeasured}
+        actions={[usePrimaryLayout]}
+      />
     ) : (
       <InspectorMixedSectionPanel
         key="layout"
         label="Content Layout"
         cssGroup="layout"
         description="The selected containers lay out their content differently."
-        actions={[
-          {
-            label: `Use ${primaryName}'s layout on all`,
-            disabled: nodes.some((node) => getLayoutMode(node) === "free"),
-            onSelect: () => applyPrimaryLayout(ids, primary),
-          },
-        ]}
+        actions={[usePrimaryLayout]}
         note={
-          <>
-            {layoutAspects && (
-              <span
-                className="mb-1 block"
-                role="list"
-                aria-label="Layout comparison"
-              >
-                {layoutAspects.map((line) => (
-                  <span key={line.label} role="listitem" className="block">
-                    {line.label}:{" "}
-                    <span className="text-fg-primary font-medium">
-                      {line.status}
-                    </span>
-                  </span>
-                ))}
-                {layoutAspects.some((line) => line.status === "Unknown") && (
-                  <span className="mt-0.5 block">
-                    Unknown: auto-fill/auto-fit tracks and lengths in different
-                    units depend on each container&apos;s size, which isn&apos;t
-                    measured here.
-                  </span>
-                )}
-              </span>
-            )}
-            {nodes.some((node) => getLayoutMode(node) === "free")
-              ? "Free-layout containers can't adopt a Flow layout together here: convert them one at a time."
-              : "Each container keeps its own layout until you choose this. Afterwards they can be edited together."}
-          </>
+          nodes.some((node) => getLayoutMode(node) === "free")
+            ? "Free-layout containers can't adopt a Flow layout together here: convert them one at a time."
+            : "The containers use different displays (Block, Flex, Grid). Each keeps its own layout until you choose this. Afterwards they can be edited together."
         }
       />
     ));

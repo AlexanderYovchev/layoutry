@@ -1,0 +1,166 @@
+BC-17.7.C — recovered command log (C-QA-07)
+Recovered 2026-12-07 from the session transcript (tool calls and their
+results) for the Stage C window 2026-12-07T07:46Z – 11:54Z (UTC). Every
+test, type-check, lint and build command run in that window is listed in
+order with the result lines its output contained. Editing scripts and
+throwaway probes (src/zzfixture.test.ts, src/zzperf.test.ts,
+e2e/zz-debug.spec.ts, all deleted) are listed only where they ran a test
+command. "playwright.zz3.config.ts" was the throwaway three-engine config
+(chromium, firefox, webkit projects over playwright.config.ts), deleted
+after the run.
+Unrecoverable: none of the commands. Not captured: interim output that
+was filtered by grep before reaching the transcript (marked below), and
+the exact wall time of each run.
+
+[2026-12-07T07:55:44.207Z]
+  $ npx tsc --noEmit -p .
+  => (no summary line captured: output piped through a filter that printed nothing, or tsc/eslint clean)
+
+[2026-12-07T07:56:16.354Z]
+  $ npx vitest run src/features/canvas/utils/resolveFlexOrGridChildStyle.test.ts src/features/canvas/utils/resolveFlowLayoutStyle.test.ts src/features/editor/utils/clampGridChildPlacement.test.ts src/features/canvas/styling/documentStyleCompiler.test.ts src/features/canvas/styling/compileNodeStyle.test.ts src/features/export/utils/canvasExportParity.test.tsx
+  => Test Files  6 passed (6) | Tests  75 passed (75)
+
+[2026-12-07T07:56:39.388Z]
+  $ npx vitest run src/features/project/utils/projectFormatV4r3.test.ts src/features/project/utils/projectFormatV4r3Compatibility.test.ts src/features/project/utils/projectFormatV4r4.test.ts src/features/editor/rules/inactiveStyling.test.ts src/features/export/utils/buildExportDocument.test.ts src/features/export/utils/exportHtmlCss.test.ts src/features/inspector/utils/inspectorFieldIndex.test.ts src/features/editor/schemas/extendedStylingSchemas.test.ts
+  => ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | Test Files  1 failed | 7 passed (8) | Tests  1 failed | 144 passed (145)
+
+[2026-12-07T07:57:02.561Z]
+  $ ZZ_OUT="$(cygpath -w "$TEMP/c")" npx vitest run src/zzfixture.test.ts
+  => (no summary line captured: output piped through a filter that printed nothing, or tsc/eslint clean)
+
+[2026-12-07T07:57:14.279Z]
+  $ ZZ_OUT="$(cygpath -w "$TEMP/b")" npx vitest run src/zzfixture.test.ts
+  => (no summary line captured: output piped through a filter that printed nothing, or tsc/eslint clean)
+
+[2026-12-07T07:57:36.054Z]
+  $ ZZ_OUT="$(cygpath -w "$TEMP/b")" npx vitest run src/zzfixture.test.ts
+  => (no summary line captured: output piped through a filter that printed nothing, or tsc/eslint clean)
+
+[2026-12-07T07:57:55.969Z]
+  $ npx vitest run src/features/project/utils/projectFormatV4r3.test.ts
+  => Tests  10 passed (10)
+
+[2026-12-07T08:05:08.847Z]
+  $ npx tsc --noEmit -p .
+  => src/features/inspector/components/InspectorNodeSummary.tsx(147,46): error TS2322: Type '{ node: EditorElementNode; parent: EditorElementNode | undefined; }' is not assignable to type 'IntrinsicAttributes & InspectorGridChildSectionProps'.
+
+[2026-12-07T08:06:54.363Z]
+  $ npx tsc --noEmit -p .
+  => (no summary line captured: output piped through a filter that printed nothing, or tsc/eslint clean)
+
+[2026-12-07T08:08:06.593Z]
+  $ npx tsc --noEmit -p .
+  => (no summary line captured: output piped through a filter that printed nothing, or tsc/eslint clean)
+
+[2026-12-07T08:08:40.351Z]
+  $ npx vitest run src/features/inspector/utils/inspectorFieldIndex.test.ts
+  => Tests  23 passed (23)
+
+[2026-12-07T08:08:57.972Z]
+  $ npx vitest run src/features/editor/commands/flowLayoutCommands.test.ts src/features/editor/stores/useEditorStore.styleClipboard.test.ts src/features/editor/stores/useEditorStore.test.ts src/features/editor/utils/clampGridChildPlacement.test.ts src/features/inspector/components/InspectorFlexChildSection.test.tsx src/features/inspector/components/InspectorGridChildSection.test.tsx src/features/inspector/components/InspectorLayoutSection.test.tsx src/features/inspector/components/InspectorResetAudit.test.tsx src/features/inspector/components/InspectorResetBehavior.test.tsx src/features/inspector/components/InspectorSavedValueNote.test.tsx src/features/inspector/hooks/useInspectorEditSession.test.tsx src/features/inspector/utils/sectionUniformity.test.ts $(ls src/features/inspector/components/InspectorMultiNodeSummary*.test.tsx 2>/dev/null)
+  => ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯ | Test Files  2 failed | 13 passed (15) | Tests  2 failed | 341 passed (343)
+
+[2026-12-07T08:09:27.360Z]
+  $ npx vitest run src/features/inspector/components/InspectorLayoutSection.test.tsx
+  => ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+[2026-12-07T08:09:46.786Z]
+  $ npx vitest run src/features/inspector/components/InspectorLayoutSection.test.tsx src/features/inspector/components/InspectorSavedValueNote.test.tsx
+  => Tests  21 passed (21)
+
+[2026-12-07T08:10:37.407Z]
+  $ npx vitest run src/features/canvas/utils/gridFlexStageC.test.ts
+  => Tests  13 passed (13)
+
+[2026-12-07T08:11:15.597Z]
+  $ npx vitest run src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts
+  => Tests  13 passed (13)
+
+[2026-12-07T08:11:35.064Z]
+  $ npx vitest run src/features/inspector/utils/layoutComparison.test.ts
+  => Tests  3 passed (3)
+
+[2026-12-07T08:11:57.483Z]
+  $ npx vitest run src/features/canvas/styling/gridAlignmentInvalidation.test.ts
+  => Tests  2 passed (2)
+
+[2026-12-07T08:12:07.485Z]
+  $ npx vitest run src/features/canvas/styling/gridAlignmentInvalidation.test.ts
+  => Tests  2 passed (2)
+
+[2026-12-07T08:12:44.141Z]
+  $ npx vitest run src/features/inspector/components/InspectorGridFlexStageC.test.tsx
+  => ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | Tests  1 failed | 7 passed (8)
+
+[2026-12-07T08:12:44.141Z]
+  $ npx vitest run src/features/inspector/components/InspectorGridFlexStageC.test.tsx
+  => ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | Tests  1 failed | 7 passed (8)
+
+[2026-12-07T11:19:38.168Z]
+  $ npx vitest run src/features/inspector/components/InspectorGridFlexStageC.test.tsx
+  => Tests  8 passed (8)
+
+[2026-12-07T11:19:54.359Z]
+  $ npx tsc --noEmit -p .
+  $ npx eslint $files
+  => src/features/canvas/styling/gridAlignmentInvalidation.test.ts(45,50): error TS2345: Argument of type '"design" | "preview" | "export"' is not assignable to parameter of type '"design" | "preview"'. | src/features/canvas/styling/gridAlignmentInvalidation.test.ts(49,75): error TS2345: Argument of type '"design" | "preview" | "export"' is not assignable to parameter of type '"design" | "preview"'.
+
+[2026-12-07T11:20:28.715Z]
+  $ npx tsc --noEmit -p .
+  $ npx vitest run src/features/canvas/styling/gridAlignmentInvalidation.test.ts
+  => Tests  2 passed (2)
+
+[2026-12-07T11:21:17.347Z]
+  $ npx next build > "$TEMP/build.log"
+  => build log ended "exit 0" (static routes generated)
+
+[2026-12-07T11:22:14.571Z]
+  $ npx playwright test -c playwright.zz3.config.ts e2e/grid-flex-stage-c.spec.ts
+  => 3 failed
+
+[2026-12-07T11:22:39.713Z]
+  $ npx playwright test -c playwright.zz3.config.ts e2e/grid-flex-stage-c.spec.ts --project=chromium
+  => (no summary line captured: output piped through a filter that printed nothing, or tsc/eslint clean)
+
+[2026-12-07T11:22:52.809Z]
+  $ npx playwright test -c playwright.zz3.config.ts e2e/zz-debug.spec.ts --project=chromium
+  => 1 passed (1.7s)
+
+[2026-12-07T11:23:05.185Z]
+  $ npx playwright test -c playwright.zz3.config.ts e2e/grid-flex-stage-c.spec.ts
+  => 3 failed
+
+[2026-12-07T11:23:22.624Z]
+  $ npx playwright test -c playwright.zz3.config.ts e2e/grid-flex-stage-c.spec.ts
+  => 3 passed (9.5s)
+
+[2026-12-07T11:23:46.034Z]
+  $ npx playwright test -c playwright.zz3.config.ts --project=chromium e2e/inspector-final-regression.spec.ts e2e/inspector-reset.spec.ts e2e/bc05-final-regression.spec.ts e2e/free-insertion-snapping.spec.ts
+  => 37 passed (30.7s)
+
+[2026-12-07T11:24:32.401Z]
+  $ ZZ_OUT="$(cygpath -w "$TEMP/perf-after.json")" npx vitest run src/zzperf.test.ts
+  $ ZZ_OUT="$(cygpath -w "$TEMP/perf-before.json")" npx vitest run src/zzperf.test.ts
+  => Tests  1 passed (1) | }      Tests  1 passed (1)
+
+[2026-12-07T11:25:34.572Z]
+  $ npx playwright test -c playwright.zz3.config.ts --project=chromium e2e/grid-flex-stage-c-inspector.spec.ts
+  => 1 failed
+
+[2026-12-07T11:28:50.049Z]
+  $ npx playwright test -c playwright.zz3.config.ts --project=chromium e2e/grid-flex-stage-c-inspector.spec.ts
+  => 1 passed (3.1s)
+
+[2026-12-07T11:28:58.939Z]
+  $ npx playwright test -c playwright.zz3.config.ts e2e/grid-flex-stage-c-inspector.spec.ts e2e/grid-flex-stage-c.spec.ts
+  => 6 passed (16.9s)
+
+[2026-12-07T11:29:39.399Z]
+  $ npx vitest run src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts
+  => Tests  14 passed (14)
+
+[2026-12-07T11:29:55.739Z]
+  $ npx vitest run src/features/canvas/utils/gridFlexStageC.test.ts src/features/canvas/styling/gridAlignmentInvalidation.test.ts src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts src/features/inspector/utils/layoutComparison.test.ts src/features/inspector/components/InspectorGridFlexStageC.test.tsx src/features/canvas/utils/resolveFlexOrGridChildStyle.test.ts src/features/canvas/utils/resolveFlowLayoutStyle.test.ts src/features/editor/utils/clampGridChildPlacement.test.ts src/features/canvas/styling/documentStyleCompiler.test.ts src/features/canvas/styling/compileNodeStyle.test.ts src/features/export/utils/canvasExportParity.test.tsx src/features/project/utils/projectFormatV4r3.test.ts src/features/project/utils/projectFormatV4r3Compatibility.test.ts src/features/project/utils/projectFormatV4r4.test.ts src/features/editor/rules/inactiveStyling.test.ts src/features/export/utils/buildExportDocument.test.ts src/features/export/utils/exportHtmlCss.test.ts src/features/inspector/utils/inspectorFieldIndex.test.ts src/features/editor/schemas/extendedStylingSchemas.test.ts src/features/editor/commands/flowLayoutCommands.test.ts src/features/editor/stores/useEditorStore.styleClipboard.test.ts src/features/editor/stores/useEditorStore.test.ts src/features/inspector/components/InspectorFlexChildSection.test.tsx src/features/inspector/components/InspectorGridChildSection.test.tsx src/features/inspector/components/InspectorLayoutSection.test.tsx src/features/inspector/components/InspectorResetAudit.test.tsx src/features/inspector/components/InspectorResetBehavior.test.tsx src/features/inspector/components/InspectorSavedValueNote.test.tsx src/features/inspector/hooks/useInspectorEditSession.test.tsx src/features/inspector/utils/sectionUniformity.test.ts
+  $ npx tsc --noEmit -p .
+  $ npx eslint $( (git diff --name-only; git ls-files --others --exclude-standard) | grep -E ".(ts|tsx)$")
+  => Test Files  30 passed (30) | Tests  562 passed (562)

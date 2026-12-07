@@ -12,8 +12,12 @@ import { MAX_SIZE_MAGNITUDE, SIZE_UNITS, type SizeLength, type SizeUnit } from "
  * offers exactly the forms the model allows in this position:
  * - a track: a length, fr, auto / min-content / max-content, minmax() or
  *   fit-content();
- * - inside an auto-fill/auto-fit repeat (`fixedOnly`): a length, or
- *   minmax() with a fixed side — the CSS <auto-track-list> rule;
+ * - in a list with an auto-fill/auto-fit repeat (`fixedOnly`): a length,
+ *   or minmax() with a fixed side — the CSS <auto-track-list> rule. A
+ *   minmax() keeps a length on at least one side: while one side isn't a
+ *   length, the other offers only Length (BC-17.7.C.1, C-QA-03). A stored
+ *   size outside these forms stays listed (shown, flagged by the editor's
+ *   alert) so the menu never misrepresents it;
  * - an implicit (auto rows/columns) track: every form (no repeat there).
  * minmax()'s minimum is never fr (fr is only a maximum).
  */
@@ -147,14 +151,19 @@ function BreadthEditor({
   label,
   value,
   allowFr,
+  lengthOnly = false,
   onChange,
 }: {
   label: string;
   value: InflexibleBreadth | { kind: "fr"; fr: number };
   allowFr: boolean;
+  /** Only Length (the other side of a fixed-size minmax isn't a length). The current kind stays listed. */
+  lengthOnly?: boolean;
   onChange: (value: InflexibleBreadth | { kind: "fr"; fr: number }) => void;
 }) {
-  const kinds: BreadthKind[] = allowFr ? ["length", "fr", "auto", "min-content", "max-content"] : ["length", "auto", "min-content", "max-content"];
+  const allowed: BreadthKind[] = lengthOnly ? ["length"] : allowFr ? ["length", "fr", "auto", "min-content", "max-content"] : ["length", "auto", "min-content", "max-content"];
+  const current = breadthKindOf(value);
+  const kinds: BreadthKind[] = allowed.includes(current) ? allowed : [...allowed, current];
   return (
     <div className="flex min-w-0 flex-col gap-1 pl-2">
       <KindSelect
@@ -184,7 +193,9 @@ interface InspectorGridTrackSizeFieldProps {
 }
 
 export function InspectorGridTrackSizeField({ label, value, onChange, fixedOnly = false }: InspectorGridTrackSizeFieldProps) {
-  const kinds: TrackKind[] = fixedOnly ? ["length", "minmax"] : ["length", "fr", "auto", "min-content", "max-content", "minmax", "fit-content"];
+  const allowed: TrackKind[] = fixedOnly ? ["length", "minmax"] : ["length", "fr", "auto", "min-content", "max-content", "minmax", "fit-content"];
+  const current = trackKindOf(value);
+  const kinds: TrackKind[] = allowed.includes(current) ? allowed : [...allowed, current];
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <KindSelect label={`${label} size`} value={trackKindOf(value)} options={kinds} labels={TRACK_KIND_LABELS} onChange={(kind) => onChange(sizeOfKind(kind, value))} />
@@ -199,11 +210,12 @@ export function InspectorGridTrackSizeField({ label, value, onChange, fixedOnly 
             label={`${label} minimum`}
             value={value.min}
             allowFr={false}
+            lengthOnly={fixedOnly && value.max.kind !== "length"}
             onChange={(min) => {
               if (min.kind !== "fr") onChange({ ...value, min });
             }}
           />
-          <BreadthEditor label={`${label} maximum`} value={value.max} allowFr onChange={(max) => onChange({ ...value, max })} />
+          <BreadthEditor label={`${label} maximum`} value={value.max} allowFr lengthOnly={fixedOnly && value.min.kind !== "length"} onChange={(max) => onChange({ ...value, max })} />
         </>
       )}
     </div>

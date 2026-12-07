@@ -66,8 +66,7 @@ within a milestone are scoped and approved when that milestone starts.
   activates previously inactive, valid stored styling automatically, an
   intended compatibility change with no flag, schema change or migration
   (policy in `docs/architecture/project-format.md`). Cumulative coverage:
-  53 newly enabled property-target combinations. Stage C (Grid) is next,
-  after review.
+  53 newly enabled property-target combinations.
 - **BC-17.7.C — Advanced Flexbox and Grid (implemented, awaiting external
   QA review):**
   - Flex additions: align-content, typed gaps, basis in any unit or
@@ -78,14 +77,29 @@ within a milestone are scoped and approved when that milestone starts.
   - Auto flow, dense packing and implicit tracks.
   - Item and content alignment; subgrid, active only inside a parent Grid.
   - Grid item placement by area or end line, plus self alignment and order.
-  - Multi-selection reports Shared, Mixed or Unknown (QA-03).
+  - Multi-selection reports Shared, Mixed or Unknown (QA-03), on effective
+    values from C.1.
   - The same compiler serves Design, Preview and Export, verified in three
     engines.
   - Format 4.4 is unchanged. Under B2-OD-2, stored grid and flex values in
     the frozen 4.3 fixture now render.
   - Layout set by conditional rule groups stays persisted-only (Stage E).
 
-  Reports: `docs/reports/BC-17.7.C-*.txt`.
+  - BC-17.7.C.1 QA corrections (awaiting external QA review):
+    - Multi-selection compares effective (computed) values; authored track
+      structure and resolved track geometry are reported separately.
+    - Bulk edits change only the edited field and keep each element's
+      other settings; compatible controls stay available while other
+      settings differ.
+    - Combined Place items / Place content / Place self write both
+      longhands; no shorthand is persisted.
+    - The track editor enforces the auto-repeat grammar.
+    - An end line no longer clamps its start line.
+    - Paste notices name a missing area or an inactive subgrid.
+    - The track editor states the auto-repeat minimum.
+    - Format 4.4 is unchanged.
+
+  Reports: `docs/reports/BC-17.7.C-*.txt`, `docs/reports/BC-17.7.C.1-*.txt`.
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).

@@ -31,6 +31,14 @@ import {
   newTrackEntry,
   presetAsTrackList,
 } from "@/features/editor/utils/gridTemplateEditing";
+import {
+  GRID_PLACE_CONTENT_OPTIONS,
+  PLACE_ITEMS_OPTIONS,
+  placeContentOption,
+  placeContentValue,
+  placeItemsOption,
+  placeItemsValue,
+} from "@/features/inspector/utils/placeAlignment";
 
 const GRID_COLUMN_OPTIONS = ["1", "2", "3", "4"];
 const GRID_ROW_OPTIONS = ["Auto", "1", "2", "3", "4"];
@@ -266,6 +274,20 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
       <ImplicitTracks label="Auto rows" sizes={grid.autoRows} onChange={(autoRows) => onChange(autoRows ? { ...grid, autoRows } : without(grid, "autoRows"))} />
       <ImplicitTracks label="Auto columns" sizes={grid.autoColumns} onChange={(autoColumns) => onChange(autoColumns ? { ...grid, autoColumns } : without(grid, "autoColumns"))} />
 
+      {/* BC-17.7.C.1 (C-QA-06): both longhands in one write; Default removes both. */}
+      <InspectorSegmentedRow
+        label="Place items"
+        help="Sets Justify items and Align items together (CSS place-items). Shows a value only while both agree; edit them separately below."
+        state={grid.justifyItems || grid.alignItems ? "set" : "unset"}
+        reset={optionalReset("place items", "justifyItems", "alignItems")}
+        options={[...PLACE_ITEMS_OPTIONS]}
+        activeOption={placeItemsOption(grid.justifyItems, grid.alignItems)}
+        onSelect={(option) => {
+          const place = placeItemsValue(option);
+          if (!place) return;
+          onChange(place.value ? { ...grid, justifyItems: place.value, alignItems: place.value } : without(grid, "justifyItems", "alignItems"));
+        }}
+      />
       <InspectorSegmentedRow
         label="Justify items"
         help="Aligns every item inside its cell horizontally. Default stretches items to fill the cell."
@@ -288,6 +310,19 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
         onSelect={(option) => {
           const value = ITEM_ALIGN_BY_LABEL[option];
           onChange(value ? { ...grid, alignItems: value } : without(grid, "alignItems"));
+        }}
+      />
+      <InspectorSegmentedRow
+        label="Place content"
+        help="Sets Justify content and Align content together (CSS place-content), with the values both accept. Shows a value only while both agree."
+        state={grid.justifyContent || grid.alignContent ? "set" : "unset"}
+        reset={optionalReset("place content", "justifyContent", "alignContent")}
+        options={[...GRID_PLACE_CONTENT_OPTIONS]}
+        activeOption={placeContentOption(grid.justifyContent, grid.alignContent)}
+        onSelect={(option) => {
+          const place = placeContentValue(option);
+          if (!place) return;
+          onChange(place.value ? { ...grid, justifyContent: place.value, alignContent: place.value } : without(grid, "justifyContent", "alignContent"));
         }}
       />
       <InspectorSegmentedRow

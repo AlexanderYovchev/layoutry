@@ -148,6 +148,7 @@ describe("shared CSS controls (BC-10.4)", () => {
     expect(store().past).toHaveLength(1);
   });
 
+  // BC-17.7.C.1: differing Flex items get the per-field bulk section, titled like the single-element one ("Flex item"; the Mixed panel was "Flex Child").
   it("Flex children in the same row get the real Flex Child section; in different containers, a Mixed panel", () => {
     show(
       [
@@ -155,7 +156,7 @@ describe("shared CSS controls (BC-10.4)", () => {
       ],
       ["x", "y"],
     );
-    openSection("Flex Child");
+    openSection("Flex item");
     fireEvent.click(screen.getByRole("button", { name: /^Use .*'s Flex child settings on all$/ }));
     expect(node("x").flexChild).toEqual(node("y").flexChild);
   });

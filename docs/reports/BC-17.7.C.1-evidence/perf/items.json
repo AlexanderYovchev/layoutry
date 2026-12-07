@@ -1,0 +1,110 @@
+[
+ {
+  "size": 2,
+  "selection": {
+   "getComputedStyleCalls": 7,
+   "distinctElements": 3,
+   "maxPerElement": 4,
+   "styleMutations": 0,
+   "wallMs": 431,
+   "taskMs": 393,
+   "scriptMs": 108,
+   "layoutMs": 13
+  },
+  "idle": {
+   "getComputedStyleCalls": 0,
+   "distinctElements": 0,
+   "maxPerElement": 0,
+   "styleMutations": 0
+  },
+  "edit": {
+   "getComputedStyleCalls": 8,
+   "distinctElements": 3,
+   "maxPerElement": 5,
+   "styleMutations": 4,
+   "wallMs": 239,
+   "taskMs": 235
+  }
+ },
+ {
+  "size": 10,
+  "selection": {
+   "getComputedStyleCalls": 23,
+   "distinctElements": 11,
+   "maxPerElement": 4,
+   "styleMutations": 0,
+   "wallMs": 382,
+   "taskMs": 332,
+   "scriptMs": 92,
+   "layoutMs": 10
+  },
+  "idle": {
+   "getComputedStyleCalls": 0,
+   "distinctElements": 0,
+   "maxPerElement": 0,
+   "styleMutations": 0
+  },
+  "edit": {
+   "getComputedStyleCalls": 24,
+   "distinctElements": 11,
+   "maxPerElement": 5,
+   "styleMutations": 20,
+   "wallMs": 234,
+   "taskMs": 208
+  }
+ },
+ {
+  "size": 100,
+  "selection": {
+   "getComputedStyleCalls": 203,
+   "distinctElements": 101,
+   "maxPerElement": 4,
+   "styleMutations": 0,
+   "wallMs": 479,
+   "taskMs": 445,
+   "scriptMs": 141,
+   "layoutMs": 11
+  },
+  "idle": {
+   "getComputedStyleCalls": 0,
+   "distinctElements": 0,
+   "maxPerElement": 0,
+   "styleMutations": 0
+  },
+  "edit": {
+   "getComputedStyleCalls": 204,
+   "distinctElements": 101,
+   "maxPerElement": 5,
+   "styleMutations": 200,
+   "wallMs": 288,
+   "taskMs": 258
+  }
+ },
+ {
+  "size": 999,
+  "selection": {
+   "getComputedStyleCalls": 2001,
+   "distinctElements": 1000,
+   "maxPerElement": 4,
+   "styleMutations": 0,
+   "wallMs": 1342,
+   "taskMs": 1326,
+   "scriptMs": 797,
+   "layoutMs": 22
+  },
+  "idle": {
+   "getComputedStyleCalls": 0,
+   "distinctElements": 0,
+   "maxPerElement": 0,
+   "styleMutations": 0
+  },
+  "edit": {
+   "getComputedStyleCalls": 2002,
+   "distinctElements": 1000,
+   "maxPerElement": 5,
+   "styleMutations": 1998,
+   "wallMs": 916,
+   "taskMs": 874
+  }
+ }
+]

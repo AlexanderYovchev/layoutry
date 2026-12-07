@@ -1,0 +1,21 @@
+{
+ "browserName": "firefox",
+ "placeItemsCenter": {
+  "x": 80,
+  "y": 40
+ },
+ "placeSelfEnd": {
+  "x": 360,
+  "y": 80
+ },
+ "endLinesPastLegacyGrid": {
+  "left": 371,
+  "right": 401,
+  "gridWidth": 402,
+  "columns": "185px 185px 15px 15px"
+ },
+ "exportFar": {
+  "left": 371,
+  "right": 401
+ }
+}
