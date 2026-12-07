@@ -1,0 +1,133 @@
+// BC-17.7.B.2.1 (B2-QA-01) — previously inactive pseudo-element typography in a
+// historical 4.4 project. Run the SAME file in two trees (copy into
+// src/features/export/zzactivation.test.ts; run with a setup-free vitest
+// config: test.environment "node", include "src/**/zz*.test.ts", alias "@"):
+//   ZZ_MODE=write  ZZ_DIR=<dir>  in the B.1.1 tree (d58e1fa): writes the fixture with
+//                  B.1.1's own serializer, opens it, saves it, reopens it, records
+//                  B.1.1's inactive-styling report and its export;
+//   ZZ_MODE=read   ZZ_DIR=<dir>  in the B.2 tree: opens the B.1.1-saved file and
+//                  records B.2's inactive-styling report and export.
+// Top-level code (no `it`): the B.1.1 worktree shares node_modules through a
+// junction, where importing vitest twice breaks the suite.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { computeInactiveStyling } from "@/features/editor/rules/inactiveStyling";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import { findAncestorChain } from "@/features/editor/utils/findNodeById";
+import { exportHtmlCss } from "@/features/export/utils/exportHtmlCss";
+import { parseProjectFile } from "@/features/project/utils/parseProjectFile";
+import { createProjectMetadata, serializeProject } from "@/features/project/utils/serializeProject";
+
+const MODE = process.env.ZZ_MODE ?? "";
+const DIR = process.env.ZZ_DIR ?? "";
+const px = (value: number) => ({ value, unit: "px" as const });
+
+/** One paragraph/list/input per combination B.2 newly enables (stored, but inactive before B.2). */
+const DOCUMENT: EditorElementNode = {
+  id: "page-root",
+  tag: "page",
+  children: [
+    {
+      id: "fl",
+      tag: "p",
+      text: "office fluffy first line that is long enough to wrap onto a second line of text",
+      styleRules: [{ id: "fl-r", target: "first-line", condition: {}, groups: { typography: { fontVariantCaps: "small-caps", textDecorationLine: "underline", textDecorationThickness: px(4) } } }],
+    },
+    {
+      id: "lt",
+      tag: "p",
+      text: "letter",
+      styleRules: [{ id: "lt-r", target: "first-letter", condition: {}, groups: { typography: { textDecorationLine: "underline", textDecorationStyle: "wavy" } } }],
+    },
+    { id: "ph", tag: "input", placeholder: "placeholder text", styleRules: [{ id: "ph-r", target: "placeholder", condition: {}, groups: { typography: { fontVariantCaps: "small-caps" } } }] },
+    {
+      id: "ul",
+      tag: "ul",
+      children: [
+        {
+          id: "li",
+          tag: "li",
+          text: "item",
+          styleRules: [
+            {
+              id: "mk-r",
+              target: "marker",
+              condition: {},
+              content: { kind: "parts", parts: [{ kind: "text", text: "Ab " }] },
+              groups: { typography: { textShadow: [{ id: "s", enabled: true, offsetX: px(2), offsetY: px(2), color: "#ff0000" }] } },
+            },
+          ],
+        },
+      ],
+    },
+    { id: "sel", tag: "p", text: "selected", styleRules: [{ id: "sel-r", target: "selection", condition: {}, groups: { typography: { textDecorationLine: "underline", textDecorationThickness: px(5) } } }] },
+    {
+      id: "gen",
+      tag: "p",
+      text: "",
+      styleRules: [
+        {
+          id: "gen-r",
+          target: "before",
+          condition: {},
+          content: { kind: "parts", parts: [{ kind: "text", text: "Generated text that wraps onto several lines in a narrow paragraph box so that a clamp would cut it." }] },
+          groups: { display: { display: "block" }, typography: { lineClamp: 2 } },
+        },
+      ],
+    },
+  ],
+};
+
+function inactiveReport(document: EditorElementNode) {
+  const out: Record<string, string[]> = {};
+  const walk = (node: EditorElementNode) => {
+    const inactive = computeInactiveStyling(node, [...findAncestorChain(document, node.id)].reverse());
+    const fields = (inactive?.fields ?? []).map((field) => `${field.group}.${field.field ?? "*"}: ${field.reason}`);
+    const rules = (inactive?.rules ?? []).map((rule) => `rule ${rule.ruleId}: ${rule.reason}`);
+    if (fields.length + rules.length > 0) out[node.id] = [...rules, ...fields];
+    for (const child of node.children ?? []) walk(child);
+  };
+  walk(document);
+  return out;
+}
+const exported = (document: EditorElementNode) => {
+  const result = exportHtmlCss(document, { mode: "standalone", title: "B2-QA-01" });
+  return result.ok ? result.files[0].content : `NOT OK ${JSON.stringify(result.diagnostics)}`;
+};
+
+mkdirSync(DIR, { recursive: true });
+if (MODE === "write") {
+  const metadata = createProjectMetadata({ id: "00000000-0000-4000-8000-0000000b2101", now: new Date("2026-12-03T00:00:00.000Z") });
+  const original = serializeProject({ metadata, document: DOCUMENT });
+  writeFileSync(path.join(DIR, "project-4.4-pseudo-inactive.layoutry"), original);
+  const opened = parseProjectFile(original);
+  if (!opened.ok) throw new Error(`B.1.1 refused the fixture: ${opened.error.message}`);
+  const saved = serializeProject(opened.project);
+  writeFileSync(path.join(DIR, "saved-by-b11.layoutry"), saved);
+  const reopened = parseProjectFile(saved);
+  if (!reopened.ok) throw new Error(`B.1.1 refused its own save: ${reopened.error.message}`);
+  writeFileSync(
+    path.join(DIR, "b11-result.json"),
+    JSON.stringify(
+      {
+        reopenedEqualsOpened: JSON.stringify(reopened.project.document) === JSON.stringify(opened.project.document),
+        savedEqualsOriginal: saved === original,
+        inactive: inactiveReport(reopened.project.document),
+      },
+      null,
+      1,
+    ),
+  );
+  writeFileSync(path.join(DIR, "export-b11.html"), exported(reopened.project.document));
+}
+if (MODE === "read") {
+  const savedText = readFileSync(path.join(DIR, "saved-by-b11.layoutry"), "utf8");
+  const reopened = parseProjectFile(savedText);
+  if (!reopened.ok) throw new Error(`B.2 refused the B.1.1 save: ${reopened.error.message}`);
+  const resaved = serializeProject(reopened.project);
+  writeFileSync(
+    path.join(DIR, "b2-result.json"),
+    JSON.stringify({ b2SaveEqualsB11Save: resaved === savedText, inactive: inactiveReport(reopened.project.document) }, null, 1),
+  );
+  writeFileSync(path.join(DIR, "export-b2.html"), exported(reopened.project.document));
+}

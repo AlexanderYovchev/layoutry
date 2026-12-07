@@ -1,0 +1,281 @@
+{
+ "generated": "2026-12-07T06:40:30.824Z",
+ "engines": {
+  "chromium": {
+   "textarea:whiteSpace": {
+    "visible": true
+   },
+   "input:whiteSpace": {
+    "visible": false
+   },
+   "textarea:whiteSpaceNowrap": {
+    "visible": true
+   },
+   "input:whiteSpaceNowrap": {
+    "visible": false
+   },
+   "textarea:textOverflow": {
+    "visible": true
+   },
+   "input:textOverflow": {
+    "visible": false
+   },
+   "textarea:textOverflowAuthorable": {
+    "visible": true
+   },
+   "input:textOverflowAuthorable": {
+    "visible": false
+   },
+   "textarea:textOverflowOnly": {
+    "visible": false
+   },
+   "input:textOverflowOnly": {
+    "visible": false
+   },
+   "textarea:hyphens": {
+    "visible": false
+   },
+   "input:hyphens": {
+    "visible": false
+   },
+   "textarea:wordBreak": {
+    "visible": true
+   },
+   "input:wordBreak": {
+    "visible": false
+   },
+   "textarea:overflowWrap": {
+    "visible": false
+   },
+   "input:overflowWrap": {
+    "visible": false
+   },
+   "textarea:lineBreak": {
+    "visible": true
+   },
+   "input:lineBreak": {
+    "visible": false
+   },
+   "textarea:lineClamp": {
+    "visible": false
+   },
+   "input:lineClamp": {
+    "visible": false
+   },
+   "textarea:verticalAlign": {
+    "visible": false
+   },
+   "input:verticalAlign": {
+    "visible": false
+   },
+   "textarea:direction": {
+    "visible": false
+   },
+   "input:direction": {
+    "visible": false
+   },
+   "textarea:unicodeBidi": {
+    "visible": false
+   },
+   "input:unicodeBidi": {
+    "visible": false
+   },
+   "textarea:writingMode": {
+    "visible": false
+   },
+   "input:writingMode": {
+    "visible": false
+   },
+   "textarea:textOrientation": {
+    "visible": false
+   },
+   "input:textOrientation": {
+    "visible": false
+   }
+  },
+  "firefox": {
+   "textarea:whiteSpace": {
+    "visible": true
+   },
+   "input:whiteSpace": {
+    "visible": false
+   },
+   "textarea:whiteSpaceNowrap": {
+    "visible": true
+   },
+   "input:whiteSpaceNowrap": {
+    "visible": false
+   },
+   "textarea:textOverflow": {
+    "visible": true
+   },
+   "input:textOverflow": {
+    "visible": false
+   },
+   "textarea:textOverflowAuthorable": {
+    "visible": true
+   },
+   "input:textOverflowAuthorable": {
+    "visible": false
+   },
+   "textarea:textOverflowOnly": {
+    "visible": false
+   },
+   "input:textOverflowOnly": {
+    "visible": false
+   },
+   "textarea:hyphens": {
+    "visible": false
+   },
+   "input:hyphens": {
+    "visible": false
+   },
+   "textarea:wordBreak": {
+    "visible": false
+   },
+   "input:wordBreak": {
+    "visible": false
+   },
+   "textarea:overflowWrap": {
+    "visible": false
+   },
+   "input:overflowWrap": {
+    "visible": false
+   },
+   "textarea:lineBreak": {
+    "visible": false
+   },
+   "input:lineBreak": {
+    "visible": false
+   },
+   "textarea:lineClamp": {
+    "visible": false
+   },
+   "input:lineClamp": {
+    "visible": false
+   },
+   "textarea:verticalAlign": {
+    "visible": false
+   },
+   "input:verticalAlign": {
+    "visible": true
+   },
+   "textarea:direction": {
+    "visible": false
+   },
+   "input:direction": {
+    "visible": false
+   },
+   "textarea:unicodeBidi": {
+    "visible": false
+   },
+   "input:unicodeBidi": {
+    "visible": false
+   },
+   "textarea:writingMode": {
+    "visible": false
+   },
+   "input:writingMode": {
+    "visible": false
+   },
+   "textarea:textOrientation": {
+    "visible": false
+   },
+   "input:textOrientation": {
+    "visible": false
+   }
+  },
+  "webkit": {
+   "textarea:whiteSpace": {
+    "visible": true
+   },
+   "input:whiteSpace": {
+    "visible": false
+   },
+   "textarea:whiteSpaceNowrap": {
+    "visible": true
+   },
+   "input:whiteSpaceNowrap": {
+    "visible": false
+   },
+   "textarea:textOverflow": {
+    "visible": true
+   },
+   "input:textOverflow": {
+    "visible": false
+   },
+   "textarea:textOverflowAuthorable": {
+    "visible": true
+   },
+   "input:textOverflowAuthorable": {
+    "visible": false
+   },
+   "textarea:textOverflowOnly": {
+    "visible": false
+   },
+   "input:textOverflowOnly": {
+    "visible": false
+   },
+   "textarea:hyphens": {
+    "visible": false
+   },
+   "input:hyphens": {
+    "visible": false
+   },
+   "textarea:wordBreak": {
+    "visible": true
+   },
+   "input:wordBreak": {
+    "visible": false
+   },
+   "textarea:overflowWrap": {
+    "visible": false
+   },
+   "input:overflowWrap": {
+    "visible": false
+   },
+   "textarea:lineBreak": {
+    "visible": true
+   },
+   "input:lineBreak": {
+    "visible": false
+   },
+   "textarea:lineClamp": {
+    "visible": false
+   },
+   "input:lineClamp": {
+    "visible": false
+   },
+   "textarea:verticalAlign": {
+    "visible": false
+   },
+   "input:verticalAlign": {
+    "visible": false
+   },
+   "textarea:direction": {
+    "visible": false
+   },
+   "input:direction": {
+    "visible": false
+   },
+   "textarea:unicodeBidi": {
+    "visible": false
+   },
+   "input:unicodeBidi": {
+    "visible": false
+   },
+   "textarea:writingMode": {
+    "visible": false
+   },
+   "input:writingMode": {
+    "visible": false
+   },
+   "textarea:textOrientation": {
+    "visible": false
+   },
+   "input:textOrientation": {
+    "visible": false
+   }
+  }
+ }
+}

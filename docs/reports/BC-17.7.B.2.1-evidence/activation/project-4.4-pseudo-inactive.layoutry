@@ -1,0 +1,170 @@
+{
+  "format": "layoutry-project",
+  "formatVersion": 4,
+  "formatRevision": 4,
+  "project": {
+    "createdAt": "2026-12-03T00:00:00.000Z",
+    "id": "00000000-0000-4000-8000-0000000b2101",
+    "name": "Untitled Project",
+    "updatedAt": "2026-12-03T00:00:00.000Z"
+  },
+  "document": {
+    "children": [
+      {
+        "id": "fl",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "typography": {
+                "fontVariantCaps": "small-caps",
+                "textDecorationLine": "underline",
+                "textDecorationThickness": {
+                  "unit": "px",
+                  "value": 4
+                }
+              }
+            },
+            "id": "fl-r",
+            "target": "first-line"
+          }
+        ],
+        "tag": "p",
+        "text": "office fluffy first line that is long enough to wrap onto a second line of text"
+      },
+      {
+        "id": "lt",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "typography": {
+                "textDecorationLine": "underline",
+                "textDecorationStyle": "wavy"
+              }
+            },
+            "id": "lt-r",
+            "target": "first-letter"
+          }
+        ],
+        "tag": "p",
+        "text": "letter"
+      },
+      {
+        "id": "ph",
+        "placeholder": "placeholder text",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "typography": {
+                "fontVariantCaps": "small-caps"
+              }
+            },
+            "id": "ph-r",
+            "target": "placeholder"
+          }
+        ],
+        "tag": "input"
+      },
+      {
+        "children": [
+          {
+            "id": "li",
+            "styleRules": [
+              {
+                "condition": {},
+                "content": {
+                  "kind": "parts",
+                  "parts": [
+                    {
+                      "kind": "text",
+                      "text": "Ab "
+                    }
+                  ]
+                },
+                "groups": {
+                  "typography": {
+                    "textShadow": [
+                      {
+                        "color": "#ff0000",
+                        "enabled": true,
+                        "id": "s",
+                        "offsetX": {
+                          "unit": "px",
+                          "value": 2
+                        },
+                        "offsetY": {
+                          "unit": "px",
+                          "value": 2
+                        }
+                      }
+                    ]
+                  }
+                },
+                "id": "mk-r",
+                "target": "marker"
+              }
+            ],
+            "tag": "li",
+            "text": "item"
+          }
+        ],
+        "id": "ul",
+        "tag": "ul"
+      },
+      {
+        "id": "sel",
+        "styleRules": [
+          {
+            "condition": {},
+            "groups": {
+              "typography": {
+                "textDecorationLine": "underline",
+                "textDecorationThickness": {
+                  "unit": "px",
+                  "value": 5
+                }
+              }
+            },
+            "id": "sel-r",
+            "target": "selection"
+          }
+        ],
+        "tag": "p",
+        "text": "selected"
+      },
+      {
+        "id": "gen",
+        "styleRules": [
+          {
+            "condition": {},
+            "content": {
+              "kind": "parts",
+              "parts": [
+                {
+                  "kind": "text",
+                  "text": "Generated text that wraps onto several lines in a narrow paragraph box so that a clamp would cut it."
+                }
+              ]
+            },
+            "groups": {
+              "display": {
+                "display": "block"
+              },
+              "typography": {
+                "lineClamp": 2
+              }
+            },
+            "id": "gen-r",
+            "target": "before"
+          }
+        ],
+        "tag": "p",
+        "text": ""
+      }
+    ],
+    "id": "page-root",
+    "tag": "page"
+  }
+}

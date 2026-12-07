@@ -289,6 +289,11 @@ export const TARGET_FIELD_NOTES: Readonly<
     textEmphasis:
       "Firefox doesn't draw emphasis marks on placeholder text; Chrome and Safari do.",
     fontKerning: `${WEBKIT_KERNING} placeholder text.`,
+    // BC-17.7.B.2.1 (B2-QA-03): offered on a Text area's placeholder only.
+    wordBreak:
+      "Firefox doesn't apply word breaking to placeholder text; Chrome and Safari do (text areas only).",
+    lineBreak:
+      "Firefox doesn't apply line breaking rules to placeholder text; Chrome and Safari do (text areas only).",
   },
   marker: {
     textTransform:
@@ -316,6 +321,36 @@ export const TARGET_FIELD_NOTES: Readonly<
       "Safari (WebKit) doesn't apply underline offsets to selected text; Chrome and Firefox do.",
   },
 };
+
+/**
+ * BC-17.7.B.2.1 (B2-QA-03): a TEXT AREA's placeholder wraps over several
+ * lines, so line-layout properties that do nothing in a single-line field's
+ * placeholder render there (narrow three-engine probe,
+ * BC-17.7.B.2.1-evidence/textarea-placeholder-probe.mjs): white space in
+ * Chromium, Firefox and WebKit; word-break and line-break in Chromium and
+ * WebKit (Firefox note). They are offered on the text-area placeholder
+ * only, never on an input's. Text overflow stays excluded (it needs
+ * overflow: hidden, which a placeholder can't take); hyphens, overflow-wrap,
+ * line clamp, vertical-align and the direction family render in no more
+ * than one engine there.
+ */
+const MULTILINE_PLACEHOLDER_TYPOGRAPHY = [
+  "whiteSpace",
+  "wordBreak",
+  "lineBreak",
+] as const;
+
+function withMultilinePlaceholderFields(
+  fields: FieldAllowList | undefined,
+): FieldAllowList {
+  return {
+    ...fields,
+    typography: [
+      ...(fields?.typography ?? []),
+      ...MULTILINE_PLACEHOLDER_TYPOGRAPHY,
+    ],
+  };
+}
 
 const NON_ELEMENT_TARGET_GROUPS: Readonly<
   Record<Exclude<StyleTargetId, "element">, TargetGroups>
@@ -794,7 +829,10 @@ export function getStylingCapabilities(
       atoms: baseAtoms,
       compounds,
       groups: new Set(spec.groups),
-      fields: spec.fields,
+      fields:
+        target === "placeholder" && profile === "textarea"
+          ? withMultilinePlaceholderFields(spec.fields)
+          : spec.fields,
     });
   }
   if (node.component === "pagination") {

@@ -1,0 +1,25 @@
+{
+ "reopenedEqualsOpened": true,
+ "savedEqualsOriginal": true,
+ "inactive": {
+  "fl": [
+   "typography.fontVariantCaps: field-not-applicable",
+   "typography.textDecorationThickness: field-not-applicable"
+  ],
+  "lt": [
+   "typography.textDecorationStyle: field-not-applicable"
+  ],
+  "ph": [
+   "typography.fontVariantCaps: field-not-applicable"
+  ],
+  "li": [
+   "typography.textShadow: field-not-applicable"
+  ],
+  "sel": [
+   "typography.textDecorationThickness: field-not-applicable"
+  ],
+  "gen": [
+   "typography.lineClamp: field-not-applicable"
+  ]
+ }
+}

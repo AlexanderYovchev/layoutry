@@ -60,8 +60,11 @@ within a milestone are scoped and approved when that milestone starts.
   line clamping on a Block `::before` / `::after` generated box. The final
   property-by-target coverage is in
   `docs/reports/BC-17.7.B.2-evidence/final-coverage-matrix.txt`; the
-  combinations still excluded are single-engine or inapplicable. Stage C
-  (Grid) is next, after review.
+  combinations still excluded are single-engine or inapplicable. That is
+  50 new combinations; BC-17.7.B.2.1 adds 3 more on text-area placeholders.
+  Open owner decision: whether stored values that earlier versions kept
+  inactive should start rendering (B2-QA-01). Stage C (Grid) is next, after
+  review.
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).

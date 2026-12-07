@@ -34,3 +34,17 @@ direction                | OO ---       | OO ---       | -- ---       | -- ---  
 unicodeBidi              | OO ---       | OO ---       | -- ---       | -- ---       | -- ---       | -- ---       | -- ---       
 writingMode              | OO +++       | OO +++       | -- --+       | -- --+       | -- ---       | -- ---       | -- ---       
 textOrientation          | OO +++       | OO +++       | -- --+       | -- --+       | -- ---       | -O +++       | -- ---       
+
+ADDENDUM — BC-17.7.B.2.1 (2026-12-07)
+Authoritative count of B.2 additions, from the before/after registry dumps: 50
+(first-line 11, first-letter 10, placeholder 14, marker 11, selection 2,
+before 1, after 1). The B.2 reports first said 49.
+B.2.1 adds 3 combinations, on a TEXT AREA's ::placeholder only (an input's
+placeholder is unchanged): whiteSpace (C F W visible), wordBreak (C - W,
+Firefox note), lineBreak (C - W, Firefox note). Evidence:
+docs/reports/BC-17.7.B.2.1-evidence/textarea-placeholder-probe.mjs and its
+results; registry dump: registry-allow-lists-after-b21.json.
+Still excluded on a text-area placeholder: textOverflow (no effect without
+overflow: hidden, which a placeholder can't author), hyphens, overflowWrap,
+lineClamp, verticalAlign, direction, unicodeBidi, writingMode,
+textOrientation (no visible effect in Chromium + another engine).

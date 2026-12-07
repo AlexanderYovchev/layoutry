@@ -1,0 +1,354 @@
+{
+ "browserName": "chromium",
+ "design": {
+  "blk": {
+   "height": 86,
+   "after": {
+    "clamp": "2",
+    "overflow": "hidden",
+    "orient": "vertical"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "blkTwin": {
+   "height": 146,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "inl": {
+   "height": 128,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "inlTwin": {
+   "height": 128,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "placeholderWhiteSpace": true
+ },
+ "designStates": {
+  "designHover": {
+   "height": 86,
+   "after": {
+    "clamp": "2",
+    "overflow": "hidden",
+    "orient": "vertical"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "designActive": {
+   "height": 128,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  }
+ },
+ "preview": {
+  "blk": {
+   "height": 86,
+   "after": {
+    "clamp": "2",
+    "overflow": "hidden",
+    "orient": "vertical"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "blkTwin": {
+   "height": 146,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "inl": {
+   "height": 128,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "inlTwin": {
+   "height": 128,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "placeholderWhiteSpace": true
+ },
+ "previewCycle": {
+  "rest": {
+   "height": 146,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "hover": {
+   "height": 86,
+   "after": {
+    "clamp": "2",
+    "overflow": "hidden",
+    "orient": "vertical"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "active": {
+   "height": 128,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "released": {
+   "height": 86,
+   "after": {
+    "clamp": "2",
+    "overflow": "hidden",
+    "orient": "vertical"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "left": {
+   "height": 146,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  }
+ },
+ "export": {
+  "blk": {
+   "height": 86,
+   "after": {
+    "clamp": "2",
+    "overflow": "hidden",
+    "orient": "vertical"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "blkTwin": {
+   "height": 146,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "inl": {
+   "height": 128,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "inlTwin": {
+   "height": 128,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "placeholderWhiteSpace": true
+ },
+ "exportCycle": {
+  "rest": {
+   "height": 146,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "hover": {
+   "height": 86,
+   "after": {
+    "clamp": "2",
+    "overflow": "hidden",
+    "orient": "vertical"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "active": {
+   "height": 128,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "released": {
+   "height": 86,
+   "after": {
+    "clamp": "2",
+    "overflow": "hidden",
+    "orient": "vertical"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  },
+  "left": {
+   "height": 146,
+   "after": {
+    "clamp": "none",
+    "overflow": "visible",
+    "orient": "horizontal"
+   },
+   "host": {
+    "display": "block",
+    "clamp": "none",
+    "overflow": "visible",
+    "text": "Host"
+   }
+  }
+ }
+}

@@ -5,7 +5,10 @@ import {
   getStylingCapabilities,
   TARGET_FIELD_NOTES,
 } from "@/features/editor/rules/stylingRegistry";
-import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import {
+  selectStylingTarget,
+  useEditorStore,
+} from "@/features/editor/stores/useEditorStore";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import { createSelection } from "@/features/editor/types/selection";
 import type {
@@ -430,5 +433,105 @@ describe("B2-OD-1 generated-box line clamp", () => {
       }),
     ]);
     expect(css).toContain('content: "Generated text"');
+  });
+});
+
+describe("B2-QA-03 multiline (text area) placeholder", () => {
+  const fieldsOf = (tag: "textarea" | "input") =>
+    getStylingCapabilities({ tag })?.targets.get("placeholder")?.fields
+      ?.typography ?? [];
+
+  it("a text area's placeholder offers white space, word-break and line-break; an input's doesn't; text overflow stays excluded", () => {
+    for (const field of ["whiteSpace", "wordBreak", "lineBreak"]) {
+      expect(fieldsOf("textarea")).toContain(field);
+      expect(fieldsOf("input")).not.toContain(field);
+    }
+    for (const field of [
+      "textOverflow",
+      "hyphens",
+      "overflowWrap",
+      "lineClamp",
+      "verticalAlign",
+      "direction",
+    ])
+      expect(fieldsOf("textarea")).not.toContain(field);
+    expect(TARGET_FIELD_NOTES.placeholder?.wordBreak).toMatch(/Firefox/);
+  });
+
+  it("the store writes it on a text area placeholder (printed there) and refuses it on an input's", () => {
+    load({ id: "ta", tag: "textarea" }, { id: "in", tag: "input" });
+    select("ta");
+    store().setStylingTarget("placeholder");
+    store().setElementsTypographyField(["ta"], "whiteSpace", "nowrap");
+    expect(ruleOf("ta", "placeholder")?.groups.typography?.whiteSpace).toBe(
+      "nowrap",
+    );
+    expect(compileDocumentSheet(store().document, "preview")).toMatch(
+      /::placeholder \{[^}]*white-space: nowrap/,
+    );
+    select("in");
+    store().setStylingTarget("placeholder");
+    expect(selectStylingTarget(store())).toBe("placeholder");
+    const before = store().document;
+    store().setElementsTypographyField(["in"], "whiteSpace", "nowrap");
+    expect(store().document).toBe(before);
+    // A selection of both: all-or-nothing, refused.
+    select("ta", "in");
+    store().setStylingTarget("placeholder");
+    store().setElementsTypographyField(["ta", "in"], "wordBreak", "break-all");
+    expect(
+      ruleOf("ta", "placeholder")?.groups.typography?.wordBreak,
+    ).toBeUndefined();
+  });
+});
+
+describe("B2-QA-02 ::after line clamp (compiler)", () => {
+  it("a Block ::after clamps on ::after only; an inline one prints nothing; Active's inline display guards a Hover clamp", () => {
+    const rule = (
+      id: string,
+      self: ("hover" | "active")[],
+      groups: StyleRule["groups"],
+    ): StyleRule => ({
+      id,
+      target: "after",
+      condition: { self },
+      groups,
+      ...(self.length === 0
+        ? {
+            content: {
+              kind: "parts" as const,
+              parts: [{ kind: "text" as const, text: "Generated" }],
+            },
+          }
+        : {}),
+    });
+    const sheet = (styleRules: StyleRule[]) =>
+      compileDocumentSheet(
+        {
+          id: "page-root",
+          tag: "page",
+          children: [{ id: "p", tag: "p", text: "Host", styleRules }],
+        },
+        "preview",
+      );
+    const block = sheet([
+      rule("d", [], {
+        display: { display: "block" },
+        typography: { lineClamp: 2 },
+      }),
+    ]);
+    expect(block).toMatch(/\.ly-n-p::after \{[^}]*display: -webkit-box/);
+    expect(block).not.toMatch(/\.ly-n-p \{[^}]*-webkit-box/);
+    expect(
+      sheet([rule("d", [], { typography: { lineClamp: 2 } })]),
+    ).not.toMatch(/line-clamp|-webkit-box/);
+    const guarded = sheet([
+      rule("d", [], { display: { display: "block" } }),
+      rule("h", ["hover"], { typography: { lineClamp: 2 } }),
+      rule("a", ["active"], { display: { display: "inline" } }),
+    ]);
+    expect(guarded).toMatch(
+      /:where\(\*:hover\):where\(:not\(\*:active\)\)::after \{/,
+    );
   });
 });

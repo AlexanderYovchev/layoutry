@@ -173,3 +173,18 @@ describe("B2-OD-1 effective values on a pseudo-element", () => {
     spy.mockRestore();
   });
 });
+
+describe("B2-QA-03 text-area placeholder rows", () => {
+  it("a text area's placeholder shows White space", () => {
+    show({ id: "ta", tag: "textarea" }, "ta", "placeholder");
+    open("Text");
+    expect(
+      screen.getByRole("combobox", { name: "White space" }),
+    ).toBeInTheDocument();
+  });
+  it("an input's placeholder has no White space row", () => {
+    show({ id: "in", tag: "input" }, "in", "placeholder");
+    open("Text");
+    expect(screen.queryByRole("combobox", { name: "White space" })).toBeNull();
+  });
+});
