@@ -9,8 +9,10 @@ import { gridAreaNames } from "@/features/editor/utils/gridTemplateEditing";
  * (yet) resolved by its destination, said in the paste notice instead of
  * being clamped or discarded (BC-11 compatibility, B2-OD-2 inactivity):
  * - a grid item naming an area its grid doesn't define: valid CSS — the
- *   browser places it on implicit lines after the explicit grid — kept,
- *   and placed as named as soon as the grid defines that area;
+ *   browser may create implicit lines and tracks for it, so where it lands
+ *   depends on the grid (C.1.1, C1-QA-04: no exact location is promised).
+ *   The name is kept exactly as written (never clamped, stripped or
+ *   rewritten) and takes effect as soon as the grid defines that area;
  * - a subgrid axis on a container whose parent isn't a Flow Grid: stored,
  *   inactive (the container uses its own tracks) until it is.
  * Only destinations whose own layout records the paste changed are named.
@@ -46,7 +48,7 @@ export function gridPlacementNotes(before: EditorElementNode, after: EditorEleme
   const notes: string[] = [];
   if (missingCount > 0)
     notes.push(
-      `${plural(missingCount, "element names a grid area", "elements name grid areas")} its grid doesn't define (${[...missingAreas].map((name) => `"${name}"`).join(", ")}): placed after the grid's explicit tracks until the grid defines it.`,
+      `${plural(missingCount, "element names a grid area", "elements name grid areas")} its grid doesn't define (${[...missingAreas].map((name) => `"${name}"`).join(", ")}). The names are kept; until the grid defines them, the browser may place these elements in implicit tracks it creates, so their position depends on the grid.`,
     );
   if (inactiveSubgrids > 0) notes.push(`Subgrid on ${plural(inactiveSubgrids, "container", "containers")} stays inactive until its parent is a Grid.`);
   return notes.length > 0 ? ` ${notes.join(" ")}` : "";

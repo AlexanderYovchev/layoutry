@@ -43,10 +43,11 @@ export function useFanOutSetter<K extends SectionSettingsKey>(
   key: K,
   setter: (nodeId: string, value: SectionSettingsValues[K]) => void,
   options?: { live?: boolean },
-): (nodeId: string, value: SectionSettingsValues[K]) => void {
+): (nodeId: string, value: SectionSettingsValues[K], touched?: readonly string[]) => void {
   const ids = useContext(FanOutContext);
   const setElementsSettings = useEditorStore((state) => state.setElementsSettings);
   if (!ids) return setter;
   // BC-17.7.C.1 (C-QA-02): the shown element identifies the edit — a Flexbox/Grid record becomes the changed fields only.
-  return (nodeId, value) => setElementsSettings(ids, key, value, { ...options, fanOutFrom: nodeId });
+  // C.1.1 (C1-QA-02): `touched` names the fields the control wrote, so choosing the value the shown element already has still reaches every element.
+  return (nodeId, value, touched) => setElementsSettings(ids, key, value, { ...options, fanOutFrom: nodeId, touched });
 }

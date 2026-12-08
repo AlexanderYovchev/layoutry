@@ -169,14 +169,14 @@ export function InspectorLayoutSection({ node, parent, note }: InspectorLayoutSe
           {display === "flex" && (
             <FlexContainerControls
               node={node}
-              onChange={(settings) => setFlexContainerSettings(node.id, settings)}
+              onChange={(settings, touched) => setFlexContainerSettings(node.id, settings, touched)}
             />
           )}
           {display === "grid" && (
             <InspectorGridContainerControls
               node={node}
               parent={parent}
-              onChange={(settings) => setGridContainerSettings(node.id, settings)}
+              onChange={(settings, touched) => setGridContainerSettings(node.id, settings, touched)}
             />
           )}
         </>
@@ -187,7 +187,8 @@ export function InspectorLayoutSection({ node, parent, note }: InspectorLayoutSe
 
 interface FlexContainerControlsProps {
   node: EditorElementNode;
-  onChange: (settings: ReturnType<typeof getFlexContainerSettings>) => void;
+  /** The next record and the fields written (see InspectorGridContainerControls: C.1.1, C1-QA-02). */
+  onChange: (settings: ReturnType<typeof getFlexContainerSettings>, touched: readonly string[]) => void;
 }
 
 function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
@@ -215,7 +216,7 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
   const flexState = (...fields: FlexField[]) => (fields.some((field) => flex[field] !== DEFAULT_FLEX_SETTINGS[field]) ? "set" : "unset");
   const flexReset = (label: string, ...fields: FlexField[]) => {
     const patch = Object.fromEntries(fields.map((field) => [field, DEFAULT_FLEX_SETTINGS[field]]));
-    return <InspectorResetButton onReset={() => onChange({ ...flex, ...patch })} disabled={flexState(...fields) === "unset"} label={`Reset ${label}`} />;
+    return <InspectorResetButton onReset={() => onChange({ ...flex, ...patch }, Object.keys(patch))} disabled={flexState(...fields) === "unset"} label={`Reset ${label}`} />;
   };
 
   return (
@@ -226,7 +227,7 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
         reset={flexReset("direction", "direction")}
         options={DIRECTION_OPTIONS}
         activeOption={flex.direction === "column" ? "Column" : "Row"}
-        onSelect={(option) => onChange({ ...flex, direction: DIRECTION_LABEL_TO_VALUE[option] })}
+        onSelect={(option) => onChange({ ...flex, direction: DIRECTION_LABEL_TO_VALUE[option] }, ["direction"])}
       />
       <InspectorSegmentedRow
         label="Wrap"
@@ -234,7 +235,7 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
         reset={flexReset("wrap", "wrap")}
         options={WRAP_OPTIONS}
         activeOption={flex.wrap === "wrap" ? "Wrap" : "No wrap"}
-        onSelect={(option) => onChange({ ...flex, wrap: WRAP_LABEL_TO_VALUE[option] })}
+        onSelect={(option) => onChange({ ...flex, wrap: WRAP_LABEL_TO_VALUE[option] }, ["wrap"])}
       />
       {/* BC-17.7.C.1 (C-QA-06): place-content needs several lines (align-content), so it is offered only while Wrap is on. */}
       {flex.wrap === "wrap" && (
@@ -243,7 +244,7 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
           state={flexState("justifyContent") === "set" || flex.alignContent !== undefined ? "set" : "unset"}
           reset={
             <InspectorResetButton
-              onReset={() => onChange(withoutAlignContent({ ...flex, justifyContent: DEFAULT_FLEX_SETTINGS.justifyContent }))}
+              onReset={() => onChange(withoutAlignContent({ ...flex, justifyContent: DEFAULT_FLEX_SETTINGS.justifyContent }), ["justifyContent", "alignContent"])}
               disabled={flexState("justifyContent") === "unset" && flex.alignContent === undefined}
               label="Reset place content"
             />
@@ -253,7 +254,7 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
           activeOption={placeContentOption(flex.justifyContent, flex.alignContent)}
           onSelect={(option) => {
             const place = placeContentValue(option);
-            if (place?.value) onChange({ ...flex, justifyContent: place.value, alignContent: place.value });
+            if (place?.value) onChange({ ...flex, justifyContent: place.value, alignContent: place.value }, ["justifyContent", "alignContent"]);
           }}
         />
       )}
@@ -264,7 +265,7 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
         help="Controls how children are spaced along the container's main direction."
         options={JUSTIFY_OPTIONS}
         activeOption={JUSTIFY_VALUE_TO_LABEL[flex.justifyContent]}
-        onSelect={(option) => onChange({ ...flex, justifyContent: JUSTIFY_LABEL_TO_VALUE[option] })}
+        onSelect={(option) => onChange({ ...flex, justifyContent: JUSTIFY_LABEL_TO_VALUE[option] }, ["justifyContent"])}
       />
       <InspectorSegmentedRow
         label="Align items"
@@ -273,14 +274,14 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
         help="Controls how children line up across the container, perpendicular to its main direction."
         options={ALIGN_OPTIONS}
         activeOption={ALIGN_VALUE_TO_LABEL[flex.alignItems]}
-        onSelect={(option) => onChange({ ...flex, alignItems: ALIGN_LABEL_TO_VALUE[option] })}
+        onSelect={(option) => onChange({ ...flex, alignItems: ALIGN_LABEL_TO_VALUE[option] }, ["alignItems"])}
       />
       <InspectorSegmentedRow
         label="Align content"
         state={flex.alignContent ? "set" : "unset"}
         reset={
           <InspectorResetButton
-            onReset={() => onChange(withoutAlignContent(flex))}
+            onReset={() => onChange(withoutAlignContent(flex), ["alignContent"])}
             disabled={flex.alignContent === undefined}
             label="Reset align content"
           />
@@ -290,7 +291,7 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
         activeOption={Object.keys(ALIGN_CONTENT_BY_LABEL).find((label) => ALIGN_CONTENT_BY_LABEL[label] === flex.alignContent) ?? "Default"}
         onSelect={(option) => {
           const value = ALIGN_CONTENT_BY_LABEL[option];
-          onChange(value ? { ...flex, alignContent: value } : withoutAlignContent(flex));
+          onChange(value ? { ...flex, alignContent: value } : withoutAlignContent(flex), ["alignContent"]);
         }}
       />
       <InspectorPropertyRow
@@ -311,7 +312,7 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
                 max={128}
                 unit="px"
                 onLiveChange={(value) => setFlexContainerSettingsLive(node.id, { ...flex, rowGap: value, columnGap: value })}
-                onCommit={(value) => onChange({ ...flex, rowGap: Math.max(0, value), columnGap: Math.max(0, value) })}
+                onCommit={(value) => onChange({ ...flex, rowGap: Math.max(0, value), columnGap: Math.max(0, value) }, ["rowGap", "columnGap"])}
               />
             </div>
             <InspectorUnitSelect<SizeUnit>
@@ -320,12 +321,12 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
               label="Gap (all) unit"
               onChange={(unit) => {
                 const gap = lengthAsGap({ value: gapAsLength(flex.rowGap).value, unit });
-                onChange({ ...flex, rowGap: gap, columnGap: gap });
+                onChange({ ...flex, rowGap: gap, columnGap: gap }, ["rowGap", "columnGap"]);
               }}
             />
           </div>
         ) : gapLinked ? (
-          <InspectorGapRow label="Gap (all)" value={flex.rowGap} onCommit={(gap) => onChange({ ...flex, rowGap: gap, columnGap: gap })} />
+          <InspectorGapRow label="Gap (all)" value={flex.rowGap} onCommit={(gap) => onChange({ ...flex, rowGap: gap, columnGap: gap }, ["rowGap", "columnGap"])} />
         ) : (
           <div className="flex w-full flex-col gap-1.5">
             <InspectorGapRow
@@ -333,14 +334,14 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
               state={flexState("rowGap")}
               reset={flexReset("row gap", "rowGap")}
               value={flex.rowGap}
-              onCommit={(rowGap) => onChange({ ...flex, rowGap })}
+              onCommit={(rowGap) => onChange({ ...flex, rowGap }, ["rowGap"])}
             />
             <InspectorGapRow
               label="Column gap"
               state={flexState("columnGap")}
               reset={flexReset("column gap", "columnGap")}
               value={flex.columnGap}
-              onCommit={(columnGap) => onChange({ ...flex, columnGap })}
+              onCommit={(columnGap) => onChange({ ...flex, columnGap }, ["columnGap"])}
             />
           </div>
         )}

@@ -1,0 +1,16 @@
+{
+ "browserName": "chromium",
+ "columnBasisComputed": [
+  {
+   "flexBasis": "25%",
+   "height": 134
+  },
+  {
+   "flexBasis": "25%",
+   "height": 22
+  }
+ ],
+ "columnBasis": "Unknown",
+ "rowBasis": "84",
+ "subgrid": "Column tracks (rendered): Mixed\nColumn track structure (authored): Shared\nRow tracks (rendered): Shared\nRow track structure (authored): Shared\nNamed areas: Shared\nGaps: Mixed\nAuto flow and implicit tracks: Shared\nAlignment: Shared\nSubgrid (active axes): Mixed"
+}

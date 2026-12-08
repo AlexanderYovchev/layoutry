@@ -136,8 +136,9 @@ export function diffLayoutRecords<T extends object>(current: T, next: T, nested:
 }
 
 /** The untyped diff as a patch of T: every key came from Object.keys of `current` or `next`, which the guard re-checks. */
-function toPatch<T extends object>(current: T, next: T, set: Record<string, unknown>, remove: readonly string[]): LayoutRecordPatch<T> {
-  const isOwnKey = (key: string): key is Extract<keyof T, string> => Object.hasOwn(current, key) || Object.hasOwn(next, key);
+function toPatch<T extends object>(current: T, next: T, set: Record<string, unknown>, remove: readonly string[], extraKeys: readonly string[] = []): LayoutRecordPatch<T> {
+  // `extraKeys`: fields a control explicitly touched (they may be absent from both records, e.g. a removal on the shown element).
+  const isOwnKey = (key: string): key is Extract<keyof T, string> => Object.hasOwn(current, key) || Object.hasOwn(next, key) || extraKeys.some((entry) => entry.split(".")[0] === key);
   const patch: LayoutRecordPatch<T> = {};
   if (Object.keys(set).length > 0) patch.set = Object.assign<LayoutPatchSet<T>, Record<string, unknown>>({}, set);
   const typedRemove = remove.filter(isOwnKey);
@@ -260,29 +261,65 @@ export function applyLayoutPatch(root: EditorElementNode, ids: readonly string[]
  * reset: whole removal is the approved semantics) and for an invalid value
  * (the regular path refuses it with its own notice).
  */
-export function fanOutLayoutPatch(root: EditorElementNode, shownId: string, key: string, value: unknown): LayoutPatchWrite | null {
+export function fanOutLayoutPatch(root: EditorElementNode, shownId: string, key: string, value: unknown, touched?: readonly string[]): LayoutPatchWrite | null {
   const shown = findNodeById(root, shownId);
   if (!shown || value === undefined) return null;
   switch (key) {
     case "flexContainer": {
       const parsed = flexContainerSettingsSchema.safeParse(value);
-      return parsed.success ? { kind: "flexContainer", patch: diffLayoutRecords(getFlexContainerSettings(shown), parsed.data) } : null;
+      return parsed.success ? { kind: "flexContainer", patch: withTouched(diffLayoutRecords(getFlexContainerSettings(shown), parsed.data), parsed.data, touched) } : null;
     }
     case "gridContainer": {
       const parsed = gridContainerSettingsSchema.safeParse(value);
-      return parsed.success ? { kind: "gridContainer", patch: diffLayoutRecords(getGridContainerSettings(shown), parsed.data) } : null;
+      return parsed.success ? { kind: "gridContainer", patch: withTouched(diffLayoutRecords(getGridContainerSettings(shown), parsed.data), parsed.data, touched) } : null;
     }
     case "flexChild": {
       const parsed = flexChildSchema.safeParse(value);
-      return parsed.success ? { kind: "flexChild", patch: diffLayoutRecords(shown.flexChild ?? DEFAULT_FLEX_CHILD_SETTINGS, parsed.data) } : null;
+      return parsed.success ? { kind: "flexChild", patch: withTouched(diffLayoutRecords(shown.flexChild ?? DEFAULT_FLEX_CHILD_SETTINGS, parsed.data), parsed.data, touched) } : null;
     }
     case "gridChild": {
       const parsed = gridChildSchema.safeParse(value);
-      return parsed.success ? { kind: "gridChild", patch: diffLayoutRecords(shown.gridChild ?? DEFAULT_GRID_CHILD_SETTINGS, parsed.data) } : null;
+      return parsed.success ? { kind: "gridChild", patch: withTouched(diffLayoutRecords(shown.gridChild ?? DEFAULT_GRID_CHILD_SETTINGS, parsed.data), parsed.data, touched) } : null;
     }
     default:
       return null;
   }
+}
+
+/**
+ * C.1.1 (C1-QA-02): the fields the control explicitly wrote are part of the
+ * edit even when the shown element already had that value — choosing the
+ * primary's existing value must still reach every other element (e.g. a
+ * preset count chosen while another grid holds the equivalent typed list).
+ * A touched entry is a field name, or "field.part" for a nested field
+ * (template.columns, subgrid.rows, autoFlow.dense…); the value written is
+ * the one in `next` (absent = removed). Untouched fields stay diff-only, so
+ * nothing else is copied from the shown element.
+ */
+function withTouched<T extends object>(patch: LayoutRecordPatch<T>, next: T, touched: readonly string[] | undefined): LayoutRecordPatch<T> {
+  if (!touched || touched.length === 0) return patch;
+  const nextRecord: Record<string, unknown> = Object.fromEntries(Object.entries(next));
+  const set: Record<string, unknown> = { ...patch.set };
+  const remove = new Set<string>((patch.remove ?? []).map(String));
+  for (const entry of touched) {
+    const [field, part] = entry.split(".");
+    if (part !== undefined) {
+      const current = nextRecord[field];
+      const nested: Record<string, unknown> = typeof set[field] === "object" && set[field] !== null ? { ...set[field] } : {};
+      nested[part] = typeof current === "object" && current !== null ? Object.fromEntries(Object.entries(current))[part] : undefined;
+      set[field] = nested;
+      remove.delete(field);
+      continue;
+    }
+    if (nextRecord[field] === undefined) {
+      delete set[field];
+      remove.add(field);
+    } else {
+      set[field] = nextRecord[field];
+      remove.delete(field);
+    }
+  }
+  return toPatch(next, next, set, [...remove].filter((field) => Object.hasOwn(nextRecord, field) || touched.some((entry) => entry === field)), touched);
 }
 
 /**

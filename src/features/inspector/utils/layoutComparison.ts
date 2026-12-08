@@ -2,7 +2,7 @@ import type { EditorElementNode } from "@/features/editor/types/document";
 import { getFlowLayoutSettings, getGridContainerSettings } from "@/features/editor/types/flowLayout";
 import { getLayoutMode } from "@/features/editor/types/layout";
 import type { SharedValue } from "@/features/inspector/types/sharedValue";
-import type { MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
+import { resolveSharedEffective, type MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
 import {
   effectiveSubgrid,
   sharedLayoutValue,
@@ -68,7 +68,7 @@ export function compareContainerLayouts(
       aspect("Gaps", [shared("rowGap"), shared("columnGap")]),
       aspect("Auto flow and implicit tracks", [shared("autoFlow"), shared("autoRows"), shared("autoColumns")]),
       aspect("Alignment", [shared("justifyItems"), shared("alignItems"), shared("justifyContent"), shared("alignContent")]),
-      aspect("Subgrid (active axes)", [sharedStructural(nodes.map((node, index) => effectiveSubgrid(node, parents[index])))]),
+      aspect("Subgrid (active axes)", [resolveSharedEffective(nodes.map((node, index) => effectiveSubgrid(node, parents[index]?.id, measured)), (value) => value)]),
     ];
   }
   if (displays.every((display) => display === "flex")) {

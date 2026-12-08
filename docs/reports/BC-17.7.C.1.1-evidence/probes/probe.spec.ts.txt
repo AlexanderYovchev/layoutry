@@ -1,0 +1,88 @@
+import fs from "node:fs";
+import { test } from "@playwright/test";
+
+const OUT = "test-results/bc17-7-c1-1-probe";
+test("C1-QA-01 geometry probes", async ({ page, browserName }) => {
+  const pairs: [string, string][] = [
+    ["auto", "auto"], ["span 1", "auto"], ["auto", "span 1"], ["span 1", "span 1"],
+    ["2", "auto"], ["2", "span 1"], ["auto", "3"], ["span 1", "3"],
+    ["auto", "span 2"], ["span 1", "span 2"], ["span 2", "auto"], ["span 2", "span 1"], ["span 2", "span 3"],
+    ["a", "auto"], ["a", "span 1"], ["auto", "a"], ["span 1", "a"],
+    ["-1", "auto"], ["-2", "span 1"], ["auto", "-1"], ["span 1", "-1"],
+  ];
+  const placement = pairs.map(([s, e], i) => `<div class="g"><i style="grid-column-start:${s};grid-column-end:${e}" id="p${i}"></i></div>`).join("");
+  const justify = ["flex-start", "start", "normal", "flex-end", "end", "left"];
+  const flexCases: { id: string; style: string; item?: string }[] = [];
+  for (const dir of ["row", "row-reverse", "column", "column-reverse"])
+    for (const j of justify) flexCases.push({ id: `j-${dir}-${j}`, style: `flex-direction:${dir};justify-content:${j}` });
+  for (const wm of ["horizontal-tb;direction:rtl", "vertical-rl", "vertical-lr;direction:rtl"])
+    for (const j of ["flex-start", "start", "normal", "flex-end", "end"]) flexCases.push({ id: `wm-${wm.replace(/[^a-z]/g, "")}-${j}`, style: `writing-mode:${wm};justify-content:${j}` });
+  for (const wrap of ["wrap", "wrap-reverse"])
+    for (const a of ["flex-start", "start", "flex-end", "end", "normal", "stretch"]) {
+      flexCases.push({ id: `ai-${wrap}-${a}`, style: `flex-wrap:${wrap};align-items:${a};align-content:start` });
+      flexCases.push({ id: `ac-${wrap}-${a}`, style: `flex-wrap:${wrap};align-content:${a}` });
+      flexCases.push({ id: `as-${wrap}-${a}`, style: `flex-wrap:${wrap};align-content:start`, item: `align-self:${a}` });
+    }
+  const flex = flexCases.map((c) => `<div class="f" id="${c.id}" style="${c.style}"><b style="${c.item ?? ""}"></b></div>`).join("");
+  const basis = `
+    <div class="bf" id="b-row-block" style="display:flex"><b style="flex:0 0 25%"></b></div>
+    <div id="b-row-inline-wrap"><div class="bf" id="b-row-inline" style="display:inline-flex"><b style="flex:0 0 25%"><u style="display:block;width:30px"></u></b><b style="flex:0 0 auto;width:200px"></b></div></div>
+    <div class="bf" id="b-col-fixed" style="display:flex;flex-direction:column;height:400px"><b style="flex:0 0 25%"></b></div>
+    <div class="bf" id="b-col-auto" style="display:flex;flex-direction:column"><b style="flex:0 0 25%;"><u style="display:block;height:30px"></u></b><b style="flex:0 0 auto;height:370px"></b></div>
+    <div class="bf" id="b-col-auto-content" style="display:flex;flex-direction:column"><b style="flex:0 0 content"><u style="display:block;height:30px"></u></b><b style="flex:0 0 auto;height:370px"></b></div>
+    <div style="display:grid;grid-template-rows:400px"><div class="bf" id="b-col-stretched" style="display:flex;flex-direction:column"><b style="flex:0 0 25%"></b></div></div>
+    <div style="height:400px"><div class="bf" id="b-col-pct" style="display:flex;flex-direction:column;height:100%"><b style="flex:0 0 25%"></b></div></div>`;
+  const sub = `
+    <div class="pg"><div id="s-item" class="sg" style="grid-template-columns:subgrid"></div></div>
+    <div class="pg"><div id="s-rows" class="sg" style="grid-template-rows:subgrid"></div></div>
+    <div class="pg"><div id="s-both" class="sg" style="grid-template-columns:subgrid;grid-template-rows:subgrid"></div></div>
+    <div><div id="s-notitem" class="sg" style="grid-template-columns:subgrid"></div></div>
+    <div class="pg" style="position:relative"><div id="s-abs" class="sg" style="position:absolute;grid-template-columns:subgrid"></div></div>
+    <div class="pg"><div id="s-flex" style="display:flex;grid-template-columns:subgrid;grid-column:1/3"></div></div>
+    <div class="pg" style="display:flex"><div id="s-flexparent" class="sg" style="grid-template-columns:subgrid"></div></div>
+    <div class="pg"><div id="s-contain" class="sg" style="grid-template-columns:subgrid;contain:layout"></div></div>`;
+  await page.setContent(`<!doctype html><style>
+    *{box-sizing:border-box;margin:0}
+    .g{display:grid;grid-template-columns:[a-start a] 50px 50px 50px [a-end] 50px;width:200px;height:20px}
+    .g i{display:block;height:10px;background:red}
+    .f{display:flex;width:300px;height:120px;align-content:normal}
+    .f b{display:block;width:40px;height:20px;background:blue}
+    .bf{width:400px}
+    .bf b{display:block;min-width:0;min-height:0;background:green}
+    #b-row-block b,#b-row-inline b{height:10px}
+    #b-col-fixed b,#b-col-auto b,#b-col-stretched b,#b-col-pct b,#b-col-auto-content b{width:10px}
+    .pg{display:grid;grid-template-columns:100px 60px;grid-template-rows:30px 40px;width:300px}
+    .sg{display:grid;grid-column:1/3;grid-row:1/3}
+  </style>${placement}${flex}${basis}${sub}`);
+  const result = await page.evaluate(([pairs, flexIds]) => {
+    const rect = (el: Element) => el.getBoundingClientRect();
+    const out: Record<string, unknown> = {};
+    out.placement = pairs.map(([s, e], i) => {
+      const el = document.getElementById(`p${i}`)!;
+      const g = rect(el.parentElement!);
+      const r = rect(el);
+      const cs = getComputedStyle(el);
+      return { authored: `${s} / ${e}`, computed: `${cs.gridColumnStart} / ${cs.gridColumnEnd}`, columns: `${Math.round((r.left - g.left) / 50) + 1}..${Math.round((r.right - g.left) / 50) + 1}`, rowOffset: Math.round(r.top - g.top) };
+    });
+    out.flex = Object.fromEntries((flexIds as string[]).map((id) => {
+      const c = document.getElementById(id)!;
+      const b = c.querySelector("b")!;
+      const cr = rect(c), br = rect(b);
+      return [id, { x: Math.round(br.left - cr.left), y: Math.round(br.top - cr.top), w: Math.round(br.width), h: Math.round(br.height), justify: getComputedStyle(c).justifyContent }];
+    }));
+    out.basis = Object.fromEntries(["b-row-block", "b-row-inline", "b-col-fixed", "b-col-auto", "b-col-auto-content", "b-col-stretched", "b-col-pct"].map((id) => {
+      const c = document.getElementById(id)!;
+      const b = c.querySelector("b")!;
+      const cs = getComputedStyle(c);
+      return [id, { item: `${Math.round(rect(b).width)}x${Math.round(rect(b).height)}`, container: `${Math.round(rect(c).width)}x${Math.round(rect(c).height)}`, computedBasis: getComputedStyle(b).flexBasis, containerWidth: cs.width, containerHeight: cs.height }];
+    }));
+    out.subgrid = Object.fromEntries(["s-item", "s-rows", "s-both", "s-notitem", "s-abs", "s-flex", "s-flexparent", "s-contain"].map((id) => {
+      const el = document.getElementById(id)!;
+      const cs = getComputedStyle(el);
+      return [id, { columns: cs.gridTemplateColumns, rows: cs.gridTemplateRows, display: cs.display, position: cs.position, parentDisplay: getComputedStyle(el.parentElement!).display }];
+    }));
+    return out;
+  }, [pairs, flexCases.map((c) => c.id)] as const);
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(`${OUT}/${browserName}.json`, JSON.stringify(result, null, 1));
+});

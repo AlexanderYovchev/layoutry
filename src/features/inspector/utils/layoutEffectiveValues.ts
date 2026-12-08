@@ -1,7 +1,6 @@
 import type { EditorElementNode } from "@/features/editor/types/document";
-import { getFlowLayoutSettings, getGridContainerSettings, type GridContainerSettings } from "@/features/editor/types/flowLayout";
+import { getGridContainerSettings, type GridContainerSettings } from "@/features/editor/types/flowLayout";
 import type { InflexibleBreadth, TrackList, TrackSize } from "@/features/editor/types/gridTracks";
-import { getLayoutMode } from "@/features/editor/types/layout";
 import { normalizeCssPx, resolveSharedEffective, UNMEASURABLE_ROW, type MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
 import type { SharedValue } from "@/features/inspector/types/sharedValue";
 
@@ -20,10 +19,27 @@ import type { SharedValue } from "@/features/inspector/types/sharedValue";
  *   it is resolved against the container's content box — the box CSS Box
  *   Alignment §8 resolves it against for layout.
  * - Defaults: "normal" is compared as the alignment it behaves as in that
- *   layout (Grid: stretch; Flex: start for justify-content, stretch for the
- *   cross axis); flex-start / flex-end as start / end (the model has no
- *   reversed directions). A self alignment of "auto" is its parent's items
- *   alignment (the parent is measured in the same pass).
+ *   layout (Grid: stretch; Flex: flex-start for justify-content, stretch for
+ *   the cross axis). flex-start / flex-end equal start / end ONLY while the
+ *   axis isn't reversed (C.1.1, C1-QA-01; three-engine probe): a
+ *   row-reverse / column-reverse direction flips justify-content, and
+ *   wrap-reverse flips align-items / align-self / align-content, so there
+ *   they stay distinct values. RTL and vertical writing modes don't break
+ *   the equivalence (main-start = inline/block start). A self alignment of
+ *   "auto" is its parent's items alignment (the parent is measured in the
+ *   same pass).
+ * - Grid placement is compared per AXIS (start and end together, C.1.1):
+ *   "span 1" equals "auto" only where the browser places both the same —
+ *   a start "span 1" before an end span N is NOT an automatic span N.
+ * - A percentage flex basis resolves against a definite parent main size.
+ *   A row container's width is always resolved (probed in every
+ *   shrink-to-fit context); a column container's height may be indefinite
+ *   (then the percentage behaves as content), which computed styles can't
+ *   tell apart, so such a basis is comparable only by identity (the same
+ *   percentage in the same parent) and is Unknown otherwise.
+ * - Subgrid is active per axis only for an in-flow grid container whose
+ *   parent is a grid and that has no layout/paint containment (probed);
+ *   measured in the same pass.
  * - Grid tracks: the RESOLVED track geometry (the browser's used track
  *   sizes, px) is reported separately from the AUTHORED track structure
  *   (the sizing functions, entry ids ignored, a fixed repeat() expanded):
@@ -91,8 +107,10 @@ const FIELD_PROPERTY: Readonly<Record<LayoutField, string>> = {
   flexBasis: "flex-basis",
 };
 
-/** The box properties a percentage is resolved against (content box = border box − padding − border under border-box). */
+/** The box properties a percentage is resolved against (content box = border box − padding − border under border-box), plus subgrid applicability (position, containment). */
 const BOX_PROPERTIES = [
+  "position",
+  "contain",
   "box-sizing",
   "width",
   "height",
@@ -157,22 +175,62 @@ function layoutContextOf(row: Readonly<Record<string, string>> | undefined): Lay
   return "other";
 }
 
-/** An alignment keyword as the alignment it behaves as in its layout (see the file comment). */
-function alignmentOf(value: string, context: LayoutContext, property: "justifyContent" | "alignItems" | "alignContent" | "justifyItems"): string {
+/**
+ * An alignment keyword as the alignment it behaves as in its layout (see
+ * the file comment). `reversed`: the axis is reversed (justify-content in a
+ * *-reverse direction; the cross axis under wrap-reverse) — flex-start /
+ * flex-end then differ from start / end and are kept as they are.
+ */
+function alignmentOf(value: string, context: LayoutContext, property: "justifyContent" | "alignItems" | "alignContent" | "justifyItems", reversed = false): string {
   const text = collapse(value).toLowerCase();
+  const normal = text === "normal" || text === "legacy" || text.startsWith("legacy ");
+  if (context === "flex" && reversed) {
+    if (normal) return property === "justifyContent" ? "flex-start" : "stretch";
+    return text;
+  }
   if (text === "flex-start") return "start";
   if (text === "flex-end") return "end";
-  if (text === "normal" || text === "legacy" || text.startsWith("legacy ")) {
+  if (normal) {
     if (context === "flex" && property === "justifyContent") return "start";
     return "stretch";
   }
   return text;
 }
 
-/** A grid line placement in one form: "span 1" and "auto" both mean one automatic track. */
-function placementOf(value: string): string {
-  const text = collapse(value).toLowerCase();
-  return text === "span 1" ? "auto" : text;
+const isSpan = (text: string) => text === "span" || text.startsWith("span ");
+
+/**
+ * One axis's placement (start, end) in a canonical form where only
+ * placements the browser resolves the same way coincide (three-engine
+ * probe, C.1.1): when both edges are spans the end span is ignored; an
+ * auto start before an end span is that span auto-placed; "span 1" is one
+ * automatic track only opposite a non-span edge (a start "span 1" before
+ * an end "span 2" spans ONE track, not two).
+ */
+export function canonicalPlacement(startValue: string, endValue: string): [string, string] {
+  let start = collapse(startValue).toLowerCase();
+  let end = collapse(endValue).toLowerCase();
+  if (isSpan(start) && isSpan(end)) end = "auto";
+  if (start === "auto" && isSpan(end)) [start, end] = [end, "auto"];
+  if (start === "span 1" && !isSpan(end)) start = "auto";
+  if (end === "span 1") end = "auto";
+  return [start, end];
+}
+
+const PLACEMENT_AXIS: Readonly<Record<"columnStart" | "columnEnd" | "rowStart" | "rowEnd", readonly [string, string, 0 | 1]>> = {
+  columnStart: ["grid-column-start", "grid-column-end", 0],
+  columnEnd: ["grid-column-start", "grid-column-end", 1],
+  rowStart: ["grid-row-start", "grid-row-end", 0],
+  rowEnd: ["grid-row-start", "grid-row-end", 1],
+};
+
+/** Marks a value comparable only by identity (a percentage of a possibly indefinite size): "25%@parent". */
+const IDENTITY_MARK = "@";
+
+/** The value as shown to the user (an identity-compared value without its parent mark). */
+export function layoutDisplayValue(value: string): string {
+  const at = value.indexOf(IDENTITY_MARK);
+  return at === -1 ? value : value.slice(0, at);
 }
 
 /** "dense" alone is "row dense". */
@@ -205,8 +263,10 @@ export function effectiveLayoutValue(nodeId: string, field: LayoutField, measure
   const context = layoutContextOf(row);
   switch (field) {
     case "justifyContent":
+      return alignmentOf(raw, context, field, collapse(row["flex-direction"] ?? "").endsWith("-reverse"));
     case "alignItems":
     case "alignContent":
+      return alignmentOf(raw, context, field, collapse(row["flex-wrap"] ?? "") === "wrap-reverse");
     case "justifyItems":
       return alignmentOf(raw, context, field);
     case "rowGap":
@@ -227,12 +287,19 @@ export function effectiveLayoutValue(nodeId: string, field: LayoutField, measure
     case "columnStart":
     case "columnEnd":
     case "rowStart":
-    case "rowEnd":
-      return placementOf(raw);
+    case "rowEnd": {
+      const [startProperty, endProperty, index] = PLACEMENT_AXIS[field];
+      const start = row[startProperty];
+      const end = row[endProperty];
+      if (start === undefined || end === undefined || start.trim() === "" || end.trim() === "") return undefined;
+      return canonicalPlacement(start, end)[index];
+    }
     case "justifySelf":
     case "alignSelf": {
       const text = collapse(raw).toLowerCase();
-      if (text !== "auto" && text !== "normal") return alignmentOf(text, layoutContextOf(parentId ? measured?.get(parentId) : undefined), "alignItems");
+      const parentRow = parentId ? measured?.get(parentId) : undefined;
+      const crossReversed = field === "alignSelf" && collapse(parentRow?.["flex-wrap"] ?? "") === "wrap-reverse";
+      if (text !== "auto" && text !== "normal") return alignmentOf(text, layoutContextOf(parentRow), "alignItems", crossReversed);
       // auto: the parent's items alignment (normal on the item itself behaves as stretch).
       if (text === "normal") return "stretch";
       if (!parentId) return undefined;
@@ -247,8 +314,11 @@ export function effectiveLayoutValue(nodeId: string, field: LayoutField, measure
     case "flexBasis": {
       const parent = parentId ? measured?.get(parentId) : undefined;
       const column = parent?.["flex-direction"]?.trim().startsWith("column") === true;
-      const basis = parent && parent !== UNMEASURABLE_ROW ? contentSize(parent, column ? "height" : "width") : undefined;
-      return resolvedLength(raw, basis);
+      if (!parent || parent === UNMEASURABLE_ROW) return undefined;
+      const text = collapse(raw).toLowerCase();
+      // A column container's height may be indefinite (the percentage then behaves as content): identity only.
+      if (column && /%$/.test(text)) return `${text}${IDENTITY_MARK}${parentId ?? ""}`;
+      return resolvedLength(text, contentSize(parent, column ? "height" : "width"));
     }
     case "display":
     case "flexDirection":
@@ -259,10 +329,12 @@ export function effectiveLayoutValue(nodeId: string, field: LayoutField, measure
 
 /** Every element's effective value folded into Shared / Mixed / Unknown (BC-10.3 rule: any two known different values → Mixed). */
 export function sharedLayoutValue(ids: readonly string[], field: LayoutField, measured: MeasuredStyles | null, parentIds?: readonly (string | undefined)[]): SharedValue<string> {
-  return resolveSharedEffective(
-    ids.map((id, index) => effectiveLayoutValue(id, field, measured, parentIds?.[index])),
-    (value) => value,
-  );
+  const values = ids.map((id, index) => effectiveLayoutValue(id, field, measured, parentIds?.[index]));
+  // An identity-compared value equals only itself; among different values it can't be compared (Unknown), never Shared.
+  const allSame = values.every((value) => value !== undefined && value === values[0]);
+  const comparable = allSame ? values : values.map((value) => (value?.includes(IDENTITY_MARK) ? undefined : value));
+  const shared = resolveSharedEffective(comparable, (value) => value);
+  return shared.kind === "same" ? { kind: "same", value: layoutDisplayValue(shared.value) } : shared;
 }
 
 /** Whether no two READABLE elements differ on any of `fields` (unreadable ones don't count as a difference). */
@@ -307,12 +379,32 @@ export function trackStructure(grid: GridContainerSettings, axis: "columns" | "r
   return tokens.join(" ");
 }
 
-/** Whether `node`'s parent makes its subgrid axes active (the compiler's own rule: a Flow Grid parent). */
-export function effectiveSubgrid(node: EditorElementNode, parent: EditorElementNode | undefined): string {
+const isGridDisplay = (row: Readonly<Record<string, string>> | undefined) => {
+  const display = row?.display?.trim();
+  return display === "grid" || display === "inline-grid";
+};
+
+/**
+ * The subgrid axes that are ACTIVE for `node` (C.1.1, C1-QA-01): an axis
+ * authored as subgrid applies only when the element renders as a grid
+ * container, is an in-flow item of a grid (not absolutely / fixed
+ * positioned) and has no layout or paint containment — all read from the
+ * same measurement pass (three-engine probe; computed
+ * grid-template-columns can't be used: engines report an inactive subgrid
+ * differently). undefined when the element or its parent can't be read.
+ */
+export function effectiveSubgrid(node: EditorElementNode, parentId: string | undefined, measured: MeasuredStyles | null): string | undefined {
   const subgrid = getGridContainerSettings(node).subgrid;
-  const active = parent !== undefined && getLayoutMode(parent) !== "free" && getFlowLayoutSettings(parent).display === "grid";
-  if (!active || !subgrid) return "none";
-  return [subgrid.columns ? "columns" : "", subgrid.rows ? "rows" : ""].filter(Boolean).join(" ") || "none";
+  if (!subgrid?.columns && !subgrid?.rows) return "none";
+  const row = measured?.get(node.id);
+  const parentRow = parentId ? measured?.get(parentId) : undefined;
+  if (!row || row === UNMEASURABLE_ROW || !parentRow || parentRow === UNMEASURABLE_ROW) return undefined;
+  const position = collapse(row.position ?? "static");
+  const contain = collapse(row.contain ?? "none").split(" ");
+  const contained = contain.some((token) => token === "layout" || token === "paint" || token === "strict" || token === "content");
+  const active = isGridDisplay(row) && isGridDisplay(parentRow) && position !== "absolute" && position !== "fixed" && !contained;
+  if (!active) return "none";
+  return [subgrid.columns ? "columns" : "", subgrid.rows ? "rows" : ""].filter(Boolean).join(" ");
 }
 
 /** Folds plain (always readable) values: Shared when all equal, otherwise Mixed. */

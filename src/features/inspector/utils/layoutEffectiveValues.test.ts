@@ -4,6 +4,7 @@ import { DEFAULT_GRID_SETTINGS, type GridContainerSettings } from "@/features/ed
 import { UNMEASURABLE_ROW, type MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
 import { compareContainerLayouts } from "@/features/inspector/utils/layoutComparison";
 import {
+  canonicalPlacement,
   effectiveLayoutValue,
   effectiveSubgrid,
   LAYOUT_MEASURED_PROPERTIES,
@@ -94,6 +95,60 @@ describe("effective layout values (C-QA-01)", () => {
     expect(sharedLayoutValue(["a", "b"], "columnStart", rows)).toEqual({ kind: "same", value: "main" });
   });
 
+  it("placement is compared per axis: a start span 1 before an end span is not an auto start (C.1.1, probed)", () => {
+    // Three engines: span 1 / span 2 occupies ONE column (the end span is ignored); auto / span 2 occupies two.
+    expect(canonicalPlacement("span 1", "span 2")).toEqual(["auto", "auto"]);
+    expect(canonicalPlacement("auto", "span 2")).toEqual(["span 2", "auto"]);
+    const rows = measured({ a: { "grid-column-start": "span 1", "grid-column-end": "span 2" }, b: { "grid-column-start": "auto", "grid-column-end": "span 2" } });
+    expect(sharedLayoutValue(["a", "b"], "columnStart", rows).kind).toBe("mixed");
+    // Equivalences the probe confirmed stay Shared.
+    const same = (x: [string, string], y: [string, string]) => expect(canonicalPlacement(...x)).toEqual(canonicalPlacement(...y));
+    same(["span 1", "auto"], ["auto", "auto"]);
+    same(["auto", "span 1"], ["auto", "auto"]);
+    same(["span 1", "span 1"], ["auto", "auto"]);
+    same(["2", "span 1"], ["2", "auto"]);
+    same(["span 1", "3"], ["auto", "3"]);
+    same(["span 2", "span 3"], ["span 2", "auto"]);
+    same(["auto", "span 2"], ["span 2", "auto"]);
+    same(["span 1", "-1"], ["auto", "-1"]);
+    same(["a", "span 1"], ["a", "auto"]);
+  });
+
+  it("flex-start equals start only on an axis that isn't reversed (C.1.1, probed)", () => {
+    const rows = measured({
+      row: { display: "flex", "flex-direction": "row", "flex-wrap": "nowrap", "justify-content": "flex-start", "align-items": "flex-start" },
+      rowStart: { display: "flex", "flex-direction": "row", "flex-wrap": "nowrap", "justify-content": "start", "align-items": "start" },
+      rev: { display: "flex", "flex-direction": "row-reverse", "flex-wrap": "nowrap", "justify-content": "flex-start", "align-items": "flex-start" },
+      revStart: { display: "flex", "flex-direction": "row-reverse", "flex-wrap": "nowrap", "justify-content": "start", "align-items": "start" },
+      revNormal: { display: "flex", "flex-direction": "row-reverse", "flex-wrap": "nowrap", "justify-content": "normal" },
+      wrapRev: { display: "flex", "flex-direction": "row", "flex-wrap": "wrap-reverse", "align-items": "flex-start", "align-content": "flex-start" },
+      wrapRevStart: { display: "flex", "flex-direction": "row", "flex-wrap": "wrap-reverse", "align-items": "start", "align-content": "start" },
+      item: { "align-self": "flex-start" },
+      itemStart: { "align-self": "start" },
+    });
+    expect(sharedLayoutValue(["row", "rowStart"], "justifyContent", rows).kind).toBe("same");
+    // row-reverse: flex-start (and normal) pack at the right, start at the left.
+    expect(sharedLayoutValue(["rev", "revStart"], "justifyContent", rows).kind).toBe("mixed");
+    expect(sharedLayoutValue(["rev", "revNormal"], "justifyContent", rows)).toEqual({ kind: "same", value: "flex-start" });
+    expect(sharedLayoutValue(["rev", "revStart"], "alignItems", rows).kind).toBe("same");
+    // wrap-reverse flips the cross axis.
+    expect(sharedLayoutValue(["wrapRev", "wrapRevStart"], "alignItems", rows).kind).toBe("mixed");
+    expect(sharedLayoutValue(["wrapRev", "wrapRevStart"], "alignContent", rows).kind).toBe("mixed");
+    expect(sharedLayoutValue(["item", "itemStart"], "alignSelf", rows, ["row", "row"]).kind).toBe("same");
+    expect(sharedLayoutValue(["item", "itemStart"], "alignSelf", rows, ["wrapRev", "wrapRev"]).kind).toBe("mixed");
+  });
+
+  it("a percentage basis in a column container is compared by identity only (C.1.1, probed)", () => {
+    // Probed: in a column container with an auto height, 25% behaves as content (30px of a 400px container).
+    const column = { display: "flex", "flex-direction": "column", width: "100px", height: "400px", ...BOX, "border-top-width": "0px", "border-bottom-width": "0px" };
+    const rows = measured({ c1: column, c2: column, a: { "flex-basis": "25%" }, b: { "flex-basis": "25%" }, x: { "flex-basis": "100px" } });
+    // Same percentage, same parent: equal whatever the definiteness.
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["c1", "c1"])).toEqual({ kind: "same", value: "25%" });
+    // Different parents, or a length: can't be compared reliably — Unknown, never Shared.
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["c1", "c2"]).kind).toBe("unresolved");
+    expect(sharedLayoutValue(["a", "x"], "flexBasis", rows, ["c1", "c1"]).kind).toBe("unresolved");
+  });
+
   it("a percentage flex basis resolves against the parent's main size", () => {
     const rows = measured({
       row: { display: "flex", "flex-direction": "row", width: "400px", height: "100px", ...BOX, "border-left-width": "0px", "border-right-width": "0px" },
@@ -129,12 +184,21 @@ describe("authored track structure and active subgrid (C-QA-01)", () => {
     );
   });
 
-  it("a subgrid axis is active only inside a Flow Grid parent", () => {
+  it("a subgrid axis is active only for an in-flow, uncontained grid item of a grid (C.1.1, measured)", () => {
     const node: EditorElementNode = { id: "n", tag: "div", flowLayout: { display: "grid", grid: settings({ subgrid: { columns: true } }) } };
-    const gridParent: EditorElementNode = { id: "p", tag: "div", flowLayout: { display: "grid", grid: settings({}) } };
-    const blockParent: EditorElementNode = { id: "q", tag: "div" };
-    expect(effectiveSubgrid(node, gridParent)).toBe("columns");
-    expect(effectiveSubgrid(node, blockParent)).toBe("none");
+    const item = { display: "grid", position: "static", contain: "none" };
+    const at = (row: Record<string, string>, parent: Record<string, string>) => effectiveSubgrid(node, "p", measured({ n: row, p: parent }));
+    expect(at(item, { display: "grid" })).toBe("columns");
+    expect(at(item, { display: "block" })).toBe("none");
+    expect(at(item, { display: "flex" })).toBe("none");
+    // Probed in three engines: out of flow or layout/paint containment drops the subgrid; size containment doesn't.
+    expect(at({ ...item, position: "absolute" }, { display: "grid" })).toBe("none");
+    expect(at({ ...item, contain: "layout" }, { display: "grid" })).toBe("none");
+    expect(at({ ...item, contain: "paint" }, { display: "grid" })).toBe("none");
+    expect(at({ ...item, contain: "size" }, { display: "grid" })).toBe("columns");
+    expect(at({ ...item, display: "flex" }, { display: "grid" })).toBe("none");
+    // Unreadable: Unknown, not a guess.
+    expect(effectiveSubgrid(node, "p", measured({ n: item }))).toBeUndefined();
   });
 
   it("the comparison reports resolved geometry and authored structure separately", () => {

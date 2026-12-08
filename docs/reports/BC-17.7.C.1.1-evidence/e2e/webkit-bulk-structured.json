@@ -1,0 +1,49 @@
+{
+ "browserName": "webkit",
+ "before": {
+  "ga": "100px 300px",
+  "gb": "133.328125px 133.328125px 133.34375px"
+ },
+ "design": {
+  "ga": "100px 150px 150px",
+  "gb": "100px 150px 150px",
+  "implicit": [
+   80,
+   40,
+   80,
+   40
+  ],
+  "lines": [
+   200,
+   200
+  ]
+ },
+ "preview": {
+  "ga": "100px 150px 150px",
+  "gb": "100px 150px 150px",
+  "implicit": [
+   80,
+   40,
+   80,
+   40
+  ],
+  "lines": [
+   200,
+   200
+  ]
+ },
+ "export": {
+  "ga": "100px 150px 150px",
+  "gb": "100px 150px 150px",
+  "implicit": [
+   80,
+   40,
+   80,
+   40
+  ],
+  "lines": [
+   200,
+   200
+  ]
+ }
+}

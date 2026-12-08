@@ -230,6 +230,9 @@ describe("placement: end lines and valid unresolved placements (C-QA-05)", () =>
     // Unrelated authored styling the clipboard doesn't carry stays.
     expect(node("dst")?.typography?.color).toBe("#00ff00");
     expect(store().editorNotice?.message).toMatch(/names a grid area its grid doesn't define \("main"\)/);
+    // C.1.1 (C1-QA-04): no exact location is promised (the browser may create implicit lines/tracks); the name is kept.
+    expect(store().editorNotice?.message).toMatch(/names are kept; until the grid defines them, the browser may place these elements in implicit tracks it creates/);
+    expect(store().editorNotice?.message).not.toMatch(/after the grid's explicit tracks/);
 
     store().setSelection(["sub"]);
     store().copyStyleSection("layout");
@@ -247,5 +250,108 @@ describe("placement: end lines and valid unresolved placements (C-QA-05)", () =>
     store().setElementsSettings(["c"], "gridChild", invalid);
     store().setElementsLayoutPatch(["c"], { kind: "gridChild", patch: { set: { columnSpan: 2, columnEnd: 3 } } });
     expect(store().document).toBe(before);
+  });
+});
+
+/*
+ * BC-17.7.C.1.1 (C1-QA-02) — an explicitly chosen value reaches every
+ * destination even when the primary (shown) element already has it. The
+ * fan-out used to diff against the primary only, so choosing the primary's
+ * current value while another element differed changed nothing.
+ */
+describe("explicitly choosing the primary's existing value reaches every element (C1-QA-02)", () => {
+  const typed: TrackList = [{ id: "own", kind: "repeat", count: 3, tracks: [{ kind: "fr", fr: 1 }] }];
+  beforeEach(() => {
+    useEditorStore.setState(initialState, true);
+    store().replaceDocument({
+      id: "page-root",
+      tag: "page",
+      children: [
+        { id: "a", tag: "div", flowLayout: { display: "grid", grid: settings({ columns: 3, justifyItems: "center" }) }, children: [] },
+        { id: "b", tag: "div", flowLayout: { display: "grid", grid: settings({ template: { columns: typed }, justifyItems: "end", rowGap: 12 }) }, children: [] },
+      ],
+    });
+  });
+  afterEach(() => useEditorStore.setState(initialState, true));
+
+  const shownGrid = () => {
+    const shown = grid("a");
+    if (!shown) throw new Error("no grid");
+    return shown;
+  };
+
+  it("a preset count equal to the primary's replaces the other grid's typed axis (one Undo step, Redo restores)", () => {
+    const before = { a: grid("a"), b: grid("b") };
+    const past = store().past.length;
+    // The Columns "3" option on the primary, which already uses 3: the primary record does not change.
+    store().setElementsSettings(["a", "b"], "gridContainer", { ...shownGrid(), columns: 3 }, { fanOutFrom: "a", touched: ["columns", "template.columns"] });
+    expect(grid("a")).toEqual(before.a);
+    expect(grid("b")?.template).toBeUndefined();
+    expect(grid("b")).toMatchObject({ columns: 3, justifyItems: "end", rowGap: 12 });
+    expect(store().past.length).toBe(past + 1);
+    expect(selectHasUnsavedChanges(store())).toBe(true);
+    store().undo();
+    expect(grid("b")).toEqual(before.b);
+    store().redo();
+    expect(grid("b")?.template).toBeUndefined();
+    expect(grid("b")?.columns).toBe(3);
+  });
+
+  it("the primary's alignment, chosen again, is written to the element that differs; nothing else is copied", () => {
+    store().setElementsSettings(["a", "b"], "gridContainer", { ...shownGrid() }, { fanOutFrom: "a", touched: ["justifyItems"] });
+    expect(grid("b")).toEqual({ ...settings({ template: { columns: typed }, rowGap: 12 }), justifyItems: "center" });
+  });
+
+  it("Default chosen while the primary has no value removes the other element's value", () => {
+    store().setElementsLayoutPatch(["a"], { kind: "gridContainer", patch: { remove: ["justifyItems"] } });
+    expect(grid("a")).not.toHaveProperty("justifyItems");
+    // Default on the primary, which already has no value: the record is unchanged, the removal still reaches b.
+    store().setElementsSettings(["a", "b"], "gridContainer", shownGrid(), { fanOutFrom: "a", touched: ["justifyItems"] });
+    expect(grid("a")).not.toHaveProperty("justifyItems");
+    expect(grid("b")).not.toHaveProperty("justifyItems");
+  });
+
+  it("without the touched field the old diff-only behaviour stays (untouched fields are never copied)", () => {
+    store().setElementsSettings(["a", "b"], "gridContainer", { ...shownGrid() }, { fanOutFrom: "a" });
+    expect(grid("b")?.justifyItems).toBe("end");
+    expect(grid("b")?.template?.columns).toEqual(typed);
+  });
+
+  it("an explicit write that is invalid on one destination refuses the whole edit (document, history, redo and dirty kept)", () => {
+    store().replaceDocument({
+      id: "page-root",
+      tag: "page",
+      children: [
+        {
+          id: "parent",
+          tag: "div",
+          flowLayout: { display: "grid", grid: settings({ columns: 2 }) },
+          children: [
+            { id: "a", tag: "div", flowLayout: { display: "grid", grid: settings({ template: { columns: [fr("x")] } }) }, children: [] },
+            { id: "b", tag: "div", flowLayout: { display: "grid", grid: settings({ subgrid: { columns: true } }) }, children: [] },
+          ],
+        },
+      ],
+    });
+    store().setElementsLayoutPatch(["parent"], { kind: "gridContainer", patch: { set: { rowGap: 3 } } });
+    store().undo();
+    const state = store();
+    const snapshot = { document: state.document, past: state.past, future: state.future, dirty: selectHasUnsavedChanges(state) };
+    expect(snapshot.future.length).toBeGreaterThan(0);
+    // The primary's own column tracks, written explicitly: b subgrids its columns, so a template there is invalid.
+    store().setElementsSettings(["a", "b"], "gridContainer", shownGrid(), { fanOutFrom: "a", touched: ["template.columns"] });
+    expect(store().document).toBe(snapshot.document);
+    expect(store().past).toBe(snapshot.past);
+    expect(store().future).toBe(snapshot.future);
+    expect(selectHasUnsavedChanges(store())).toBe(snapshot.dirty);
+    expect(store().editorNotice?.message).toMatch(/Nothing changed/);
+  });
+
+  it("the bulk patch path: setting the value one element already has still reaches the others (one Undo step)", () => {
+    const past = store().past.length;
+    store().setElementsLayoutPatch(["a", "b"], { kind: "gridContainer", patch: { set: { justifyItems: "center" } } });
+    expect(grid("b")?.justifyItems).toBe("center");
+    expect(grid("a")?.justifyItems).toBe("center");
+    expect(store().past.length).toBe(past + 1);
   });
 });

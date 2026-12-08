@@ -1,0 +1,2376 @@
+BC-17.7.C.1.1 — C1-QA-05: recovered BC-17.7.C.1 verification commands
+Recovered 2026-12-07 from the Claude Code session transcript
+(a713aa06-a24f-498a-9011-b23889ec3b1a.jsonl), window 11:50–13:10 UTC,
+every Bash/PowerShell tool call with its key result lines. Part A lists the
+exact commands the C.1 Test report abbreviated; Part B lists the gaps;
+Part C is the full chronological log (196 calls; includes greps/reads).
+
+======================================================================
+A. Exact commands (verbatim)
+======================================================================
+A1. Targeted Vitest set, 27 files (run twice; #83 and #94 in Part C):
+cd "/c/Main Projects/Visual CSS Playground Project"; npx vitest run src/features/editor/commands/flowLayoutCommands.test.ts src/features/editor/hooks/useEditorKeyboardShortcuts.test.ts src/features/editor/stores/useEditorStore.bc10Audit.test.ts src/features/editor/stores/useEditorStore.bc11Audit.test.ts src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts src/features/editor/stores/useEditorStore.gridFlexStageC1.test.ts src/features/editor/stores/useEditorStore.inspectorFoundation.test.ts src/features/editor/stores/useEditorStore.styleClipboard.test.ts src/features/editor/stores/useEditorStore.styleClipboardSection.test.ts src/features/editor/stores/useEditorStore.test.ts src/features/editor/utils/clampGridChildPlacement.test.ts src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorGridChildSection.test.tsx src/features/inspector/components/InspectorGridFlexStageC.test.tsx src/features/inspector/components/InspectorGridFlexStageC1.test.tsx src/features/inspector/components/InspectorLayoutSection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.styleProtection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.test.tsx src/features/inspector/components/InspectorResetAudit.test.tsx src/features/inspector/components/InspectorResetBehavior.test.tsx src/features/inspector/components/InspectorSavedValueNote.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx src/features/inspector/utils/layoutEffectiveValues.test.ts src/features/inspector/utils/inspectorFieldIndex.test.ts src/features/inspector/components/InspectorBulkEffectiveValues.test.tsx 2>&1 | grep -E "×|FAIL|Test Files|Tests " | head -40
+  #83 (12:16 UTC): Test Files 5 failed | 22 passed (27); Tests 7 failed | 472 passed (479)
+      = 2 intended-change failures (gridFlexStageC clamp expectation; sharedControls
+        "Flex children ... Mixed panel" title) + 5 timeouts (5.1–6.6 s)
+  #94 (12:20 UTC, after the two tests were updated):
+      Test Files 3 failed | 24 passed (27); Tests 5 failed | 474 passed (479)
+      = 5 timeouts: InspectorBulkLogicalFields (2), InspectorStateStyling (2),
+        InspectorUnifiedFrame (1), 5.0–6.9 s
+
+A2. Isolation rerun of the three timing-out files (#88, #89):
+cd "/c/Main Projects/Visual CSS Playground Project"; npx vitest run src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx 2>&1 | grep -E "×|✓|Tests |Error" | head -40
+  → Tests 34 passed (34); #89 = the same with --reporter=verbose (timings 0.25–2.7 s)
+
+A3. Baseline worktree of the then-HEAD 4ec2527 (#91–#93):
+cd "/c/Main Projects/Visual CSS Playground Project"; WT="$TEMP/ly-head-c1"; rm -rf "$WT"; git worktree add -q --detach "$WT" HEAD 2>&1 | tail -1; cmd //c mklink /J "$(cygpath -w "$WT")\\node_modules" "$(cygpath -w "$PWD")\\node_modules" >/dev/null; cd "$WT"; npx vitest run <the three files> --reporter=verbose ...
+  → no output: the cmd mklink junction did not take effect (see B2). Junction made
+    with PowerShell instead (#92):
+$wt = Join-Path $env:TEMP "ly-head-c1"; if (-not (Test-Path "$wt\node_modules")) { New-Item -ItemType Junction -Path "$wt\node_modules" -Target "C:\Main Projects\Visual CSS Playground Project\node_modules" | Out-Null }; Test-Path "$wt\node_modules\vitest"
+  #93: cd "$TEMP/ly-head-c1" && npx vitest run src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx --reporter=verbose 2>&1 | grep -E "different effective values read Mixed|equal effective values with different|offers Default, the element|hides what isn't per-state|shows component properties apart|Tests "
+  → Tests 34 passed (34) at HEAD (isolated)
+
+A4. Baseline 22-file Vitest set at 4ec2527 (#95) — the exact command:
+cd "$TEMP/ly-head-c1" && list=""; for f in src/features/editor/commands/flowLayoutCommands.test.ts src/features/editor/hooks/useEditorKeyboardShortcuts.test.ts src/features/editor/stores/useEditorStore.bc10Audit.test.ts src/features/editor/stores/useEditorStore.bc11Audit.test.ts src/features/editor/stores/useEditorStore.inspectorFoundation.test.ts src/features/editor/stores/useEditorStore.styleClipboard.test.ts src/features/editor/stores/useEditorStore.styleClipboardSection.test.ts src/features/editor/stores/useEditorStore.test.ts src/features/editor/utils/clampGridChildPlacement.test.ts src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorGridChildSection.test.tsx src/features/inspector/components/InspectorLayoutSection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.styleProtection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.test.tsx src/features/inspector/components/InspectorResetAudit.test.tsx src/features/inspector/components/InspectorResetBehavior.test.tsx src/features/inspector/components/InspectorSavedValueNote.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx src/features/inspector/utils/inspectorFieldIndex.test.ts src/features/inspector/components/InspectorBulkEffectiveValues.test.tsx; do [ -f "$f" ] && list="$list $f"; done; echo "$list" | wc -w; npx vitest run $list 2>&1 | grep -E "×|Test Files|Tests " | head -12
+  → 22 files; Test Files 3 failed | 19 passed (22); Tests 3 failed | 422 passed (425)
+    Failing (timeouts, 5.8–6.3 s): InspectorBulkLogicalFields "different effective
+    values read Mixed…", InspectorStateStyling "offers Default…", InspectorUnifiedFrame
+    "shows component properties apart from styling…".
+  The 27-file set minus the five C.1-only/C.1-rewritten files (gridFlexStageC,
+  gridFlexStageC1, InspectorGridFlexStageC, InspectorGridFlexStageC1,
+  layoutEffectiveValues).
+
+A5. Temporary three-engine config (#102), verbatim (deleted after C.1):
+cat > playwright.zzc1.config.ts <<'EOF2'
+import { defineConfig, devices } from "@playwright/test";
+import base from "./playwright.config";
+
+// Throwaway three-engine config for BC-17.7.C.1 (deleted after the run).
+export default defineConfig({
+  ...base,
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
+});
+EOF2
+  Runs: #102 --project=chromium → 1 failed (fixture key "alt"; ProjectSerializationError),
+  #108 -g "C-QA-04" --project=chromium → 1 failed (typed minWidth fixture), then fixed;
+  #124 --workers=3 → 9 passed (39.6 s, dev server);
+  #172 --workers=3 → 9 passed (27.5 s; `next start` production server on :3000,
+  reused by the base config's webServer.reuseExistingServer).
+
+A6. Changed-file ESLint (#146), verbatim:
+cd "/c/Main Projects/Visual CSS Playground Project" && npx eslint $( (git diff --name-only; git ls-files --others --exclude-standard) | grep -E "\.(ts|tsx)$" | grep -v "^playwright.zz") 2>&1 | grep -v "^warning: in the working copy" | tail -20; echo "eslint exit ${PIPESTATUS[0]}"
+  → eslint exit 0
+
+A7. `as` / non-null scan of changed production files (#147), verbatim:
+for f in $( (git diff --name-only; git ls-files --others --exclude-standard) 2>/dev/null | grep -E "^src/.*\.(ts|tsx)$" | grep -v test); do grep -Hn " as [A-Za-z{(\[]\|[a-zA-Z)\]]![.;,)]" $f | grep -v "as const"; done; echo scan-done
+
+A8. Type check (#133): npx tsc --noEmit -p . 2>&1 | tail -20; echo TSC_EXIT=$?
+  → 10 errors in the two e2e specs (a local `document` shadowing the DOM global
+    inside page.evaluate; a 10-column preset); fixed by a node rename script (#134)
+    → clean on rerun.
+A9. Build (#135): npx next build 2>&1 | tail -25 → ✓ Compiled successfully in 7.6 s.
+A10. Production server (#136): npx next start -p 3000 (background; stopped by PID).
+A11. Performance: LAYOUTRY_PERF=1 npx playwright test e2e/perf/layout-comparison.spec.ts --workers=1
+  #137 first attempt: no result for ~10 min, then "Page crashed" (#158; Structure
+  tab not opened — spec defect); #159 EADDRINUSE from a second `next start`
+  (the first server was still serving); #166 strict-mode locator failure; #167
+  .first() fix → 2 passed (21.1 s); #173 2 passed (23.6 s); #175 counter
+  comment fix → 2 passed (21.2 s) = the retained perf JSON.
+
+======================================================================
+B. Gaps found while recovering
+======================================================================
+B1. The C.1 Test report listed only the second 27-file run (474/479). The first
+    run (#83: 7 failed | 472 passed, 5 files) is not in it; its 2 extra failures
+    were the intended-change expectations later updated (report §1). Now
+    recorded here and corrected in the C.1 Test report.
+B2. The first worktree command's `cmd //c mklink /J` junction silently failed
+    under Git Bash (no output at all); the PowerShell junction (#92) is what made
+    the baseline runs possible. Recorded here.
+B3. The tsc fix (#134) was a `node -e` rename script; its body isn't reproduced
+    (only a variable rename in two e2e specs; the specs as committed are the result).
+B4. The perf runs' first attempts (#137/#158/#159/#166) were missing from the
+    report's command list as individual commands; summarized there, listed here.
+B5. Nothing else is missing: every Vitest/Playwright/ESLint/tsc/build command of
+    C.1 is in Part C with its result lines.
+
+======================================================================
+C. Full chronological log (Bash/PowerShell calls, key result lines)
+======================================================================
+#1 2026-12-07T11:54:06.858Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; cat src/features/inspector/hooks/useRenderedStyles.ts src/features/inspector/hooks/useRenderedTypography.ts src/features/inspector/hooks/useMeasuredTarget.ts; wc -l src/features/inspector/utils/typographyEffectiveValues.ts src/features/inspector/utils/effectiveCss.ts src/features/inspector/components/InspectorBulkTypographySection.tsx
+--- result (key lines) ---
+
+
+#2 2026-12-07T11:54:08.745Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; cat src/features/inspector/utils/effectiveCss.ts; sed -n 1,214p src/features/inspector/utils/typographyEffectiveValues.ts
+--- result (key lines) ---
+export function effectiveRowState<T>(shared: SharedValue<T>, anyAuthored: boolean, error?: string): "invalid" | "mixed" | "set" | "unset" {
+  if (error) return "invalid";
+
+#3 2026-12-07T11:54:11.922Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; cat src/features/inspector/utils/layoutComparison.ts; grep -n "layout\|Layout\|gridChild\|flexChild\|fanOut\|fan-out\|setElementsSettings" src/features/inspector/components/InspectorMultiNodeSummary.tsx | head -80
+--- result (key lines) ---
+
+
+#4 2026-12-07T11:54:13.858Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 130,330p src/features/inspector/components/InspectorMultiNodeSummary.tsx; sed -n 450,600p src/features/inspector/components/InspectorMultiNodeSummary.tsx
+--- result (key lines) ---
+
+
+#5 2026-12-07T11:54:18.365Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; f=$(grep -rl "export function InspectorSectionFanOut" src); echo $f; cat $f; cat src/features/inspector/utils/sectionUniformity.ts
+--- result (key lines) ---
+
+
+#6 2026-12-07T11:54:31.757Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; wc -l src/features/inspector/components/InspectorBulk*.tsx; cat src/features/inspector/components/InspectorBulkDisplaySection.tsx | head -250
+--- result (key lines) ---
+
+
+#7 2026-12-07T11:54:35.442Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "setElements[A-Za-z]*\s*[:(]" src/features/editor/stores/useEditorStore.ts | head -40; grep -n "setElementsSettings" -A60 src/features/editor/stores/useEditorStore.ts | grep -n "" | sed -n 1,5p
+--- result (key lines) ---
+
+
+#8 2026-12-07T11:54:38.400Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 4830,4900p src/features/editor/stores/useEditorStore.ts; grep -n "function setElementsTypographyFieldCommand\|function mutateBulk\|function applyBulk\|bulkMutate" -r src/features/editor | head; cat src/features/editor/commands/sectionSettingsCommands.ts | head -120
+--- result (key lines) ---
+
+
+#9 2026-12-07T11:54:41.679Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 120,260p src/features/editor/commands/sectionSettingsCommands.ts; cat src/features/editor/rules/layoutSettingsValidation.ts
+--- result (key lines) ---
+  const issue = result.error.issues[0];
+
+#10 2026-12-07T11:56:19.283Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n -i "QA-04\|minmax\|auto-fill\|autoRows\|implicit\|place-\|fit-content\|gridChild\|subgrid\|track" docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt | head -60
+--- result (key lines) ---
+125:  ⇒ every track fixed-size, unique entry ids; areas ≤12×12, rectangular names
+
+#11 2026-12-07T11:56:21.405Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 100,140p docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt; grep -n "place" -i docs/architecture/*.md | head -20
+--- result (key lines) ---
+  ⇒ every track fixed-size, unique entry ids; areas ≤12×12, rectangular names
+
+#12 2026-12-07T11:56:25.358Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "track\|Track\|repeat\|minmax\|fitContent\|fixed\|autoRows\|MAX_" src/features/editor/schemas/extendedStylingSchemas.ts | head -80; cat src/features/editor/types/gridTracks.ts | head -80
+--- result (key lines) ---
+ * expanded track count ≤ 96 (bounded complexity). Each entry has a stable id
+ * ≤ 12 × 12, and each name covers exactly one filled rectangle.
+
+#13 2026-12-07T11:56:30.429Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 213,330p src/features/editor/schemas/extendedStylingSchemas.ts; cat src/features/inspector/components/InspectorGridTrackSizeField.tsx
+--- result (key lines) ---
+
+
+#14 2026-12-07T11:56:42.631Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "ImplicitTracks" -A60 src/features/inspector/components/InspectorGridContainerControls.tsx | head -90; grep -n "end line\|endLine\|MAX_GRID_LINE\|min=\|max=" src/features/inspector/components/InspectorGridChildSection.tsx | head -30; grep -n "MAX_TRACK_LIST_ENTRIES\|MAX_REPEAT\|disabled" src/features/inspector/components/InspectorGridTrackListEditor.tsx | head
+--- result (key lines) ---
+
+
+#15 2026-12-07T11:56:44.766Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 30,60p src/features/inspector/components/InspectorGridChildSection.tsx; sed -n 110,200p src/features/inspector/components/InspectorGridTrackListEditor.tsx
+--- result (key lines) ---
+      {error && (
+          Not applied: {error}.
+
+#16 2026-12-07T11:56:58.208Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; cat src/features/canvas/utils/resolveFlexOrGridChildStyle.ts; grep -rn "box-sizing\|boxSizing" src/features/canvas/styling/*.ts src/features/canvas/utils/documentDefaultStyles.ts 2>/dev/null | head
+--- result (key lines) ---
+
+
+#17 2026-12-07T11:57:02.553Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 1,60p src/features/export/utils/exportBaseStylesheet.ts; grep -rn "border-box" src/app src/styles src/features/canvas 2>/dev/null | head
+--- result (key lines) ---
+
+
+#18 2026-12-07T11:57:08.657Z
+$ cd "/c/Users/User/.claude/projects/c--Main-Projects-Visual-CSS-Playground-Project/memory"; cat feedback_content_never_escapes_container.md
+--- result (key lines) ---
+
+
+#19 2026-12-07T11:57:12.583Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -rn "overflowWrap\|overflow-wrap\|wordBreak: \|minWidth: 0\|min-width: 0" src/features/canvas --include=*.ts | grep -v test | head -20
+--- result (key lines) ---
+
+
+#20 2026-12-07T11:57:22.537Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "resolveFlexOrGridChildStyle\|resolveSizeConstraintsStyle\|\.\.\." src/features/canvas/utils/elementStyleRecipes.ts | head -60
+--- result (key lines) ---
+
+
+#21 2026-12-07T11:57:51.186Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -rln "pasteStyle" src/features/editor | head; ls docs/architecture | grep -i -E "clip|copy|style"
+--- result (key lines) ---
+
+
+#22 2026-12-07T11:57:53.281Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "pasteStyle:" -A80 src/features/editor/stores/useEditorStore.ts | head -120
+--- result (key lines) ---
+
+
+#23 2026-12-07T11:57:55.295Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "function pasteStyleIntoSelection" -A90 src/features/editor/stores/useEditorStore.ts | head -130
+--- result (key lines) ---
+
+
+#24 2026-12-07T11:57:57.301Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; f=$(grep -rl "export function applyStyleSnapshot" src); echo $f; grep -n "gridChild\|flexChild\|flowLayout\|layout\b\|compatib\|function applyStyleSnapshot" $f | head -60
+--- result (key lines) ---
+
+
+#25 2026-12-07T11:57:59.937Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 20,45p src/features/editor/commands/styleClipboardCommands.ts; sed -n 285,335p src/features/editor/commands/styleClipboardCommands.ts; sed -n 425,520p src/features/editor/commands/styleClipboardCommands.ts
+--- result (key lines) ---
+
+
+#26 2026-12-07T11:58:04.652Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; cat src/features/editor/utils/clampGridChildPlacement.ts; git diff src/features/editor/utils/clampGridChildPlacement.ts | head -80
+--- result (key lines) ---
+
+
+#27 2026-12-07T11:58:21.647Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 2111,2200p src/features/editor/stores/useEditorStore.ts
+--- result (key lines) ---
+
+
+#28 2026-12-07T11:58:23.710Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 2200,2290p src/features/editor/stores/useEditorStore.ts
+--- result (key lines) ---
+
+
+#29 2026-12-07T11:59:49.630Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; cat src/features/inspector/types/sharedValue.ts; cat src/features/inspector/components/InspectorSharedValueNote.tsx; sed -n 1,109p src/features/inspector/components/InspectorBulkNumberField.tsx; grep -n "interface\|^  [a-zA-Z?]*:" src/features/inspector/components/InspectorSegmentedRow.tsx src/features/inspector/components/InspectorMixedSectionPanel.tsx src/features/inspector/components/InspectorPropertyRow.tsx | head -60
+--- result (key lines) ---
+  if (nodes.length === 0) throw new Error("resolveSharedValue requires at least one node");
+src/features/inspector/components/InspectorPropertyRow.tsx:20:  error?: string;
+
+#30 2026-12-07T11:59:54.061Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "useFanOutSetter\|useFanOutIds\|const ITEM_ALIGN\|const CONTENT_\|_OPTIONS\b\|_LABEL\b\|_BY_LABEL\b" src/features/inspector/components/InspectorLayoutSection.tsx src/features/inspector/components/InspectorGridContainerControls.tsx src/features/inspector/components/InspectorGridChildSection.tsx src/features/inspector/components/InspectorFlexChildSection.tsx | head -40
+--- result (key lines) ---
+
+
+#31 2026-12-07T11:59:57.126Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "FanOut\|state.set" src/features/inspector/components/InspectorGridChildSection.tsx src/features/inspector/components/InspectorFlexChildSection.tsx; sed -n 41,60p src/features/inspector/components/InspectorGridContainerControls.tsx; cat src/features/editor/types/flowLayout.ts | sed -n 1,200p | grep -n "export\|  [a-zA-Z]*?*:" | head -80
+--- result (key lines) ---
+
+
+#32 2026-12-07T11:59:59.870Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "start\|flex-" src/features/canvas/utils/resolveFlowLayoutStyle.ts | head -30
+--- result (key lines) ---
+
+
+#33 2026-12-07T12:00:08.108Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; ls e2e/support; grep -rn "__\w*[Ss]tore\|window\.\w*store" e2e/support src/features/editor/components/EditorApp.tsx src/app 2>/dev/null | head; grep -rln "1000\|1,000\|perf" e2e/*.spec.ts | head
+--- result (key lines) ---
+
+
+#34 2026-12-07T12:00:10.261Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 1,60p e2e/support/perfFixtures.ts; grep -n "export async function\|export function" e2e/support/inspector.ts e2e/support/parityFixtures.ts
+--- result (key lines) ---
+ * BC-17.3 performance fixture: a Free container (760 × 2,600) with 999
+
+#35 2026-12-07T12:00:13.657Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -rln "perfDocument" e2e | head; grep -rn "Control+a\|ControlOrMeta+a\|modifiers: \[\"Shift\"\]\|Shift+click\|keyboard.down(\"Shift\")" e2e/*.spec.ts | head -5
+--- result (key lines) ---
+
+
+#36 2026-12-07T12:00:16.474Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; ls e2e/perf; sed -n 1,80p e2e/perf/stylesheet-pipeline.spec.ts; grep -rn "select all\|Select all\|selectAll" src/features/editor/hooks/useEditorKeyboardShortcuts.ts | head -3; ls playwright*.ts; grep -n "testIgnore\|testDir\|perf" playwright.config.ts
+--- result (key lines) ---
+ * Fixture: a Free container (760 × 2,600) with 999 Free children in a
+
+#37 2026-12-07T12:00:19.222Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "select\|Shift\|Control" e2e/perf/inspector-frame.spec.ts | head -20; grep -rn "selectAll\|\"a\"" src/features/editor/hooks/useEditorKeyboardShortcuts.ts | head
+--- result (key lines) ---
+
+
+#38 2026-12-07T12:00:22.429Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -rli "marquee" src/features --include=*.tsx | head -5; grep -rn "Select all\|selectAllChildren\|selectChildren" src/features --include=*.ts* | grep -v test | head -5
+--- result (key lines) ---
+
+
+#39 2026-12-07T12:00:28.310Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -rn "shiftKey" src/features/structure* src/features/*/components/Structure* 2>/dev/null | head -5; ls src/features
+--- result (key lines) ---
+
+
+#40 2026-12-07T12:00:30.510Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -rln "shiftKey" src/features | grep -v test | head; grep -rn "selectRange\|rangeSelect\|extendSelection" src/features/editor/stores/useEditorStore.ts | head -5
+--- result (key lines) ---
+
+
+#41 2026-12-07T12:00:35.007Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "shiftKey\|\"End\"\|\"Home\"\|ArrowDown" src/features/editor/components/structure/StructureTree.tsx | head -20
+--- result (key lines) ---
+
+
+#42 2026-12-07T12:01:41.967Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "function guardedBulkStyleMutation\|function routedLiveWrite\|function liveStyleEntries\|function recordLiveGesture" -A12 src/features/editor/stores/useEditorStore.ts | head -70; grep -n "setGridContainerSettings\b" src/features/editor/commands/flowLayoutCommands.ts; grep -n "export function setGridContainerSettings" -A30 src/features/editor/commands/flowLayoutCommands.ts
+--- result (key lines) ---
+
+
+#43 2026-12-07T12:02:34.503Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/editor/commands/layoutPatchCommands.ts";let s=fs.readFileSync(f,"utf8");
+const start=s.indexOf("  return toPatch<T>(set, remove);");
+s=s.replace("  return toPatch<T>(set, remove);","  return toPatch(current, next, set, remove);");
+const a=s.indexOf("/** Narrows the untyped diff");const b=s.indexOf("/** Whether the patch changes nothing. */");
+s=s.slice(0,a)+`/** The untyped diff as a patch of T: every key came from Object.keys of \`current\` or \`next\`, which the guard re-checks. */
+function toPatch<T extends object>(current: T, next: T, set: Record<string, unknown>, remove: readonly string[]): LayoutRecordPatch<T> {
+  const isOwnKey = (key: string): key is Extract<keyof T, string> => Object.hasOwn(current, key) || Object.hasOwn(next, key);
+  const patch: LayoutRecordPatch<T> = {};
+  if (Object.keys(set).length > 0) patch.set = Object.assign<Partial<T>, Record<string, unknown>>({}, set);
+  const typedRemove = remove.filter(isOwnKey);
+  if (typedRemove.length > 0) patch.remove = typedRemove;
+  return patch;
+}
+
+`+s.slice(b);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | grep layoutPatch | head
+--- result (key lines) ---
+src/features/editor/commands/layoutPatchCommands.ts(104,9): error TS2322: Type 'T' is not assignable to type 'Record<string, unknown>'.
+src/features/editor/commands/layoutPatchCommands.ts(105,9): error TS2322: Type 'T' is not assignable to type 'Record<string, unknown>'.
+src/features/editor/commands/layoutPatchCommands.ts(165,104): error TS2345: Argument of type 'LayoutRecordPatch<FlexContainerSettings>' is not assignable to parameter of type 'LayoutRecordPatch<object>'.
+src/features/editor/commands/layoutPatchCommands.ts(169,104): error TS2345: Argument of type 'LayoutRecordPatch<GridContainerSettings>' is not assignable to parameter of type 'LayoutRecordPatch<object>'.
+src/features/editor/commands/layoutPatchCommands.ts(173,107): error TS2345: Argument of type 'LayoutRecordPatch<FlexChildSettings>' is not assignable to parameter of type 'LayoutRecordPatch<object>'.
+src/features/editor/commands/layoutPatchCommands.ts(178,107): error TS2345: Argument of type 'LayoutRecordPatch<GridChildSettings>' is not assignable to parameter of type 'LayoutRecordPatch<object>'.
+src/features/editor/commands/layoutPatchCommands.ts(194,58): error TS2345: Argument of type 'LayoutRecordPatch<FlexContainerSettings>' is not assignable to parameter of type 'LayoutRecordPatch<object>'.
+src/features/editor/commands/layoutPatchCommands.ts(196,58): error TS2345: Argument of type 'LayoutRecordPatch<GridContainerSettings>' is not assignable to parameter of type 'LayoutRecordPatch<object>'.
+src/features/editor/commands/layoutPatchCommands.ts(198,73): error TS2345: Argument of type 'LayoutRecordPatch<FlexChildSettings>' is not assignable to parameter of type 'LayoutRecordPatch<object>'.
+src/features/editor/commands/layoutPatchCommands.ts(200,73): error TS2345: Argument of type 'LayoutRecordPatch<GridChildSettings>' is not assignable to parameter of type 'LayoutRecordPatch<object>'.
+
+#44 2026-12-07T12:02:50.501Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/editor/commands/layoutPatchCommands.ts";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(!s.includes(a))throw new Error("missing "+a);s=s.replace(a,b)};
+rep("function mergeRecord(base: object, patch: LayoutRecordPatch<object>, nested: ReadonlySet<string>): Record<string, unknown> {\n  const out: Record<string, unknown> = { ...base };","function mergeRecord<T extends object>(base: T, patch: LayoutRecordPatch<T>, nested: ReadonlySet<string>): Record<string, unknown> {\n  const out: Record<string, unknown> = Object.fromEntries(Object.entries(base));");
+rep("  const currentRecord: Record<string, unknown> = { ...current };\n  const nextRecord: Record<string, unknown> = { ...next };","  const currentRecord: Record<string, unknown> = Object.fromEntries(Object.entries(current));\n  const nextRecord: Record<string, unknown> = Object.fromEntries(Object.entries(next));");
+rep("export function isEmptyLayoutPatch(patch: LayoutRecordPatch<object>): boolean","export function isEmptyLayoutPatch<T extends object>(patch: LayoutRecordPatch<T>): boolean");
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | grep layoutPatch | head
+--- result (key lines) ---
+
+
+#45 2026-12-07T12:03:00.814Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 1000,1013p src/features/editor/stores/useEditorStore.ts; grep -n "^import.*layoutSettingsValidation\|isLayoutSettingsKind," src/features/editor/stores/useEditorStore.ts | head
+--- result (key lines) ---
+
+
+#46 2026-12-07T12:03:12.679Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/editor/stores/useEditorStore.ts";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`    value: SectionSettingsValues[K],
+    options?: { live?: boolean },
+  ) => void;
+  setElementsBackgroundField: <`,`    value: SectionSettingsValues[K],
+    /**
+     * BC-17.7.C.1 (C-QA-02): \`fanOutFrom\` is the element a fanned-out
+     * single-selection section shows. A Flexbox/Grid record it writes is
+     * turned into the fields that changed on that element and merged into
+     * each element's own record (setElementsLayoutPatch), never written whole.
+     */
+    options?: { live?: boolean; fanOutFrom?: string },
+  ) => void;
+  /**
+   * BC-17.7.C.1 (C-QA-02): a per-field Flexbox/Grid edit on every element in
+   * \`ids\` (layoutPatchCommands): each element's other fields are kept. Every
+   * destination is validated first; one refusal changes nothing (notice, no
+   * history). One history entry; \`live\` records none (a gesture).
+   */
+  setElementsLayoutPatch: (
+    ids: readonly string[],
+    write: LayoutPatchWrite,
+    options?: { live?: boolean },
+  ) => void;
+  setElementsBackgroundField: <`);
+rep(`  setElementsSettings: (ids, key, value, options) =>
+    set((state) => {
+`,`  setElementsSettings: (ids, key, value, options) => {
+    // BC-17.7.C.1 (C-QA-02): a fanned-out layout section's write becomes a per-field patch.
+    const patch = options?.fanOutFrom
+      ? fanOutLayoutPatch(get().document, options.fanOutFrom, key, value)
+      : null;
+    if (patch) {
+      get().setElementsLayoutPatch(ids, patch, { live: options?.live });
+      return;
+    }
+    set((state) => {
+`);
+// close: find the end of setElementsSettings set(...) block: it ends with "    }),\n\n  setElementsTypographyField:"
+rep(`            ...recordLiveGesture(state, liveStyleEntries(state, ids)),
+          };
+    }),
+
+  setElementsTypographyField:`,`            ...recordLiveGesture(state, liveStyleEntries(state, ids)),
+          };
+    });
+  },
+
+  setElementsLayoutPatch: (ids, write, options) =>
+    set((state) => {
+      const refusal = layoutPatchRefusal(state.document, ids, write);
+      if (refusal) return nextEditorNoticeState(state, refusal);
+      if (!options?.live)
+        return guardedBulkStyleMutation(state, ids, (document) =>
+          applyLayoutPatch(document, ids, write),
+        );
+      const protections = ids.map((id) =>
+        getStyleProtection(state.document, id),
+      );
+      if (protections.some((result) => result.protected))
+        return nextEditorNoticeState(
+          state,
+          describeStyleLockNotice(protections, true),
+        );
+      const document = routedLiveWrite(state, ids, (current) =>
+        applyLayoutPatch(current, ids, write),
+      );
+      if (!isDocumentNode(document)) return document;
+      return document === state.document
+        ? {}
+        : {
+            document,
+            ...recordLiveGesture(state, liveStyleEntries(state, ids)),
+          };
+    }),
+
+  setElementsTypographyField:`);
+rep(`  isLayoutSettingsKind,`,`  isLayoutSettingsKind,`);
+// add import
+s=s.replace(/(import \{[^}]*isLayoutSettingsKind,[^}]*\} from "[^"]+";\n)/,`$1import {
+  applyLayoutPatch,
+  fanOutLayoutPatch,
+  layoutPatchRefusal,
+  type LayoutPatchWrite,
+} from "@/features/editor/commands/layoutPatchCommands";
+`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | head
+--- result (key lines) ---
+
+
+#47 2026-12-07T12:03:40.459Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/editor/utils/clampGridChildPlacement.ts";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(` * lines, so they are never clamped.
+ */`,` * lines, so they are never clamped.
+ *
+ * BC-17.7.C.1 (C-QA-05): an axis placed by an explicit end line is a pair
+ * of authored lines, so its start isn't ceilinged either — ceilinging only
+ * the start (start 4 / end 5 in a 2-column grid becoming 2 / 5) silently
+ * widened the item to three tracks. Lines past the explicit grid are valid
+ * CSS: the browser adds implicit tracks, exactly as for the end line.
+ */`);
+rep(`    columnStart: clampTrackStart(settings.columnStart, columnCount),`,`    columnStart: clampTrackStart(settings.columnStart, settings.columnEnd === undefined ? columnCount : "auto"),`);
+rep(`    rowStart: clampTrackStart(settings.rowStart, rowCount),`,`    rowStart: clampTrackStart(settings.rowStart, settings.rowEnd === undefined ? rowCount : "auto"),`);
+fs.writeFileSync(f,s);
+EOF
+echo ok
+--- result (key lines) ---
+
+
+#48 2026-12-07T12:03:59.925Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "export function gridAreaNames" -A3 src/features/editor/utils/gridTemplateEditing.ts; node - <<'EOF'
+const fs=require("fs");const f="src/features/editor/stores/useEditorStore.ts";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`  const skippedLabels = [...result.skipped, ...new Set(stateSkips)];
+  const message =
+    skippedLabels.length > 0
+      ? stylePastedWithSkipsNotice(skippedLabels) + reuse
+      : reuse.trim();`,`  const skippedLabels = [...result.skipped, ...new Set(stateSkips)];
+  // BC-17.7.C.1 (C-QA-05): valid placements the destination doesn't resolve yet are named, never clamped or dropped.
+  const placement = gridPlacementNotes(state.document, result.document, ids);
+  const message =
+    skippedLabels.length > 0
+      ? stylePastedWithSkipsNotice(skippedLabels) + reuse + placement
+      : (reuse + placement).trim();`);
+s=s.replace(`} from "@/features/editor/commands/layoutPatchCommands";\n`,`} from "@/features/editor/commands/layoutPatchCommands";\nimport { gridPlacementNotes } from "@/features/editor/utils/gridPlacementNotes";\n`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | head
+--- result (key lines) ---
+
+
+#49 2026-12-07T12:04:28.789Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/inspector/hooks/useRenderedStyles.ts";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`import { useLayoutEffect, useState } from "react";`,`import { useLayoutEffect, useRef, useState } from "react";`);
+rep(` * Display only: nothing measured is ever written to the document.
+ */
+export function useRenderedStyles(
+  nodeIds: readonly string[],
+  cssProperties: readonly string[],
+): MeasuredStyles | null {`,` * Display only: nothing measured is ever written to the document.
+ *
+ * BC-17.7.C.1 (C-QA-01): \`observeResize\` also re-reads when a measured
+ * element's box changes size without a document change (the canvas width,
+ * a parent's resize): resolved grid tracks and percentage gaps depend on
+ * it. One ResizeObserver for all the elements; its initial notification
+ * (sent for every observed element) is skipped — that read just happened.
+ */
+export function useRenderedStyles(
+  nodeIds: readonly string[],
+  cssProperties: readonly string[],
+  options?: { observeResize?: boolean },
+): MeasuredStyles | null {`);
+rep(`  const simulationRevision = useSimulationRevision();
+
+  useLayoutEffect(() => {
+    if (nodeIds.length === 0) return;`,`  const simulationRevision = useSimulationRevision();
+  const observeResize = options?.observeResize === true;
+  const [resizeRevision, setResizeRevision] = useState(0);
+  const observedKey = useRef("");
+
+  useLayoutEffect(() => {
+    if (!observeResize || nodeIds.length === 0 || typeof ResizeObserver === "undefined") return;
+    let initial = true;
+    const observer = new ResizeObserver(() => {
+      if (initial) {
+        initial = false;
+        return;
+      }
+      setResizeRevision((revision) => revision + 1);
+    });
+    for (const nodeId of nodeIds) {
+      const target = window.document.querySelector<HTMLElement>(\`[data-document-surface] [data-node-id="\${CSS.escape(nodeId)}"]\`);
+      if (target) observer.observe(target);
+    }
+    observedKey.current = key;
+    return () => observer.disconnect();
+    // The observed elements are the ones the measurement reads (same key); re-observe when the Canvas re-renders them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [observeResize, key, documentModel]);
+
+  useLayoutEffect(() => {
+    if (nodeIds.length === 0) return;`);
+rep(`  }, [key, documentModel, simulationRevision]);`,`  }, [key, documentModel, simulationRevision, resizeRevision]);`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | head; npx eslint src/features/inspector/hooks/useRenderedStyles.ts 2>&1 | tail -5
+--- result (key lines) ---
+
+
+#50 2026-12-07T12:04:52.255Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/inspector/hooks/useRenderedStyles.ts";let s=fs.readFileSync(f,"utf8");
+s=s.replace(`import { useLayoutEffect, useRef, useState } from "react";`,`import { useLayoutEffect, useState } from "react";`).replace(`  const observedKey = useRef("");\n`,"").replace(`    observedKey.current = key;\n`,"");
+fs.writeFileSync(f,s);
+EOF
+grep -n "observedKey\|useRef" src/features/inspector/hooks/useRenderedStyles.ts
+--- result (key lines) ---
+
+
+#51 2026-12-07T12:06:07.700Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; cat src/features/inspector/components/InspectorMixedSectionPanel.tsx; ls src/features/inspector/components | grep -i -E "toggle|switch"; grep -n "Dense packing" -B2 -A12 src/features/inspector/components/InspectorGridContainerControls.tsx | head -30
+--- result (key lines) ---
+
+
+#52 2026-12-07T12:06:31.627Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 1,34p src/features/inspector/components/InspectorGridContainerControls.tsx; sed -n 293,330p src/features/inspector/components/InspectorGridContainerControls.tsx
+--- result (key lines) ---
+
+
+#53 2026-12-07T12:06:40.496Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/inspector/components/InspectorGridContainerControls.tsx";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`} from "@/features/editor/utils/gridTemplateEditing";
+`,`} from "@/features/editor/utils/gridTemplateEditing";
+import {
+  GRID_PLACE_CONTENT_OPTIONS,
+  PLACE_ITEMS_OPTIONS,
+  placeContentOption,
+  placeContentValue,
+  placeItemsOption,
+  placeItemsValue,
+} from "@/features/inspector/utils/placeAlignment";
+`);
+rep(`      <InspectorSegmentedRow
+        label="Justify items"`,`      {/* BC-17.7.C.1 (C-QA-06): both longhands in one write; Default removes both. */}
+      <InspectorSegmentedRow
+        label="Place items"
+        help="Sets Justify items and Align items together (CSS place-items). Shows a value only while both agree; edit them separately below."
+        state={grid.justifyItems || grid.alignItems ? "set" : "unset"}
+        reset={optionalReset("place items", "justifyItems", "alignItems")}
+        options={[...PLACE_ITEMS_OPTIONS]}
+        activeOption={placeItemsOption(grid.justifyItems, grid.alignItems)}
+        onSelect={(option) => {
+          const place = placeItemsValue(option);
+          if (!place) return;
+          onChange(place.value ? { ...grid, justifyItems: place.value, alignItems: place.value } : without(grid, "justifyItems", "alignItems"));
+        }}
+      />
+      <InspectorSegmentedRow
+        label="Justify items"`);
+rep(`      <InspectorSegmentedRow
+        label="Justify content"`,`      <InspectorSegmentedRow
+        label="Place content"
+        help="Sets Justify content and Align content together (CSS place-content), with the values both accept. Shows a value only while both agree."
+        state={grid.justifyContent || grid.alignContent ? "set" : "unset"}
+        reset={optionalReset("place content", "justifyContent", "alignContent")}
+        options={[...GRID_PLACE_CONTENT_OPTIONS]}
+        activeOption={placeContentOption(grid.justifyContent, grid.alignContent)}
+        onSelect={(option) => {
+          const place = placeContentValue(option);
+          if (!place) return;
+          onChange(place.value ? { ...grid, justifyContent: place.value, alignContent: place.value } : without(grid, "justifyContent", "alignContent"));
+        }}
+      />
+      <InspectorSegmentedRow
+        label="Justify content"`);
+fs.writeFileSync(f,s);
+EOF
+grep -n "const without\|function without\|const optionalReset" -A4 src/features/inspector/components/InspectorGridContainerControls.tsx | head -16
+--- result (key lines) ---
+
+
+#54 2026-12-07T12:06:43.121Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 184,290p src/features/inspector/components/InspectorLayoutSection.tsx
+--- result (key lines) ---
+
+
+#55 2026-12-07T12:06:50.470Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/inspector/components/InspectorLayoutSection.tsx";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`      <InspectorSegmentedRow
+        label="Justify content"
+        state={flexState("justifyContent")}`,`      {/* BC-17.7.C.1 (C-QA-06): place-content needs several lines (align-content), so it is offered only while Wrap is on. */}
+      {flex.wrap === "wrap" && (
+        <InspectorSegmentedRow
+          label="Place content"
+          state={flexState("justifyContent") === "set" || flex.alignContent !== undefined ? "set" : "unset"}
+          reset={
+            <InspectorResetButton
+              onReset={() => onChange(withoutAlignContent({ ...flex, justifyContent: DEFAULT_FLEX_SETTINGS.justifyContent }))}
+              disabled={flexState("justifyContent") === "unset" && flex.alignContent === undefined}
+              label="Reset place content"
+            />
+          }
+          help="Sets Justify content and Align content together (CSS place-content), with the values both accept. Shows a value only while both agree."
+          options={[...FLEX_PLACE_CONTENT_OPTIONS]}
+          activeOption={placeContentOption(flex.justifyContent, flex.alignContent)}
+          onSelect={(option) => {
+            const place = placeContentValue(option);
+            if (place?.value) onChange({ ...flex, justifyContent: place.value, alignContent: place.value });
+          }}
+        />
+      )}
+      <InspectorSegmentedRow
+        label="Justify content"
+        state={flexState("justifyContent")}`);
+s=s.replace(`import { useFanOutSetter, useIsFanOut } from "@/features/inspector/components/InspectorSectionFanOut";\n`,`import { useFanOutSetter, useIsFanOut } from "@/features/inspector/components/InspectorSectionFanOut";\nimport { FLEX_PLACE_CONTENT_OPTIONS, placeContentOption, placeContentValue } from "@/features/inspector/utils/placeAlignment";\n`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | head
+--- result (key lines) ---
+src/features/inspector/components/InspectorMultiNodeSummary.tsx(512,43): error TS2554: Expected 3 arguments, but got 1.
+src/features/inspector/utils/layoutComparison.test.ts(18,65): error TS2554: Expected 3 arguments, but got 1.
+src/features/inspector/utils/layoutComparison.test.ts(43,12): error TS2554: Expected 3 arguments, but got 1.
+src/features/inspector/utils/layoutComparison.test.ts(44,12): error TS2554: Expected 3 arguments, but got 1.
+
+#56 2026-12-07T12:07:02.011Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "Justify self" -B3 -A14 src/features/inspector/components/InspectorGridChildSection.tsx | head -50; grep -n "const commit\|function commit\|without\|selfReset\|extensionReset" src/features/inspector/components/InspectorGridChildSection.tsx | head
+--- result (key lines) ---
+
+
+#57 2026-12-07T12:07:03.710Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 60,125p src/features/inspector/components/InspectorGridChildSection.tsx
+--- result (key lines) ---
+
+
+#58 2026-12-07T12:07:11.459Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/inspector/components/InspectorGridChildSection.tsx";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`      <InspectorSegmentedRow
+        label="Justify self"`,`      {/* BC-17.7.C.1 (C-QA-06): both self-alignment longhands in one write; Default removes both. */}
+      <InspectorSegmentedRow
+        label="Place self"
+        state={isAuthored("justifySelf") || isAuthored("alignSelf") ? "set" : "unset"}
+        reset={
+          <InspectorResetButton
+            onReset={() => {
+              const next: GridChildSettings = { ...gridChild };
+              delete next.justifySelf;
+              delete next.alignSelf;
+              write(next);
+            }}
+            disabled={!isAuthored("justifySelf") && !isAuthored("alignSelf")}
+            label="Reset place self"
+          />
+        }
+        help="Sets Justify self and Align self together (CSS place-self). Shows a value only while both agree; edit them separately below."
+        options={[...PLACE_ITEMS_OPTIONS]}
+        activeOption={placeItemsOption(gridChild.justifySelf, gridChild.alignSelf)}
+        onSelect={(option) => {
+          const place = placeItemsValue(option);
+          if (!place) return;
+          const next: GridChildSettings = { ...gridChild };
+          if (place.value) {
+            next.justifySelf = place.value;
+            next.alignSelf = place.value;
+          } else {
+            delete next.justifySelf;
+            delete next.alignSelf;
+          }
+          write(next);
+        }}
+      />
+      <InspectorSegmentedRow
+        label="Justify self"`);
+s=s.replace(`import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";\n`,`import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";\nimport { PLACE_ITEMS_OPTIONS, placeItemsOption, placeItemsValue } from "@/features/inspector/utils/placeAlignment";\n`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | grep -v "MultiNodeSummary\|layoutComparison.test" | head
+--- result (key lines) ---
+
+
+#59 2026-12-07T12:07:35.442Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");
+let f="src/features/inspector/components/InspectorGridTrackListEditor.tsx";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`<InspectorGridTrackSizeField label={name} value={entry.size} onChange={(size) => replace(index, { ...entry, size })} />`,`<InspectorGridTrackSizeField label={name} value={entry.size} fixedOnly={hasAutoRepeat} onChange={(size) => replace(index, { ...entry, size })} />`);
+rep(`                          fixedOnly={typeof entry.count !== "number"}`,`                          // BC-17.7.C.1 (C-QA-03): with an auto-fill/auto-fit repeat anywhere in the list, EVERY track must be a fixed size (CSS <auto-track-list>), not only the repeated ones.
+                          fixedOnly={hasAutoRepeat || typeof entry.count !== "number"}`);
+rep(`tracks: [...entry.tracks, typeof entry.count === "number" ? FLEXIBLE_TRACK : { kind: "length", length: { value: 100, unit: "px" } }],`,`tracks: [...entry.tracks, typeof entry.count === "number" && !hasAutoRepeat ? FLEXIBLE_TRACK : { kind: "length", length: { value: 100, unit: "px" } }],`);
+fs.writeFileSync(f,s);
+
+f="src/features/inspector/components/InspectorGridTrackSizeField.tsx";s=fs.readFileSync(f,"utf8");
+rep(` * - inside an auto-fill/auto-fit repeat (\`fixedOnly\`): a length, or
+ *   minmax() with a fixed side — the CSS <auto-track-list> rule;`,` * - in a list with an auto-fill/auto-fit repeat (\`fixedOnly\`): a length,
+ *   or minmax() with a fixed side — the CSS <auto-track-list> rule. A
+ *   minmax() keeps a length on at least one side: while one side isn't a
+ *   length, the other offers only Length (BC-17.7.C.1, C-QA-03). A stored
+ *   size outside these forms stays listed (shown, flagged by the editor's
+ *   alert) so the menu never misrepresents it;`);
+rep(`  allowFr,
+  onChange,
+}: {
+  label: string;
+  value: InflexibleBreadth | { kind: "fr"; fr: number };
+  allowFr: boolean;
+  onChange: (value: InflexibleBreadth | { kind: "fr"; fr: number }) => void;
+}) {
+  const kinds: BreadthKind[] = allowFr ? ["length", "fr", "auto", "min-content", "max-content"] : ["length", "auto", "min-content", "max-content"];`,`  allowFr,
+  lengthOnly = false,
+  onChange,
+}: {
+  label: string;
+  value: InflexibleBreadth | { kind: "fr"; fr: number };
+  allowFr: boolean;
+  /** Only Length (the other side of a fixed-size minmax isn't a length). The current kind stays listed. */
+  lengthOnly?: boolean;
+  onChange: (value: InflexibleBreadth | { kind: "fr"; fr: number }) => void;
+}) {
+  const allowed: BreadthKind[] = lengthOnly ? ["length"] : allowFr ? ["length", "fr", "auto", "min-content", "max-content"] : ["length", "auto", "min-content", "max-content"];
+  const current = breadthKindOf(value);
+  const kinds: BreadthKind[] = allowed.includes(current) ? allowed : [...allowed, current];`);
+rep(`  const kinds: TrackKind[] = fixedOnly ? ["length", "minmax"] : ["length", "fr", "auto", "min-content", "max-content", "minmax", "fit-content"];`,`  const allowed: TrackKind[] = fixedOnly ? ["length", "minmax"] : ["length", "fr", "auto", "min-content", "max-content", "minmax", "fit-content"];
+  const current = trackKindOf(value);
+  const kinds: TrackKind[] = allowed.includes(current) ? allowed : [...allowed, current];`);
+rep(`            label={\`\${label} minimum\`}
+            value={value.min}
+            allowFr={false}`,`            label={\`\${label} minimum\`}
+            value={value.min}
+            allowFr={false}
+            lengthOnly={fixedOnly && value.max.kind !== "length"}`);
+rep(`<BreadthEditor label={\`\${label} maximum\`} value={value.max} allowFr onChange={(max) => onChange({ ...value, max })} />`,`<BreadthEditor label={\`\${label} maximum\`} value={value.max} allowFr lengthOnly={fixedOnly && value.min.kind !== "length"} onChange={(max) => onChange({ ...value, max })} />`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | grep -v "MultiNodeSummary\|layoutComparison.test" | head
+--- result (key lines) ---
+
+
+#60 2026-12-07T12:07:56.427Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "hasAutoRepeat\|import" src/features/inspector/components/InspectorGridTrackListEditor.tsx | head -30; grep -n "auto-fill-cards" -A4 src/features/editor/utils/gridTemplateEditing.ts
+--- result (key lines) ---
+
+
+#61 2026-12-07T12:08:03.876Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");
+let f="src/features/inspector/components/InspectorGridTrackListEditor.tsx";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`      {hasAutoRepeat && !list.every(`,`      {/* BC-17.7.C.1 (C-QA-04): an auto-repeat always keeps one repetition, so its fixed minimum can be wider than a narrow container. */}
+      {autoRepeat && (
+        <p className="px-0.5 text-[11px] text-fg-secondary">
+          The browser always keeps at least one {trackListCss([autoRepeat])} track{autoRepeat.tracks.length > 1 ? " group" : ""}: in a container narrower than its minimum (plus the other
+          tracks and gaps), the grid overflows the container. For narrow containers, lower the minimum.
+        </p>
+      )}
+      {hasAutoRepeat && !list.every(`);
+rep(`  const hasAutoRepeat = list.some((entry) => entry.kind === "repeat" && typeof entry.count !== "number");`,`  const autoRepeat = list.find((entry) => entry.kind === "repeat" && typeof entry.count !== "number");
+  const hasAutoRepeat = autoRepeat !== undefined;`);
+fs.writeFileSync(f,s);
+f="src/features/editor/utils/gridTemplateEditing.ts";s=fs.readFileSync(f,"utf8");
+rep(`  { id: "auto-fill-cards", label: "Responsive cards", description: "repeat(auto-fill, minmax(160px, 1fr))" },`,`  // BC-17.7.C.1 (C-QA-04): every card track is at least 160px, so a container narrower than 160px overflows (the Inspector says so under the tracks).
+  { id: "auto-fill-cards", label: "Responsive cards", description: "repeat(auto-fill, minmax(160px, 1fr)) — at least 160px per card" },`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | grep -v "MultiNodeSummary\|layoutComparison.test" | head; grep -rn "description" src/features/inspector/components/InspectorGridContainerControls.tsx | head -3
+--- result (key lines) ---
+src/features/inspector/components/InspectorGridTrackListEditor.tsx(193,95): error TS2339: Property 'tracks' does not exist on type 'TrackListEntry'.
+
+#62 2026-12-07T12:08:14.772Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");
+let f="src/features/inspector/components/InspectorGridTrackListEditor.tsx";let s=fs.readFileSync(f,"utf8");
+s=s.replace(`  const autoRepeat = list.find((entry) => entry.kind === "repeat" && typeof entry.count !== "number");`,`  const autoRepeat = list.find((entry): entry is Extract<TrackListEntry, { kind: "repeat" }> => entry.kind === "repeat" && typeof entry.count !== "number");`);
+if(!/TrackListEntry/.test(s.split("export function")[0])) s=s.replace(`import { trackListSchema } from "@/features/editor/schemas/extendedStylingSchemas";`,`import { trackListSchema } from "@/features/editor/schemas/extendedStylingSchemas";\nimport type { TrackListEntry } from "@/features/editor/types/gridTracks";`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | grep -v "MultiNodeSummary\|layoutComparison.test" | head
+--- result (key lines) ---
+
+
+#63 2026-12-07T12:08:56.594Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/editor/commands/layoutPatchCommands.ts";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`/** \`base\` with \`patch\` applied (nested axes merged), as a plain record. */`,`/** \`base\` with \`patch\` applied — removals first, then the set fields (nested axes merged) — as a plain record. */`);
+rep(`  const out: Record<string, unknown> = Object.fromEntries(Object.entries(base));
+  for (const [key, value] of Object.entries(patch.set ?? {})) {`,`  const out: Record<string, unknown> = Object.fromEntries(Object.entries(base));
+  for (const key of patch.remove ?? []) delete out[String(key)];
+  for (const [key, value] of Object.entries(patch.set ?? {})) {`);
+rep(`    else out[key] = value;
+  }
+  for (const key of patch.remove ?? []) delete out[String(key)];
+  return out;`,`    else out[key] = value;
+  }
+  return out;`);
+fs.writeFileSync(f,s);
+EOF
+echo ok
+--- result (key lines) ---
+
+
+#64 2026-12-07T12:09:05.569Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; cat >> src/features/editor/commands/layoutPatchCommands.ts <<'EOF'
+
+/**
+ * A layout preset on several grids: the approved preset semantics (replace
+ * the track structure — template, areas and subgrid — and keep everything
+ * else) as a patch, so each grid keeps its own gaps, flow and alignment.
+ */
+export function gridPresetPatch(presetId: GridLayoutPresetId): LayoutRecordPatch<GridContainerSettings> {
+  const shaped = applyGridPreset(DEFAULT_GRID_SETTINGS, presetId);
+  const set: Partial<GridContainerSettings> = { columns: shaped.columns, rows: shaped.rows };
+  if (shaped.template) set.template = shaped.template;
+  if (shaped.areas) set.areas = shaped.areas;
+  return { remove: ["template", "areas", "subgrid"], set };
+}
+EOF
+node - <<'EOF'
+const fs=require("fs");const f="src/features/editor/commands/layoutPatchCommands.ts";let s=fs.readFileSync(f,"utf8");
+s=s.replace(`  DEFAULT_GRID_CHILD_SETTINGS,\n`,`  DEFAULT_GRID_CHILD_SETTINGS,\n  DEFAULT_GRID_SETTINGS,\n`);
+s=s.replace(`import { clampGridChildPlacement } from "@/features/editor/utils/clampGridChildPlacement";\n`,`import { clampGridChildPlacement } from "@/features/editor/utils/clampGridChildPlacement";\nimport { applyGridPreset, type GridLayoutPresetId } from "@/features/editor/utils/gridTemplateEditing";\n`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | grep -v "MultiNodeSummary\|layoutComparison.test" | head
+--- result (key lines) ---
+
+
+#65 2026-12-07T12:10:49.041Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");
+let f="src/features/editor/commands/layoutPatchCommands.ts";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`/** Fields to set (merged into each destination's record) and fields to remove. */
+export interface LayoutRecordPatch<T> {
+  set?: Partial<T>;
+  remove?: readonly (keyof T)[];
+}`,`/** Grid fields made of independent parts, merged one level deep (template/subgrid axes; auto-flow direction and dense). */
+type NestedKey = "template" | "subgrid" | "autoFlow";
+
+/** The fields a patch sets: a nested field lists only the parts it changes (an own part set to undefined removes it). */
+export type LayoutPatchSet<T> = { [K in keyof T]?: K extends NestedKey ? Partial<NonNullable<T[K]>> : T[K] };
+
+/** Fields to set (merged into each destination's record) and fields to remove. */
+export interface LayoutRecordPatch<T> {
+  set?: LayoutPatchSet<T>;
+  remove?: readonly (keyof T)[];
+}`);
+rep(`/** Grid fields that are objects of independent axes: merged one level deep (an own property set to undefined removes that axis). */
+const NESTED_GRID_FIELDS: ReadonlySet<string> = new Set(["template", "subgrid"]);`,`/** Grid fields that are objects of independent parts: merged one level deep (an own property set to undefined removes that part). */
+const NESTED_GRID_FIELDS: ReadonlySet<string> = new Set<NestedKey>(["template", "subgrid", "autoFlow"]);
+/** The base a nested part merges into when the destination has none (auto-flow's direction is required). */
+const NESTED_BASE: Readonly<Record<string, object>> = { autoFlow: { direction: "row" } };`);
+rep(`      const merged = mergeAxes(typeof current === "object" && current !== null ? current : undefined, value);`,`      const merged = mergeAxes(typeof current === "object" && current !== null ? current : NESTED_BASE[key], value);`);
+rep(`  if (Object.keys(set).length > 0) patch.set = Object.assign<Partial<T>, Record<string, unknown>>({}, set);`,`  if (Object.keys(set).length > 0) patch.set = Object.assign<LayoutPatchSet<T>, Record<string, unknown>>({}, set);`);
+rep(`  const set: Partial<GridContainerSettings> = { columns: shaped.columns, rows: shaped.rows };`,`  const set: LayoutPatchSet<GridContainerSettings> = { columns: shaped.columns, rows: shaped.rows };`);
+fs.writeFileSync(f,s);
+
+f="src/features/inspector/components/InspectorBulkLayoutSection.tsx";s=fs.readFileSync(f,"utf8");
+rep(`        onSelect={(option) => {
+          // Each grid keeps its own Dense packing.
+          for (const dense of [true, false]) {
+            const direction = option === "Column" ? "column" : "row";
+            void dense;
+            void direction;
+          }
+          const direction = option === "Column" ? "column" : "row";
+          const denseEverywhere = grids.every((grid) => grid.autoFlow?.dense === true);
+          const denseNowhere = grids.every((grid) => grid.autoFlow?.dense !== true);
+          if (denseEverywhere) write({ set: { autoFlow: { direction, dense: true } } });
+          else if (denseNowhere) write({ set: { autoFlow: { direction } } });
+        }}
+        disabled={!grids.every((grid) => grid.autoFlow?.dense === grids[0].autoFlow?.dense)}
+      />`,`        // Only the direction: each grid keeps its own Dense packing (auto-flow merges per part).
+        onSelect={(option) => write({ set: { autoFlow: { direction: option === "Column" ? "column" : "row" } } })}
+      />`);
+rep(`        onSelect={(option) => {
+          const directions = grids.map((grid) => grid.autoFlow?.direction ?? "row");
+          if (!directions.every((direction) => direction === directions[0])) return;
+          write({ set: { autoFlow: option === "On" ? { direction: directions[0], dense: true } : { direction: directions[0] } } });
+        }}
+        disabled={!grids.every((grid) => (grid.autoFlow?.direction ?? "row") === (grids[0].autoFlow?.direction ?? "row"))}
+      />`,`        // Only Dense packing: each grid keeps its own direction.
+        onSelect={(option) => write({ set: { autoFlow: { dense: option === "On" ? true : undefined } } })}
+      />`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | grep -v "MultiNodeSummary\|layoutComparison.test" | head
+--- result (key lines) ---
+
+
+#66 2026-12-07T12:11:41.224Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; npx tsc --noEmit -p . 2>&1 | grep -v "MultiNodeSummary\|layoutComparison.test" | head
+--- result (key lines) ---
+
+
+#67 2026-12-07T12:12:03.348Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 1,60p src/features/inspector/components/InspectorMultiNodeSummary.tsx | grep -n "import" | head -60; grep -n "export function InspectorLayoutSection" -A30 src/features/inspector/components/InspectorLayoutSection.tsx | head -50
+--- result (key lines) ---
+
+
+#68 2026-12-07T12:12:05.207Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 84,94p src/features/inspector/components/InspectorLayoutSection.tsx; sed -n 126,140p src/features/inspector/components/InspectorLayoutSection.tsx
+--- result (key lines) ---
+
+
+#69 2026-12-07T12:12:09.441Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");
+let f="src/features/inspector/components/InspectorLayoutSection.tsx";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`export function InspectorLayoutSection({ node, parent }: InspectorLayoutSectionProps) {`,`export function InspectorLayoutSection({ node, parent, note }: InspectorLayoutSectionProps) {`);
+rep(`    <InspectorSection cssGroup="layout" label="Content Layout" defaultOpen>
+      <InspectorSegmentedRow
+        label="Layout mode"`,`    <InspectorSection cssGroup="layout" label="Content Layout" defaultOpen>
+      {note}
+      <InspectorSegmentedRow
+        label="Layout mode"`);
+fs.writeFileSync(f,s);
+EOF
+grep -n "interface InspectorLayoutSectionProps" -A8 src/features/inspector/components/InspectorLayoutSection.tsx
+--- result (key lines) ---
+
+
+#70 2026-12-07T12:12:13.916Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");
+let f="src/features/inspector/components/InspectorLayoutSection.tsx";let s=fs.readFileSync(f,"utf8");
+s=s.replace(`  parent?: EditorElementNode;
+}
+
+const LAYOUT_MODE_OPTIONS`,`  parent?: EditorElementNode;
+  /** BC-17.7.C.1 (C-QA-01): a multi-selection's note (resolved track geometry that differs between the containers). */
+  note?: ReactNode;
+}
+
+const LAYOUT_MODE_OPTIONS`);
+if(!/import \{[^}]*ReactNode/.test(s)&&!/type ReactNode/.test(s)) s=s.replace(`"use client";\n`,`"use client";\n\nimport type { ReactNode } from "react";\n`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | grep -v "MultiNodeSummary\|layoutComparison.test" | head; sed -n 1,6p src/features/inspector/components/InspectorLayoutSection.tsx
+--- result (key lines) ---
+
+
+#71 2026-12-07T12:12:41.462Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");
+let f="src/features/inspector/components/InspectorMultiNodeSummary.tsx";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,70));s=s.replace(a,b)};
+rep(`import { compareContainerLayouts } from "@/features/inspector/utils/layoutComparison";\n`,`import { InspectorBulkLayoutItemSection } from "@/features/inspector/components/InspectorBulkLayoutItemSection";
+import { InspectorBulkLayoutSection } from "@/features/inspector/components/InspectorBulkLayoutSection";
+import { useRenderedStyles } from "@/features/inspector/hooks/useRenderedStyles";
+import { statusOf } from "@/features/inspector/utils/layoutComparison";
+import {
+  LAYOUT_MEASURED_PROPERTIES,
+  noKnownDifference,
+  sharedLayoutValue,
+  type LayoutField,
+} from "@/features/inspector/utils/layoutEffectiveValues";
+`);
+// measurement + layout uniformity after allContainers
+rep(`  const allContainers = nodes.every(
+    (node) =>
+      canContainChildren(node.tag) &&
+      getElementCapabilities(node.tag).supportsChildLayout,
+  );
+`,`  const allContainers = nodes.every(
+    (node) =>
+      canContainChildren(node.tag) &&
+      getElementCapabilities(node.tag).supportsChildLayout,
+  );
+
+  // BC-17.7.C.1 (C-QA-01): Flexbox/Grid multi-selection compares EFFECTIVE
+  // values — one measurement pass (one getComputedStyle per element) over
+  // the selected elements and their parents (a self alignment of "auto" and
+  // a percentage basis resolve against the parent), refreshed on document,
+  // selection, styling-state and size changes. Nothing is measured when no
+  // layout section applies.
+  const flowChildDisplay =
+    noneFreeChild &&
+    (parentDisplays.every((display) => display === "flex")
+      ? "flex"
+      : parentDisplays.every((display) => display === "grid")
+        ? "grid"
+        : null);
+  const parentIds = parents.map((parent) => parent?.id);
+  const layoutMeasuredIds =
+    allContainers || flowChildDisplay
+      ? [
+          ...new Set([
+            ...ids,
+            ...parentIds.filter((id): id is string => id !== undefined),
+          ]),
+        ]
+      : [];
+  const layoutMeasured = useRenderedStyles(
+    layoutMeasuredIds,
+    LAYOUT_MEASURED_PROPERTIES,
+    { observeResize: true },
+  );
+  const containerDisplays = nodes.map(
+    (node) => getFlowLayoutSettings(node).display,
+  );
+  const sameFlowDisplay =
+    noneFreeContainer &&
+    (containerDisplays.every((display) => display === "grid")
+      ? "grid"
+      : containerDisplays.every((display) => display === "flex")
+        ? "flex"
+        : null);
+  // A fanned-out editor needs equal authored settings AND no known difference in what renders
+  // (1em gaps under different font sizes, percentage gaps in different boxes...). The resolved
+  // track geometry is not a setting: containers of different sizes resolve the same tracks
+  // differently, which the section says in a note instead.
+  const CONTAINER_SETTING_FIELDS: Readonly<Record<"grid" | "flex", readonly LayoutField[]>> = {
+    grid: ["justifyItems", "alignItems", "justifyContent", "alignContent", "rowGap", "columnGap", "areas", "autoFlow", "autoRows", "autoColumns"],
+    flex: ["flexDirection", "flexWrap", "justifyContent", "alignItems", "alignContent", "rowGap", "columnGap"],
+  };
+  const layoutUniform =
+    uniform("layout") &&
+    (!sameFlowDisplay ||
+      noKnownDifference(ids, CONTAINER_SETTING_FIELDS[sameFlowDisplay], layoutMeasured));
+  const flexChildUniform =
+    uniform("flexChild") &&
+    noKnownDifference(ids, ["flexGrow", "flexShrink", "flexBasis", "alignSelf", "order"], layoutMeasured, parentIds);
+  const gridChildUniform =
+    uniform("gridChild") &&
+    noKnownDifference(ids, ["columnStart", "columnEnd", "rowStart", "rowEnd", "justifySelf", "alignSelf", "order"], layoutMeasured, parentIds);
+  const trackGeometryNote =
+    sameFlowDisplay === "grid"
+      ? (["columnTracks", "rowTracks"] as const)
+          .map((field) => ({ field, status: statusOf(sharedLayoutValue(ids, field, layoutMeasured)) }))
+          .filter((entry) => entry.status !== "Shared")
+      : [];
+`);
+// flexChild
+rep(`      (uniform("flexChild") ? (
+        fanOut("flexChild", <InspectorFlexChildSection node={primary} />)
+      ) : (
+        <InspectorMixedSectionPanel
+          key="flexChild"
+          label="Flex Child"
+          cssGroup="flexChild"
+          description="The selected elements have different Flex child settings, or sit in differently laid out containers."
+          actions={[`,`      (flexChildUniform ? (
+        fanOut("flexChild", <InspectorFlexChildSection node={primary} />)
+      ) : (
+        <InspectorBulkLayoutItemSection
+          key="flexChild"
+          kind="flex"
+          nodes={nodes}
+          parents={parents}
+          measured={layoutMeasured}
+          actions={[`);
+rep(`              onSelect: () => setElementsSettings(ids, "flexChild", undefined),
+            },
+          ]}
+        />
+      )),`,`              onSelect: () => setElementsSettings(ids, "flexChild", undefined),
+            },
+          ]}
+        />
+      )),`);
+rep(`      (uniform("gridChild") ? (`,`      (gridChildUniform ? (`);
+rep(`        <InspectorMixedSectionPanel
+          key="gridChild"
+          label="Grid Child"
+          cssGroup="gridChild"
+          description="The selected elements have different Grid placement, or sit in differently laid out grids."
+          actions={[`,`        <InspectorBulkLayoutItemSection
+          key="gridChild"
+          kind="grid"
+          nodes={nodes}
+          parents={parents}
+          measured={layoutMeasured}
+          actions={[`);
+rep(`              onSelect: () => setElementsSettings(ids, "gridChild", undefined),
+            },
+          ]}
+          note="A placement is clamped to each element's own grid, as for a single element."
+        />`,`              onSelect: () => setElementsSettings(ids, "gridChild", undefined),
+            },
+          ]}
+        />`);
+fs.writeFileSync(f,s);
+EOF
+echo done
+--- result (key lines) ---
+
+
+#72 2026-12-07T12:12:54.471Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");
+let f="src/features/inspector/components/InspectorMultiNodeSummary.tsx";let s=fs.readFileSync(f,"utf8");
+const a=s.indexOf("  // Layout (the containers' own Flow/Flex/Grid settings): the real editor");
+const b=s.indexOf("  // SVG (Checkpoint 1.15.5)");
+if(a<0||b<0) throw new Error("markers");
+const block=`  // Layout (the containers' own Flow/Flex/Grid settings): the real editor
+  // when uniform; otherwise an explicit choice to adopt the primary's.
+  // BC-17.7.C.1 (C-QA-01/02): uniform means equal authored settings AND no
+  // known effective difference; all-Grid or all-Flex containers that differ
+  // get per-field bulk rows on effective values (InspectorBulkLayoutSection);
+  // mixed displays or Free containers keep the explicit Mixed panel.
+  const usePrimaryLayout = {
+    label: \`Use \${primaryName}'s layout on all\`,
+    disabled: nodes.some((node) => getLayoutMode(node) === "free"),
+    onSelect: () => applyPrimaryLayout(ids, primary),
+  };
+  const layoutSection =
+    allContainers &&
+    (layoutUniform ? (
+      fanOut(
+        "layout",
+        <InspectorLayoutSection
+          node={primary}
+          parent={
+            parentDisplays.every((display) => display === parentDisplays[0])
+              ? parents[0]
+              : undefined
+          }
+          note={
+            trackGeometryNote.length > 0 && (
+              <p className="px-0.5 text-[11px] text-fg-secondary">
+                {trackGeometryNote
+                  .map(
+                    (entry) =>
+                      \`Rendered \${entry.field === "columnTracks" ? "column" : "row"} tracks: \${entry.status}\`,
+                  )
+                  .join(". ")}
+                . The containers share these settings; their resolved track sizes
+                depend on each container&apos;s own size and content.
+              </p>
+            )
+          }
+        />,
+      )
+    ) : sameFlowDisplay ? (
+      <InspectorBulkLayoutSection
+        key="layout"
+        nodes={nodes}
+        parents={parents}
+        measured={layoutMeasured}
+        actions={[usePrimaryLayout]}
+      />
+    ) : (
+      <InspectorMixedSectionPanel
+        key="layout"
+        label="Content Layout"
+        cssGroup="layout"
+        description="The selected containers lay out their content differently."
+        actions={[usePrimaryLayout]}
+        note={
+          nodes.some((node) => getLayoutMode(node) === "free")
+            ? "Free-layout containers can't adopt a Flow layout together here: convert them one at a time."
+            : "The containers use different displays (Block, Flex, Grid). Each keeps its own layout until you choose this. Afterwards they can be edited together."
+        }
+      />
+    ));
+
+`;
+s=s.slice(0,a)+block+s.slice(b);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | grep -v "layoutComparison.test" | head; npx eslint src/features/inspector/components/InspectorMultiNodeSummary.tsx src/features/inspector/components/InspectorBulkLayout*.tsx src/features/inspector/components/InspectorEffectiveSegmentedRow.tsx src/features/inspector/utils/layoutEffectiveValues.ts src/features/inspector/utils/placeAlignment.ts src/features/editor/commands/layoutPatchCommands.ts src/features/editor/utils/gridPlacementNotes.ts 2>&1 | grep -v "CRLF\|warning: in the working" | tail -20
+--- result (key lines) ---
+
+
+#73 2026-12-07T12:13:19.003Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 1,60p src/features/inspector/components/InspectorBulkEffectiveValues.test.tsx
+--- result (key lines) ---
+
+
+#74 2026-12-07T12:13:56.932Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; git rm -q --cached src/features/inspector/utils/layoutComparison.test.ts 2>/dev/null; rm -f src/features/inspector/utils/layoutComparison.test.ts; npx vitest run src/features/inspector/utils/layoutEffectiveValues.test.ts 2>&1 | tail -30
+--- result (key lines) ---
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+
+#75 2026-12-07T12:14:52.055Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "isDirty\|dirty" src/features/editor/stores/useEditorStore.ts | head -5; npx vitest run src/features/editor/stores/useEditorStore.gridFlexStageC1.test.ts 2>&1 | grep -E "✓|✗|×|FAIL|Error|expected|Tests|toBe|toEqual|›" | head -40
+--- result (key lines) ---
+     × a preset count and the equal typed list keep their own representation when another field is edited 11ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ { id: 'keep-me', …(3) } ] to be [ { id: 'keep-me', …(3) } ] // Object.is equality
+      Tests  1 failed | 13 passed (14)
+
+#76 2026-12-07T12:15:01.926Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -rn "export function selectIsDirty\|export const selectIsDirty\|selectHasUnsavedChanges\|savedDocument\b\|lastSavedDocument" src/features --include=*.ts | grep -v test | head -5
+--- result (key lines) ---
+
+
+#77 2026-12-07T12:15:07.766Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/editor/stores/useEditorStore.gridFlexStageC1.test.ts";let s=fs.readFileSync(f,"utf8");
+s=s.replace(`import { useEditorStore } from "@/features/editor/stores/useEditorStore";`,`import { selectHasUnsavedChanges, useEditorStore } from "@/features/editor/stores/useEditorStore";`);
+s=s.replace(`const snapshot = { document: state.document, past: state.past, future: state.future, dirty: state.isDirty };`,`const snapshot = { document: state.document, past: state.past, future: state.future, dirty: selectHasUnsavedChanges(state) };\n    expect(snapshot.future.length).toBeGreaterThan(0);`);
+s=s.replace(`expect(store().isDirty).toBe(snapshot.dirty);`,`expect(selectHasUnsavedChanges(store())).toBe(snapshot.dirty);`);
+s=s.replace(`    expect(grid("other")?.template?.columns).toBe(typed);`,`    // The other grid's own typed list (its entry ids and repeat form) is kept, not replaced by the shown preset.\n    expect(grid("other")?.template?.columns).toEqual(typed);\n    expect(grid("other")?.columns).toBe(DEFAULT_GRID_SETTINGS.columns);`);
+fs.writeFileSync(f,s);
+EOF
+npx vitest run src/features/editor/stores/useEditorStore.gridFlexStageC1.test.ts 2>&1 | grep -E "×|FAIL|Error|Tests" | head -20
+--- result (key lines) ---
+      Tests  14 passed (14)
+
+#78 2026-12-07T12:15:48.344Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; npx vitest run src/features/inspector/components/InspectorGridFlexStageC1.test.tsx 2>&1 | grep -E "×|✓|FAIL|Error|Tests|Unable|expected" | head -30
+--- result (key lines) ---
+      Tests  6 passed (6)
+
+#79 2026-12-07T12:16:01.130Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -rlE "InspectorMultiNodeSummary|InspectorSectionFanOut|useFanOutSetter|setElementsSettings|clampGridChildPlacement|useRenderedStyles|InspectorLayoutSection|InspectorGridChildSection|InspectorGridContainerControls|InspectorGridTrack|GRID_LAYOUT_PRESETS|pasteStyle|setGridContainerSettings|layoutComparison" src --include=*.test.ts --include=*.test.tsx | sort
+--- result (key lines) ---
+
+
+#80 2026-12-07T12:16:05.048Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "justifyItems\|gridSelfAlignment\|alignContent" src/features/inspector/utils/inspectorFieldIndex.ts | head; grep -n "id: \"justifyItems\"" -B2 -A12 src/features/inspector/utils/inspectorFieldIndex.ts
+--- result (key lines) ---
+
+
+#81 2026-12-07T12:16:07.095Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 170,300p src/features/inspector/utils/inspectorFieldIndex.ts
+--- result (key lines) ---
+
+
+#82 2026-12-07T12:16:12.749Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");const f="src/features/inspector/utils/inspectorFieldIndex.ts";let s=fs.readFileSync(f,"utf8");
+const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)};
+rep(`  field(
+    "subgrid",
+    "Subgrid",`,`  // BC-17.7.C.1 (C-QA-06): the combined place-* rows (both longhands in one write).
+  field(
+    "placeItems",
+    "Place items",
+    "layout",
+    ["place-items"],
+    ["align and justify items", "center items"],
+  ),
+  field(
+    "placeContent",
+    "Place content",
+    "layout",
+    ["place-content"],
+    ["align and justify content", "center content"],
+  ),
+  field(
+    "subgrid",
+    "Subgrid",`);
+rep(`  field(
+    "gridOrder",
+    "Order (grid)",`,`  field(
+    "placeSelf",
+    "Place self",
+    "gridChild",
+    ["place-self"],
+    ["align and justify self", "center in cell"],
+  ),
+  field(
+    "gridOrder",
+    "Order (grid)",`);
+fs.writeFileSync(f,s);
+EOF
+npx tsc --noEmit -p . 2>&1 | head -5
+--- result (key lines) ---
+
+
+#83 2026-12-07T12:16:26.137Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; npx vitest run src/features/editor/commands/flowLayoutCommands.test.ts src/features/editor/hooks/useEditorKeyboardShortcuts.test.ts src/features/editor/stores/useEditorStore.bc10Audit.test.ts src/features/editor/stores/useEditorStore.bc11Audit.test.ts src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts src/features/editor/stores/useEditorStore.gridFlexStageC1.test.ts src/features/editor/stores/useEditorStore.inspectorFoundation.test.ts src/features/editor/stores/useEditorStore.styleClipboard.test.ts src/features/editor/stores/useEditorStore.styleClipboardSection.test.ts src/features/editor/stores/useEditorStore.test.ts src/features/editor/utils/clampGridChildPlacement.test.ts src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorGridChildSection.test.tsx src/features/inspector/components/InspectorGridFlexStageC.test.tsx src/features/inspector/components/InspectorGridFlexStageC1.test.tsx src/features/inspector/components/InspectorLayoutSection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.styleProtection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.test.tsx src/features/inspector/components/InspectorResetAudit.test.tsx src/features/inspector/components/InspectorResetBehavior.test.tsx src/features/inspector/components/InspectorSavedValueNote.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx src/features/inspector/utils/layoutEffectiveValues.test.ts src/features/inspector/utils/inspectorFieldIndex.test.ts src/features/inspector/components/InspectorBulkEffectiveValues.test.tsx 2>&1 | grep -E "×|FAIL|Test Files|Tests " | head -40
+--- result (key lines) ---
+     × bounds an axis only while the preset alone defines it, and preserves every other field 13ms
+     × different effective values read Mixed; a shared value writes only that field on every element, in one Undo step 5724ms
+     × equal effective values with different authored declarations are not Mixed (physical LTR, logical, physical RTL) 6076ms
+     × Flex children in the same row get the real Flex Child section; in different containers, a Mixed panel 1454ms
+     × offers Default, the element's states, curated compounds and ancestor states, and choosing one writes nothing 5120ms
+     × hides what isn't per-state CSS (content layout, transition, counters) while a state is edited 6621ms
+     × shows component properties apart from styling, and only applicable categories in the approved order 5307ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  5 failed | 22 passed (27)
+      Tests  7 failed | 472 passed (479)
+
+#84 2026-12-07T12:17:12.778Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; npx vitest run src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx src/features/inspector/components/InspectorBulkLogicalFields.test.tsx 2>&1 | grep -E "Error|Expected|Received|expected|❯ src|Timed|timed out|^\s+[-+] " | head -40
+--- result (key lines) ---
+ ❯ src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts (14 tests | 1 failed) 49ms
+ ❯ src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx (15 tests | 1 failed) 12747ms
+AssertionError: expected { columnStart: 5, columnSpan: 3, …(5) } to deeply equal { columnStart: 3, columnSpan: 3, …(5) }
+TestingLibraryElementError: Unable to find an accessible element with the role "button" and name "Flex Child"
+ ❯ Object.getElementError node_modules/@testing-library/dom/dist/config.js:37:19
+     24|   if (!header) throw new Error(`no section ${name}`);
+
+#85 2026-12-07T12:17:45.641Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -n "label=\"" src/features/inspector/components/InspectorFlexChildSection.tsx src/features/inspector/components/InspectorGridChildSection.tsx | grep -i "InspectorSection\|Child\"" | head; grep -n "<InspectorSection" -A1 src/features/inspector/components/InspectorFlexChildSection.tsx src/features/inspector/components/InspectorGridChildSection.tsx | head; sed -n 140,175p src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx
+--- result (key lines) ---
+
+
+#86 2026-12-07T12:17:50.492Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -rn "\"Flex Child\"\|\"Grid Child\"\|'Flex Child'\|Grid Child\b" src e2e --include=*.ts --include=*.tsx | grep -v node_modules | head
+--- result (key lines) ---
+
+
+#87 2026-12-07T12:17:56.755Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; node - <<'EOF'
+const fs=require("fs");
+let f="src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx";let s=fs.readFileSync(f,"utf8");
+s=s.replace(`  it("Flex children in the same row get the real Flex Child section; in different containers, a Mixed panel", () => {`,`  // BC-17.7.C.1: differing Flex items get the per-field bulk section, titled like the single-element one ("Flex item"; the Mixed panel was "Flex Child").
+  it("Flex children in the same row get the real Flex Child section; in different containers, a Mixed panel", () => {`).replace(`    openSection("Flex Child");`,`    openSection("Flex item");`);
+fs.writeFileSync(f,s);
+f="src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts";s=fs.readFileSync(f,"utf8");
+s=s.replace(`    expect(clampGridChildPlacement(item, gridSettings({ columns: 3, rows: 2 }))).toEqual({ ...item, columnStart: 3, columnSpan: 3, rowStart: 2, rowSpan: 2 });`,`    // BC-17.7.C.1 (C-QA-05): the column axis has an end line, so its start line is kept (ceilinging only the start widened the item).
+    expect(clampGridChildPlacement(item, gridSettings({ columns: 3, rows: 2 }))).toEqual({ ...item, columnSpan: 3, rowStart: 2, rowSpan: 2 });`);
+fs.writeFileSync(f,s);
+EOF
+npx vitest run src/features/inspector/components/InspectorBulkLogicalFields.test.tsx 2>&1 | grep -E "Error|Unable|expected|❯ src.*:[0-9]+" | head -12
+--- result (key lines) ---
+
+
+#88 2026-12-07T12:18:18.232Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; npx vitest run src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx 2>&1 | grep -E "×|✓|Tests |Error" | head -40
+--- result (key lines) ---
+      Tests  34 passed (34)
+
+#89 2026-12-07T12:18:49.855Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; npx vitest run src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx --reporter=verbose 2>&1 | grep -E "[0-9]{3,}ms" | head -20
+--- result (key lines) ---
+ ✓ src/features/inspector/components/InspectorBulkLogicalFields.test.tsx > non-uniform logical spacing > a Free-layout child in the selection: logical margins aren't offered (with the reason), and the store refuses a direct write 915ms
+ ✓ src/features/inspector/components/InspectorUnifiedFrame.test.tsx > property search > a logical query opens the Logical sides disclosure for the search only 252ms
+ ✓ src/features/inspector/components/InspectorStateStyling.test.tsx > state selector > hides what isn't per-state CSS (content layout, transition, counters) while a state is edited 1840ms
+ ✓ src/features/inspector/components/InspectorUnifiedFrame.test.tsx > modified indicators and resets > marks categories with authored styling and resets one category in one Undo step 893ms
+ ✓ src/features/inspector/components/InspectorStateStyling.test.tsx > state-specific editing > a Hover edit through the existing Background section writes only the Hover rule; the source note shows Default's values 2689ms
+ ✓ src/features/inspector/components/InspectorUnifiedFrame.test.tsx > modified indicators and resets > keeps the BC-11 section CSS menus reachable, and a multi-group category gets its own 706ms
+ ✓ src/features/inspector/components/InspectorBulkLogicalFields.test.tsx > non-uniform logical spacing > field reset removes that logical field on every element only, one Undo step 1229ms
+ ✓ src/features/inspector/components/InspectorUnifiedFrame.test.tsx > Logical sides > opening the disclosure changes no data; typing a logical value writes only the logical twin 1393ms
+ ✓ src/features/inspector/components/InspectorUnifiedFrame.test.tsx > Logical sides > authored logical values open the disclosure automatically 769ms
+ ✓ src/features/inspector/components/InspectorStateStyling.test.tsx > state-specific editing > an authored value a higher state overrides is flagged; Reset Hover styling removes only Hover 1357ms
+ ✓ src/features/inspector/components/InspectorBulkLogicalFields.test.tsx > non-uniform logical dimensions, borders and corners > sizes: a logical and a physical min declaration of the same size are one value; a write merges per element 2573ms
+ ✓ src/features/inspector/components/InspectorStateStyling.test.tsx > state-specific editing > Outline in Focus visible: authorable, with guidance; Default keeps the native focus ring until a value is set 1892ms
+
+#90 2026-12-07T12:19:21.391Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; for f in InspectorBulkLogicalFields InspectorStateStyling InspectorUnifiedFrame; do echo "== $f"; grep -n "^import.*Inspector[A-Za-z]*\"\|render(<" src/features/inspector/components/$f.test.tsx | head -5; grep -c "setSelection(\[.*,.*\])\|select(\[.*,.*\])" src/features/inspector/components/$f.test.tsx; done
+--- result (key lines) ---
+
+
+#91 2026-12-07T12:19:28.697Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; WT="$TEMP/ly-head-c1"; rm -rf "$WT"; git worktree add -q --detach "$WT" HEAD 2>&1 | tail -1; cmd //c mklink /J "$(cygpath -w "$WT")\\node_modules" "$(cygpath -w "$PWD")\\node_modules" >/dev/null; cd "$WT"; npx vitest run src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx --reporter=verbose 2>&1 | grep -E "different effective values read Mixed|equal effective values with different|offers Default, the element|hides what isn't per-state|shows component properties apart|Tests " 
+--- result (key lines) ---
+
+
+#92 2026-12-07T12:19:36.953Z
+$ $wt = Join-Path $env:TEMP "ly-head-c1"; if (-not (Test-Path "$wt\node_modules")) { New-Item -ItemType Junction -Path "$wt\node_modules" -Target "C:\Main Projects\Visual CSS Playground Project\node_modules" | Out-Null }; Test-Path "$wt\node_modules\vitest"
+--- result (key lines) ---
+
+
+#93 2026-12-07T12:19:40.733Z
+$ cd "$TEMP/ly-head-c1" && npx vitest run src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx --reporter=verbose 2>&1 | grep -E "different effective values read Mixed|equal effective values with different|offers Default, the element|hides what isn't per-state|shows component properties apart|Tests "
+--- result (key lines) ---
+ ✓ src/features/inspector/components/InspectorBulkLogicalFields.test.tsx > non-uniform logical spacing > different effective values read Mixed; a shared value writes only that field on every element, in one Undo step 1732ms
+ ✓ src/features/inspector/components/InspectorUnifiedFrame.test.tsx > frame organization > shows component properties apart from styling, and only applicable categories in the approved order 2024ms
+ ✓ src/features/inspector/components/InspectorStateStyling.test.tsx > state selector > offers Default, the element's states, curated compounds and ancestor states, and choosing one writes nothing 1822ms
+ ✓ src/features/inspector/components/InspectorBulkLogicalFields.test.tsx > non-uniform logical spacing > equal effective values with different authored declarations are not Mixed (physical LTR, logical, physical RTL) 1480ms
+ ✓ src/features/inspector/components/InspectorStateStyling.test.tsx > state selector > hides what isn't per-state CSS (content layout, transition, counters) while a state is edited 1880ms
+      Tests  34 passed (34)
+
+#94 2026-12-07T12:20:16.218Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; npx vitest run src/features/editor/commands/flowLayoutCommands.test.ts src/features/editor/hooks/useEditorKeyboardShortcuts.test.ts src/features/editor/stores/useEditorStore.bc10Audit.test.ts src/features/editor/stores/useEditorStore.bc11Audit.test.ts src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts src/features/editor/stores/useEditorStore.gridFlexStageC1.test.ts src/features/editor/stores/useEditorStore.inspectorFoundation.test.ts src/features/editor/stores/useEditorStore.styleClipboard.test.ts src/features/editor/stores/useEditorStore.styleClipboardSection.test.ts src/features/editor/stores/useEditorStore.test.ts src/features/editor/utils/clampGridChildPlacement.test.ts src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorGridChildSection.test.tsx src/features/inspector/components/InspectorGridFlexStageC.test.tsx src/features/inspector/components/InspectorGridFlexStageC1.test.tsx src/features/inspector/components/InspectorLayoutSection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.styleProtection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.test.tsx src/features/inspector/components/InspectorResetAudit.test.tsx src/features/inspector/components/InspectorResetBehavior.test.tsx src/features/inspector/components/InspectorSavedValueNote.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx src/features/inspector/utils/layoutEffectiveValues.test.ts src/features/inspector/utils/inspectorFieldIndex.test.ts src/features/inspector/components/InspectorBulkEffectiveValues.test.tsx 2>&1 | grep -E "×|FAIL|Test Files|Tests " | head -20
+--- result (key lines) ---
+     × different effective values read Mixed; a shared value writes only that field on every element, in one Undo step 6790ms
+     × equal effective values with different authored declarations are not Mixed (physical LTR, logical, physical RTL) 5052ms
+     × offers Default, the element's states, curated compounds and ancestor states, and choosing one writes nothing 6478ms
+     × hides what isn't per-state CSS (content layout, transition, counters) while a state is edited 5063ms
+     × shows component properties apart from styling, and only applicable categories in the approved order 6945ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  3 failed | 24 passed (27)
+      Tests  5 failed | 474 passed (479)
+
+#95 2026-12-07T12:21:07.584Z
+$ cd "$TEMP/ly-head-c1" && list=""; for f in src/features/editor/commands/flowLayoutCommands.test.ts src/features/editor/hooks/useEditorKeyboardShortcuts.test.ts src/features/editor/stores/useEditorStore.bc10Audit.test.ts src/features/editor/stores/useEditorStore.bc11Audit.test.ts src/features/editor/stores/useEditorStore.inspectorFoundation.test.ts src/features/editor/stores/useEditorStore.styleClipboard.test.ts src/features/editor/stores/useEditorStore.styleClipboardSection.test.ts src/features/editor/stores/useEditorStore.test.ts src/features/editor/utils/clampGridChildPlacement.test.ts src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorGridChildSection.test.tsx src/features/inspector/components/InspectorLayoutSection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.styleProtection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.test.tsx src/features/inspector/components/InspectorResetAudit.test.tsx src/features/inspector/components/InspectorResetBehavior.test.tsx src/features/inspector/components/InspectorSavedValueNote.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx src/features/inspector/utils/inspectorFieldIndex.test.ts src/features/inspector/components/InspectorBulkEffectiveValues.test.tsx; do [ -f "$f" ] && list="$list $f"; done; echo "$list" | wc -w; npx vitest run $list 2>&1 | grep -E "×|Test Files|Tests " | head -12
+--- result (key lines) ---
+     × different effective values read Mixed; a shared value writes only that field on every element, in one Undo step 6335ms
+     × offers Default, the element's states, curated compounds and ancestor states, and choosing one writes nothing 5755ms
+     × shows component properties apart from styling, and only applicable categories in the approved order 6173ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  3 failed | 19 passed (22)
+      Tests  3 failed | 422 passed (425)
+
+#96 2026-12-07T12:22:00.115Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 1,40p e2e/support/inspector.ts; grep -rn "role=\"treeitem\"\|role: \"treeitem\"\|aria-label={.*Structure" src/features/editor/components/structure/StructureTreeNode.tsx | head -5; grep -n "clickNode" -A12 e2e/perf/inspector-frame.spec.ts | head -30
+--- result (key lines) ---
+
+
+#97 2026-12-07T12:22:03.612Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; sed -n 155,185p src/features/editor/components/structure/StructureTreeNode.tsx; sed -n 205,240p src/features/editor/components/structure/StructureTree.tsx; grep -n "virtual\|useVirtual\|windowing" src/features/editor/components/structure/StructureTree.tsx | head
+--- result (key lines) ---
+
+
+#98 2026-12-07T12:22:14.311Z
+$ cd "/c/Main Projects/Visual CSS Playground Project"; grep -rn "STRUCTURE_ROW_ID_ATTRIBUTE =" src; cat playwright.config.ts
+--- result (key lines) ---
+  // thrashing; with 4 the full suite passed 3/3 and ran faster (EXPORT-1.3
+
+#99 2026-12-07T12:25:16.956Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -n 1,60p e2e/support/parityFixtures.ts | head -80; sed -n 150,175p e2e/support/parityFixtures.ts; sed -n 1,40p src/features/export/utils/exportHtmlCss.ts; ls playwright*.ts; grep -rl "firefox" e2e/*.config.* playwright*.ts 2>/dev/null
+--- result (key lines) ---
+
+
+#100 2026-12-07T12:25:20.008Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -l "exportHtmlCss" e2e/*.ts | head; grep -n "exportHtmlCss\|setContent" e2e/grid-flex-stage-c.spec.ts | head; ls $TEMP/*.config.ts 2>/dev/null; ls "$TEMP" | grep -i ly-
+--- result (key lines) ---
+
+
+#101 2026-12-07T12:25:23.281Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && cat playwright.config.ts
+--- result (key lines) ---
+  // thrashing; with 4 the full suite passed 3/3 and ran faster (EXPORT-1.3
+
+#102 2026-12-07T12:25:26.867Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && cat > playwright.zzc1.config.ts <<'EOF'
+import { defineConfig, devices } from "@playwright/test";
+import base from "./playwright.config";
+
+// Throwaway three-engine config for BC-17.7.C.1 (deleted after the run).
+export default defineConfig({
+  ...base,
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
+});
+EOF
+npx playwright test -c playwright.zzc1.config.ts e2e/grid-flex-stage-c1.spec.ts --project=chromium 2>&1 | tail -60
+--- result (key lines) ---
+    ProjectSerializationError: The project file is damaged or invalid at document.children[0].children[5]: Unrecognized key: "alt"
+    > 112 |     throw new ProjectSerializationError(check.error.message, check.error.path);
+    Error Context: test-results\grid-flex-stage-c1-C-QA-04-24a3d-ent-—-Design-Preview-Export-chromium\error-context.md
+  1 failed
+  2 passed (31.9s)
+
+#103 2026-12-07T12:26:03.436Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "alt\|src" src/features/editor/schemas/*.ts | grep -i "image\|alt" | head
+--- result (key lines) ---
+
+
+#104 2026-12-07T12:26:06.070Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "tag: \"img\"" -A4 e2e/image-parity.spec.ts | head -12
+--- result (key lines) ---
+
+
+#105 2026-12-07T12:26:06.822Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rn "tag: \"img\"" e2e/*.ts | head -3
+--- result (key lines) ---
+
+
+#106 2026-12-07T12:26:09.730Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "dataUrlOf\b" -m2 -A4 e2e/image-parity.spec.ts | head; ls e2e/fixtures 2>/dev/null | head -20
+--- result (key lines) ---
+
+
+#107 2026-12-07T12:26:14.553Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && python - <<'EOF'
+import re
+p="e2e/grid-flex-stage-c1.spec.ts"
+s=open(p,encoding="utf-8").read()
+old=s[s.index('        // An intrinsic replaced element: a 300 × 20 SVG image.'):s.index('      ],\n    },\n  ],\n};')]
+new='''        // An intrinsic replaced element: an 8192 × 1 PNG.
+        { id: "img", htmlId: "img", tag: "img", src: dataUrlOf("upload-8192x1.png", "image/png"), displayName: "Very wide" },
+'''
+s=s.replace(old,new)
+s=s.replace('import { importDocument } from "./support/parityFixtures";','import { dataUrlOf } from "./support/imageUploads";\nimport { importDocument } from "./support/parityFixtures";')
+open(p,"w",encoding="utf-8").write(s)
+EOF
+npx playwright test -c playwright.zzc1.config.ts e2e/grid-flex-stage-c1.spec.ts -g "C-QA-04" --project=chromium 2>&1 | tail -40
+--- result (key lines) ---
+    ProjectSerializationError: The project file is damaged or invalid at document.children[0].children[5]: Unrecognized key: "alt"
+    > 112 |     throw new ProjectSerializationError(check.error.message, check.error.path);
+    Error Context: test-results\grid-flex-stage-c1-C-QA-04-24a3d-ent-—-Design-Preview-Export-chromium\error-context.md
+  1 failed
+
+#108 2026-12-07T12:26:36.331Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && npx playwright test -c playwright.zzc1.config.ts e2e/grid-flex-stage-c1.spec.ts -g "C-QA-04" --project=chromium 2>&1 | tail -40; cat test-results/bc17-7-c1/chromium-containment.json 2>/dev/null | head -120
+--- result (key lines) ---
+    Error: chromium design authored min-width honoured
+    Error Context: test-results\grid-flex-stage-c1-C-QA-04-24a3d-ent-—-Design-Preview-Export-chromium\error-context.md
+  1 failed
+
+#109 2026-12-07T12:26:52.480Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rn "sizeConstraints" src/features/editor/types/document.ts src/features/editor/schemas/*.ts | head -5; grep -rn "minWidth" src/features/editor/types/*.ts | head -5
+--- result (key lines) ---
+
+
+#110 2026-12-07T12:26:58.013Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -n 1,30p src/features/editor/types/sizeConstraints.ts | grep -n "min\|max\|number\|Length" 
+--- result (key lines) ---
+
+
+#111 2026-12-07T12:27:00.560Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -i 's/sizeConstraints: { minWidth: px(150) }/sizeConstraints: { minWidth: 150 }/' e2e/grid-flex-stage-c1.spec.ts && grep -n "minWidth: 150" e2e/grid-flex-stage-c1.spec.ts
+--- result (key lines) ---
+
+
+#112 2026-12-07T12:27:09.945Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && node -e '
+const fs=require("fs");const p="e2e/grid-flex-stage-c1.spec.ts";let s=fs.readFileSync(p,"utf8");
+s=s.replace(`        minWidth: style.minWidth,
+      };`,`        minWidth: style.minWidth,
+        // The widest descendant box (the fixed-size child of "holder").
+        childWidth: element.firstElementChild ? element.firstElementChild.getBoundingClientRect().width : null,
+      };`);
+s=s.replace(`    expect(result.holder.contentOverflowsItem, \`\${browserName} \${surface} fixed child overflows its item\`).toBe(true);`,
+`    // A fixed-size (180px) child of a non-stretched item: Layoutry\x27s containment rule (max-width: 100%) keeps it inside the item.
+    expect(result.holder.contentOverflowsItem, \`\${browserName} \${surface} fixed child contained by its item\`).toBe(false);`);
+fs.writeFileSync(p,s);'
+grep -n "fixed child\|childWidth" e2e/grid-flex-stage-c1.spec.ts
+npx playwright test -c playwright.zzc1.config.ts e2e/grid-flex-stage-c1.spec.ts -g "C-QA-04" --project=chromium 2>&1 | tail -25; node -e 'const d=require("./test-results/bc17-7-c1/chromium-containment.json");for(const s of ["design","preview","export"])console.log(s,JSON.stringify(Object.fromEntries(Object.entries(d[s]).map(([k,v])=>[k,[v.left,v.right,Math.round(v.width),v.contentOverflowsItem,v.childWidth,v.minWidth]]))))'
+--- result (key lines) ---
+  1 passed (9.1s)
+
+#113 2026-12-07T12:27:25.046Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rn "sizeConstraints" src/features/editor/schemas/editorDocumentSchema.ts | head; grep -rn "sizeConstraintsSchema\s*=" -A12 src/features/editor/schemas/ | head -20
+--- result (key lines) ---
+
+
+#114 2026-12-07T12:27:26.747Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "const minConstraintSchema\|const maxConstraintSchema" -A6 src/features/editor/schemas/editorDocumentSchema.ts
+--- result (key lines) ---
+
+
+#115 2026-12-07T12:27:28.729Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rn "minConstraintSchema" src/features/editor | grep -v "\.optional" | head -3
+--- result (key lines) ---
+
+
+#116 2026-12-07T12:27:32.429Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "minSizeValueSchema\s*=" -A10 src/features/editor/schemas/extendedStylingSchemas.ts
+--- result (key lines) ---
+
+
+#117 2026-12-07T12:27:34.149Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "sizeLengthSchema\s*=" -A8 src/features/editor/schemas/extendedStylingSchemas.ts
+--- result (key lines) ---
+
+
+#118 2026-12-07T12:27:37.706Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rln "sizeConstraints" src/features --include=*.ts --include=*.tsx | grep -v test | head -20
+--- result (key lines) ---
+
+
+#119 2026-12-07T12:27:39.374Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && cat src/features/canvas/utils/resolveSizeConstraintsStyle.ts | head -80
+--- result (key lines) ---
+
+
+#120 2026-12-07T12:27:41.976Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "sizeConstraints\|minWidth\|min-width" src/features/canvas/styling/groupDeclarations.ts | head -20
+--- result (key lines) ---
+
+
+#121 2026-12-07T12:27:43.494Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -n 120,175p src/features/canvas/styling/groupDeclarations.ts
+--- result (key lines) ---
+
+
+#122 2026-12-07T12:27:46.800Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "export" src/features/editor/types/sizeConstraints.ts; grep -rn "minConstraintSchema\|MinConstraint" src/features --include=*.ts | grep -v test | head
+--- result (key lines) ---
+
+
+#123 2026-12-07T12:27:49.660Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -n 25,75p src/features/editor/types/sizeConstraints.ts; grep -rn "constraintPx\|sizeValueCss\|minSizeCss" src/features/canvas src/features/export --include=*.ts -l | grep -v test | head
+--- result (key lines) ---
+
+
+#124 2026-12-07T12:27:53.226Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && npx playwright test -c playwright.zzc1.config.ts e2e/grid-flex-stage-c1.spec.ts --workers=3 2>&1 | tail -60
+--- result (key lines) ---
+  9 passed (39.6s)
+
+#125 2026-12-07T12:28:38.235Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && mkdir -p docs/reports/BC-17.7.C.1-evidence && cp test-results/bc17-7-c1/*.json docs/reports/BC-17.7.C.1-evidence/ && ls docs/reports/BC-17.7.C.1-evidence; sed -n 1,80p e2e/perf/stylesheet-pipeline.spec.ts
+--- result (key lines) ---
+ * Fixture: a Free container (760 × 2,600) with 999 Free children in a
+
+#126 2026-12-07T12:28:44.006Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && ls e2e/perf; grep -rln "Shift\"\]\|modifiers: \[\"Shift" e2e/perf | head; grep -rn "selectAll\|Control+a\|ControlOrMeta+a" e2e/perf/*.ts e2e/*.ts | head -5
+--- result (key lines) ---
+
+
+#127 2026-12-07T12:28:45.879Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "Shift\|structure\|treeitem\|getComputedStyle\|production\|build" e2e/perf/inspector-frame.spec.ts | head -40
+--- result (key lines) ---
+
+
+#128 2026-12-07T12:28:52.762Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rn "selectAll\|\"a\" &&\|key === \"a\"" src/features --include=*.ts --include=*.tsx | grep -v test | head -5; grep -n "shiftKey\|range" src/features/*/components/Structure*.tsx | head -10
+--- result (key lines) ---
+
+
+#129 2026-12-07T12:28:55.175Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rln "data-structure-row-id" src | head; grep -rn "shiftKey" $(grep -rln "data-structure-row-id" src | head -3) | head
+--- result (key lines) ---
+
+
+#130 2026-12-07T12:28:58.048Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rn "shiftKey" src/features/editor/components/structure/*.tsx | head; grep -rn "selectRange\|extendSelection" src/features/editor/stores/useEditorStore.ts | head -5
+--- result (key lines) ---
+
+
+#131 2026-12-07T12:29:04.558Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rli "virtual" src/features/editor/components/structure/ | head; grep -n "role=\"treeitem\"\|aria-label" src/features/editor/components/structure/StructureRow*.tsx 2>/dev/null | head -5; ls src/features/editor/components/structure/ | head -30
+--- result (key lines) ---
+
+
+#132 2026-12-07T12:29:14.201Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "selected" src/features/inspector/components/InspectorMultiNodeSummary.tsx | head -5; netstat -ano | grep ":3000 " | head -3
+--- result (key lines) ---
+
+
+#133 2026-12-07T12:29:48.099Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && npx tsc --noEmit -p . 2>&1 | tail -20; echo TSC_EXIT=$?
+--- result (key lines) ---
+e2e/grid-flex-stage-c1.spec.ts(291,28): error TS2339: Property 'querySelector' does not exist on type 'EditorElementNode'.
+e2e/grid-flex-stage-c1.spec.ts(294,31): error TS2339: Property 'querySelector' does not exist on type 'EditorElementNode'.
+e2e/grid-flex-stage-c1.spec.ts(321,27): error TS2339: Property 'querySelector' does not exist on type 'EditorElementNode'.
+e2e/grid-flex-stage-c1.spec.ts(322,27): error TS2339: Property 'querySelector' does not exist on type 'EditorElementNode'.
+e2e/grid-flex-stage-c1.spec.ts(323,45): error TS2339: Property 'querySelector' does not exist on type 'EditorElementNode'.
+e2e/grid-flex-stage-c1.spec.ts(347,28): error TS2339: Property 'getElementById' does not exist on type 'EditorElementNode'.
+e2e/grid-flex-stage-c1.spec.ts(350,31): error TS2339: Property 'getElementById' does not exist on type 'EditorElementNode'.
+e2e/grid-flex-stage-c1.spec.ts(358,27): error TS2339: Property 'getElementById' does not exist on type 'EditorElementNode'.
+e2e/grid-flex-stage-c1.spec.ts(359,27): error TS2339: Property 'getElementById' does not exist on type 'EditorElementNode'.
+e2e/perf/layout-comparison.spec.ts(65,48): error TS2322: Type '10' is not assignable to type 'GridTrackPreset'.
+
+#134 2026-12-07T12:30:03.227Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && node -e '
+const fs=require("fs");const p="e2e/grid-flex-stage-c1.spec.ts";let s=fs.readFileSync(p,"utf8");
+const start=s.indexOf("test(\"C-QA-06 / C-QA-05");let t=s.slice(start);
+t=t.replace("const document: EditorElementNode =","const fixture: EditorElementNode =").replace("importDocument(page, document, \"far\")","importDocument(page, fixture, \"far\")").replace("      ...document,","      ...fixture,").replace(/document\.children!/g,"fixture.children!");
+s=s.slice(0,start)+t;
+s=s.replace("const document: EditorElementNode = {\n    id: \"page-root\",\n    tag: \"page\",\n    children: [\n      grid(","const fixture: EditorElementNode = {\n    id: \"page-root\",\n    tag: \"page\",\n    children: [\n      grid(").replace("importDocument(page, document, \"tWide\")","importDocument(page, fixture, \"tWide\")");
+fs.writeFileSync(p,s);
+const q="e2e/perf/layout-comparison.spec.ts";let u=fs.readFileSync(q,"utf8");u=u.replace("columns: 10, rows","columns: 4, rows").replace("columnStart: (index % 10) + 1","columnStart: (index % 4) + 1");fs.writeFileSync(q,u);'
+grep -n "document\b" e2e/grid-flex-stage-c1.spec.ts | grep -v "document.querySelector\|document.getElementById\|getComputedStyle" | head; npx tsc --noEmit -p . 2>&1 | tail -5; echo done
+--- result (key lines) ---
+
+
+#135 2026-12-07T12:30:14.136Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && npx next build 2>&1 | tail -25
+--- result (key lines) ---
+✓ Compiled successfully in 7.6s
+✓ Generating static pages using 7 workers (6/6) in 931ms
+Route (app)
+
+#136 2026-12-07T12:30:51.026Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && npx next start -p 3000
+--- result (key lines) ---
+
+
+#137 2026-12-07T12:30:53.383Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && for i in $(seq 1 30); do curl -s -o /dev/null -w "%{http_code}" http://localhost:3000 && break; sleep 1; done; echo; LAYOUTRY_PERF=1 npx playwright test e2e/perf/layout-comparison.spec.ts --workers=1 2>&1 | tail -40
+--- result (key lines) ---
+
+
+#138 2026-12-07T12:41:05.067Z
+$ mkdir -p "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad" && cat > "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad/recover.js" <<'EOF'
+const fs = require("fs");
+const lines = fs.readFileSync(process.argv[2], "utf8").split("\n");
+const uses = new Map(); const out = [];
+for (const line of lines) {
+  if (!line.trim()) continue;
+  let entry; try { entry = JSON.parse(line); } catch { continue; }
+  const content = entry.message && entry.message.content;
+  if (!Array.isArray(content)) continue;
+  for (const part of content) {
+    if (part.type === "tool_use" && (part.name === "Bash" || part.name === "PowerShell")) {
+      const cmd = part.input.command || "";
+      if (/vitest|playwright test|tsc --noEmit|eslint|next build/.test(cmd)) uses.set(part.id, { ts: entry.timestamp, cmd });
+    }
+    if (part.type === "tool_result" && uses.has(part.tool_use_id)) {
+      const u = uses.get(part.tool_use_id);
+      const text = Array.isArray(part.content) ? part.content.map((c) => c.text || "").join("\n") : String(part.content || "");
+      const summary = text.split("\n").filter((l) => /Test Files|Tests |passed|failed|flaky|error TS|problems|✓ Compiled|Exit code|did not complete/.test(l)).slice(-8).join(" | ");
+      out.push({ ts: u.ts, cmd: u.cmd.replace(/\s+/g, " ").slice(0, 400), summary: summary.slice(0, 600) });
+    }
+  }
+}
+fs.writeFileSync(process.argv[3], out.map((o) => `${o.ts}\n$ ${o.cmd}\n=> ${o.summary}\n`).join("\n"));
+console.log(out.length);
+EOF
+cd "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad" && node recover.js "C:/Users/User/.claude/projects/c--Main-Projects-Visual-CSS-Playground-Project/a713aa06-a24f-498a-9011-b23889ec3b1a.jsonl" commands.txt && grep -c "" commands.txt && head -c 3000 commands.txt
+--- result (key lines) ---
+=>  Test Files  2 passed (2) |       Tests  42 passed (42)
+=> ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯ |       Tests  9 failed | 33 passed (42)
+$ cd "/c/Main Projects/Visual CSS Playground Project" && D=src/features/inspector/components; npx vitest run $D/InspectorTypographySection.test.tsx $D/InspectorFiltersSection.test.tsx 2>&1 | grep -E "×|FAIL|Tests |Error|expected" | head -30
+=> ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯ |       Tests  2 failed | 50 passed (52)
+$ cd "/c/Main Projects/Visual CSS Playground Project" && D=src/features/inspector/components; npx vitest run $D/InspectorTypographySection.test.tsx $D/InspectorFiltersSection.test.tsx -t "BC-01.2" 2>&1 | grep -E -A 12 "^(Error|TestingLibrary)" | head -50
+=>       Tests  52 passed (52)
+=>   5 failed |   6 passed (49.2s)
+
+#139 2026-12-07T12:41:13.682Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && git log --oneline -3 && git log -1 --format="%ci %an" 4ec2527 && git status --short | head -40
+--- result (key lines) ---
+
+
+#140 2026-12-07T12:41:17.803Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "reports\|changelogs" .gitignore; git ls-files docs/reports | grep -v "\.txt$" | head; ls docs/reports | grep -i evidence
+--- result (key lines) ---
+
+
+#141 2026-12-07T12:41:21.247Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && git log -1 --format="%cI" 1388390; git show --stat 4ec2527 | grep -E "docs/|e2e/" | head -30
+--- result (key lines) ---
+
+
+#142 2026-12-07T12:41:26.950Z
+$ cd "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad" && node -e '
+const fs=require("fs");const lines=fs.readFileSync(process.argv[1],"utf8").split("\n");
+for(const l of lines){if(!l.trim())continue;let e;try{e=JSON.parse(l)}catch{continue}
+if(e.type!=="user"||!e.message)continue;const c=e.message.content;const t=typeof c==="string"?c:Array.isArray(c)?c.filter(p=>p.type==="text").map(p=>p.text).join(" "):"";
+if(/BC-17\.7\.C/.test(t)&&t.length>500)console.log(e.timestamp,t.slice(0,120).replace(/\s+/g," "));}' "C:/Users/User/.claude/projects/c--Main-Projects-Visual-CSS-Playground-Project/a713aa06-a24f-498a-9011-b23889ec3b1a.jsonl"
+--- result (key lines) ---
+
+
+#143 2026-12-07T12:41:32.513Z
+$ cd "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad" && node -e '
+const fs=require("fs");const blocks=fs.readFileSync("commands.txt","utf8").split("\n\n");
+const sel=blocks.filter(b=>{const ts=b.trim().split("\n")[0];return ts>="2026-12-07T07:46"&&ts<"2026-12-07T11:54"});
+fs.writeFileSync("stagec.txt",sel.join("\n\n"));console.log(sel.length);' && cat stagec.txt | cut -c1-420
+--- result (key lines) ---
+$ cd "/c/Main Projects/Visual CSS Playground Project"; cat > "$TEMP/e2.cjs" <<'EOF' const fs=require("fs");const p="e2e/grid-flex-stage-c.spec.ts"; let s=fs.readFileSync(p,"utf8"); function rep(a,b){const n=s.split(a).length-1;if(n!==1)throw new Error(n+" for "+a.slice(0,70));s=s.replace(a,()=>b);} rep(`const gridOf = (id: string, width: number, height: number, grid: Partial<GridContainerSettings>, 
+=>   3 passed (9.5s)
+$ cd "/c/Main Projects/Visual CSS Playground Project"; npx playwright test -c playwright.zz3.config.ts --project=chromium e2e/inspector-final-regression.spec.ts e2e/inspector-reset.spec.ts e2e/bc05-final-regression.spec.ts e2e/free-insertion-snapping.spec.ts 2>&1 | grep -E "✘|passed|failed|flaky|Error:" | head -20
+=>   37 passed (30.7s)
+=>       Tests  1 passed (1) | }      Tests  1 passed (1)
+=>   1 failed
+$ cd "/c/Main Projects/Visual CSS Playground Project"; cat > "$TEMP/c4.cjs" <<'EOF' const fs=require("fs");const p="e2e/grid-flex-stage-c-inspector.spec.ts"; let s=fs.readFileSync(p,"utf8"); function rep(a,b){const n=s.split(a).length-1;if(n!==1)throw new Error(n+" for "+a.slice(0,70));s=s.replace(a,()=>b);} rep(` size: { width: { value: 602, unit: "px" }, height: { value: 302, unit: "px" } }, spaci
+=>   1 passed (3.1s)
+$ cd "/c/Main Projects/Visual CSS Playground Project"; npx playwright test -c playwright.zz3.config.ts e2e/grid-flex-stage-c-inspector.spec.ts e2e/grid-flex-stage-c.spec.ts 2>&1 | grep -E "Error:|passed|failed" | head; mkdir -p docs/reports/BC-17.7.C-evidence/browser; cp test-results/bc17-7-c/*.json docs/reports/BC-17.7.C-evidence/browser/ 2>/dev/null; ls docs/reports/BC-17.7.C-evidence/browser
+=>   6 passed (16.9s)
+=>       Tests  14 passed (14)
+=>  Test Files  30 passed (30) |       Tests  562 passed (562)
+
+#144 2026-12-07T12:41:40.283Z
+$ cd "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad" && node -e '
+const fs=require("fs");const lines=fs.readFileSync(process.argv[1],"utf8").split("\n");
+for(const l of lines){if(!l.trim())continue;let e;try{e=JSON.parse(l)}catch{continue}
+const c=e.message&&e.message.content;if(!Array.isArray(c))continue;
+for(const p of c){if(p.type==="tool_use"&&p.input&&p.input.command&&e.timestamp>="2026-12-07T11:29:55"&&e.timestamp<"2026-12-07T11:54"&&/vitest|playwright|eslint|build/.test(p.input.command))console.log(e.timestamp,"\n",p.input.command,"\n");}}' "C:/Users/User/.claude/projects/c--Main-Projects-Visual-CSS-Playground-Project/a713aa06-a24f-498a-9011-b23889ec3b1a.jsonl"; cat "$TEMP/build.log" 2>/dev/null | tail -3
+--- result (key lines) ---
+ cd "/c/Main Projects/Visual CSS Playground Project"; npx vitest run src/features/canvas/utils/gridFlexStageC.test.ts src/features/canvas/styling/gridAlignmentInvalidation.test.ts src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts src/features/inspector/utils/layoutComparison.test.ts src/features/inspector/components/InspectorGridFlexStageC.test.tsx src/features/canvas/utils/resolveFlexOrGridChildStyle.test.ts src/features/canvas/utils/resolveFlowLayoutStyle.test.ts src/features/editor/utils/clampGridChildPlacement.test.ts src/features/canvas/styling/documentStyleCompiler.test.ts src/features/canvas/styling/compileNodeStyle.test.ts src/features/export/utils/canvasExportParity.test.tsx src/features/project/utils/projectFormatV4r3.test.ts src/features/project/utils/projectFormatV4r3Compatibility.test.ts src/features/project/utils/projectFormatV4r4.test.ts src/features/editor/rules/inactiveStyling.test.ts src/features/export/utils/buildExportDocument.test.ts src/features/export/utils/exportHtmlCss.test.ts src/features/inspector/utils/inspectorFieldIndex.test.ts src/features/editor/schemas/extendedStylingSchemas.test.ts src/features/editor/commands/flowLayoutCommands.test.ts src/features/editor/stores/useEditorStore.styleClipboard.test.ts src/features/editor/stores/useEditorStore.test.ts src/features/inspector/components/InspectorFlexChildSection.test.tsx src/features/inspector/components/InspectorGridChildSection.test.tsx src/features/inspector/components/InspectorLayoutSection.test.tsx src/features/inspector/components/InspectorResetAudit.test.tsx src/features/inspector/components/InspectorResetBehavior.test.tsx src/features/inspector/components/InspectorSavedValueNote.test.tsx src/features/inspector/hooks/useInspectorEditSession.test.tsx src/features/inspector/utils/sectionUniformity.test.ts 2>&1 | grep -E "Test Files|Tests |FAIL|×" | head; npx tsc --noEmit -p . 2>&1 | head -3; npx eslint $( (git diff --name-only; git ls-files --others --exclude-standard) | grep -E "\.(ts|tsx)$") 2>&1 | grep -v "^warning: in the working copy" | tail -5 
+exit 0
+
+#145 2026-12-07T12:41:46.474Z
+$ tail -30 "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/tasks/besq7fbj7.output"; ls "/c/Main Projects/Visual CSS Playground Project/test-results/bc17-7-c1-perf" 2>/dev/null
+--- result (key lines) ---
+
+
+#146 2026-12-07T12:41:49.798Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && npx eslint $( (git diff --name-only; git ls-files --others --exclude-standard) | grep -E "\.(ts|tsx)$" | grep -v "^playwright.zz") 2>&1 | grep -v "^warning: in the working copy" | tail -20; echo "eslint exit ${PIPESTATUS[0]}"
+--- result (key lines) ---
+eslint exit 0
+
+#147 2026-12-07T12:42:06.648Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && for f in $( (git diff --name-only; git ls-files --others --exclude-standard) 2>/dev/null | grep -E "^src/.*\.(ts|tsx)$" | grep -v test); do grep -Hn " as [A-Za-z{(\[]\|[a-zA-Z)\]]![.;,)]" $f | grep -v "as const"; done; echo scan-done
+--- result (key lines) ---
+
+
+#148 2026-12-07T12:42:12.352Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "17.7.C\|B2-OD-2\|Stage C\|Stage D" docs/roadmap/milestones.md | head -30; echo ---; grep -n "17.7.C\|B2-OD-2\|Stage C" docs/architecture/project-format.md | head -20; echo ---; grep -rln "capability matrix\|Capability Matrix" docs/architecture docs/reports/*.txt 2>/dev/null | head
+--- result (key lines) ---
+
+
+#149 2026-12-07T12:42:15.169Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -n 55,95p docs/roadmap/milestones.md; echo ----; sed -n 278,320p docs/architecture/project-format.md; ls docs/reports | grep "17.7.C\|17.7.B.2" 
+--- result (key lines) ---
+
+
+#150 2026-12-07T12:42:20.904Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "ADDENDUM\|Addendum\|17.7.C\|17.7.B" docs/reports/BC-17.1.3-Corrected-CSS-Capability-Matrix.txt | head -20; wc -l docs/reports/BC-17.1.3-Corrected-CSS-Capability-Matrix.txt
+--- result (key lines) ---
+
+
+#151 2026-12-07T12:42:23.247Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -ln "Stage C\|17.7.C" docs/reports/*.txt docs/architecture/*.md | head; grep -n "matrix" docs/reports/BC-17.7.C-Implementation-and-Capability-Coverage.txt | head
+--- result (key lines) ---
+
+
+#152 2026-12-07T12:42:25.544Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -n 236,260p docs/reports/BC-17.7.C-Implementation-and-Capability-Coverage.txt; grep -n "BC-17.7.C\|Stage C" docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt | head
+--- result (key lines) ---
+
+
+#153 2026-12-07T12:42:27.403Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -n 285,320p docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt
+--- result (key lines) ---
+
+
+#154 2026-12-07T12:42:41.127Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && cat >> docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt <<'EOF'
+
+======================================================================
+ADDENDUM — BC-17.7.C.1 final Stage C coverage (2026-12-07; text above unchanged)
+======================================================================
+No field added or removed; format 4.4 unchanged. Changes to how the
+Stage C fields above are offered:
+- Combined controls (C-QA-06): Place items (grid), Place content (grid;
+  flex only while wrapping) and Place self (grid item). Each writes BOTH
+  longhands (justify-/align-items, -content, -self) in one Undo step. No
+  shorthand field is persisted; the longhand rows stay. Flex has no Place
+  items or Place self (justify-items/-self don't apply to flex items).
+- Multi-selection (C-QA-01/02): Layout / Grid item / Flex item compare
+  EFFECTIVE (computed) values, measured once per element and normalized
+  (16px = 1rem; 1em per font size; % gaps against each content box;
+  normal/legacy and auto self alignment as the alignment they behave as;
+  span 1 = auto). Authored track structure and resolved track geometry are
+  reported separately. When settings differ, compatible per-field bulk
+  controls (gaps, alignment, place-*, flow, dense, presets, columns/rows,
+  area, self alignment, order, grow/shrink) write only their own field on
+  every element; each element keeps its other settings. Explicit whole-
+  record operations: grid preset, "Use … on all", "Reset …".
+- Grammar in the editor (C-QA-03): in a track list with an auto-fill/
+  auto-fit repeat, every other track and every track of a fixed repeat
+  offers only fixed sizes; a minmax keeps one fixed (length) side. The
+  schema grammar itself was already complete (QA-04).
+- Placement (C-QA-05): an end line no longer clamps its start line to the
+  explicit tracks (implicit tracks, as CSS). Direct, bulk and clipboard
+  writes use the same validation and clamp. Paste notices name a missing
+  named area and an inactive subgrid.
+- Guidance (C-QA-04): the track editor states the auto-repeat minimum
+  (e.g. the "Auto-fill cards" preset's 160px) and that a narrower container
+  overflows natively.
+Details: BC-17.7.C.1 Correction-and-Verification report.
+EOF
+node -e '
+const fs=require("fs");const p="docs/roadmap/milestones.md";let s=fs.readFileSync(p,"utf8");
+const a="  53 newly enabled property-target combinations. Stage C (Grid) is next,\n  after review.";
+if(!s.includes(a))throw new Error("a");s=s.replace(a,"  53 newly enabled property-target combinations.");
+const b="  Reports: `docs/reports/BC-17.7.C-*.txt`.";
+if(!s.includes(b))throw new Error("b");
+s=s.replace(b,`  - BC-17.7.C.1 QA corrections (awaiting external QA review): effective
+    multi-selection comparison (computed values; authored track structure
+    and resolved geometry reported separately); per-field bulk edits that
+    keep each element's other settings, with compatible controls while
+    settings differ; combined Place items / Place content / Place self
+    (both longhands, no persisted shorthand); auto-repeat grammar enforced
+    in the track editor; end lines no longer clamp their start; paste
+    notices for missing areas and inactive subgrids; auto-repeat minimum
+    guidance. Format 4.4 unchanged.
+
+  Reports: \`docs/reports/BC-17.7.C-*.txt\`, \`docs/reports/BC-17.7.C.1-*.txt\`.`);
+s=s.replace("  - Multi-selection reports Shared, Mixed or Unknown (QA-03).","  - Multi-selection reports Shared, Mixed or Unknown (QA-03; on effective\n    values from C.1).");
+fs.writeFileSync(p,s);'
+git diff --stat docs/
+--- result (key lines) ---
+SyntaxError: Unexpected end of input
+/usr/bin/bash: eval: line 102: syntax error near unexpected token `in'
+
+#155 2026-12-07T12:42:51.524Z
+$ tail -30 "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/tasks/besq7fbj7.output"; ls "/c/Main Projects/Visual CSS Playground Project/test-results/bc17-7-c1-perf" 2>&1
+--- result (key lines) ---
+
+
+#156 2026-12-07T12:43:00.553Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && node -e '
+const fs=require("fs");const p="e2e/perf/layout-comparison.spec.ts";let s=fs.readFileSync(p,"utf8");
+const rep=(a,b)=>{if(!s.includes(a))throw new Error(a);s=s.replace(a,b)};
+rep("  const cdp = await page.context().newCDPSession(page);","  console.log(`[${name}] imported`);\n  const cdp = await page.context().newCDPSession(page);");
+rep("    const selection = {","    console.log(`[${name}] size ${size}: selected in ${selectMs} ms`);\n    const selection = {");
+rep("    const editResult = {","    console.log(`[${name}] size ${size}: edited in ${editMs} ms`);\n    const editResult = {");
+fs.writeFileSync(p,s);'
+netstat -ano | grep ":3000 .*LISTENING" | head -2
+--- result (key lines) ---
+
+
+#157 2026-12-07T12:43:03.292Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && npx next start -p 3000
+--- result (key lines) ---
+
+
+#158 2026-12-07T12:43:05.780Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:3000 && break; sleep 1; done; LAYOUTRY_PERF=1 timeout 540 npx playwright test e2e/perf/layout-comparison.spec.ts --workers=1 -g "Grid containers" 2>&1 | tail -30
+--- result (key lines) ---
+    Error: locator.click: Page crashed
+    Error Context: test-results\perf-layout-comparison-1-0-01ce6-tion-idle-and-one-bulk-edit-chromium\error-context.md
+  1 failed
+
+#159 2026-12-07T12:52:12.139Z
+$ tail -15 "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/tasks/bhmuamc65.output"; netstat -ano | grep ":3000 " | grep LISTEN
+--- result (key lines) ---
+Error: listen EADDRINUSE: address already in use :::3000
+    at <unknown> (Error: listen EADDRINUSE: address already in use :::3000)
+[exited with code 1]
+
+#160 2026-12-07T12:52:20.935Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && cat > e2e/zz-probe.spec.ts <<'EOF'
+import { test } from "@playwright/test";
+import { gotoApp } from "./support/gotoApp";
+import { importDocument } from "./support/parityFixtures";
+import type { EditorElementNode } from "../src/features/editor/types/document";
+
+const px = (value: number) => ({ value, unit: "px" as const });
+const N = Number(process.env.ZZ_N ?? 1000);
+const GRID = process.env.ZZ_GRID !== "0";
+test("probe", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await gotoApp(page);
+  const doc: EditorElementNode = { id: "page-root", tag: "page", children: Array.from({ length: N }, (_, index): EditorElementNode => ({
+    id: `g${index}`, tag: "div", size: { width: px(302), height: px(40) },
+    ...(GRID ? { flowLayout: { display: "grid" as const, grid: { columns: index % 2 === 0 ? 2 : 3, rows: "auto" as const, rowGap: 16, columnGap: 40 } } } : {}),
+    children: [] })) };
+  let t = Date.now();
+  await importDocument(page, doc, `g${N - 1}`);
+  console.log("import", Date.now() - t);
+  t = Date.now();
+  await page.locator('[data-structure-row-id="g0"]').click({ timeout: 300_000 });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  console.log("click g0", Date.now() - t);
+  t = Date.now();
+  await page.locator('[data-structure-row-id="g1"]').click({ timeout: 300_000, modifiers: ["Shift"] });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  console.log("shift g1", Date.now() - t);
+});
+EOF
+ZZ_N=200 timeout 450 npx playwright test e2e/zz-probe.spec.ts 2>&1 | grep -E "import|click|shift|passed|failed|Error"
+--- result (key lines) ---
+    TimeoutError: locator.click: Timeout 300000ms exceeded.
+    Error Context: test-results\zz-probe-probe-chromium\error-context.md
+  1 failed
+
+#161 2026-12-07T12:57:28.246Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n -i "structure\|layers\|treeitem" test-results/zz-probe-probe-chromium/error-context.md | head -15; grep -rn "data-structure-row-id" src --include=*.tsx | grep -v test | head -3
+--- result (key lines) ---
+
+
+#162 2026-12-07T12:57:31.264Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rn "structure-row\|structureRowId\|data-structure" src --include=*.tsx --include=*.ts | grep -v test | head -5; grep -rln "name: \"Structure\"" e2e | head -3
+--- result (key lines) ---
+
+
+#163 2026-12-07T12:57:33.116Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n "Structure" e2e/bc10-final-audit.spec.ts | head -8
+--- result (key lines) ---
+
+
+#164 2026-12-07T12:57:34.738Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -n 44,60p e2e/bc10-final-audit.spec.ts
+--- result (key lines) ---
+
+
+#165 2026-12-07T12:57:39.370Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && node -e '
+const fs=require("fs");
+for (const [p,a] of [["e2e/zz-probe.spec.ts","  let t = Date.now();\n  await importDocument"],["e2e/perf/layout-comparison.spec.ts","  console.log(`[${name}] imported`);"]]){let s=fs.readFileSync(p,"utf8");if(!s.includes(a))throw new Error(p);
+s=s.replace(a, p.includes("probe")? "  await page.getByRole(\"tab\", { name: \"Structure\" }).click();\n"+a : a+"\n  await page.getByRole(\"tab\", { name: \"Structure\" }).click();");fs.writeFileSync(p,s);}'
+ZZ_N=1000 timeout 450 npx playwright test e2e/zz-probe.spec.ts 2>&1 | grep -E "import|click|shift|passed|failed|Error"
+--- result (key lines) ---
+  1 passed (3.2s)
+
+#166 2026-12-07T12:57:48.775Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && LAYOUTRY_PERF=1 timeout 580 npx playwright test e2e/perf/layout-comparison.spec.ts --workers=1 -g "Grid containers" 2>&1 | grep -vE "^\s*$" | tail -30
+--- result (key lines) ---
+    Error: expect(locator).toBeVisible() failed
+    Error: strict mode violation: getByRole('complementary', { name: 'Inspector panel' }).getByText(/^2 .* selected$/) resolved to 2 elements:
+    Error Context: test-results\perf-layout-comparison-1-0-01ce6-tion-idle-and-one-bulk-edit-chromium\error-context.md
+  1 failed
+
+#167 2026-12-07T12:57:58.226Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -i 's/getByText(new RegExp(`^${size} .\* selected$`))/getByText(new RegExp(`^${size} .* selected$`)).first()/' e2e/perf/layout-comparison.spec.ts && grep -n "selected\$\`))" e2e/perf/layout-comparison.spec.ts && LAYOUTRY_PERF=1 timeout 580 npx playwright test e2e/perf/layout-comparison.spec.ts --workers=1 2>&1 | grep -vE "^\s*$" | tail -30
+--- result (key lines) ---
+  2 passed (21.1s)
+
+#168 2026-12-07T12:58:24.388Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && for f in containers items; do echo "== $f"; node -e 'const d=require("./test-results/bc17-7-c1-perf/'$f'.json");for(const r of d)console.log(r.size,"sel",JSON.stringify(r.selection),"idle",JSON.stringify(r.idle),"edit",JSON.stringify(r.edit))'; done
+--- result (key lines) ---
+
+
+#169 2026-12-07T12:58:32.337Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rn "useRenderedStyles(\|getComputedStyle(" src/features/inspector src/features/editor src/features/canvas --include=*.tsx --include=*.ts | grep -v "test\." | head -20
+--- result (key lines) ---
+
+
+#170 2026-12-07T12:58:47.342Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && cat > e2e/zz-probe.spec.ts <<'EOF'
+import { test } from "@playwright/test";
+import { gotoApp } from "./support/gotoApp";
+import { importDocument } from "./support/parityFixtures";
+import type { EditorElementNode } from "../src/features/editor/types/document";
+
+const px = (value: number) => ({ value, unit: "px" as const });
+test("probe bursts", async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __bursts: { ids: string[]; stack: string }[] };
+    w.__bursts = [];
+    let open: { ids: string[]; stack: string } | null = null;
+    const original = window.getComputedStyle.bind(window);
+    window.getComputedStyle = (element: Element, pseudo?: string | null) => {
+      const id = element instanceof HTMLElement && element.closest("[data-document-surface]") ? element.dataset.nodeId : undefined;
+      if (id) {
+        if (!open) {
+          open = { ids: [], stack: (new Error().stack ?? "").split("\n").slice(2, 5).map((l) => l.trim().replace(/https?:\/\/[^/]+/, "")).join(" < ") };
+          w.__bursts.push(open);
+          queueMicrotask(() => { open = null; });
+        }
+        open.ids.push(id);
+      }
+      return original(element, pseudo);
+    };
+  });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await gotoApp(page);
+  await page.getByRole("tab", { name: "Structure" }).click();
+  const doc: EditorElementNode = { id: "page-root", tag: "page", children: Array.from({ length: 30 }, (_, index): EditorElementNode => ({
+    id: `g${index}`, tag: "div", size: { width: px(302), height: px(40) },
+    flowLayout: { display: "grid" as const, grid: { columns: index % 2 === 0 ? 2 : 3, rows: "auto" as const, rowGap: 16, columnGap: 40 } }, children: [] })) };
+  await importDocument(page, doc, "g29");
+  await page.locator('[data-structure-row-id="g0"]').click();
+  await page.waitForTimeout(500);
+  await page.evaluate(() => { (window as unknown as { __bursts: unknown[] }).__bursts.length = 0; });
+  await page.locator('[data-structure-row-id="g9"]').click({ modifiers: ["Shift"] });
+  await page.waitForTimeout(1000);
+  const bursts = await page.evaluate(() => (window as unknown as { __bursts: { ids: string[]; stack: string }[] }).__bursts);
+  for (const b of bursts) console.log(b.ids.length, JSON.stringify(b.ids.slice(0, 12)), "\n   ", b.stack);
+});
+EOF
+timeout 300 npx playwright test e2e/zz-probe.spec.ts 2>&1 | grep -vE "^\s*$" | head -40
+--- result (key lines) ---
+  1 passed (3.7s)
+
+#171 2026-12-07T12:58:56.338Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -i 's/b.ids.slice(0, 12)/b.ids/' e2e/zz-probe.spec.ts && timeout 300 npx playwright test e2e/zz-probe.spec.ts 2>&1 | grep '^23\|^[0-9]' | head
+--- result (key lines) ---
+
+
+#172 2026-12-07T12:59:12.514Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && rm e2e/zz-probe.spec.ts && npx playwright test -c playwright.zzc1.config.ts e2e/grid-flex-stage-c1.spec.ts --workers=3 2>&1 | grep -E "ok |x |passed|failed" ; cp test-results/bc17-7-c1/*.json docs/reports/BC-17.7.C.1-evidence/ && mkdir -p docs/reports/BC-17.7.C.1-evidence/perf && cp test-results/bc17-7-c1-perf/*.json docs/reports/BC-17.7.C.1-evidence/perf/
+--- result (key lines) ---
+  9 passed (27.5s)
+
+#173 2026-12-07T12:59:48.751Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && LAYOUTRY_PERF=1 npx playwright test e2e/perf/layout-comparison.spec.ts --workers=1 2>&1 | grep -E "\]|passed|failed" ; mkdir -p docs/reports/BC-17.7.C.1-evidence/perf && cp test-results/bc17-7-c1-perf/*.json docs/reports/BC-17.7.C.1-evidence/perf/ && for f in containers items; do node -e 'const d=require("./docs/reports/BC-17.7.C.1-evidence/perf/'$f'.json");for(const r of d)console.log("'$f'",r.size,"sel",r.selection.wallMs,r.selection.taskMs,r.selection.getComputedStyleCalls,r.selection.maxPerElement,r.selection.styleMutations,"idle",r.idle.getComputedStyleCalls,"edit",r.edit.wallMs,r.edit.taskMs,r.edit.styleMutations)'; done
+--- result (key lines) ---
+  2 passed (23.6s)
+
+#174 2026-12-07T13:00:21.787Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -rn "insertRule\|replaceSync\|adoptedStyleSheets\|deleteRule\|textContent =" src/features/canvas --include=*.ts --include=*.tsx | grep -v test | head
+--- result (key lines) ---
+
+
+#175 2026-12-07T13:00:34.273Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -i 's|/\*\* Counts getComputedStyle calls per canvas node and mutations of <style> elements. \*/|/** Counts getComputedStyle calls per canvas node and stylesheet writes (CSSOM rule inserts/deletes and <style> mutations). */|' e2e/perf/layout-comparison.spec.ts && LAYOUTRY_PERF=1 npx playwright test e2e/perf/layout-comparison.spec.ts --workers=1 2>&1 | grep -E "ok |passed|failed" ; rm -f docs/reports/BC-17.7.C.1-evidence/perf/*.json; cp test-results/bc17-7-c1-perf/*.json docs/reports/BC-17.7.C.1-evidence/perf/ && for f in containers items; do node -e 'const d=require("./docs/reports/BC-17.7.C.1-evidence/perf/'$f'.json");for(const r of d)console.log("'$f'",r.size,"sel",r.selection.wallMs,r.selection.taskMs,r.selection.getComputedStyleCalls,r.selection.maxPerElement,"styleWrites",r.selection.styleMutations,"idle",r.idle.getComputedStyleCalls,r.idle.styleMutations,"edit",r.edit.wallMs,r.edit.taskMs,"styleWrites",r.edit.styleMutations)'; done
+--- result (key lines) ---
+  2 passed (21.2s)
+
+#176 2026-12-07T13:01:03.842Z
+$ $c = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue; foreach ($x in $c) { Stop-Process -Id $x.OwningProcess -Force -Confirm:$false; "stopped $($x.OwningProcess)" }; $wt = Join-Path $env:TEMP "ly-head-c1"; if (Test-Path "$wt\node_modules") { cmd /c rmdir "$wt\node_modules"; "junction removed" }
+--- result (key lines) ---
+
+
+#177 2026-12-07T13:01:09.917Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && git worktree list; git worktree remove --force "$TEMP/ly-head-c1" 2>&1; git worktree prune; git worktree list; rm -f playwright.zzc1.config.ts; ls src/zz* e2e/zz* playwright.zz* 2>/dev/null; ls node_modules | head -2; git status --short
+--- result (key lines) ---
+
+
+#178 2026-12-07T13:01:18.282Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && ls "$TEMP/ly-head-c1" 2>&1 | head -1; grep -n "placeholder\|<\.\.\.>\|\.\.\.\|L2\|guarantee\|max-width\|containment\|clamp" docs/reports/BC-17.7.C-Test-and-Verification.txt docs/reports/BC-17.7.C-Checkpoint-Summary.txt docs/reports/BC-17.7.C-Implementation-and-Capability-Coverage.txt | head -40
+--- result (key lines) ---
+
+
+#179 2026-12-07T13:01:21.235Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -n 1,60p docs/reports/BC-17.7.C-Test-and-Verification.txt; sed -n 86,96p docs/reports/BC-17.7.C-Implementation-and-Capability-Coverage.txt; sed -n 196,204p docs/reports/BC-17.7.C-Implementation-and-Capability-Coverage.txt; sed -n 266,275p docs/reports/BC-17.7.C-Implementation-and-Capability-Coverage.txt
+--- result (key lines) ---
+Tests changed, and why (no test was weakened):
+  → Test Files 30 passed (30), Tests 562 passed (562)
+
+#180 2026-12-07T13:01:36.704Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && node -e '
+const fs=require("fs");const lines=fs.readFileSync(process.argv[1],"utf8").split("\n");
+const uses=new Map();const out=[];
+for(const l of lines){if(!l.trim())continue;let e;try{e=JSON.parse(l)}catch{continue}
+const c=e.message&&e.message.content;if(!Array.isArray(c))continue;
+for(const p of c){
+ if(p.type==="tool_use"&&p.input&&typeof p.input.command==="string"&&e.timestamp>="2026-12-07T07:46"&&e.timestamp<"2026-12-07T11:54"&&/npx (vitest|playwright|tsc|eslint|next build)/.test(p.input.command))uses.set(p.id,{ts:e.timestamp,cmd:p.input.command});
+ if(p.type==="tool_result"&&uses.has(p.tool_use_id)){const u=uses.get(p.tool_use_id);const t=Array.isArray(p.content)?p.content.map(x=>x.text||"").join("\n"):String(p.content||"");
+  const keep=t.split("\n").filter(x=>/Test Files|Tests |passed|failed|flaky|error TS|✓ Compiled|Exit code/.test(x)).map(x=>x.trim()).slice(-6);
+  const cmds=u.cmd.split(/;|&&/).map(s=>s.trim()).filter(s=>/npx (vitest|playwright|tsc|eslint|next build)/.test(s)).map(s=>s.replace(/\s*2>&1.*$/,"").replace(/^\(/,""));
+  out.push(`[${u.ts}]\n`+cmds.map(s=>"  $ "+s).join("\n")+"\n  => "+(keep.length?keep.join(" | "):"(no summary line captured: output piped through a filter that printed nothing, or tsc/eslint clean)"));}}}
+const head=`BC-17.7.C — recovered command log (C-QA-07)
+Recovered 2026-12-07 from the session transcript (tool calls and their
+results) for the Stage C window 2026-12-07T07:46Z – 11:54Z (UTC). Every
+test, type-check, lint and build command run in that window is listed in
+order with the result lines its output contained. Editing scripts and
+throwaway probes (src/zzfixture.test.ts, src/zzperf.test.ts,
+e2e/zz-debug.spec.ts, all deleted) are listed only where they ran a test
+command. "playwright.zz3.config.ts" was the throwaway three-engine config
+(chromium, firefox, webkit projects over playwright.config.ts), deleted
+after the run.
+Unrecoverable: none of the commands. Not captured: interim output that
+was filtered by grep before reaching the transcript (marked below), and
+the exact wall time of each run.
+`;
+fs.writeFileSync("docs/reports/BC-17.7.C.1-evidence/stage-c-recovered-commands.txt",head+"\n"+out.join("\n\n")+"\n");console.log(out.length);' "C:/Users/User/.claude/projects/c--Main-Projects-Visual-CSS-Playground-Project/a713aa06-a24f-498a-9011-b23889ec3b1a.jsonl"; grep -c "\$ npx" docs/reports/BC-17.7.C.1-evidence/stage-c-recovered-commands.txt; tail -25 docs/reports/BC-17.7.C.1-evidence/stage-c-recovered-commands.txt | cut -c1-300
+--- result (key lines) ---
+  => Tests  1 passed (1) | }      Tests  1 passed (1)
+  => 1 failed
+  => 1 passed (3.1s)
+  => 6 passed (16.9s)
+  => Tests  14 passed (14)
+  => Test Files  30 passed (30) | Tests  562 passed (562)
+
+#181 2026-12-07T13:01:45.721Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && node -e '
+const fs=require("fs");const p="docs/reports/BC-17.7.C.1-evidence/stage-c-recovered-commands.txt";let s=fs.readFileSync(p,"utf8");
+s=s.split("$ EOF\nnpx").join("$ npx").split("$ npx eslint $( (git diff --name-only\n").join("$ npx eslint $( (git diff --name-only; git ls-files --others --exclude-standard) | grep -E \"\\.(ts|tsx)$\")\n");
+s=s.replace(/\$ npx eslint \$\( \(git diff --name-only$/gm,"$ npx eslint $( (git diff --name-only; git ls-files --others --exclude-standard) | grep -E \"\\.(ts|tsx)$\")");
+fs.writeFileSync(p,s);'; grep -n "EOF\|eslint" docs/reports/BC-17.7.C.1-evidence/stage-c-recovered-commands.txt | head
+--- result (key lines) ---
+
+
+#182 2026-12-07T13:01:48.490Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && sed -n 24,32p docs/reports/BC-17.7.C.1-evidence/stage-c-recovered-commands.txt; tail -6 docs/reports/BC-17.7.C.1-evidence/stage-c-recovered-commands.txt | cut -c1-120
+--- result (key lines) ---
+  => ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | Test Files  1 failed | 7 passed (8) | Tests  1 failed | 144 passed (145)
+  => Test Files  30 passed (30) | Tests  562 passed (562)
+
+#183 2026-12-07T13:01:49.986Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && grep -n -B1 -A3 "zzfixture\|ZZ_OUT\|30 passed\|562\|eslint" docs/reports/BC-17.7.C.1-evidence/stage-c-recovered-commands.txt | cut -c1-200 | head -60
+--- result (key lines) ---
+107-  => src/features/canvas/styling/gridAlignmentInvalidation.test.ts(45,50): error TS2345: Argument of type '"design" | "preview" | "export"' is not assignable to parameter of type '"design" | "prev
+146-  => Tests  1 passed (1) | }      Tests  1 passed (1)
+
+#184 2026-12-07T13:01:53.489Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && node -e '
+const fs=require("fs");const p="docs/reports/BC-17.7.C.1-evidence/stage-c-recovered-commands.txt";let s=fs.readFileSync(p,"utf8");
+s=s.split("  $ EOF\n").join("  $ ");
+s=s.replace("  $ npx next build > \"$TEMP/build.log\"\n  => (no summary line captured: output piped through a filter that printed nothing, or tsc/eslint clean)","  $ npx next build > \"$TEMP/build.log\"\n  => build log ended \"exit 0\" (static routes generated)");
+fs.writeFileSync(p,s);'; grep -c "EOF" docs/reports/BC-17.7.C.1-evidence/stage-c-recovered-commands.txt
+--- result (key lines) ---
+
+
+#185 2026-12-07T13:02:08.937Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && node -e '
+const fs=require("fs");
+const files=["src/features/canvas/utils/gridFlexStageC.test.ts","src/features/canvas/styling/gridAlignmentInvalidation.test.ts","src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts","src/features/inspector/utils/layoutComparison.test.ts","src/features/inspector/components/InspectorGridFlexStageC.test.tsx","src/features/canvas/utils/resolveFlexOrGridChildStyle.test.ts","src/features/canvas/utils/resolveFlowLayoutStyle.test.ts","src/features/editor/utils/clampGridChildPlacement.test.ts","src/features/canvas/styling/documentStyleCompiler.test.ts","src/features/canvas/styling/compileNodeStyle.test.ts","src/features/export/utils/canvasExportParity.test.tsx","src/features/project/utils/projectFormatV4r3.test.ts","src/features/project/utils/projectFormatV4r3Compatibility.test.ts","src/features/project/utils/projectFormatV4r4.test.ts","src/features/editor/rules/inactiveStyling.test.ts","src/features/export/utils/buildExportDocument.test.ts","src/features/export/utils/exportHtmlCss.test.ts","src/features/inspector/utils/inspectorFieldIndex.test.ts","src/features/editor/schemas/extendedStylingSchemas.test.ts","src/features/editor/commands/flowLayoutCommands.test.ts","src/features/editor/stores/useEditorStore.styleClipboard.test.ts","src/features/editor/stores/useEditorStore.test.ts","src/features/inspector/components/InspectorFlexChildSection.test.tsx","src/features/inspector/components/InspectorGridChildSection.test.tsx","src/features/inspector/components/InspectorLayoutSection.test.tsx","src/features/inspector/components/InspectorResetAudit.test.tsx","src/features/inspector/components/InspectorResetBehavior.test.tsx","src/features/inspector/components/InspectorSavedValueNote.test.tsx","src/features/inspector/hooks/useInspectorEditSession.test.tsx","src/features/inspector/utils/sectionUniformity.test.ts"];
+const edit=(p,a,b)=>{let s=fs.readFileSync(p,"utf8");if(!s.includes(a))throw new Error(p+": "+a);s=s.replace(a,()=>b);fs.writeFileSync(p,s);};
+edit("docs/reports/BC-17.7.C-Test-and-Verification.txt","npx vitest run <30 targeted files>","[Corrected in BC-17.7.C.1 (C-QA-07): the placeholder is replaced by the\n actual command, recovered from the session transcript. Full ordered log,\n including failures and reruns: BC-17.7.C.1-evidence/stage-c-recovered-commands.txt]\nnpx vitest run \\\n  "+files.join(" \\\n  "));
+const append=(p,t)=>fs.appendFileSync(p,t);
+const errata=`
+======================================================================
+ERRATA — BC-17.7.C.1 (2026-12-07)
+======================================================================
+- L2 was wrong. CSS clipboard paste of gridChild IS validated
+  (editorElementNodeSchema) and clamped against each destination's own
+  grid (COMMANDS.gridChild → clampGridChildPlacement), as a direct write
+  is. C.1 adds paste notices for a named area the destination grid doesn't
+  define and for a subgrid that stays inactive, and stops an end line from
+  clamping its start line (C-QA-05).
+- The containment wording overstated it. max-width / max-height 100% keep
+  the ITEM's border box inside its cell (box-sizing: border-box, so padding
+  and border are included; margins are outside the available space). They
+  do not guarantee that content stays inside: an authored min-width wider
+  than the cell wins over max-width (CSS), and a long unbreakable word
+  overflows its item box natively. Both are authored, native overflow,
+  never clipped. Measured in three engines on Design, Preview and Export:
+  BC-17.7.C.1-evidence/*-containment.json (C-QA-04).
+- D6 (fan-out writes the primary's whole record) is superseded: bulk edits
+  now write only the changed fields (C-QA-02).
+- QA-03 multi-selection compared authored values; it now compares
+  effective (computed) values (C-QA-01).
+`;
+for (const p of ["docs/reports/BC-17.7.C-Implementation-and-Capability-Coverage.txt","docs/reports/BC-17.7.C-Checkpoint-Summary.txt","docs/reports/BC-17.7.C-Test-and-Verification.txt"]) append(p,errata);
+console.log("ok");'
+--- result (key lines) ---
+SyntaxError: Unexpected end of input
+/usr/bin/bash: eval: line 43: syntax error near unexpected token `COMMANDS.gridChild'
+
+#186 2026-12-07T13:02:23.447Z
+$ S="C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad"; cat > "$S/errata.js" <<'EOF'
+const fs=require("fs");
+const files=["src/features/canvas/utils/gridFlexStageC.test.ts","src/features/canvas/styling/gridAlignmentInvalidation.test.ts","src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts","src/features/inspector/utils/layoutComparison.test.ts","src/features/inspector/components/InspectorGridFlexStageC.test.tsx","src/features/canvas/utils/resolveFlexOrGridChildStyle.test.ts","src/features/canvas/utils/resolveFlowLayoutStyle.test.ts","src/features/editor/utils/clampGridChildPlacement.test.ts","src/features/canvas/styling/documentStyleCompiler.test.ts","src/features/canvas/styling/compileNodeStyle.test.ts","src/features/export/utils/canvasExportParity.test.tsx","src/features/project/utils/projectFormatV4r3.test.ts","src/features/project/utils/projectFormatV4r3Compatibility.test.ts","src/features/project/utils/projectFormatV4r4.test.ts","src/features/editor/rules/inactiveStyling.test.ts","src/features/export/utils/buildExportDocument.test.ts","src/features/export/utils/exportHtmlCss.test.ts","src/features/inspector/utils/inspectorFieldIndex.test.ts","src/features/editor/schemas/extendedStylingSchemas.test.ts","src/features/editor/commands/flowLayoutCommands.test.ts","src/features/editor/stores/useEditorStore.styleClipboard.test.ts","src/features/editor/stores/useEditorStore.test.ts","src/features/inspector/components/InspectorFlexChildSection.test.tsx","src/features/inspector/components/InspectorGridChildSection.test.tsx","src/features/inspector/components/InspectorLayoutSection.test.tsx","src/features/inspector/components/InspectorResetAudit.test.tsx","src/features/inspector/components/InspectorResetBehavior.test.tsx","src/features/inspector/components/InspectorSavedValueNote.test.tsx","src/features/inspector/hooks/useInspectorEditSession.test.tsx","src/features/inspector/utils/sectionUniformity.test.ts"];
+const edit=(p,a,b)=>{let s=fs.readFileSync(p,"utf8");if(!s.includes(a))throw new Error(p+": "+a);s=s.replace(a,()=>b);fs.writeFileSync(p,s);};
+edit("docs/reports/BC-17.7.C-Test-and-Verification.txt","npx vitest run <30 targeted files>","[Corrected in BC-17.7.C.1 (C-QA-07): the placeholder is replaced by the\n actual command, recovered from the session transcript. Full ordered log,\n including failures and reruns: BC-17.7.C.1-evidence/stage-c-recovered-commands.txt]\nnpx vitest run \\\n  "+files.join(" \\\n  "));
+const errata=`
+======================================================================
+ERRATA — BC-17.7.C.1 (2026-12-07)
+======================================================================
+- L2 was wrong. CSS clipboard paste of gridChild IS validated
+  (editorElementNodeSchema) and clamped against each destination's own
+  grid (COMMANDS.gridChild -> clampGridChildPlacement), as a direct write
+  is. C.1 adds paste notices for a named area the destination grid doesn't
+  define and for a subgrid that stays inactive, and stops an end line from
+  clamping its start line (C-QA-05).
+- The containment wording overstated it. max-width / max-height 100% keep
+  the ITEM's border box inside its cell (box-sizing: border-box, so padding
+  and border are included; margins are outside the available space). They
+  do not guarantee that content stays inside: an authored min-width wider
+  than the cell wins over max-width (CSS), and a long unbreakable word
+  overflows its item box natively. Both are authored, native overflow,
+  never clipped. Measured in three engines on Design, Preview and Export:
+  BC-17.7.C.1-evidence/*-containment.json (C-QA-04).
+- D6 (fan-out writes the primary's whole record) is superseded: bulk edits
+  now write only the changed fields (C-QA-02).
+- QA-03 multi-selection compared authored values; it now compares
+  effective (computed) values (C-QA-01).
+- Commands: the Test report's "<30 targeted files>" placeholder is replaced
+  by the real command; the full recovered log is
+  BC-17.7.C.1-evidence/stage-c-recovered-commands.txt (C-QA-07).
+`;
+for (const p of ["docs/reports/BC-17.7.C-Implementation-and-Capability-Coverage.txt","docs/reports/BC-17.7.C-Checkpoint-Summary.txt","docs/reports/BC-17.7.C-Test-and-Verification.txt"]) fs.appendFileSync(p,errata);
+console.log("ok");
+EOF
+cd "/c/Main Projects/Visual CSS Playground Project" && node "$S/errata.js"
+--- result (key lines) ---
+
+
+#187 2026-12-07T13:02:32.883Z
+$ cd "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad" && node -e '
+const fs=require("fs");const lines=fs.readFileSync(process.argv[1],"utf8").split("\n");
+const uses=new Map();
+for(const l of lines){if(!l.trim())continue;let e;try{e=JSON.parse(l)}catch{continue}
+const c=e.message&&e.message.content;if(!Array.isArray(c))continue;
+for(const p of c){
+ if(p.type==="tool_use"&&p.input&&typeof p.input.command==="string"&&e.timestamp>="2026-12-07T11:54"&&/npx (vitest|playwright|tsc|eslint|next build)/.test(p.input.command))uses.set(p.id,{ts:e.timestamp,cmd:p.input.command});
+ if(p.type==="tool_result"&&uses.has(p.tool_use_id)){const u=uses.get(p.tool_use_id);const t=Array.isArray(p.content)?p.content.map(x=>x.text||"").join("\n"):String(p.content||"");
+  const keep=t.split("\n").filter(x=>/Test Files|Tests |passed|failed|error TS|FAIL /.test(x)).map(x=>x.trim()).slice(-8);
+  console.log("["+u.ts+"]\n  $ "+u.cmd.replace(/\s+/g," ").replace(/^cd "[^"]+"\s*(&&|;)\s*/,"").slice(0,900)+"\n  => "+keep.join(" | ").slice(0,500)+"\n");}}}' "C:/Users/User/.claude/projects/c--Main-Projects-Visual-CSS-Playground-Project/a713aa06-a24f-498a-9011-b23889ec3b1a.jsonl" > c1cmds.txt; wc -l c1cmds.txt; grep -n "^\[" c1cmds.txt | head -60
+--- result (key lines) ---
+
+
+#188 2026-12-07T13:02:37.235Z
+$ cd "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad" && cut -c1-400 c1cmds.txt | sed -n 100,212p
+--- result (key lines) ---
+  => 1 failed
+  $ node -e ' const fs=require("fs"); for (const [p,a] of [["e2e/zz-probe.spec.ts"," let t = Date.now();\n await importDocument"],["e2e/perf/layout-comparison.spec.ts"," console.log(`[${name}] imported`);"]]){let s=fs.readFileSync(p,"utf8");if(!s.includes(a))throw new Error(p); s=s.replace(a, p.includes("probe")? " await page.getByRole(\"tab\", { name: \"Structure\" }).click();\n"+a : a+"\n await 
+  => 1 passed (3.2s)
+  => Error: expect(locator).toBeVisible() failed | 1 failed
+  => 2 passed (21.1s)
+  => 1 passed (3.7s)
+  $ rm e2e/zz-probe.spec.ts && npx playwright test -c playwright.zzc1.config.ts e2e/grid-flex-stage-c1.spec.ts --workers=3 2>&1 | grep -E "ok |x |passed|failed" ; cp test-results/bc17-7-c1/*.json docs/reports/BC-17.7.C.1-evidence/ && mkdir -p docs/reports/BC-17.7.C.1-evidence/perf && cp test-results/bc17-7-c1-perf/*.json docs/reports/BC-17.7.C.1-evidence/perf/
+  => 9 passed (27.5s)
+  $ LAYOUTRY_PERF=1 npx playwright test e2e/perf/layout-comparison.spec.ts --workers=1 2>&1 | grep -E "\]|passed|failed" ; mkdir -p docs/reports/BC-17.7.C.1-evidence/perf && cp test-results/bc17-7-c1-perf/*.json docs/reports/BC-17.7.C.1-evidence/perf/ && for f in containers items; do node -e 'const d=require("./docs/reports/BC-17.7.C.1-evidence/perf/'$f'.json");for(const r of d)console.log("'$f'",
+  => 2 passed (23.6s)
+  $ sed -i 's|/\*\* Counts getComputedStyle calls per canvas node and mutations of <style> elements. \*/|/** Counts getComputedStyle calls per canvas node and stylesheet writes (CSSOM rule inserts/deletes and <style> mutations). */|' e2e/perf/layout-comparison.spec.ts && LAYOUTRY_PERF=1 npx playwright test e2e/perf/layout-comparison.spec.ts --workers=1 2>&1 | grep -E "ok |passed|failed" ; rm -f do
+  => 2 passed (21.2s)
+
+#189 2026-12-07T13:02:40.619Z
+$ cd "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad" && sed -n 1,99p c1cmds.txt | cut -c1-260; echo ======; sed -n 109,116p c1cmds.txt
+--- result (key lines) ---
+  $ grep -n "isDirty\|dirty" src/features/editor/stores/useEditorStore.ts | head -5; npx vitest run src/features/editor/stores/useEditorStore.gridFlexStageC1.test.ts 2>&1 | grep -E "✓|✗|×|FAIL|Error|expected|Tests|toBe|toEqual|›" | head -40
+  => ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯ | FAIL  src/features/editor/stores/useEditorStore.gridFlexStageC1.test.ts > fanned-out sections write the changed fields only (C-QA-02 / D6) > a preset count and the equal typed list keep their ow
+  => Tests  14 passed (14)
+  $ npx vitest run src/features/inspector/components/InspectorGridFlexStageC1.test.tsx 2>&1 | grep -E "×|✓|FAIL|Error|Tests|Unable|expected" | head -30
+  => Tests  6 passed (6)
+  $ node - <<'EOF' const fs=require("fs");const f="src/features/inspector/utils/inspectorFieldIndex.ts";let s=fs.readFileSync(f,"utf8"); const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error("not unique: "+a.slice(0,60));s=s.replace(a,b)}; rep(` field( "s
+  $ npx vitest run src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx src/features/inspector/components/InspectorBulkLogicalFields.test.tsx 2>&1 | grep -E "Error|
+  => ❯ src/features/editor/stores/useEditorStore.gridFlexStageC.test.ts (14 tests | 1 failed) 49ms | ❯ src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx (15 tests | 1 failed) 12747ms
+  $ npx vitest run src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx 2>&1 | grep -E "×|✓|Tests |Error" | he
+  => Tests  34 passed (34)
+  => ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯ | FAIL  src/features/inspector/components/InspectorBulkLogicalFields.test.tsx > non-uniform logical spacing > different effective values read Mixed; a shared value writes only that field on every element, in one Undo step | FAIL  src/features/inspector/components/InspectorBulkLogicalFields.test.tsx > non-uniform logical spacing > equal effective values with different authored declarations are not Mixed (physical LTR, logical, physical RTL) | FAIL  src/features/insp
+  => ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯ | Test Files  3 failed | 19 passed (22) | Tests  3 failed | 422 passed (425)
+
+#190 2026-12-07T13:02:47.105Z
+$ cd "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad" && node -e '
+const fs=require("fs");const lines=fs.readFileSync(process.argv[1],"utf8").split("\n");const uses=new Map();
+for(const l of lines){if(!l.trim())continue;let e;try{e=JSON.parse(l)}catch{continue}
+const c=e.message&&e.message.content;if(!Array.isArray(c))continue;
+for(const p of c){if(p.type==="tool_use"&&(e.timestamp.startsWith("2026-12-07T12:20:16")||e.timestamp.startsWith("2026-12-07T12:21:07")))uses.set(p.id,e.timestamp+"\n"+p.input.command);
+if(p.type==="tool_result"&&uses.has(p.tool_use_id)){const t=Array.isArray(p.content)?p.content.map(x=>x.text||"").join("\n"):String(p.content);console.log("=====",uses.get(p.tool_use_id),"\n---\n",t.slice(-2500));}}}' "C:/Users/User/.claude/projects/c--Main-Projects-Visual-CSS-Playground-Project/a713aa06-a24f-498a-9011-b23889ec3b1a.jsonl"
+--- result (key lines) ---
+TypeError: Cannot read properties of undefined (reading 'startsWith')
+
+#191 2026-12-07T13:02:52.925Z
+$ cd "C:/Users/User/AppData/Local/Temp/claude/d1fff57c30c00437/a713aa06-a24f-498a-9011-b23889ec3b1a/scratchpad" && node -e '
+const fs=require("fs");const lines=fs.readFileSync(process.argv[1],"utf8").split("\n");const uses=new Map();
+for(const l of lines){if(!l.trim())continue;let e;try{e=JSON.parse(l)}catch{continue}
+const ts=e.timestamp||"";const c=e.message&&e.message.content;if(!Array.isArray(c))continue;
+for(const p of c){if(p.type==="tool_use"&&(ts.startsWith("2026-12-07T12:20:16")||ts.startsWith("2026-12-07T12:21:07")))uses.set(p.id,ts+"\n"+p.input.command);
+if(p.type==="tool_result"&&uses.has(p.tool_use_id)){const t=Array.isArray(p.content)?p.content.map(x=>x.text||"").join("\n"):String(p.content);console.log("=====",uses.get(p.tool_use_id),"\n---\n",t.slice(-2500));}}}' "C:/Users/User/.claude/projects/c--Main-Projects-Visual-CSS-Playground-Project/a713aa06-a24f-498a-9011-b23889ec3b1a.jsonl"
+--- result (key lines) ---
+     × hides what isn't per-state CSS (content layout, transition, counters) while a state is edited 5063ms
+     × shows component properties apart from styling, and only applicable categories in the approved order 6945ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  3 failed | 24 passed (27)
+      Tests  5 failed | 474 passed (479)
+cd "$TEMP/ly-head-c1" && list=""; for f in src/features/editor/commands/flowLayoutCommands.test.ts src/features/editor/hooks/useEditorKeyboardShortcuts.test.ts src/features/editor/stores/useEditorStore.bc10Audit.test.ts src/features/editor/stores/useEditorStore.bc11Audit.test.ts src/features/editor/stores/useEditorStore.inspectorFoundation.test.ts src/features/editor/stores/useEditorStore.styleClipboard.test.ts src/features/editor/stores/useEditorStore.styleClipboardSection.test.ts src/features/editor/stores/useEditorStore.test.ts src/features/editor/utils/clampGridChildPlacement.test.ts src/features/inspector/components/InspectorBulkLogicalFields.test.tsx src/features/inspector/components/InspectorGridChildSection.test.tsx src/features/inspector/components/InspectorLayoutSection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.styleProtection.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.test.tsx src/features/inspector/components/InspectorResetAudit.test.tsx src/features/inspector/components/InspectorResetBehavior.test.tsx src/features/inspector/components/InspectorSavedValueNote.test.tsx src/features/inspector/components/InspectorStateStyling.test.tsx src/features/inspector/components/InspectorUnifiedFrame.test.tsx src/features/inspector/utils/inspectorFieldIndex.test.ts src/features/inspector/components/InspectorBulkEffectiveValues.test.tsx; do [ -f "$f" ] && list="$list $f"; done; echo "$list" | wc -w; npx vitest run $list 2>&1 | grep -E "×|Test Files|Tests " | head -12 
+     × different effective values read Mixed; a shared value writes only that field on every element, in one Undo step 6335ms
+     × offers Default, the element's states, curated compounds and ancestor states, and choosing one writes nothing 5755ms
+     × shows component properties apart from styling, and only applicable categories in the approved order 6173ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  3 failed | 19 passed (22)
+      Tests  3 failed | 422 passed (425)
+
+#192 2026-12-07T13:03:00.903Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && git diff --stat HEAD 2>/dev/null | tail -25; for f in $(git ls-files --others --exclude-standard | grep -v "^docs/reports"); do echo "$(wc -l < $f) $f"; done
+--- result (key lines) ---
+
+
+#193 2026-12-07T13:04:54.791Z
+$ cd "C:/Users/User/.claude/projects/c--Main-Projects-Visual-CSS-Playground-Project/memory" && wc -l project_bc17_css_capability.md && tail -25 project_bc17_css_capability.md; ls "/c/Main Projects/Visual CSS Playground Project/changelogs" | tail -3
+--- result (key lines) ---
+
+
+#194 2026-12-07T13:05:03.631Z
+$ cd "C:/Users/User/.claude/projects/c--Main-Projects-Visual-CSS-Playground-Project/memory" && grep -n "BC-17 component CSS" MEMORY.md
+--- result (key lines) ---
+
+
+#195 2026-12-07T13:05:07.077Z
+$ cd "C:/Users/User/.claude/projects/c--Main-Projects-Visual-CSS-Playground-Project/memory" && node -e '
+const fs=require("fs");let s=fs.readFileSync("MEMORY.md","utf8");const lines=s.split("\n");const i=lines.findIndex(l=>l.startsWith("- [BC-17 component CSS capability]"));
+lines[i]="- [BC-17 component CSS capability](project_bc17_css_capability.md) — A aa56e59 … B.2.1 1388390, C 4ec2527 committed (B2-OD-2 docs included); C.1 QA corrections done 2026-12-07 uncommitted → READY FOR QA (effective multi-select, per-field bulk patches, place-*, OD-C1-1 open); CSSOM/Structure-tab test gotchas.";
+fs.writeFileSync("MEMORY.md",lines.join("\n"));'; grep -n "BC-17 component" MEMORY.md
+--- result (key lines) ---
+
+
+#196 2026-12-07T13:05:32.125Z
+$ cd "/c/Main Projects/Visual CSS Playground Project" && git status --short; git diff --cached --name-status; ls src/zz* e2e/zz* playwright.zz* 2>/dev/null; netstat -ano | grep ":3000 " | grep -i listen; git worktree list; git diff HEAD -- docs/roadmap/milestones.md | head -50
+--- result (key lines) ---
+

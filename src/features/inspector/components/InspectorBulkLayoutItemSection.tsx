@@ -2,6 +2,8 @@
 
 import { cn } from "@/lib/utils";
 import { inspectorFieldClassName } from "@/features/inspector/components/inspectorFieldClassName";
+import { InspectorBulkFlexBasisRows } from "@/features/inspector/components/InspectorBulkFlexBasisRows";
+import { InspectorBulkGridLineRows } from "@/features/inspector/components/InspectorBulkGridLineRows";
 import { InspectorBulkNumberField } from "@/features/inspector/components/InspectorBulkNumberField";
 import { InspectorEffectiveSegmentedRow } from "@/features/inspector/components/InspectorEffectiveSegmentedRow";
 import type { MixedSectionAction } from "@/features/inspector/components/InspectorMixedSectionPanel";
@@ -48,7 +50,9 @@ interface InspectorBulkLayoutItemSectionProps {
  * the parent measured in the same pass) and writes only its own field on
  * every element, merged into each element's own record (a grid item is
  * still clamped to its own grid). The explicit "Use … on all" / "Reset …"
- * operations stay whole-record.
+ * operations stay whole-record. C.1.1 (C1-QA-02): start/end lines and spans
+ * per axis (InspectorBulkGridLineRows) and the flex Basis
+ * (InspectorBulkFlexBasisRows) have bulk rows too.
  */
 export function InspectorBulkLayoutItemSection({ kind, nodes, parents, measured, actions }: InspectorBulkLayoutItemSectionProps) {
   const ids = nodes.map((node) => node.id);
@@ -62,7 +66,7 @@ export function InspectorBulkLayoutItemSection({ kind, nodes, parents, measured,
         setting below changes only itself, on every element.
       </p>
       {kind === "grid" ? (
-        <GridItemRows nodes={nodes} parents={parents} shared={shared} write={(patch) => setPatch(ids, { kind: "gridChild", patch })} />
+        <GridItemRows nodes={nodes} parents={parents} measured={measured} shared={shared} write={(patch) => setPatch(ids, { kind: "gridChild", patch })} />
       ) : (
         <FlexItemRows nodes={nodes} shared={shared} write={(patch) => setPatch(ids, { kind: "flexChild", patch })} />
       )}
@@ -83,7 +87,7 @@ interface ItemRowsProps<T> {
   write: (patch: { set?: Partial<T>; remove?: readonly (keyof T)[] }) => void;
 }
 
-function GridItemRows({ nodes, parents, shared, write }: ItemRowsProps<GridChildSettings> & { parents: readonly (EditorElementNode | undefined)[] }) {
+function GridItemRows({ nodes, parents, measured, shared, write }: ItemRowsProps<GridChildSettings> & { parents: readonly (EditorElementNode | undefined)[]; measured: MeasuredStyles | null }) {
   const authored = (field: keyof GridChildSettings) => nodes.some((node) => node.gridChild?.[field] !== undefined);
   // Areas every element's grid defines (an area offered must exist in each element's own grid).
   const nameLists = parents.map((parent) => (parent ? gridAreaNames(getGridContainerSettings(parent).areas) : []));
@@ -147,6 +151,7 @@ function GridItemRows({ nodes, parents, shared, write }: ItemRowsProps<GridChild
         </select>
       </InspectorPropertyRow>
       <InspectorSharedValueNote shared={placement.kind === "unresolved" ? placement : { kind: "mixed" }} />
+      <InspectorBulkGridLineRows nodes={nodes} measured={measured} write={write} />
       <InspectorSegmentedRow
         label="Place self"
         help="Sets Justify self and Align self together (CSS place-self) on every element."
@@ -187,6 +192,7 @@ function FlexItemRows({ nodes, shared, write }: ItemRowsProps<FlexChildSettings>
     <>
       {number("flexGrow", "Grow", "grow", 0, FACTOR_LIMIT)}
       {number("flexShrink", "Shrink", "shrink", 0, FACTOR_LIMIT)}
+      <InspectorBulkFlexBasisRows nodes={nodes} basis={shared("flexBasis")} write={write} />
       <InspectorEffectiveSegmentedRow
         label="Align self"
         options={FLEX_SELF_OPTIONS}

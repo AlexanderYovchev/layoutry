@@ -1,0 +1,42 @@
+import fs from "node:fs";
+import { test } from "@playwright/test";
+
+test("C1-QA-01 probes 2", async ({ page, browserName }) => {
+  const cross: string[] = [];
+  for (const wrap of ["nowrap", "wrap", "wrap-reverse"])
+    for (const a of ["flex-start", "start", "flex-end", "end", "normal", "stretch", "self-start"]) {
+      cross.push(`<div class="f" id="ai-${wrap}-${a}" style="flex-wrap:${wrap};align-items:${a}"><b></b></div>`);
+      cross.push(`<div class="f" id="as-${wrap}-${a}" style="flex-wrap:${wrap}"><b style="align-self:${a}"></b></div>`);
+    }
+  const basis = `
+    <div class="bf" id="r-inline" style="display:inline-flex"><b style="flex:0 0 25%"><u style="width:30px"></u></b><b style="flex:0 0 auto;width:200px"></b></div>
+    <div style="display:flex"><div class="bf" id="r-flexitem" style="display:flex"><b style="flex:0 0 25%"><u style="width:30px"></u></b><b style="flex:0 0 auto;width:200px"></b></div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-start"><div class="bf" id="r-colitem-start" style="display:flex"><b style="flex:0 0 25%"><u style="width:30px"></u></b><b style="flex:0 0 auto;width:200px"></b></div></div>
+    <div style="position:relative;height:30px"><div class="bf" id="r-abs" style="display:flex;position:absolute"><b style="flex:0 0 25%"><u style="width:30px"></u></b><b style="flex:0 0 auto;width:200px"></b></div></div>
+    <div style="display:grid;grid-template-columns:auto"><div class="bf" id="r-griditem" style="display:flex;justify-self:start"><b style="flex:0 0 25%"><u style="width:30px"></u></b><b style="flex:0 0 auto;width:200px"></b></div></div>
+    <div class="bf" id="r-block" style="display:flex"><b style="flex:0 0 25%"><u style="width:30px"></u></b><b style="flex:0 0 auto;width:200px"></b></div>`;
+  const sub = ["", "position:absolute", "contain:layout", "contain:paint", "contain:size;height:70px", "display:flex", "display:block"].map((extra, i) =>
+    `<div class="pg" style="position:relative"><div id="sg${i}" class="sg" style="grid-template-columns:subgrid;${extra}"><i></i></div></div>`).join("") +
+    `<div style="display:block"><div id="sg-noparent" class="sg" style="grid-template-columns:subgrid"><i></i></div></div>` +
+    `<div class="pg" style="display:flex"><div id="sg-flexparent" class="sg" style="grid-template-columns:subgrid"><i></i></div></div>`;
+  await page.setContent(`<!doctype html><style>
+    *{box-sizing:border-box;margin:0}
+    .f{display:flex;width:300px;height:120px}
+    .f b{display:block;width:40px;height:20px;background:blue}
+    .bf b{display:block;min-width:0;height:10px}
+    .bf u{display:block;height:5px}
+    .pg{display:grid;grid-template-columns:100px 60px;width:300px}
+    .sg{display:grid;grid-column:1/3}
+    .sg i{display:block;height:5px;background:red}
+  </style>${cross.join("")}${basis}${sub}`);
+  const out = await page.evaluate(() => {
+    const r = (el: Element) => el.getBoundingClientRect();
+    const res: Record<string, unknown> = {};
+    document.querySelectorAll(".f").forEach((c) => { const b = c.querySelector("b")!; res[c.id] = `y=${Math.round(r(b).top - r(c).top)}`; });
+    document.querySelectorAll(".bf").forEach((c) => { const b = c.querySelector("b")!; res[c.id] = `item ${Math.round(r(b).width)} of container ${Math.round(r(c).width)} (basis ${getComputedStyle(b).flexBasis})`; });
+    document.querySelectorAll(".sg").forEach((c) => { const i = c.querySelector("i")!; res[c.id] = `${(c as HTMLElement).getAttribute("style")} → child ${Math.round(r(i).width)}px, cols "${getComputedStyle(c).gridTemplateColumns}", contain "${getComputedStyle(c).contain}"`; });
+    return res;
+  });
+  fs.mkdirSync("test-results/bc17-7-c1-1-probe", { recursive: true });
+  fs.writeFileSync(`test-results/bc17-7-c1-1-probe/${browserName}-2.json`, JSON.stringify(out, null, 1));
+});

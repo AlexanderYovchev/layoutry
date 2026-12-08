@@ -1,12 +1,11 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { inspectorFieldClassName } from "@/features/inspector/components/inspectorFieldClassName";
 import { InspectorBooleanToggle } from "@/features/inspector/components/InspectorBooleanToggle";
 import { InspectorGridAreasEditor } from "@/features/inspector/components/InspectorGridAreasEditor";
 import { InspectorGridTrackListEditor } from "@/features/inspector/components/InspectorGridTrackListEditor";
-import { InspectorGridTrackSizeField } from "@/features/inspector/components/InspectorGridTrackSizeField";
+import { InspectorGridImplicitTracksRow } from "@/features/inspector/components/InspectorGridImplicitTracksRow";
 import { InspectorGapRow } from "@/features/inspector/components/InspectorGapRow";
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
@@ -22,7 +21,7 @@ import {
   type JustifyContent,
   type AlignContent,
 } from "@/features/editor/types/flowLayout";
-import { MAX_AUTO_TRACKS, type TrackList, type TrackSize } from "@/features/editor/types/gridTracks";
+import type { TrackList } from "@/features/editor/types/gridTracks";
 import { getLayoutMode } from "@/features/editor/types/layout";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import {
@@ -92,45 +91,17 @@ function knownTrackCount(list: TrackList | undefined, preset: GridTrackPreset | 
   return preset === "auto" ? undefined : preset;
 }
 
-function ImplicitTracks({ label, sizes, onChange }: { label: string; sizes: TrackSize[] | undefined; onChange: (sizes: TrackSize[] | undefined) => void }) {
-  const list = sizes ?? [];
-  return (
-    <InspectorPropertyRow
-      label={label}
-      variant="stack"
-      state={sizes ? "set" : "unset"}
-      reset={<InspectorResetButton onReset={() => onChange(undefined)} disabled={!sizes} label={`Reset ${label.toLowerCase()}`} />}
-      help="The size of tracks the browser adds when items are placed outside the explicit grid. Several sizes repeat in order."
-    >
-      <div className="flex w-full min-w-0 flex-col gap-1">
-        {list.map((size, index) => (
-          <div key={index} className="flex min-w-0 items-start gap-1">
-            <div className="min-w-0 flex-1">
-              <InspectorGridTrackSizeField label={`${label} ${index + 1}`} value={size} onChange={(next) => onChange(list.map((current, at) => (at === index ? next : current)))} />
-            </div>
-            <button
-              type="button"
-              aria-label={`Remove ${label.toLowerCase()} ${index + 1}`}
-              onClick={() => onChange(list.length > 1 ? list.filter((_, at) => at !== index) : undefined)}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800"
-            >
-              <Trash2 aria-hidden="true" className="size-3.5" />
-            </button>
-          </div>
-        ))}
-        <button type="button" disabled={list.length >= MAX_AUTO_TRACKS} onClick={() => onChange([...list, { kind: "keyword", keyword: "auto" }])} className={TEXT_BUTTON}>
-          <Plus aria-hidden="true" className="size-3" /> Add {label.toLowerCase()} size
-        </button>
-      </div>
-    </InspectorPropertyRow>
-  );
-}
-
 interface InspectorGridContainerControlsProps {
   node: EditorElementNode;
   /** The container's own parent (subgrid is offered only inside a parent Grid). */
   parent: EditorElementNode | undefined;
-  onChange: (settings: GridContainerSettings) => void;
+  /**
+   * The whole next record, plus the fields this control wrote ("field" or
+   * "field.part" for template / subgrid axes and auto-flow parts). A fanned-
+   * out multi-selection writes exactly those fields on every element, even
+   * when the shown element already had the value (C.1.1, C1-QA-02).
+   */
+  onChange: (settings: GridContainerSettings, touched: readonly string[]) => void;
 }
 
 /**
@@ -150,10 +121,10 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
   type PresetField = "columns" | "rows" | "rowGap" | "columnGap";
   const fieldState = (field: PresetField) => (grid[field] !== DEFAULT_GRID_SETTINGS[field] ? "set" : "unset");
   const fieldReset = (label: string, field: PresetField) => (
-    <InspectorResetButton onReset={() => onChange({ ...grid, [field]: DEFAULT_GRID_SETTINGS[field] })} disabled={fieldState(field) === "unset"} label={`Reset ${label}`} />
+    <InspectorResetButton onReset={() => onChange({ ...grid, [field]: DEFAULT_GRID_SETTINGS[field] }, [field])} disabled={fieldState(field) === "unset"} label={`Reset ${label}`} />
   );
   const optionalReset = (label: string, ...fields: (keyof GridContainerSettings)[]) => (
-    <InspectorResetButton onReset={() => onChange(without(grid, ...fields))} disabled={fields.every((field) => grid[field] === undefined)} label={`Reset ${label}`} />
+    <InspectorResetButton onReset={() => onChange(without(grid, ...fields), fields)} disabled={fields.every((field) => grid[field] === undefined)} label={`Reset ${label}`} />
   );
 
   const columnCount = knownTrackCount(grid.template?.columns, grid.columns);
@@ -178,10 +149,10 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
           label={`${singular} tracks`}
           variant="stack"
           state="set"
-          reset={<InspectorResetButton onReset={() => onChange(withTemplateAxis(grid, axis, undefined))} label={`Reset ${singular.toLowerCase()} tracks`} />}
+          reset={<InspectorResetButton onReset={() => onChange(withTemplateAxis(grid, axis, undefined), [`template.${axis}`])} label={`Reset ${singular.toLowerCase()} tracks`} />}
           help={`Typed ${singular.toLowerCase()} tracks: lengths, fr, auto / min-content / max-content, minmax(), fit-content() and repeat() groups (including auto-fill and auto-fit). Reset returns to the simple ${label.toLowerCase()} choice.`}
         >
-          <InspectorGridTrackListEditor key={`${node.id}-${axis}`} axis={singular} list={list} onCommit={(next) => onChange(withTemplateAxis(grid, axis, next))} />
+          <InspectorGridTrackListEditor key={`${node.id}-${axis}`} axis={singular} list={list} onCommit={(next) => onChange(withTemplateAxis(grid, axis, next), [`template.${axis}`])} />
         </InspectorPropertyRow>
       );
     const preset = grid[axis];
@@ -195,13 +166,14 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
           activeOption={preset === "auto" ? "Auto" : String(preset)}
           onSelect={(option) => {
             const count = PRESET_BY_LABEL[option];
-            if (isColumns && count) onChange({ ...grid, columns: count });
-            if (!isColumns) onChange({ ...grid, rows: count ?? "auto" });
+            // The count defines the axis: a grid holding a typed list for it (multi-selection) returns to the count too.
+            if (isColumns && count) onChange({ ...grid, columns: count }, ["columns", "template.columns"]);
+            if (!isColumns) onChange({ ...grid, rows: count ?? "auto" }, ["rows", "template.rows"]);
           }}
         />
         <button
           type="button"
-          onClick={() => onChange(withTemplateAxis(grid, axis, preset === "auto" ? [newTrackEntry({ kind: "keyword", keyword: "auto" })] : presetAsTrackList(preset)))}
+          onClick={() => onChange(withTemplateAxis(grid, axis, preset === "auto" ? [newTrackEntry({ kind: "keyword", keyword: "auto" })] : presetAsTrackList(preset)), [`template.${axis}`])}
           className={TEXT_BUTTON}
         >
           Customize {singular.toLowerCase()} tracks
@@ -219,7 +191,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
           value=""
           onChange={(event) => {
             const preset = GRID_LAYOUT_PRESETS.find((entry) => entry.id === event.target.value);
-            if (preset) onChange(applyGridPreset(grid, preset.id));
+            if (preset) onChange(applyGridPreset(grid, preset.id), ["columns", "rows", "template", "areas", "subgrid"]);
           }}
           className={cn(inspectorFieldClassName, "min-w-0 flex-1 px-1 text-xs")}
         >
@@ -245,7 +217,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
           areas={grid.areas}
           initialRows={rowCount ?? 2}
           initialColumns={columnCount ?? 2}
-          onCommit={(areas) => onChange(areas ? { ...grid, areas } : without(grid, "areas"))}
+          onCommit={(areas) => onChange(areas ? { ...grid, areas } : without(grid, "areas"), ["areas"])}
         />
       </InspectorPropertyRow>
       {grid.areas && ((columnCount !== undefined && areaColumns !== columnCount) || (rowCount !== undefined && areaRows !== rowCount)) && (
@@ -261,18 +233,18 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
         reset={optionalReset("auto flow", "autoFlow")}
         options={["Row", "Column"]}
         activeOption={grid.autoFlow?.direction === "column" ? "Column" : "Row"}
-        onSelect={(option) => onChange({ ...grid, autoFlow: { ...grid.autoFlow, direction: option === "Column" ? "column" : "row" } })}
+        onSelect={(option) => onChange({ ...grid, autoFlow: { ...grid.autoFlow, direction: option === "Column" ? "column" : "row" } }, ["autoFlow.direction"])}
       />
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="text-zinc-500 dark:text-zinc-400">Dense packing</span>
         <InspectorBooleanToggle
           label="Dense packing"
           checked={grid.autoFlow?.dense === true}
-          onChange={(dense) => onChange({ ...grid, autoFlow: dense ? { direction: grid.autoFlow?.direction ?? "row", dense: true } : { direction: grid.autoFlow?.direction ?? "row" } })}
+          onChange={(dense) => onChange({ ...grid, autoFlow: dense ? { direction: grid.autoFlow?.direction ?? "row", dense: true } : { direction: grid.autoFlow?.direction ?? "row" } }, ["autoFlow.dense"])}
         />
       </div>
-      <ImplicitTracks label="Auto rows" sizes={grid.autoRows} onChange={(autoRows) => onChange(autoRows ? { ...grid, autoRows } : without(grid, "autoRows"))} />
-      <ImplicitTracks label="Auto columns" sizes={grid.autoColumns} onChange={(autoColumns) => onChange(autoColumns ? { ...grid, autoColumns } : without(grid, "autoColumns"))} />
+      <InspectorGridImplicitTracksRow label="Auto rows" sizes={grid.autoRows} onChange={(autoRows) => onChange(autoRows ? { ...grid, autoRows } : without(grid, "autoRows"), ["autoRows"])} />
+      <InspectorGridImplicitTracksRow label="Auto columns" sizes={grid.autoColumns} onChange={(autoColumns) => onChange(autoColumns ? { ...grid, autoColumns } : without(grid, "autoColumns"), ["autoColumns"])} />
 
       {/* BC-17.7.C.1 (C-QA-06): both longhands in one write; Default removes both. */}
       <InspectorSegmentedRow
@@ -285,7 +257,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
         onSelect={(option) => {
           const place = placeItemsValue(option);
           if (!place) return;
-          onChange(place.value ? { ...grid, justifyItems: place.value, alignItems: place.value } : without(grid, "justifyItems", "alignItems"));
+          onChange(place.value ? { ...grid, justifyItems: place.value, alignItems: place.value } : without(grid, "justifyItems", "alignItems"), ["justifyItems", "alignItems"]);
         }}
       />
       <InspectorSegmentedRow
@@ -297,7 +269,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
         activeOption={grid.justifyItems ? ITEM_ALIGN_LABEL[grid.justifyItems] : "Default"}
         onSelect={(option) => {
           const value = ITEM_ALIGN_BY_LABEL[option];
-          onChange(value ? { ...grid, justifyItems: value } : without(grid, "justifyItems"));
+          onChange(value ? { ...grid, justifyItems: value } : without(grid, "justifyItems"), ["justifyItems"]);
         }}
       />
       <InspectorSegmentedRow
@@ -309,7 +281,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
         activeOption={grid.alignItems ? ITEM_ALIGN_LABEL[grid.alignItems] : "Default"}
         onSelect={(option) => {
           const value = ITEM_ALIGN_BY_LABEL[option];
-          onChange(value ? { ...grid, alignItems: value } : without(grid, "alignItems"));
+          onChange(value ? { ...grid, alignItems: value } : without(grid, "alignItems"), ["alignItems"]);
         }}
       />
       <InspectorSegmentedRow
@@ -322,7 +294,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
         onSelect={(option) => {
           const place = placeContentValue(option);
           if (!place) return;
-          onChange(place.value ? { ...grid, justifyContent: place.value, alignContent: place.value } : without(grid, "justifyContent", "alignContent"));
+          onChange(place.value ? { ...grid, justifyContent: place.value, alignContent: place.value } : without(grid, "justifyContent", "alignContent"), ["justifyContent", "alignContent"]);
         }}
       />
       <InspectorSegmentedRow
@@ -334,7 +306,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
         activeOption={labelOf(JUSTIFY_CONTENT_BY_LABEL, grid.justifyContent)}
         onSelect={(option) => {
           const value = JUSTIFY_CONTENT_BY_LABEL[option];
-          onChange(value ? { ...grid, justifyContent: value } : without(grid, "justifyContent"));
+          onChange(value ? { ...grid, justifyContent: value } : without(grid, "justifyContent"), ["justifyContent"]);
         }}
       />
       <InspectorSegmentedRow
@@ -346,12 +318,12 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
         activeOption={labelOf(ALIGN_CONTENT_BY_LABEL, grid.alignContent)}
         onSelect={(option) => {
           const value = ALIGN_CONTENT_BY_LABEL[option];
-          onChange(value ? { ...grid, alignContent: value } : without(grid, "alignContent"));
+          onChange(value ? { ...grid, alignContent: value } : without(grid, "alignContent"), ["alignContent"]);
         }}
       />
 
-      <InspectorGapRow label="Row gap" value={grid.rowGap} state={fieldState("rowGap")} reset={fieldReset("row gap", "rowGap")} onCommit={(rowGap) => onChange({ ...grid, rowGap })} />
-      <InspectorGapRow label="Column gap" value={grid.columnGap} state={fieldState("columnGap")} reset={fieldReset("column gap", "columnGap")} onCommit={(columnGap) => onChange({ ...grid, columnGap })} />
+      <InspectorGapRow label="Row gap" value={grid.rowGap} state={fieldState("rowGap")} reset={fieldReset("row gap", "rowGap")} onCommit={(rowGap) => onChange({ ...grid, rowGap }, ["rowGap"])} />
+      <InspectorGapRow label="Column gap" value={grid.columnGap} state={fieldState("columnGap")} reset={fieldReset("column gap", "columnGap")} onCommit={(columnGap) => onChange({ ...grid, columnGap }, ["columnGap"])} />
 
       {parentIsGrid ? (
         <InspectorPropertyRow
@@ -375,7 +347,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
                     if (on) subgrid[axis] = true;
                     else delete subgrid[axis];
                     const rest = without(base, "subgrid");
-                    onChange(subgrid.columns || subgrid.rows ? { ...rest, subgrid } : rest);
+                    onChange(subgrid.columns || subgrid.rows ? { ...rest, subgrid } : rest, on ? [`subgrid.${axis}`, `template.${axis}`] : [`subgrid.${axis}`]);
                   }}
                 />
               </div>

@@ -1,0 +1,12 @@
+import { defineConfig, devices } from "@playwright/test";
+// Throwaway: C.1.1 raw-HTML geometry probes, three engines, no web server (deleted after use).
+export default defineConfig({
+  testDir: "./e2e/zzprobe",
+  reporter: "list",
+  workers: 3,
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
+});

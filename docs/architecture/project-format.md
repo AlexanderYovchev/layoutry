@@ -305,6 +305,26 @@ BC-17.7.B.2 (pseudo-element allow-lists widened). The historical 4.4
 fixture comparison is in
 `docs/reports/BC-17.7.B.2.1-evidence/activation/`.
 
+### Planned Grid track extension: min() (owner decision OD-C1-1)
+
+Owner decision **OD-C1-1, Option B** (approved in BC-17.7.C.1.1) schedules
+a Grid track model extension for **BC-17.7.D**. It is not implemented yet.
+
+- The typed track model gains `min()` as a track breadth. The schema,
+  the Inspector track editor and the compiler change together.
+- A newly applied **Auto-fill cards** preset then writes
+  `repeat(auto-fill, minmax(min(160px, 100%), 1fr))`, so a container
+  narrower than 160px no longer overflows.
+- **Existing authored tracks are preserved exactly.** Nothing converts
+  `minmax(160px, 1fr)` or any other stored track automatically.
+- Multi-selection, the CSS clipboard, Undo/Redo and Design/Preview/Export
+  parity must hold, verified in Chromium, Firefox and WebKit.
+- If the extension requires a format revision, it follows the migration
+  contract below and needs owner approval before implementation.
+
+Until then, format 4.4 is unchanged. The preset stays `minmax(160px, 1fr)`,
+and its description and the track editor state the 160px minimum.
+
 ### Migration contract
 
 Every future migration must:

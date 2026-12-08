@@ -1021,7 +1021,7 @@ interface EditorState {
      * turned into the fields that changed on that element and merged into
      * each element's own record (setElementsLayoutPatch), never written whole.
      */
-    options?: { live?: boolean; fanOutFrom?: string },
+    options?: { live?: boolean; fanOutFrom?: string; touched?: readonly string[] },
   ) => void;
   /**
    * BC-17.7.C.1 (C-QA-02): a per-field Flexbox/Grid edit on every element in
@@ -4866,7 +4866,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   setElementsSettings: (ids, key, value, options) => {
     // BC-17.7.C.1 (C-QA-02): a fanned-out layout section's write becomes a per-field patch.
     const patch = options?.fanOutFrom
-      ? fanOutLayoutPatch(get().document, options.fanOutFrom, key, value)
+      ? fanOutLayoutPatch(get().document, options.fanOutFrom, key, value, options.touched)
       : null;
     if (patch) {
       get().setElementsLayoutPatch(ids, patch, { live: options?.live });

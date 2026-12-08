@@ -12,9 +12,9 @@ import { InspectorSegmentedRow } from "@/features/inspector/components/Inspector
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { DEFAULT_GRID_CHILD_SETTINGS, getFlowLayoutSettings, getGridChildSettings } from "@/features/editor/types/flowLayout";
 import type { GridChildSettings } from "@/features/editor/types/flowLayout";
-import { MAX_GRID_LINE } from "@/features/editor/types/gridTracks";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import { gridAreaNames } from "@/features/editor/utils/gridTemplateEditing";
+import { gridLine } from "@/features/inspector/utils/gridLine";
 
 interface InspectorGridChildSectionProps {
   /** The selected node — rendered only when its own parent's resolved flowLayout.display is "grid" (see InspectorNodeSummary). */
@@ -36,12 +36,6 @@ const EXTENSION_FIELDS = ["columnEnd", "rowEnd", "area", "justifySelf", "alignSe
 /** Every placement at its default and no BC-17.7.C field: the record is removed (BC-05.2). */
 function isAtDefault(settings: GridChildSettings): boolean {
   return DEFAULTED_FIELDS.every((key) => settings[key] === DEFAULT_GRID_CHILD_SETTINGS[key]) && EXTENSION_FIELDS.every((key) => settings[key] === undefined);
-}
-
-/** A grid line: a non-zero integer within ±100 (0 doesn't exist; it becomes 1). */
-function gridLine(value: number): number {
-  const line = Math.max(-MAX_GRID_LINE, Math.min(MAX_GRID_LINE, Math.round(value)));
-  return line === 0 ? 1 : line;
 }
 
 /**
@@ -87,12 +81,13 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
   const parentAreas = gridAreaNames(parentGrid?.areas);
   const areaMissing = gridChild.area !== undefined && !parentAreas.includes(gridChild.area);
 
-  function write(next: GridChildSettings) {
-    setGridChildSettings(node.id, isAtDefault(next) ? undefined : next);
+  // C.1.1 (C1-QA-02): every write names the fields it sets, so a fanned-out multi-selection writes them on every element.
+  function write(next: GridChildSettings, touched: readonly (keyof GridChildSettings)[]) {
+    setGridChildSettings(node.id, isAtDefault(next) ? undefined : next, touched);
   }
 
   function commit(patch: Partial<GridChildSettings>) {
-    setGridChildSettings(node.id, { ...gridChild, ...patch });
+    setGridChildSettings(node.id, { ...gridChild, ...patch }, Object.keys(patch));
   }
 
   // BC-05.2 reset, as in InspectorFlexChildSection: a field is authored when
@@ -110,7 +105,7 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
     else Object.assign(next, { [field]: fallback });
     if (field === "columnStart") setColumnStartFixed(false);
     if (field === "rowStart") setRowStartFixed(false);
-    write(next);
+    write(next, [field]);
   }
 
   function resetAll() {
@@ -171,7 +166,7 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
             if (option === "Span" && end !== undefined) {
               const next: GridChildSettings = { ...gridChild };
               delete next[endField];
-              write(next);
+              write(next, [endField]);
             }
           }}
         />
@@ -211,7 +206,7 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
                 if (area === "") {
                   const next: GridChildSettings = { ...gridChild };
                   delete next.area;
-                  write(next);
+                  write(next, ["area"]);
                   return;
                 }
                 // A named area owns all four edges (A1-2): the lines are reset in the same write.
@@ -220,7 +215,7 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
                 delete next.rowEnd;
                 setColumnStartFixed(false);
                 setRowStartFixed(false);
-                setGridChildSettings(node.id, next);
+                setGridChildSettings(node.id, next, ["area", "columnStart", "columnSpan", "rowStart", "rowSpan", "columnEnd", "rowEnd"]);
               }}
               className={cn(inspectorFieldClassName, "w-32 px-1 text-xs")}
             >
@@ -239,7 +234,7 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
       {gridChild.area !== undefined ? (
         <p className="px-0.5 text-[11px] text-fg-secondary">
           {areaMissing
-            ? `The parent grid has no area named "${gridChild.area}", so the browser places this item in new implicit tracks. Choose one of the parent's areas, or None to place it by lines.`
+            ? `The parent grid has no area named "${gridChild.area}", so the browser may place this item in implicit tracks it creates; its position then depends on the grid. The name is kept and applies once the grid defines that area. Choose one of the parent's areas, or None to place it by lines.`
             : "The area places this item. Choose None to place it by lines."}
         </p>
       ) : (
@@ -258,7 +253,7 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
               const next: GridChildSettings = { ...gridChild };
               delete next.justifySelf;
               delete next.alignSelf;
-              write(next);
+              write(next, ["justifySelf", "alignSelf"]);
             }}
             disabled={!isAuthored("justifySelf") && !isAuthored("alignSelf")}
             label="Reset place self"
@@ -278,7 +273,7 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
             delete next.justifySelf;
             delete next.alignSelf;
           }
-          write(next);
+          write(next, ["justifySelf", "alignSelf"]);
         }}
       />
       <InspectorSegmentedRow

@@ -87,7 +87,8 @@ export function InspectorFlexChildSection({ node }: InspectorFlexChildSectionPro
   const mode = basisMode(flexChild.basis);
 
   function commit(patch: Partial<FlexChildSettings>) {
-    setFlexChildSettings(node.id, { ...flexChild, ...patch });
+    // C.1.1 (C1-QA-02): the patch names the fields written, so a fanned-out multi-selection writes them on every element.
+    setFlexChildSettings(node.id, { ...flexChild, ...patch }, Object.keys(patch));
   }
 
   // BC-05.2 reset: a field is authored when the record exists and the field
@@ -102,7 +103,7 @@ export function InspectorFlexChildSection({ node }: InspectorFlexChildSectionPro
     const next: FlexChildSettings = { ...flexChild };
     if (field === "order") delete next.order;
     else Object.assign(next, { [field]: DEFAULT_FLEX_CHILD_SETTINGS[field] });
-    setFlexChildSettings(node.id, isAtDefault(next) ? undefined : next);
+    setFlexChildSettings(node.id, isAtDefault(next) ? undefined : next, [field]);
   }
 
   function resetAll() {

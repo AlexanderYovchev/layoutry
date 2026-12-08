@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { inspectorFieldClassName } from "@/features/inspector/components/inspectorFieldClassName";
+import { InspectorBulkGridStructureRows } from "@/features/inspector/components/InspectorBulkGridStructureRows";
 import { InspectorBulkNumberField } from "@/features/inspector/components/InspectorBulkNumberField";
 import { InspectorEffectiveSegmentedRow } from "@/features/inspector/components/InspectorEffectiveSegmentedRow";
 import type { MixedSectionAction } from "@/features/inspector/components/InspectorMixedSectionPanel";
@@ -84,10 +85,11 @@ interface InspectorBulkLayoutSectionProps {
  * own setting on every container (per-field patch, validated for every
  * container first, one Undo step); every other setting — and the
  * containers' own track lists, areas and gaps — is kept. The comparison
- * list at the top covers what has no bulk row (resolved tracks, authored
- * track structure, named areas, subgrid). The track list and areas editors
- * stay single-container (or uniform-selection) editors; "Use … on all"
- * remains the explicit whole-layout operation.
+ * list at the top reports resolved track geometry and the authored
+ * structure side by side. C.1.1 (C1-QA-02): the structured settings — typed
+ * track lists, implicit track sizes, named areas and subgrid axes — have
+ * bulk rows too (InspectorBulkGridStructureRows); "Use … on all" remains
+ * the explicit whole-layout operation.
  */
 export function InspectorBulkLayoutSection({ nodes, parents, measured, actions }: InspectorBulkLayoutSectionProps) {
   const ids = nodes.map((node) => node.id);
@@ -117,7 +119,7 @@ export function InspectorBulkLayoutSection({ nodes, parents, measured, actions }
         )}
       </div>
       {isGrid ? (
-        <GridRows nodes={nodes} shared={shared} write={(patch) => setPatch(ids, { kind: "gridContainer", patch })} />
+        <GridRows nodes={nodes} parents={parents} shared={shared} write={(patch) => setPatch(ids, { kind: "gridContainer", patch })} />
       ) : (
         <FlexRows nodes={nodes} shared={shared} write={(patch) => setPatch(ids, { kind: "flexContainer", patch })} />
       )}
@@ -144,7 +146,7 @@ function presetOption(grids: readonly GridContainerSettings[], axis: "columns" |
   return labels.every((label) => label === labels[0]) ? labels[0] : "";
 }
 
-function GridRows({ nodes, shared, write }: RowsProps<GridContainerSettings>) {
+function GridRows({ nodes, parents, shared, write }: RowsProps<GridContainerSettings> & { parents: readonly (EditorElementNode | undefined)[] }) {
   const grids = nodes.map(getGridContainerSettings);
   const authored = (...fields: (keyof GridContainerSettings)[]) => grids.some((grid) => fields.some((field) => grid[field] !== undefined));
   const justifyItems = shared("justifyItems");
@@ -209,6 +211,7 @@ function GridRows({ nodes, shared, write }: RowsProps<GridContainerSettings>) {
           if (count === "auto" || count === 1 || count === 2 || count === 3 || count === 4) write({ set: { rows: count, template: { rows: undefined } } });
         }}
       />
+      <InspectorBulkGridStructureRows nodes={nodes} parents={parents} write={write} />
       <InspectorSegmentedRow
         label="Place items"
         help="Sets Justify items and Align items together (CSS place-items) on every grid."

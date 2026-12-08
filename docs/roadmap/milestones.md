@@ -99,7 +99,34 @@ within a milestone are scoped and approved when that milestone starts.
     - The track editor states the auto-repeat minimum.
     - Format 4.4 is unchanged.
 
-  Reports: `docs/reports/BC-17.7.C-*.txt`, `docs/reports/BC-17.7.C.1-*.txt`.
+  - BC-17.7.C.1.1 final QA corrections (awaiting external QA review):
+    - Effective comparison is context-aware: grid placement spans, reversed
+      flex directions and wrap-reverse, percentage flex basis in column
+      containers, and per-axis subgrid activity.
+    - Every single-selection Flexbox/Grid control has a bulk form,
+      including track lists, implicit tracks, named areas, subgrid axes,
+      grid lines and spans, and flex basis.
+    - An explicitly chosen value reaches every selected element, even when
+      the first element already has it.
+    - Implicit track sizes can be reordered.
+    - The notice for an undefined named area no longer promises a location.
+    - Format 4.4 is unchanged.
+
+  Reports: `docs/reports/BC-17.7.C-*.txt`, `docs/reports/BC-17.7.C.1-*.txt`,
+  `docs/reports/BC-17.7.C.1.1-*.txt`.
+
+- **BC-17.7.D — requirement from owner decision OD-C1-1 (Option B):**
+  - Extend the typed Grid track model with `min()`: schema, Inspector
+    and compiler together.
+  - Newly applied Auto-fill cards presets write
+    `repeat(auto-fill, minmax(min(160px, 100%), 1fr))`. Existing
+    authored tracks are preserved; nothing converts them.
+  - Keep multi-selection, clipboard, Undo/Redo and Design/Preview/Export
+    parity, verified in three engines.
+  - A format revision, if needed, follows the protected-migration rules
+    and needs owner approval first.
+  - Policy: `docs/architecture/project-format.md` ("Planned Grid track
+    extension: min()").
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).
