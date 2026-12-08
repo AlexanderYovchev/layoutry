@@ -1,0 +1,198 @@
+{
+  "format": "layoutry-project",
+  "formatVersion": 4,
+  "formatRevision": 5,
+  "project": {
+    "createdAt": "2026-12-08T00:00:00.000Z",
+    "id": "00000000-0000-4000-8000-0000000017d5",
+    "name": "BC-17.7.D grid min and sizing",
+    "updatedAt": "2026-12-08T00:00:00.000Z"
+  },
+  "document": {
+    "children": [
+      {
+        "children": [
+          {
+            "id": "card-a",
+            "tag": "div",
+            "text": "card-a"
+          },
+          {
+            "id": "card-b",
+            "tag": "div",
+            "text": "card-b"
+          },
+          {
+            "id": "card-c",
+            "tag": "div",
+            "text": "card-c"
+          }
+        ],
+        "displayName": "Auto-fill cards",
+        "flowLayout": {
+          "display": "grid",
+          "grid": {
+            "autoRows": [
+              {
+                "kind": "minmax",
+                "max": {
+                  "keyword": "auto",
+                  "kind": "keyword"
+                },
+                "min": {
+                  "kind": "min",
+                  "lengths": [
+                    {
+                      "unit": "px",
+                      "value": 120
+                    },
+                    {
+                      "unit": "vh",
+                      "value": 50
+                    }
+                  ]
+                }
+              }
+            ],
+            "columnGap": 16,
+            "columns": 3,
+            "rowGap": 16,
+            "rows": "auto",
+            "template": {
+              "columns": [
+                {
+                  "count": "auto-fill",
+                  "id": "cards-repeat",
+                  "kind": "repeat",
+                  "tracks": [
+                    {
+                      "kind": "minmax",
+                      "max": {
+                        "fr": 1,
+                        "kind": "fr"
+                      },
+                      "min": {
+                        "kind": "min",
+                        "lengths": [
+                          {
+                            "unit": "px",
+                            "value": 160
+                          },
+                          {
+                            "unit": "%",
+                            "value": 100
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "id": "cards",
+        "styleRules": [
+          {
+            "condition": {
+              "self": [
+                "hover"
+              ]
+            },
+            "groups": {
+              "flowLayout": {
+                "grid": {
+                  "template": {
+                    "columns": [
+                      {
+                        "count": "auto-fit",
+                        "id": "cards-hover-repeat",
+                        "kind": "repeat",
+                        "tracks": [
+                          {
+                            "kind": "minmax",
+                            "max": {
+                              "fr": 1,
+                              "kind": "fr"
+                            },
+                            "min": {
+                              "kind": "min",
+                              "lengths": [
+                                {
+                                  "unit": "px",
+                                  "value": 200
+                                },
+                                {
+                                  "unit": "%",
+                                  "value": 100
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "id": "cards-hover",
+            "target": "element"
+          }
+        ],
+        "tag": "div"
+      },
+      {
+        "id": "sized",
+        "size": {
+          "height": {
+            "keyword": "fit-content"
+          },
+          "width": {
+            "unit": "%",
+            "value": 50
+          }
+        },
+        "sizeConstraints": {
+          "maxWidth": {
+            "keyword": "max-content"
+          },
+          "minWidth": {
+            "unit": "rem",
+            "value": 10
+          }
+        },
+        "tag": "div",
+        "text": "Typed sizes"
+      },
+      {
+        "id": "logical",
+        "logicalSize": {
+          "inlineSize": {
+            "unit": "em",
+            "value": 12
+          },
+          "maxBlockSize": {
+            "keyword": "fit-content"
+          }
+        },
+        "position": {
+          "insetLogical": {
+            "inlineStart": {
+              "unit": "px",
+              "value": 8
+            }
+          },
+          "position": "relative"
+        },
+        "tag": "div",
+        "text": "Logical",
+        "typography": {
+          "writingMode": "vertical-rl"
+        }
+      }
+    ],
+    "id": "page-root",
+    "tag": "page"
+  }
+}

@@ -137,18 +137,33 @@ within a milestone are scoped and approved when that milestone starts.
   measurement consolidation, small- and large-selection latency, and
   parallel Inspector test contention.
 
-- **BC-17.7.D — requirement from owner decision OD-C1-1 (Option B):**
-  - Extend the typed Grid track model with `min()`: schema, Inspector
-    and compiler together.
-  - Newly applied Auto-fill cards presets write
-    `repeat(auto-fill, minmax(min(160px, 100%), 1fr))`. Existing
-    authored tracks are preserved; nothing converts them.
-  - Keep multi-selection, clipboard, Undo/Redo and Design/Preview/Export
-    parity, verified in three engines.
-  - A format revision, if needed, follows the protected-migration rules
-    and needs owner approval first.
-  - Policy: `docs/architecture/project-format.md` ("Planned Grid track
-    extension: min()").
+- **BC-17.7.D — Advanced sizing, logical properties and resize
+  integration** (awaiting external QA review; format 4.5, owner-approved):
+  - Width and height are independent typed fields: any size unit, the
+    width/height keywords, Stretch with its vendor fallbacks, and
+    property-specific validation before any mutation. Typed min/max limits
+    and typed logical sizes; logical insets in Position. Free-layout
+    children stay px (bulk width/height and non-px limits are refused).
+  - Width/height ↔ logical conversion, refused wherever the rendering
+    would change.
+  - Canvas resize (OD-4 Option A): each moved axis writes its winning
+    field (the logical size where it applies) in the authored unit, using
+    one measurement pass at pointer-down. A keyword or an undefined
+    reference becomes px, with a note. Measured min/max limits apply, a
+    corner keeps the aspect lock, and an end-anchored axis (RTL, centred)
+    writes no shift. Cancel and Undo are exact; Free layout is unchanged.
+  - OD-C1-1 Option B implemented: the `min()` grid breadth (schema, track
+    editor, compiler); a newly applied Auto-fill cards preset writes
+    `repeat(auto-fill, minmax(min(160px, 100%), 1fr))`. Format 4.5
+    (OD-D-1) with a forged-file refusal and a frozen fixture.
+  - §6: percentage gaps follow the writing mode (column gap: the inline
+    size; row gap: block axis, compared by identity only); identical
+    records whose values can't be compared no longer fan out to one
+    shared editor; Unknown says whether a value was unreadable or not
+    comparable.
+  - OD-C12-1 Option A recorded (documentation only).
+  Reports: `docs/reports/BC-17.7.D-*.txt`; evidence
+  `docs/reports/BC-17.7.D-evidence/`.
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).

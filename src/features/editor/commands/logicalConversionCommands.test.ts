@@ -1,4 +1,3 @@
-import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
 import { describe, expect, it } from "vitest";
 import { convertSectionForNodes } from "@/features/editor/commands/logicalConversionCommands";
 import type { EditorElementNode } from "@/features/editor/types/document";
@@ -145,18 +144,8 @@ describe("spacing", () => {
 });
 
 describe("size", () => {
-  it("converts min/max to logical by writing mode; width and height stay physical", () => {
-    const doc = page([
-      {
-        id: "a",
-        tag: "div",
-        size: {
-          width: { value: 100, unit: "px" },
-          height: { value: 50, unit: "px" },
-        },
-        sizeConstraints: { minWidth: 20, maxHeight: 80 },
-      },
-    ]);
+  it("converts min/max to logical by writing mode (no authored size on their axis)", () => {
+    const doc = page([{ id: "a", tag: "div", sizeConstraints: { minWidth: 20, maxHeight: 80 } }]);
     const result = convertSectionForNodes(doc, ["a"], "size", "toLogical");
     if (result.status !== "converted") throw new Error("expected a conversion");
     const node = nodeOf(result.document, "a");
@@ -165,20 +154,91 @@ describe("size", () => {
       maxBlockSize: { value: 80, unit: "px" },
     });
     expect(node?.sizeConstraints).toBeUndefined();
-    expect(flowGeometryOf(node)?.preferredWidth).toBe(100);
   });
 
-  it("never invents a unit conversion: a non-px logical size refuses toPhysical", () => {
+  it("BC-17.7.D: refuses a max composed with an authored width/height's containment (BC-17.4 moved it and changed the layout)", () => {
     const doc = page([
       {
         id: "a",
         tag: "div",
-        logicalSize: { minInlineSize: { value: 10, unit: "rem" } },
+        size: { width: { value: 100, unit: "px" }, height: { value: 50, unit: "px" } },
+        sizeConstraints: { minWidth: 20, maxHeight: 80 },
       },
     ]);
-    expect(
-      convertSectionForNodes(doc, ["a"], "size", "toPhysical").status,
-    ).toBe("blocked");
+    const result = convertSectionForNodes(doc, ["a"], "size", "toLogical");
+    expect(result.status).toBe("blocked");
+    if (result.status === "blocked") expect(result.message).toMatch(/Max height/);
+  });
+
+  it("BC-17.7.D: converts width/height with the containment made explicit, and back (round trip)", () => {
+    const doc = page([
+      { id: "a", tag: "div", size: { width: { value: 50, unit: "%" }, height: { value: 120, unit: "px" } }, flowOffset: { x: 4, y: 0 }, sizeConstraints: { minWidth: { keyword: "min-content" } } },
+    ]);
+    const result = convertSectionForNodes(doc, ["a"], "size", "toLogical");
+    if (result.status !== "converted") throw new Error("expected a conversion");
+    const node = nodeOf(result.document, "a");
+    expect(node?.size).toBeUndefined();
+    expect(node?.flowOffset).toEqual({ x: 4, y: 0 });
+    expect(node?.logicalSize).toEqual({
+      inlineSize: { value: 50, unit: "%" },
+      blockSize: { value: 120, unit: "px" },
+      maxInlineSize: { value: 100, unit: "%" },
+      maxBlockSize: { value: 100, unit: "%" },
+      minInlineSize: { keyword: "min-content" },
+    });
+    const back = convertSectionForNodes(result.document, ["a"], "size", "toPhysical");
+    if (back.status !== "converted") throw new Error("expected a conversion back");
+    expect(nodeOf(back.document, "a")).toEqual(doc.children?.[0]);
+  });
+
+  it("BC-17.7.D: maps width to block-size in a vertical writing mode", () => {
+    const doc = page([{ id: "a", tag: "div", typography: { writingMode: "vertical-rl" }, size: { width: { value: 10, unit: "rem" } } }]);
+    const result = convertSectionForNodes(doc, ["a"], "size", "toLogical");
+    if (result.status !== "converted") throw new Error("expected a conversion");
+    expect(nodeOf(result.document, "a")?.logicalSize).toEqual({ blockSize: { value: 10, unit: "rem" }, maxBlockSize: { value: 100, unit: "%" } });
+  });
+
+  it("BC-17.7.D: a logical size without a max on its axis refuses toPhysical (it would gain the containment)", () => {
+    const doc = page([{ id: "a", tag: "div", logicalSize: { inlineSize: { value: 120, unit: "%" } } }]);
+    const result = convertSectionForNodes(doc, ["a"], "size", "toPhysical");
+    expect(result.status).toBe("blocked");
+  });
+
+  it("BC-17.7.D: typed min/max convert to typed physical constraints; px keeps the legacy number", () => {
+    const doc = page([{ id: "a", tag: "div", logicalSize: { minInlineSize: { value: 10, unit: "rem" }, maxBlockSize: { value: 30, unit: "px" } } }]);
+    const result = convertSectionForNodes(doc, ["a"], "size", "toPhysical");
+    if (result.status !== "converted") throw new Error("expected a conversion");
+    expect(nodeOf(result.document, "a")?.sizeConstraints).toEqual({ minWidth: { value: 10, unit: "rem" }, maxHeight: 30 });
+  });
+
+  it("BC-17.7.D: refuses what would change flex-shrink, the text clip or a paragraph's prose width", () => {
+    const flex = page([{ id: "f", tag: "div", flowLayout: { display: "flex" }, children: [{ id: "a", tag: "div", size: { width: { value: 80, unit: "px" } } }] }]);
+    expect(convertSectionForNodes(flex, ["a"], "size", "toLogical").status).toBe("blocked");
+    const shrinkSet = page([{ id: "f", tag: "div", flowLayout: { display: "flex" }, children: [{ id: "a", tag: "div", flexChild: { grow: 0, shrink: 1, basis: "auto", alignSelf: "auto" }, size: { width: { value: 80, unit: "px" } } }] }]);
+    expect(convertSectionForNodes(shrinkSet, ["a"], "size", "toLogical").status).toBe("converted");
+    const heading = page([{ id: "h", tag: "h2", text: "t", size: { height: { value: 40, unit: "px" } } }]);
+    expect(convertSectionForNodes(heading, ["h"], "size", "toLogical").status).toBe("blocked");
+    const paragraph = page([{ id: "p", tag: "p", text: "t", size: { width: { value: 20, unit: "rem" } } }]);
+    expect(convertSectionForNodes(paragraph, ["p"], "size", "toLogical").status).toBe("blocked");
+  });
+});
+
+describe("insets (BC-17.7.D)", () => {
+  it("moves insets by writing mode and direction (RTL: left → inline end), and back", () => {
+    const doc = page([{ id: "a", tag: "div", dir: "rtl", position: { position: "relative", left: { value: 8, unit: "px" }, top: "auto" } }]);
+    const result = convertSectionForNodes(doc, ["a"], "insets", "toLogical");
+    if (result.status !== "converted") throw new Error("expected a conversion");
+    expect(nodeOf(result.document, "a")?.position).toEqual({ position: "relative", insetLogical: { inlineEnd: { value: 8, unit: "px" }, blockStart: "auto" } });
+    const back = convertSectionForNodes(result.document, ["a"], "insets", "toPhysical");
+    if (back.status !== "converted") throw new Error("expected a conversion back");
+    expect(nodeOf(back.document, "a")).toEqual(doc.children?.[0]);
+  });
+
+  it("refuses a different existing value and dir=auto", () => {
+    const clash = page([{ id: "a", tag: "div", position: { top: { value: 1, unit: "px" }, insetLogical: { blockStart: { value: 2, unit: "px" } } } }]);
+    expect(convertSectionForNodes(clash, ["a"], "insets", "toLogical").status).toBe("blocked");
+    const auto = page([{ id: "a", tag: "div", dir: "auto", position: { top: { value: 1, unit: "px" } } }]);
+    expect(convertSectionForNodes(auto, ["a"], "insets", "toLogical").status).toBe("blocked");
   });
 });
 

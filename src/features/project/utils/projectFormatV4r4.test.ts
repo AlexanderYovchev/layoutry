@@ -37,18 +37,18 @@ const codeOf = (text: string) => {
 };
 
 describe("format 4 revision 4 (BC-17.7.B sideways writing modes)", () => {
-  it("is the current revision, reached by (4,3)→(4,4)", () => {
-    expect(CURRENT_PROJECT_FORMAT_REVISION).toBe(4);
+  it("is reached by (4,3)→(4,4); BC-17.7.D's (4,4)→(4,5) follows it", () => {
+    expect(CURRENT_PROJECT_FORMAT_REVISION).toBe(5);
     expect(PROJECT_REVISION_MIGRATIONS.map((step) => step.from)).toEqual([
-      0, 1, 2, 3,
+      0, 1, 2, 3, 4,
     ]);
   });
 
-  it("the frozen 4.4 typography fixture re-saves to the very same bytes and keeps every Stage B field, rule and list id", () => {
+  it("the frozen 4.4 typography fixture re-saves to the very same bytes apart from its revision (BC-17.7.D: 4.5) and keeps every Stage B field, rule and list id", () => {
     const text = fixture("project-4.4-typography.layoutry");
     const parsed = parseProjectFile(text);
     if (!parsed.ok) throw new Error(parsed.error.message);
-    expect(serializeProject(parsed.project)).toBe(text);
+    expect(serializeProject(parsed.project)).toBe(text.replace('"formatRevision": 4,', '"formatRevision": 5,'));
     const byId = new Map<string, EditorElementNode>();
     const walk = (node: EditorElementNode) => {
       byId.set(node.id, node);
@@ -85,7 +85,8 @@ describe("format 4 revision 4 (BC-17.7.B sideways writing modes)", () => {
     const before = structuredClone(raw);
     const result = migrateProjectFile(raw);
     if (!result.ok) throw new Error(result.error.message);
-    expect(result.value).toEqual({ ...before, formatRevision: 4 });
+    // (4,4)→(4,5) is content-neutral too (BC-17.7.D).
+    expect(result.value).toEqual({ ...before, formatRevision: 5 });
     expect(raw).toEqual(before);
   });
 
@@ -150,7 +151,7 @@ describe("format 4 revision 4 (BC-17.7.B sideways writing modes)", () => {
     ).toBe("migration-failed");
   });
 
-  it("vertical-rl / vertical-lr keep opening from every older revision; 4.5 is refused", () => {
+  it("vertical-rl / vertical-lr keep opening from every older revision; 4.6 is refused (BC-17.7.D made 4.5 current)", () => {
     const base = fixture("project-4.3-styling-model.layoutry");
     expect(
       codeOf(
@@ -164,7 +165,7 @@ describe("format 4 revision 4 (BC-17.7.B sideways writing modes)", () => {
       ),
     ).toBe("ok");
     expect(
-      codeOf(withRevision(fixture("project-4.4-typography.layoutry"), 5)),
+      codeOf(withRevision(fixture("project-4.4-typography.layoutry"), 6)),
     ).toBe("unsupported-version");
   });
 

@@ -111,6 +111,18 @@ export const INSPECTOR_FIELDS: readonly InspectorFieldDescriptor[] = [
     ["top", "right", "bottom", "left", "inset"],
     ["offset", "placement"],
   ),
+  // BC-17.7.D: the logical insets, in the Position section's Logical sides disclosure.
+  ...([
+    ["insetBlockStart", "Inset block start", "inset-block-start"],
+    ["insetBlockEnd", "Inset block end", "inset-block-end"],
+    ["insetInlineStart", "Inset inline start", "inset-inline-start"],
+    ["insetInlineEnd", "Inset inline end", "inset-inline-end"],
+  ] as const).map(([id, label, css]) =>
+    field(id, label, "position", [css, css.startsWith("inset-block") ? "inset-block" : "inset-inline"], ["logical offset", "logical position", "logical inset"], {
+      context: "logicalInsets",
+      logical: true,
+    }),
+  ),
   field(
     "zIndex",
     "Z-index",
@@ -1041,20 +1053,6 @@ export const SCHEDULED_PROPERTIES: readonly ScheduledProperty[] = [
     aliases: ["wrap text around"],
     checkpoint: "BC-17.7",
     note: "Float and clear arrive in BC-17.7.",
-  },
-  {
-    label: "Logical insets",
-    css: [
-      "inset-block-start",
-      "inset-block-end",
-      "inset-inline-start",
-      "inset-inline-end",
-      "inset-block",
-      "inset-inline",
-    ],
-    aliases: ["logical offset", "logical position"],
-    checkpoint: "BC-17.7",
-    note: "Logical position offsets arrive in BC-17.7.",
   },
   {
     label: "More layout",

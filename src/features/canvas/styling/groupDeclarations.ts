@@ -1,4 +1,5 @@
 import { circularRadius } from "@/features/editor/types/borderRadius";
+import { isSizeLength, sizeValueCss, MAX_SIZE_KEYWORDS, WIDTH_KEYWORDS, SIZE_UNITS, type AnySizeValue } from "@/features/editor/types/sizing";
 import { projectedGroupsOf } from "@/features/editor/types/styleRules";
 import { legacyLength } from "@/features/editor/types/legacyLength";
 import { isValidInitialLetter } from "@/features/editor/types/initialLetter";
@@ -136,7 +137,7 @@ export function physicalGroupStyle(
     ...resolvePositionStyle(synthetic),
     ...spacing,
     ...(groups.sizeConstraints
-      ? resolveSizeConstraintsStyle(synthetic, context.parentLayoutMode)
+      ? resolveSizeConstraintsStyle(synthetic, context.parentLayoutMode, { typedForms: false })
       : undefined),
     ...resolveTypographyStyle(synthetic),
     ...resolveBackgroundStyle(synthetic),
@@ -175,6 +176,13 @@ function counterList(
   return parts.length > 0 ? parts.join(" ") : undefined;
 }
 
+/** A typed logical size this build can print (a size-unit length or a sizing keyword); anything else is skipped. */
+function isLogicalSizeValue(value: unknown): value is AnySizeValue {
+  if (typeof value !== "object" || value === null) return false;
+  if (isSizeLength(value)) return SIZE_UNITS.some((unit) => unit === value.unit) && typeof value.value === "number" && value.value >= 0;
+  return "keyword" in value && [...WIDTH_KEYWORDS, ...MAX_SIZE_KEYWORDS].some((keyword) => keyword === value.keyword);
+}
+
 /**
  * The foundation groups with no existing resolver, in their fixed order:
  * outline, then the logical twins (after every physical declaration),
@@ -201,6 +209,8 @@ export function foundationDeclarations(
     logicalMargin?: boolean;
     logicalPadding?: boolean;
     logicalBorder?: boolean;
+    /** BC-17.7.D: print the typed logical sizes (keywords, new units). Default styling only: in conditional rules and keyframes they stay persisted-only until BC-17.7.E (no premature conditional sizing). */
+    typedSizes?: boolean;
   },
 ): GeneratedDeclaration[] {
   const out: GeneratedDeclaration[] = [];
@@ -269,10 +279,14 @@ export function foundationDeclarations(
       ["minBlockSize", "min-block-size"],
       ["maxBlockSize", "max-block-size"],
     ] as const) {
-      // BC-17.7.A: lengths in the legacy units print exactly as before; keywords and the
-      // new viewport units (format 4.3) are persisted-only until BC-17.7.D.
-      const value = legacyLength(size?.[field]);
+      // BC-17.7.D: legacy-unit lengths print exactly as before; the typed forms (keywords,
+      // the dynamic/small/large viewport units) are rendered from Stage D. `stretch`
+      // expands into its vendor fallbacks (QA-07 order) in compileBaseDeclarations.
+      const raw = size?.[field];
+      if (raw === undefined) continue;
+      const value = legacyLength(raw);
       if (value) out.push([property, length(value)]);
+      else if (options.typedSizes === true && isLogicalSizeValue(raw)) out.push([property, sizeValueCss(raw)]);
     }
   }
   const typography = groups.typography;

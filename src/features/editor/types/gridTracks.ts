@@ -5,6 +5,7 @@ import type { SizeLength } from "@/features/editor/types/sizing";
  * authored from BC-17.7.C). Field-specific breadths (QA-04), following CSS
  * Grid Level 2:
  *   InflexibleBreadth = length ≥ 0 | min-content | max-content | auto
+ *                     | min(length, length)          (format 4.5, BC-17.7.D)
  *   FlexBreadth       = { fr: number ≥ 0 }            (never a minimum)
  *   TrackSize         = InflexibleBreadth | FlexBreadth
  *                     | minmax(InflexibleBreadth, InflexibleBreadth | FlexBreadth)
@@ -28,9 +29,21 @@ export const INTRINSIC_TRACK_KEYWORDS = [
 ] as const;
 export type IntrinsicTrackKeyword = (typeof INTRINSIC_TRACK_KEYWORDS)[number];
 
+/**
+ * BC-17.7.D (OD-C1-1 Option B, format 4.5) — min(a, b) of two size lengths
+ * (e.g. min(160px, 100%)): a <length-percentage>, so a FIXED breadth (it may
+ * be the minimum of an auto-repeated minmax). Typed, never raw CSS; grid
+ * track context only.
+ */
+export interface MinBreadth {
+  kind: "min";
+  lengths: [SizeLength, SizeLength];
+}
+
 export type InflexibleBreadth =
   | { kind: "length"; length: SizeLength }
-  | { kind: "keyword"; keyword: IntrinsicTrackKeyword };
+  | { kind: "keyword"; keyword: IntrinsicTrackKeyword }
+  | MinBreadth;
 export interface FlexBreadth {
   kind: "fr";
   fr: number;

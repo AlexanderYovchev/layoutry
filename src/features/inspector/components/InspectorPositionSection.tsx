@@ -1,6 +1,8 @@
 "use client";
 
-import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
+import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
+import { InspectorLogicalInsetFields } from "@/features/inspector/components/InspectorLogicalFields";
+import { useFanOutIds, useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useState } from "react";
 import { InspectorLinkToggle } from "@/features/inspector/components/InspectorLinkToggle";
 import { InspectorNumericValueControl, type NumericOrAuto } from "@/features/inspector/components/InspectorNumericValueControl";
@@ -400,10 +402,10 @@ const NO_ACTIVE_OPTION = "";
  * The Offsets subsection (top/right/bottom/left) only renders while
  * `offsetsApply(position.position)` is true — Static offsets are ignored
  * by CSS itself, and Checkpoint 5.2's own brief explicitly asked that
- * beginners never see a control with no effect. This section still
- * renders no Inset-shorthand/logical-inset controls — out of scope for
- * this checkpoint (see the brief's own Non-goals) and left for
- * 5.2.1/5.2.2 to add as new fields on this same PositionSettings object.
+ * beginners never see a control with no effect. BC-17.7.D adds the
+ * logical insets (inset-block-start …) under the offsets, in the same
+ * Logical sides disclosure the other sections use (with explicit
+ * physical ↔ logical conversion); there is still no inset shorthand.
  *
  * The Stacking subsection (Z-index, Checkpoint 5.3) deliberately does
  * *not* copy that same visibility rule — it renders whenever this whole
@@ -428,6 +430,7 @@ export function InspectorPositionSection({ node }: InspectorPositionSectionProps
   const setElementPosition = useFanOutSetter("position", useEditorStore((state) => state.setElementPosition));
   const position = getPositionSettings(node);
   const isSet = position.position !== undefined;
+  const fanOutIds = useFanOutIds();
 
   function handleSelect(label: string) {
     setElementPosition(node.id, withPositionField(position, "position", LABEL_TO_VALUE[label]));
@@ -451,6 +454,10 @@ export function InspectorPositionSection({ node }: InspectorPositionSectionProps
       {offsetsApply(position.position) && (
         <div className="border-t border-zinc-200 pt-2 dark:border-zinc-800">
           <OffsetsSubsection offsets={position} nodeId={node.id} onCommit={(next) => setElementPosition(node.id, next)} />
+          {/* BC-17.7.D: the logical insets (rendered since BC-17.2's model, authorable now). */}
+          <InspectorLogicalDisclosure section="insets" node={node} ids={fanOutIds ?? [node.id]} hasLogicalValues={position.insetLogical !== undefined} subsections={["position"]}>
+            <InspectorLogicalInsetFields node={node} />
+          </InspectorLogicalDisclosure>
         </div>
       )}
       <StackingSubsection node={node} position={position} onCommit={(next) => setElementPosition(node.id, next)} />

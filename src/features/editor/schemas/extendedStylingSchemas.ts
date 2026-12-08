@@ -212,12 +212,18 @@ export const flexBasisSchema = z.union([
 
 // --- Grid tracks (QA-04) ----------------------------------------------------
 
+/** BC-17.7.D (format 4.5): min(a, b) of two size lengths — a fixed breadth. */
+const minBreadthSchema = z.strictObject({
+  kind: z.literal("min"),
+  lengths: z.tuple([sizeLengthSchema, sizeLengthSchema]),
+});
 const inflexibleBreadthSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("length"), length: sizeLengthSchema }),
   z.strictObject({
     kind: z.literal("keyword"),
     keyword: z.enum(INTRINSIC_TRACK_KEYWORDS),
   }),
+  minBreadthSchema,
 ]);
 const flexBreadthSchema = z.strictObject({
   kind: z.literal("fr"),
@@ -231,6 +237,7 @@ export const trackSizeSchema = z.discriminatedUnion("kind", [
     keyword: z.enum(INTRINSIC_TRACK_KEYWORDS),
   }),
   flexBreadthSchema,
+  minBreadthSchema,
   z.strictObject({
     kind: z.literal("minmax"),
     min: inflexibleBreadthSchema,
@@ -241,9 +248,10 @@ export const trackSizeSchema = z.discriminatedUnion("kind", [
 
 /** A <fixed-size> track (CSS Grid §7.2): a fixed breadth, minmax(fixed, any), or minmax(inflexible, fixed). */
 export function isFixedTrackSize(size: TrackSize): boolean {
+  // BC-17.7.D: min(length, length) is a <length-percentage>, so fixed too.
   const isFixedBreadth = (breadth: { kind: string }) =>
-    breadth.kind === "length";
-  if (size.kind === "length") return true;
+    breadth.kind === "length" || breadth.kind === "min";
+  if (size.kind === "length" || size.kind === "min") return true;
   if (size.kind === "minmax")
     return isFixedBreadth(size.min) || isFixedBreadth(size.max);
   return false;

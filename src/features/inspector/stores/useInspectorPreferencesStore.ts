@@ -43,7 +43,7 @@ const CATEGORY_IDS = [
 const preferencesSchema = z.object({
   version: z.literal(1),
   expanded: z.partialRecord(z.enum(CATEGORY_IDS), z.boolean()),
-  logical: z.partialRecord(z.enum(["spacing", "size", "borders"]), z.boolean()),
+  logical: z.partialRecord(z.enum(["spacing", "size", "borders", "insets"]), z.boolean()),
 });
 
 type StoredPreferences = z.infer<typeof preferencesSchema>;

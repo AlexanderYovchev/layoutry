@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { STRETCH_DECLARATION_VALUES, STRETCH_SIZING_PROPERTIES } from "@/features/editor/types/sizing";
 import { keyframeRefsOf } from "@/features/canvas/styling/keyframes";
 import { escapeCssString } from "@/features/canvas/styling/cssEscape";
 import { validateCssDeclarationValue } from "@/features/canvas/styling/cssValueSafety";
@@ -804,7 +805,7 @@ export function compileBaseDeclarations(
   const baseClamp = clampPlanOf(node).find(
     (combination) => combination.after === null && combination.inline,
   );
-  return plain([
+  return plain(expandStretchFallbacks([
     // BC-17.7.B: the format 4.3 typography.
     ...validatedFoundation(
       node.id,
@@ -829,12 +830,27 @@ export function compileBaseDeclarations(
             logicalMargin: applicable("logicalMargin"),
             logicalPadding: applicable("logicalPadding"),
             logicalBorder: applicable("logicalBorder"),
+            typedSizes: true,
           }),
           report,
         )
       : []),
     ...(baseClamp ? combinationDeclarations(node, baseClamp, report) : []),
-  ]);
+  ]));
+}
+
+/**
+ * BC-17.7.D (QA-07): a sizing property authored as `stretch` prints its
+ * fallback chain in place, one declaration per form, vendor forms first and
+ * the standard form last (STRETCH_DECLARATION_VALUES). A browser keeps the
+ * last form it understands; nothing else is reordered.
+ */
+export function expandStretchFallbacks(declarations: readonly GeneratedDeclaration[]): GeneratedDeclaration[] {
+  return declarations.flatMap((declaration): GeneratedDeclaration[] =>
+    declaration[1] === "stretch" && STRETCH_SIZING_PROPERTIES.has(declaration[0])
+      ? STRETCH_DECLARATION_VALUES.map((value): GeneratedDeclaration => [declaration[0], value])
+      : [declaration],
+  );
 }
 
 /** Compiles one node. A failure in one stage never takes the rest of the node — or the document — with it. */

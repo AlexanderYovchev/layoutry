@@ -159,9 +159,12 @@ describe("non-uniform logical spacing", () => {
     ]);
     show(["flow", "fc"]);
     expect(screen.queryByLabelText("Margin inline start")).toBeNull();
-    expect(screen.getAllByRole("note")[0]).toHaveTextContent(
-      /Not every selected element offers this/,
-    );
+    // BC-17.7.D: the Size section's own Free-child note now renders first; find this note by its text.
+    expect(
+      screen
+        .getAllByRole("note")
+        .some((note) => /Not every selected element offers this/.test(note.textContent ?? "")),
+    ).toBe(true);
     store().setElementsSettings(["flow", "fc"], "logicalEdge", {
       box: "margin",
       side: "inlineStart",

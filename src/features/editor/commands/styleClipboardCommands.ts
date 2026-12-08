@@ -14,6 +14,7 @@ import { getStylingCapabilities } from "@/features/editor/rules/stylingRegistry"
 import { canContainChildren } from "@/features/editor/rules/insertionRules";
 import { editorElementNodeSchema } from "@/features/editor/schemas/editorDocumentSchema";
 import type { BorderSettings } from "@/features/editor/types/border";
+import type { SizeConstraints } from "@/features/editor/types/sizeConstraints";
 import { LOGICAL_SIDES } from "@/features/editor/types/logicalProperties";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import { getFlowLayoutSettings, type FlowDisplayMode } from "@/features/editor/types/flowLayout";
@@ -58,8 +59,19 @@ interface Destination {
   parentFlowDisplay: FlowDisplayMode;
 }
 
-/** A group's write: the next document, or "invalid" (refuses the whole paste). */
-type GroupWrite = EditorElementNode | "invalid";
+/**
+ * A group's write: the next document, or a refusal of the whole paste —
+ * "invalid" (a Free size that doesn't fit) or "free-limits" (BC-17.7.D: a
+ * non-px typed min/max onto a Free child, whose resizing reads px only).
+ */
+type GroupWrite = EditorElementNode | "invalid" | "free-limits";
+
+/** BC-17.7.D: a typed min/max that isn't a px length (a legacy number is px). */
+function hasNonPxTypedLimit(constraints: SizeConstraints | undefined): boolean {
+  return Object.values(constraints ?? {}).some(
+    (value) => typeof value === "object" && value !== null && !("unit" in value && value.unit === "px"),
+  );
+}
 
 interface StyleGroup<K extends StyleGroupKey> {
   label: string;
@@ -268,6 +280,8 @@ const GROUPS: { [K in StyleGroupKey]: StyleGroup<K> } = {
       }
       // A non-px Flow size is meaningful only to Flow destinations (a Free box is px geometry).
       if (value.flowSize && !destination.isFreeChild) next = setElementSize(next, node.id, clone(value.flowSize));
+      // BC-17.7.D: the same rule as the Inspector and the store — a Free child keeps px limits.
+      if (destination.isFreeChild && hasNonPxTypedLimit(value.constraints)) return "free-limits";
       if (value.constraints) next = setSizeConstraints(next, node.id, { ...node.sizeConstraints, ...value.constraints });
       if (value.aspectRatio) next = setAspectRatio(next, node.id, clone(value.aspectRatio));
       if (value.logical) next = section(next, [node.id], "logicalSize", { ...node.logicalSize, ...clone(value.logical) });
@@ -416,7 +430,7 @@ function resolveDestination(document: EditorElementNode, node: EditorElementNode
   };
 }
 
-type GroupOutcome = { kind: "absent" } | { kind: "skipped" } | { kind: "invalid" } | { kind: "applied"; document: EditorElementNode };
+type GroupOutcome = { kind: "absent" } | { kind: "skipped" } | { kind: "invalid"; reason: "free-size" | "free-limits" } | { kind: "applied"; document: EditorElementNode };
 
 function applyGroup<K extends StyleGroupKey>(root: EditorElementNode, destination: Destination, key: K, snapshot: StyleSnapshot): GroupOutcome {
   const value = snapshot[key];
@@ -424,7 +438,9 @@ function applyGroup<K extends StyleGroupKey>(root: EditorElementNode, destinatio
   const group = GROUPS[key];
   if (!group.supports(destination, value)) return { kind: "skipped" };
   const written = group.apply(root, destination, value);
-  return written === "invalid" ? { kind: "invalid" } : { kind: "applied", document: written };
+  if (written === "invalid") return { kind: "invalid", reason: "free-size" };
+  if (written === "free-limits") return { kind: "invalid", reason: "free-limits" };
+  return { kind: "applied", document: written };
 }
 
 export type StylePasteResult =
@@ -435,7 +451,7 @@ export type StylePasteResult =
   /** No destination supports any copied group. */
   | { status: "nothing-compatible" }
   /** A compatible write is invalid (a Free size that doesn't fit, or a value the schema rejects): nothing is pasted. */
-  | { status: "invalid"; reason: "free-size" | "invalid-value"; nodeId: string };
+  | { status: "invalid"; reason: "free-size" | "free-limits" | "invalid-value"; nodeId: string };
 
 /**
  * Merges `snapshot` into every destination (unique, existing, never the
@@ -461,7 +477,7 @@ export function applyStyleSnapshot(
       const node = findNodeById(next, id)!;
       const outcome = applyGroup(next, resolveDestination(next, node), key, snapshot);
       if (outcome.kind === "skipped") skipped.add(key);
-      if (outcome.kind === "invalid") return { status: "invalid", reason: "free-size", nodeId: id };
+      if (outcome.kind === "invalid") return { status: "invalid", reason: outcome.reason, nodeId: id };
       if (outcome.kind === "applied") {
         anyCompatible = true;
         next = outcome.document;

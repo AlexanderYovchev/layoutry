@@ -38,58 +38,47 @@ const flexGrid = (
 describe("saved-value notes (persisted-only format 4.3 values)", () => {
   afterEach(() => useEditorStore.setState(initialState, true));
 
-  it("Size: a relative, keyword or single-axis Flow size withholds Width/Height", () => {
-    for (const size of [
-      {
-        width: { value: 50, unit: "%" as const },
-        height: { value: 20, unit: "px" as const },
-      },
-      { width: { keyword: "fit-content" as const } },
-      { height: { value: 10, unit: "dvh" as const } },
-    ]) {
-      const { unmount } = render(
-        <InspectorSizeSection
-          node={{ id: "n1", tag: "div", size }}
-          isFreeChild={false}
-        />,
-      );
-      expect(
-        screen.getByRole("note", {
-          name: "Width and height uses a saved value",
-        }),
-      ).toBeInTheDocument();
-      expect(screen.queryByLabelText("Width")).toBeNull();
-      expect(screen.queryByLabelText("Height")).toBeNull();
-      // The one Reset size stays available (it removes the value, as before).
+  it("Size: since BC-17.7.D a relative, keyword or single-axis Flow size is edited in place, each axis on its own; no saved-value note", () => {
+    for (const [size, width, widthUnit, height, heightUnit] of [
+      [{ width: { value: 50, unit: "%" as const }, height: { value: 20, unit: "px" as const } }, 50, "%", 20, "px"],
+      [{ width: { keyword: "fit-content" as const } }, null, "kw:fit-content", null, ""],
+      [{ height: { value: 10, unit: "dvh" as const } }, null, "", 10, "dvh"],
+    ] as const) {
+      const { unmount } = render(<InspectorSizeSection node={{ id: "n1", tag: "div", size }} isFreeChild={false} />);
+      expect(screen.queryByRole("note", { name: "Width and height uses a saved value" })).toBeNull();
+      expect(screen.getByLabelText("Width")).toHaveValue(width);
+      expect(screen.getByLabelText("Width unit")).toHaveValue(widthUnit);
+      expect(screen.getByLabelText("Height")).toHaveValue(height);
+      expect(screen.getByLabelText("Height unit")).toHaveValue(heightUnit);
       expect(screen.getByRole("button", { name: /reset size/i })).toBeEnabled();
       unmount();
     }
   });
 
-  it("Size: a px pair keeps both inputs; a keyword constraint withholds only its own field", () => {
+  it("Size: since BC-17.7.D a keyword constraint is edited in place with the property's own keywords", () => {
     render(
       <InspectorSizeSection
         node={{
           id: "n1",
           tag: "div",
-          size: {
-            width: { value: 320, unit: "px" },
-            height: { value: 180, unit: "px" },
-          },
-          sizeConstraints: {
-            minWidth: { keyword: "min-content" },
-            maxWidth: 600,
-          },
+          size: { width: { value: 320, unit: "px" }, height: { value: 180, unit: "px" } },
+          sizeConstraints: { minWidth: { keyword: "min-content" }, maxWidth: 600 },
         }}
         isFreeChild={false}
       />,
     );
     expect(screen.getByLabelText("Width")).toHaveValue(320);
-    expect(
-      screen.getByRole("note", { name: "Min Width uses a saved value" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Min Width")).toBeNull();
+    expect(screen.queryByRole("note", { name: "Min Width uses a saved value" })).toBeNull();
+    expect(screen.getByLabelText("Min Width unit")).toHaveValue("kw:min-content");
     expect(screen.getByLabelText("Max Width")).toHaveValue(600);
+    expect(screen.getByLabelText("Max Width unit")).toHaveValue("px");
+    // QA-07: min-* offers no `none`, max-* no `auto`.
+    const minOptions = [...screen.getByLabelText("Min Width unit").querySelectorAll("option")].map((option) => option.textContent);
+    const maxOptions = [...screen.getByLabelText("Max Width unit").querySelectorAll("option")].map((option) => option.textContent);
+    expect(minOptions).not.toContain("None");
+    expect(maxOptions).not.toContain("Auto");
+    expect(maxOptions).toContain("None");
+    expect(minOptions).toContain("dvh");
   });
 
   it("Layout: since BC-17.7.C a typed gap is edited in place with its unit (Flex and Grid); no saved-value note", () => {

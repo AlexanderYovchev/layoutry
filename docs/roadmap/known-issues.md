@@ -27,22 +27,19 @@ its report.
   document unchanged, and that shortcuts work again after closing it.
 - **Scope:** small; editor feature only.
 
-### Multi-selection "Unknown" note always says the elements "couldn't be read"
+### An effective-values spec addresses Structure rows by a stale accessible name
 
-- **Found:** BC-17.7.C.1.2, 2026-12-08
-  (`docs/reports/BC-17.7.C.1.2-Closure-and-Verification.txt`, §5).
-- **What happens:** the Shared / Mixed / Unknown comparison also returns
-  Unknown when every element WAS read but the values can't be compared
-  reliably. Examples:
-  - a percentage flex basis beside an equal px length;
-  - a column-container percentage in two different parents.
-  The note under the row still says "Some selected elements couldn't be
-  read…" (`sharedExplanation` in
-  `src/features/inspector/types/sharedValue.ts`).
-- **Impact:** wording only. The state, the controls and every write are
-  correct; the note gives the wrong reason.
-- **Suggested fix:** give `SharedValue`'s unresolved case a reason ("not
-  readable" or "not comparable") and word the note per reason. Update the
-  Inspector tests that assert the current note text.
-- **Scope:** small; inspector feature only. Out of C.1.2's verification-
-  only scope.
+- **Found:** BC-17.7.D, 2026-12-08
+  (`docs/reports/BC-17.7.D-Test-and-Verification.txt`, regression run).
+- **What happens:** `e2e/multi-selection-effective-values.spec.ts` ("an
+  element scrolled far out of view and elements hidden by CSS are still
+  read") clicks the Structure row `treeitem` named exactly "Hidden A". The
+  row's accessible name now includes its drag handle's label ("Hidden A
+  Drag Hidden A"), so the locator never matches and the test times out.
+  Not caused by BC-17.7.D (no Structure code changed); not bisected.
+- **Impact:** test only. The product behaviour (hidden elements are read)
+  is not exercised by this test until it is fixed.
+- **Suggested fix:** address the row by `data-structure-row-id` (as the perf
+  specs do) instead of its accessible name.
+- **Scope:** small; one spec.
+

@@ -15,7 +15,17 @@ export type SharedValue<T> =
    * read agree, so whether the selection agrees is unknown. Never shown as
    * a value, a default or 0.
    */
-  | { kind: "unresolved" }
+  | {
+      kind: "unresolved";
+      /**
+       * BC-17.7.D: why it's unknown. "unreadable" (the default when absent):
+       * an element's value couldn't be read. "not-comparable": every value
+       * was read, but they can't be compared reliably (a percentage whose
+       * reference may be indefinite in different containers, a percentage
+       * beside an equal px length).
+       */
+      reason?: "unreadable" | "not-comparable";
+    }
   /**
    * BC-10.3: every selected element has the same effective value, but this
    * field can't show it (e.g. a 50% radius in a px field). `label` is the
@@ -84,7 +94,10 @@ export function sharedPlaceholder<T>(shared: SharedValue<T>, fallback?: string):
 
 /** BC-10.3: a plain-language explanation for the states that aren't a value (a field's title and the segmented rows' note). */
 export function sharedExplanation<T>(shared: SharedValue<T>): string | undefined {
-  if (shared.kind === "unresolved") return "Some selected elements couldn't be read, so it's unknown whether they share this value.";
+  if (shared.kind === "unresolved")
+    return shared.reason === "not-comparable"
+      ? "The selected elements' values depend on their containers in ways that can't be compared reliably, so it's unknown whether they render the same."
+      : "Some selected elements couldn't be read, so it's unknown whether they share this value.";
   if (shared.kind === "same-other") return shared.label === "Varies by side" ? "Each selected element has different values on its sides." : `Every selected element uses ${shared.label}.`;
   return undefined;
 }

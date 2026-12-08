@@ -108,6 +108,11 @@ function compareTrackSizes(a: TrackSize, b: TrackSize): Comparison {
       return b.kind === "fit-content"
         ? compareLengths(a.limit, b.limit)
         : "unknown";
+    // BC-17.7.D: min(a, b) compares argument by argument (the same arguments render the same).
+    case "min":
+      return b.kind === "min"
+        ? combine([compareLengths(a.lengths[0], b.lengths[0]), compareLengths(a.lengths[1], b.lengths[1])])
+        : "unknown";
     case "minmax":
       if (b.kind !== "minmax") return "unknown";
       return combine([

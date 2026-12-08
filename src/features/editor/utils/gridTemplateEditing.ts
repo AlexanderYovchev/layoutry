@@ -115,8 +115,10 @@ export const GRID_LAYOUT_PRESETS: readonly { id: GridLayoutPresetId; label: stri
   { id: "equal-4", label: "4 equal columns", description: "repeat(4, minmax(0, 1fr))" },
   { id: "sidebar", label: "Sidebar", description: "240px sidebar + flexible content" },
   { id: "holy-grail", label: "Holy grail", description: "header, navigation, main, aside and footer areas" },
-  // BC-17.7.C.1 (C-QA-04): every card track is at least 160px, so a container narrower than 160px overflows (the Inspector says so under the tracks).
-  { id: "auto-fill-cards", label: "Responsive cards", description: "repeat(auto-fill, minmax(160px, 1fr)) — at least 160px per card" },
+  // BC-17.7.D (OD-C1-1 Option B, format 4.5): min(160px, 100%) — at least 160px per card, but never wider than the
+  // container, so a container narrower than 160px gets one container-wide track instead of overflowing.
+  // Applying the preset writes this form; existing tracks are never converted.
+  { id: "auto-fill-cards", label: "Responsive cards", description: "repeat(auto-fill, minmax(min(160px, 100%), 1fr)) — 160px per card, one container-wide card when narrower" },
 ];
 
 const length = (value: number): TrackSize => ({ kind: "length", length: { value, unit: "px" } });
@@ -164,7 +166,13 @@ export function applyGridPreset(grid: GridContainerSettings, preset: GridLayoutP
               id: generateTrackEntryId(),
               kind: "repeat",
               count: "auto-fill",
-              tracks: [{ kind: "minmax", min: { kind: "length", length: { value: 160, unit: "px" } }, max: { kind: "fr", fr: 1 } }],
+              tracks: [
+                {
+                  kind: "minmax",
+                  min: { kind: "min", lengths: [{ value: 160, unit: "px" }, { value: 100, unit: "%" }] },
+                  max: { kind: "fr", fr: 1 },
+                },
+              ],
             },
           ],
         },

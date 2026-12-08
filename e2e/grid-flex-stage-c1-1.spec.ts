@@ -102,8 +102,10 @@ test("C1-QA-01: context-aware effective comparison in the editor", async ({ page
   await selectPair(page, "pa", "pb");
   await openSection(page, "Flex item");
   await expect(basisGroup().getByRole("button", { pressed: true })).toHaveCount(0);
-  await expect(inspector(page).getByText(/couldn't be read/).first()).toBeVisible();
-  evidence.columnBasis = "Unknown";
+  // BC-17.7.D: both items are read; the note says the values can't be compared (not that they couldn't be read).
+  await expect(inspector(page).getByText(/depend on their containers/).first()).toBeVisible();
+  await expect(inspector(page).getByText(/couldn't be read/)).toHaveCount(0);
+  evidence.columnBasis = "Unknown (not comparable)";
 
   await selectPair(page, "ra", "rb");
   await openSection(page, "Flex item");

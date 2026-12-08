@@ -86,10 +86,10 @@ function walk(
 
 describe("format 4 revision 3 (BC-17.7 styling model)", () => {
   it("is the current revision, reached by the steps (4,0)→(4,1)→(4,2)→(4,3)", () => {
-    // BC-17.7.B added (4,3)→(4,4) (sideways writing modes) after this step.
-    expect(CURRENT_PROJECT_FORMAT_REVISION).toBe(4);
+    // BC-17.7.B added (4,3)→(4,4) (sideways writing modes) and BC-17.7.D (4,4)→(4,5) (min() grid breadth) after this step.
+    expect(CURRENT_PROJECT_FORMAT_REVISION).toBe(5);
     expect(PROJECT_REVISION_MIGRATIONS.map((step) => step.from)).toEqual([
-      0, 1, 2, 3,
+      0, 1, 2, 3, 4,
     ]);
   });
 
@@ -101,7 +101,7 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
     if (!result.ok) throw new Error(result.error.message);
     expect(result.value).toEqual({
       ...(relocate(raw) as Record<string, unknown>),
-      formatRevision: 4,
+      formatRevision: 5,
     });
     expect(JSON.stringify(raw)).toBe(before);
     expect(text.match(/"dimensions"/g)?.length).toBeGreaterThanOrEqual(9);
@@ -161,17 +161,17 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
       expect(parsed.ok, name).toBe(true);
       if (!parsed.ok) continue;
       const saved = serializeProject(parsed.project);
-      expect(saved, name).toContain('"formatRevision": 4,');
+      expect(saved, name).toContain('"formatRevision": 5,');
       expect(saved, name).not.toContain('"dimensions"');
     }
   });
 
-  it("the frozen 4.3 fixture (every new field family and rule group) re-saves to the same bytes apart from its revision (BC-17.7.B: 4.4)", () => {
+  it("the frozen 4.3 fixture (every new field family and rule group) re-saves to the same bytes apart from its revision (BC-17.7.B: 4.4; BC-17.7.D: 4.5)", () => {
     const text = fixture("project-4.3-styling-model.layoutry");
     const parsed = parseProjectFile(text);
     if (!parsed.ok) throw new Error(parsed.error.message);
     expect(serializeProject(parsed.project)).toBe(
-      text.replace('"formatRevision": 3,', '"formatRevision": 4,'),
+      text.replace('"formatRevision": 3,', '"formatRevision": 5,'),
     );
     const nodes: EditorElementNode[] = [];
     walk(parsed.project.document, (node) => nodes.push(node));
@@ -200,7 +200,7 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
     ).toEqual(["aspectRatio", "borderImage", "columns", "scroll", "size"]);
   });
 
-  it("renders the legacy forms and, since BC-17.7.B, the typography extensions and, since BC-17.7.C, the Flexbox/Grid extensions (B2-OD-2 activation); every other new value is kept but prints nothing (persisted-only until its stage)", () => {
+  it("renders the legacy forms and, since BC-17.7.B, the typography extensions and, since BC-17.7.C, the Flexbox/Grid extensions and, since BC-17.7.D, the typed sizes (B2-OD-2 activation); every other new value is kept but prints nothing (persisted-only until its stage)", () => {
     const parsed = parseProjectFile(
       fixture("project-4.3-styling-model.layoutry"),
     );
@@ -232,11 +232,16 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
       "flex-basis: 30%",
       "row-gap: 1rem",
       "column-gap: 2vw",
+      // BC-17.7.D (intended compatibility change, B2-OD-2): the fixture's stored
+      // typed sizes now render — per-axis values, flex-shrink:0 only for a length,
+      // containment only on authored axes, typed min/max and logical sizes.
+      "width: 50%; height: 40dvh; flex-shrink: 0; max-width: 100%; max-height: 100%;",
+      "width: fit-content; height: auto; max-width: 100%; max-height: 100%;",
+      "width: 24rem; flex-shrink: 0; max-width: 100%;",
+      "max-width: 90vw; min-width: min-content; min-height: 40px; inline-size: 30svw; max-block-size: max-content;",
     ])
-      expect(html, printed).toContain(printed);
+      expect(html.replace(/\s+/g, " "), printed).toContain(printed);
     for (const unprinted of [
-      "dvh",
-      "svw",
       "border-image",
       "scroll-snap",
       "scrollbar-color",
@@ -250,8 +255,8 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
       expect(html, unprinted).not.toContain(unprinted);
   });
 
-  it("refuses a newer revision (4.5; BC-17.7.B made 4.4 current)", () => {
-    const result = parseProjectFile(envelope(page(), 5));
+  it("refuses a newer revision (4.6; BC-17.7.D made 4.5 current)", () => {
+    const result = parseProjectFile(envelope(page(), 6));
     expect(result.ok ? "" : result.error.code).toBe("unsupported-version");
   });
 

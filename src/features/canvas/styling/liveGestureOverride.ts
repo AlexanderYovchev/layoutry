@@ -4,6 +4,7 @@ import type { EditorElementNode } from "@/features/editor/types/document";
 import type { FlowDisplayMode } from "@/features/editor/types/flowLayout";
 import type { ContainerLayoutMode } from "@/features/editor/types/layout";
 import type { LiveGestureSlice } from "@/features/editor/types/liveGesture";
+import { isSizeLength } from "@/features/editor/types/sizing";
 
 /*
  * BC-17.3 — the live gesture override (BC-17.1.3 Report 1 §8.11). While a
@@ -57,6 +58,14 @@ export function liveGestureOverrideStyle(
   for (const property of SLICE_PROPERTIES[slice]) {
     const value = recipe.style[property];
     if (value !== undefined) Object.assign(style, { [property]: value });
+  }
+  // BC-17.7.D (OD-4): a resize that owns a logical inline/block size paints it live too
+  // (logical sizes print after the recipe in the sheet, so the inline override must carry them).
+  if (slice === "flow-size") {
+    const inline = liveNode.logicalSize?.inlineSize;
+    const block = liveNode.logicalSize?.blockSize;
+    if (inline !== undefined && isSizeLength(inline)) style.inlineSize = `${inline.value}${inline.unit}`;
+    if (block !== undefined && isSizeLength(block)) style.blockSize = `${block.value}${block.unit}`;
   }
   return style;
 }

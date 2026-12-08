@@ -1,3 +1,5 @@
+import { withFlowResizeWrite } from "@/features/editor/commands/flowResizeCommands";
+import type { FlowResizeWrite } from "@/features/editor/types/flowResize";
 import { hasAuthoredFlowSize, withFlowGeometry } from "@/features/editor/utils/flowGeometry";
 import { canContainChildren } from "@/features/editor/rules/insertionRules";
 import { getResizeConstraintsForTag } from "@/features/editor/types/layout";
@@ -88,6 +90,8 @@ export function setFreeChildGeometry(
 export interface FreeContainerSelfUpdate {
   dimensions?: ElementDimensions;
   freeLayout?: FreeLayoutGeometry;
+  /** BC-17.7.D (OD-4): a per-axis Flow write (typed or logical sizes) instead of the px pair. */
+  flowWrite?: FlowResizeWrite;
 }
 
 /**
@@ -114,7 +118,11 @@ export function applyFreeContainerChildGeometries(
     });
 
     return {
-      ...(selfUpdate.dimensions ? withFlowGeometry(root, selfUpdate.dimensions) : root),
+      ...(selfUpdate.flowWrite
+        ? withFlowResizeWrite(root, selfUpdate.flowWrite)
+        : selfUpdate.dimensions
+          ? withFlowGeometry(root, selfUpdate.dimensions)
+          : root),
       ...(selfUpdate.freeLayout ? { freeLayout: selfUpdate.freeLayout } : {}),
       ...(children ? { children } : {}),
     };

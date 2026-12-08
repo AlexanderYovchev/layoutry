@@ -140,3 +140,58 @@ export interface LengthIn<U extends string> {
 export type TextLength = LengthIn<"px" | "rem" | "em" | "%">;
 /** Shadow offsets/blur, column rule width, border-image outset lengths. */
 export type FixedLength = LengthIn<"px" | "rem" | "em">;
+
+// --- BC-17.7.D: CSS text and field-specific forms -------------------------
+
+/** Any typed size form (width/height, min, max, logical) — a length or a keyword. */
+export type AnySizeValue = SizeLength | { keyword: WidthKeyword | MaxSizeKeyword };
+
+/** Whether a typed size is a length (not a keyword). */
+export function isLengthSize(value: AnySizeValue | undefined): value is SizeLength {
+  return value !== undefined && isSizeLength(value);
+}
+
+/** The CSS text of a typed size ("50%", "24rem", "fit-content"); `stretch` prints its standard form (the compiler adds the vendor fallbacks). */
+export function sizeValueCss(value: AnySizeValue): string {
+  return isSizeLength(value) ? `${value.value}${value.unit}` : value.keyword;
+}
+
+/**
+ * QA-07 — the fallback ORDER `stretch` compiles to, one declaration each:
+ * the vendor forms first, the standard form last, so an engine that
+ * understands `stretch` uses it and one that doesn't keeps the last vendor
+ * form it accepts (O15 probe: Chromium and WebKit accept
+ * -webkit-fill-available, Firefox -moz-available).
+ */
+export const STRETCH_DECLARATION_VALUES = ["-webkit-fill-available", "-moz-available", "stretch"] as const;
+
+/** The properties whose `stretch` value expands into STRETCH_DECLARATION_VALUES. */
+export const STRETCH_SIZING_PROPERTIES: ReadonlySet<string> = new Set([
+  "width",
+  "height",
+  "min-width",
+  "min-height",
+  "max-width",
+  "max-height",
+  "inline-size",
+  "block-size",
+  "min-inline-size",
+  "min-block-size",
+  "max-inline-size",
+  "max-block-size",
+]);
+
+/** Display labels for the sizing keywords (Inspector). */
+export const SIZE_KEYWORD_LABELS: Readonly<Record<WidthKeyword | MaxSizeKeyword, string>> = {
+  auto: "Auto",
+  none: "None",
+  "min-content": "Min content",
+  "max-content": "Max content",
+  "fit-content": "Fit content",
+  stretch: "Stretch",
+};
+
+/** A short human description of a size value ("50%", "Fit content"). */
+export function sizeValueLabel(value: AnySizeValue): string {
+  return isSizeLength(value) ? `${value.value}${value.unit}` : SIZE_KEYWORD_LABELS[value.keyword];
+}

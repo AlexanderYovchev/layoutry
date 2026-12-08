@@ -36,8 +36,10 @@ const REPEAT_COUNTS: readonly string[] = [
   "auto-fit",
 ];
 
+/** CSS <fixed-size>: a length or min() (BC-17.7.D), or minmax() with one of those on a side. */
 function isFixedSize(size: TrackSize): boolean {
-  return size.kind === "length" || (size.kind === "minmax" && (size.min.kind === "length" || size.max.kind === "length"));
+  const fixed = (kind: string) => kind === "length" || kind === "min";
+  return fixed(size.kind) || (size.kind === "minmax" && (fixed(size.min.kind) || fixed(size.max.kind)));
 }
 
 interface InspectorGridTrackListEditorProps {
@@ -58,6 +60,15 @@ interface InspectorGridTrackListEditorProps {
  * Rendered with a key per node and axis, so its error never leaks to
  * another selection.
  */
+/** BC-17.7.D: a track whose minimum is min(…, 100%) (or 100% itself): it never exceeds the container. */
+function capsAtContainer(size: TrackSize): boolean {
+  const capped = (breadth: { kind: string; lengths?: readonly { value: number; unit: string }[]; length?: { value: number; unit: string } }) =>
+    (breadth.kind === "min" && (breadth.lengths ?? []).some((entry) => entry.unit === "%" && entry.value <= 100)) ||
+    (breadth.kind === "length" && breadth.length?.unit === "%" && breadth.length.value <= 100);
+  if (size.kind === "minmax") return capped(size.min);
+  return capped(size);
+}
+
 export function InspectorGridTrackListEditor({ axis, list, onCommit }: InspectorGridTrackListEditorProps) {
   const [error, setError] = useState<string | null>(null);
 
@@ -187,11 +198,22 @@ export function InspectorGridTrackListEditor({ axis, list, onCommit }: Inspector
           Not applied: {error}.
         </p>
       )}
-      {/* BC-17.7.C.1 (C-QA-04): an auto-repeat always keeps one repetition, so its fixed minimum can be wider than a narrow container. */}
+      {/* BC-17.7.C.1 (C-QA-04): an auto-repeat always keeps one repetition, so its fixed minimum can be wider than a narrow container.
+          BC-17.7.D: a min(…, 100%) minimum is capped at the container, so the tracks never overflow (a child's own content still can). */}
       {autoRepeat && (
         <p className="px-0.5 text-[11px] text-fg-secondary">
-          The browser always keeps at least one {trackListCss([autoRepeat])} track{autoRepeat.tracks.length > 1 ? " group" : ""}: in a container narrower than its minimum (plus the other
-          tracks and gaps), the grid overflows the container. For narrow containers, lower the minimum.
+          {autoRepeat.tracks.every(capsAtContainer) ? (
+            <>
+              Each {trackListCss([autoRepeat])} track is capped at the container&apos;s width, so in a narrow container the grid keeps one container-wide track instead of
+              overflowing. (Content wider than its track can still overflow the track.)
+            </>
+          ) : (
+            <>
+              The browser always keeps at least one {trackListCss([autoRepeat])} track{autoRepeat.tracks.length > 1 ? " group" : ""}: in a container narrower than its minimum (plus the
+              other tracks and gaps), the grid overflows the container. For narrow containers, lower the minimum, or use Smaller of (min) with 100% so the track never exceeds the
+              container.
+            </>
+          )}
         </p>
       )}
       {hasAutoRepeat && !list.every((entry) => (entry.kind === "track" ? isFixedSize(entry.size) : entry.tracks.every(isFixedSize))) && (

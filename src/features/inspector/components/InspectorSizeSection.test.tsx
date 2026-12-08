@@ -41,7 +41,7 @@ describe("InspectorSizeSection", () => {
       expect(screen.getByLabelText("Height")).toHaveValue(180);
     });
 
-    it("committing Width from Auto materializes both axes, seeding Height from a sensible fallback (no rendered size available in this test environment)", () => {
+    it("BC-17.7.D: committing Width from Auto writes Width alone (Height stays unset — no seeded axis)", () => {
       setupNode({ id: "n1", tag: "div" });
       render(<InspectorSizeSection node={{ id: "n1", tag: "div" }} isFreeChild={false} />);
 
@@ -49,9 +49,24 @@ describe("InspectorSizeSection", () => {
       fireEvent.change(widthField, { target: { value: "400" } });
       fireEvent.blur(widthField);
 
-      const dimensions = flowGeometryOf(committedNode());
-      expect(dimensions?.preferredWidth).toBe(400);
-      expect(dimensions?.preferredHeight).toBeGreaterThan(0);
+      expect(committedNode()?.size).toEqual({ width: { value: 400, unit: "px" } });
+    });
+
+    it("BC-17.7.D: the unit select changes the unit without converting the number, and offers the property's keywords", () => {
+      setupNode({ id: "n1", tag: "div", size: { width: { value: 40, unit: "px" } } });
+      render(<InspectorSizeSection node={{ id: "n1", tag: "div", size: { width: { value: 40, unit: "px" } } }} isFreeChild={false} />);
+      fireEvent.change(screen.getByLabelText("Width unit"), { target: { value: "dvw" } });
+      expect(committedNode()?.size).toEqual({ width: { value: 40, unit: "dvw" } });
+      fireEvent.change(screen.getByLabelText("Width unit"), { target: { value: "kw:stretch" } });
+      expect(committedNode()?.size).toEqual({ width: { keyword: "stretch" } });
+    });
+
+    it("BC-17.7.D: each axis has its own reset", () => {
+      const node: EditorElementNode = { id: "n1", tag: "div", size: { width: { value: 50, unit: "%" }, height: { value: 3, unit: "rem" } } };
+      setupNode(node);
+      render(<InspectorSizeSection node={node} isFreeChild={false} />);
+      fireEvent.click(screen.getByRole("button", { name: "Reset width" }));
+      expect(committedNode()?.size).toEqual({ height: { value: 3, unit: "rem" } });
     });
 
     it("committing Width alone preserves an already-explicit Height", () => {
@@ -86,7 +101,7 @@ describe("InspectorSizeSection", () => {
       expect(flowGeometryOf(committedNode())).toEqual({ preferredWidth: 500, preferredHeight: 150, offsetX: -40, offsetY: -10 });
     });
 
-    it("clearing the Width field back to empty (Auto) clears both axes", () => {
+    it("BC-17.7.D: clearing the Width field back to empty (Auto) clears Width only", () => {
       setupNode({ id: "n1", tag: "div", size: { width: { value: 200, unit: "px" }, height: { value: 150, unit: "px" } } });
       render(
         <InspectorSizeSection
@@ -99,7 +114,7 @@ describe("InspectorSizeSection", () => {
       fireEvent.change(widthField, { target: { value: "" } });
       fireEvent.blur(widthField);
 
-      expect(flowGeometryOf(committedNode())).toBeUndefined();
+      expect(committedNode()?.size).toEqual({ height: { value: 150, unit: "px" } });
     });
 
     it("the one 'Reset size' clears both axes (documented atomic-model behavior — the model has no way to represent Auto width with an explicit height)", () => {
@@ -147,7 +162,7 @@ describe("InspectorSizeSection", () => {
 
       // Every tag shares the same small, generic floor (see getResizeConstraintsForTag) —
       // a container's creation size is never treated as its own minimum (Checkpoint 1.12.1).
-      expect(flowGeometryOf(committedNode())?.preferredWidth).toBe(DEFAULT_RESIZE_CONSTRAINTS.minWidth);
+      expect(committedNode()?.size?.width).toEqual({ value: DEFAULT_RESIZE_CONSTRAINTS.minWidth, unit: "px" });
     });
 
     it("allows committing a Width well below a container's typical creation size (Checkpoint 1.12.1 regression)", () => {
@@ -158,7 +173,7 @@ describe("InspectorSizeSection", () => {
       fireEvent.change(widthField, { target: { value: "40" } });
       fireEvent.blur(widthField);
 
-      expect(flowGeometryOf(committedNode())?.preferredWidth).toBe(40);
+      expect(committedNode()?.size?.width).toEqual({ value: 40, unit: "px" });
     });
   });
 
@@ -211,10 +226,24 @@ describe("InspectorSizeSection", () => {
   });
 
   describe("Min/Max constraints", () => {
-    it("shows Reset disabled and value 0 when unset", () => {
+    it("shows Reset disabled and an empty field (Auto / None) when unset", () => {
       render(<InspectorSizeSection node={{ id: "n1", tag: "div" }} isFreeChild={false} />);
       expect(screen.getByRole("button", { name: "Reset min width" })).toBeDisabled();
-      expect(screen.getByLabelText("Min Width")).toHaveValue(0);
+      expect(screen.getByLabelText("Min Width")).toHaveValue(null);
+      expect(screen.getByLabelText("Min Width")).toHaveAttribute("placeholder", "Auto");
+      expect(screen.getByLabelText("Max Width")).toHaveAttribute("placeholder", "None");
+    });
+
+    it("BC-17.7.D: a typed max in a relative unit is written typed; px stays the legacy number", () => {
+      setupNode({ id: "n1", tag: "div" });
+      render(<InspectorSizeSection node={{ id: "n1", tag: "div", sizeConstraints: { maxWidth: 300 } }} isFreeChild={false} />);
+      fireEvent.change(screen.getByLabelText("Max Width unit"), { target: { value: "rem" } });
+      expect(committedNode()?.sizeConstraints).toEqual({ maxWidth: { value: 300, unit: "rem" } });
+    });
+
+    it("BC-17.7.D: an intrinsic max keyword on a sized axis says the containment wins", () => {
+      render(<InspectorSizeSection node={{ id: "n1", tag: "div", size: { width: { value: 50, unit: "%" } }, sizeConstraints: { maxWidth: { keyword: "max-content" } } }} isFreeChild={false} />);
+      expect(screen.getByText(/Max width Max content isn't applied/)).toBeInTheDocument();
     });
 
     it("commits Min Width independently of Max Width", () => {
@@ -302,10 +331,10 @@ describe("InspectorSizeSection", () => {
     });
   });
 
-  describe("Resize Proportions (Free only)", () => {
-    it("does not render for a Flow node — the resize engine has no ratio-lock behavior there", () => {
+  describe("Resize Proportions", () => {
+    it("BC-17.7.D: renders for a Flow node too (Flow corner resizing honours the lock), defaulting from the tag", () => {
       render(<InspectorSizeSection node={{ id: "n1", tag: "div" }} isFreeChild={false} />);
-      expect(screen.queryByText("Lock resize proportions")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Lock resize proportions/ })).toHaveAttribute("aria-pressed", "false");
     });
 
     it("renders for a Free child, defaulting from the tag's own capability (img defaults locked)", () => {
@@ -376,11 +405,11 @@ describe("InspectorSizeSection", () => {
       const widthField = screen.getByLabelText("Width");
       fireEvent.change(widthField, { target: { value: "400" } });
       fireEvent.blur(widthField);
-      expect(flowGeometryOf(committedNode())?.preferredWidth).toBe(400);
+      expect(committedNode()?.size?.width).toEqual({ value: 400, unit: "px" });
       expect(screen.getByLabelText("Width")).toHaveValue(400);
 
       useEditorStore.getState().undo();
-      expect(flowGeometryOf(committedNode())).toBeUndefined();
+      expect(committedNode()?.size).toBeUndefined();
       // A direct store-action call (not routed through a fireEvent/RTL
       // helper) doesn't reliably flush the Zustand subscription's own
       // re-render synchronously in this test environment — an explicit
@@ -391,7 +420,7 @@ describe("InspectorSizeSection", () => {
 
       useEditorStore.getState().redo();
       rerender(<ConnectedSection />);
-      expect(flowGeometryOf(committedNode())?.preferredWidth).toBe(400);
+      expect(committedNode()?.size?.width).toEqual({ value: 400, unit: "px" });
       expect(screen.getByLabelText("Width")).toHaveValue(400);
     });
   });

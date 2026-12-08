@@ -54,7 +54,27 @@ export interface ResizeSession {
   startPointerX: number;
   startPointerY: number;
   bounds: ResizeBounds;
+  /**
+   * BC-17.7.D: the element's EFFECTIVE rendered min/max on each axis (px,
+   * border box), measured at pointer-down with every authored min/max —
+   * physical or logical, any unit, any writing mode — and the Flow
+   * containment applied by the browser. A drag never asks for a size the
+   * CSS would clamp (the handle stays on the edge). Absent = unlimited.
+   */
+  limits?: { minWidth: number; maxWidth: number; minHeight: number; maxHeight: number };
+  /** BC-17.7.D: corner handles keep the starting ratio (the element's effective resize-proportions lock). */
+  aspectRatioLocked?: boolean;
+  /**
+   * BC-17.7.D: which edge of each axis stays put when the size changes
+   * (measured): "start" = left/top (the west/north shift compensates, as
+   * before), "end" = right/bottom (RTL, vertical-rl: the west/north edge
+   * already follows the pointer, so no shift is written), "other" =
+   * centred or not anchored (no shift). Absent = "start".
+   */
+  anchors?: { x: ResizeAnchor; y: ResizeAnchor };
 }
+
+export type ResizeAnchor = "start" | "end" | "other";
 
 /** A resize's outcome is a complete ElementDimensions snapshot — every commit fully replaces the prior value, never a partial patch. */
 export type ResizeResult = ElementDimensions;

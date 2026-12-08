@@ -23,13 +23,17 @@ export function gapCss(gap: GapValue): number | string {
 }
 
 function inflexibleCss(breadth: InflexibleBreadth): string {
-  return breadth.kind === "length" ? sizeLengthCss(breadth.length) : breadth.keyword;
+  if (breadth.kind === "length") return sizeLengthCss(breadth.length);
+  // BC-17.7.D (format 4.5): min(a, b) — two validated lengths, never raw CSS.
+  if (breadth.kind === "min") return `min(${sizeLengthCss(breadth.lengths[0])}, ${sizeLengthCss(breadth.lengths[1])})`;
+  return breadth.keyword;
 }
 
 export function trackSizeCss(size: TrackSize): string {
   switch (size.kind) {
     case "length":
     case "keyword":
+    case "min":
       return inflexibleCss(size);
     case "fr":
       return `${size.fr}fr`;

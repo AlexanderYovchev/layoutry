@@ -1,4 +1,5 @@
 import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
+import { isLengthSize } from "@/features/editor/types/sizing";
 import { getFlexChildSettings, getGridChildSettings } from "@/features/editor/types/flowLayout";
 import type { FlexBasis, FlowDisplayMode, GridChildSettings, ParentGridItemAlignment } from "@/features/editor/types/flowLayout";
 import { sizeLengthCss } from "@/features/canvas/utils/gridTrackCss";
@@ -80,7 +81,13 @@ export function resolveFlexOrGridChildStyle(
   /** BC-17.7.C: the parent Grid's item alignment (absent = stretch). */
   parentGridItems?: ParentGridItemAlignment,
 ): CSSProperties | undefined {
-  const wasManuallyResized = flowGeometryOf(node) !== undefined;
+  // BC-17.7.D: the px pair (legacy) counts on both axes; a typed size counts
+  // per authored axis, and keeps flex-shrink:0 only while an axis holds a
+  // length (matching typedFlowSizeStyle).
+  const legacyPair = flowGeometryOf(node) !== undefined;
+  const widthAuthored = legacyPair || node.size?.width !== undefined;
+  const heightAuthored = legacyPair || node.size?.height !== undefined;
+  const explicitLength = legacyPair || isLengthSize(node.size?.width) || isLengthSize(node.size?.height);
 
   if (parentFlowDisplay === "flex") {
     const flex = getFlexChildSettings(node);
@@ -91,7 +98,7 @@ export function resolveFlexOrGridChildStyle(
       // own flexShrink:0 for the same node) unless the user has explicitly
       // authored a shrink factor of their own — see this function's own
       // doc comment.
-      flexShrink: wasManuallyResized && !hasExplicitShrink ? 0 : flex.shrink,
+      flexShrink: explicitLength && !hasExplicitShrink ? 0 : flex.shrink,
       // BC-17.7.C: legacy px/auto as before, plus a typed length or an intrinsic keyword.
       flexBasis: flexBasisCss(flex.basis),
       alignSelf: ALIGN_SELF_CSS[flex.alignSelf],
@@ -139,11 +146,14 @@ export function resolveFlexOrGridChildStyle(
     // 1.15.6.1 — see this function's own doc comment).
     style.minWidth = 0;
     style.minHeight = 0;
-    if (!wasManuallyResized) {
-      // BC-17.7.C: an aligned (non-stretch) axis drops the fill so
-      // justify/align can position the item; max 100% keeps it contained.
+    // BC-17.7.C: an aligned (non-stretch) axis drops the fill so
+    // justify/align can position the item; max 100% keeps it contained.
+    // BC-17.7.D: per axis — an authored axis keeps its own size.
+    if (!widthAuthored) {
       if (stretchesOnAxis(grid.justifySelf, parentGridItems?.justify)) style.width = "100%";
       else style.maxWidth = "100%";
+    }
+    if (!heightAuthored) {
       if (stretchesOnAxis(grid.alignSelf, parentGridItems?.align)) style.height = "100%";
       else style.maxHeight = "100%";
     }

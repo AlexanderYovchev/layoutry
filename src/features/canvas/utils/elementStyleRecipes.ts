@@ -151,7 +151,8 @@ export function resolveContainerElementStyle(node: EditorElementNode, context: E
 function textElementDefaults(node: EditorElementNode, context: ElementStyleContext): DocumentDefaultStyleId[] {
   switch (node.tag) {
     case "p":
-      return context.parentLayoutMode !== "free" && !flowGeometryOf(node) ? ["paragraph", "paragraph-prose"] : ["paragraph"];
+      // BC-17.7.D: prose width applies only while no Flow width is authored (px pair or typed).
+      return context.parentLayoutMode !== "free" && !flowGeometryOf(node) && node.size?.width === undefined ? ["paragraph", "paragraph-prose"] : ["paragraph"];
     case "li":
       return ["list-item"];
     case "legend":

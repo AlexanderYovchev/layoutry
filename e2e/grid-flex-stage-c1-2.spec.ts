@@ -30,7 +30,9 @@ const OUT = path.join("test-results", "bc17-7-c1-2");
 const px = (value: number) => ({ value, unit: "px" as const });
 const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector panel" });
 const basisGroup = (page: Page) => inspector(page).getByRole("group", { name: "Basis", exact: true });
-const UNKNOWN_NOTE = /couldn't be read/;
+// BC-17.7.D: Unknown says why; every element here is read, so the note says the values can't be compared.
+const UNKNOWN_NOTE = /depend on their containers/;
+const UNREADABLE_NOTE = /couldn't be read/;
 
 async function openSection(page: Page, name: string) {
   const header = inspector(page).getByRole("button", { name, exact: true });
@@ -111,7 +113,8 @@ test("C11-QA-01: percentage basis follows the writing mode in the editor", async
   await selectPair(page, "vA-item", "vD-item");
   await expect(basisGroup(page).getByRole("button", { pressed: true })).toHaveCount(0);
   await expect(inspector(page).getByText(UNKNOWN_NOTE).first()).toBeVisible();
-  evidence.percentVsLength = "Unknown";
+  await expect(inspector(page).getByText(UNREADABLE_NOTE)).toHaveCount(0);
+  evidence.percentVsLength = "Unknown (not comparable)";
 
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, `${browserName}-basis.json`), JSON.stringify(evidence, null, 1));

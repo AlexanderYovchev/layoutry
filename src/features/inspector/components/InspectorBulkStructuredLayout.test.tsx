@@ -351,8 +351,8 @@ describe("implicit tracks and the auto-repeat minmax grammar (C1-QA-03)", () => 
     load([{ id: "g", tag: "div", flowLayout: { display: "grid", grid: withTracks({ kind: "minmax", min: { kind: "keyword", keyword: "min-content" }, max: length120 }) }, children: [] }]);
     render(<Grid />);
     const kinds = (label: string) => within(screen.getByLabelText(label)).getAllByRole("option").map((option) => option.textContent);
-    // minmax(min-content, 120px): the maximum is the fixed side → Length only; the minimum never offers fr.
-    expect(kinds("Column repeat 1, track 1 maximum kind")).toEqual(["Length"]);
+    // minmax(min-content, 120px): the maximum is the fixed side → fixed breadths only (Length, and min() since BC-17.7.D); the minimum never offers fr.
+    expect(kinds("Column repeat 1, track 1 maximum kind")).toEqual(["Length", "Smaller of (min)"]);
     expect(kinds("Column repeat 1, track 1 minimum kind")).not.toContain("fr");
     // Switch the minimum to Length: the maximum may then be fr or max-content (minmax(120px, 1fr) / minmax(120px, max-content)).
     fireEvent.change(screen.getByLabelText("Column repeat 1, track 1 minimum kind"), { target: { value: "length" } });
@@ -360,6 +360,6 @@ describe("implicit tracks and the auto-repeat minmax grammar (C1-QA-03)", () => 
     // minmax(auto, …): with an Auto minimum the maximum must be a length, so minmax(auto, 1fr) can't be authored.
     fireEvent.change(screen.getByLabelText("Column repeat 1, track 1 maximum kind"), { target: { value: "length" } });
     fireEvent.change(screen.getByLabelText("Column repeat 1, track 1 minimum kind"), { target: { value: "auto" } });
-    expect(kinds("Column repeat 1, track 1 maximum kind")).toEqual(["Length"]);
+    expect(kinds("Column repeat 1, track 1 maximum kind")).toEqual(["Length", "Smaller of (min)"]);
   });
 });

@@ -33,7 +33,9 @@ import {
   type GridContainerSettings,
 } from "@/features/editor/types/flowLayout";
 import type { ChildResizePolicy } from "@/features/editor/types/layout";
-import type { PositionSettings } from "@/features/editor/types/position";
+import type { OffsetValue, PositionSettings } from "@/features/editor/types/position";
+import { offsetSchema } from "@/features/editor/schemas/cssValueSchemas";
+import { maxSizeValueSchema, minSizeValueSchema, sizeValueSchema } from "@/features/editor/schemas/extendedStylingSchemas";
 import type { EdgeValues } from "@/features/editor/types/spacing";
 import type { TransformSettings } from "@/features/editor/types/transform";
 import type { TransitionSettings } from "@/features/editor/types/transition";
@@ -107,7 +109,10 @@ export interface SectionSettingsValues {
   /** BC-17.5: one outline field merged into each element's own outline (multi-selection safe). */
   outlineField: { field: keyof OutlineSettings; value: OutlineSettings[keyof OutlineSettings] | undefined };
   logicalEdge: { box: "margin" | "padding"; side: LogicalSide; value: number | undefined };
-  logicalSizeField: { field: keyof LogicalSizeSettings; value: CssLengthValue | undefined };
+  /** BC-17.7.D: any typed size form for that field (validated per field, QA-07); legacy CssLength values stay readable. */
+  logicalSizeField: { field: keyof LogicalSizeSettings; value: LogicalSizeSettings[keyof LogicalSizeSettings] | undefined };
+  /** BC-17.7.D: one logical inset (inset-block-start …) merged into the element's own position settings. */
+  logicalInsetField: { side: LogicalSide; value: OffsetValue | undefined };
   logicalBorderSideField: { side: LogicalSide; field: keyof BorderSideSettings; value: BorderSideSettings[keyof BorderSideSettings] | undefined };
   logicalCornerField: { corner: LogicalCorner; value: CssLengthValue | undefined };
 }
@@ -257,8 +262,19 @@ const COMMANDS: { [K in SectionSettingsKey]: PerNode<K> } = {
     if (!node) return root;
     const next: LogicalSizeSettings = { ...node.logicalSize };
     if (value === undefined) delete next[field];
-    else next[field] = value;
+    else Object.assign(next, { [field]: value });
     return COMMANDS.logicalSize(root, id, next);
+  },
+  logicalInsetField: (root, id, { side, value }) => {
+    const node = findNodeById(root, id);
+    if (!node) return root;
+    const insets = { ...node.position?.insetLogical };
+    if (value === undefined) delete insets[side];
+    else insets[side] = value;
+    const position: PositionSettings = { ...node.position };
+    if (Object.keys(insets).length > 0) position.insetLogical = insets;
+    else delete position.insetLogical;
+    return COMMANDS.position(root, id, Object.keys(position).length > 0 ? position : undefined);
   },
   logicalBorderSideField: (root, id, { side, field, value }) => {
     const node = findNodeById(root, id);
@@ -303,7 +319,28 @@ export function logicalWriteCapability<K extends SectionSettingsKey>(key: K, val
   if (typeof value !== "object" || value === null || !("value" in value) || value.value === undefined) return undefined;
   if (key === "logicalEdge" && "box" in value) return value.box === "margin" ? "logicalMargin" : "logicalPadding";
   if (key === "logicalSizeField") return "logicalSize";
+  if (key === "logicalInsetField") return "logicalInsets";
   if (key === "logicalBorderSideField") return "logicalBorder";
+  return undefined;
+}
+
+/**
+ * BC-17.7.D: why a single-field write's VALUE is invalid for its property
+ * (QA-07, checked before any element is written), or undefined. A logical
+ * size is validated against its own field's schema (inline/block: sizes;
+ * min-*: no `none`; max-*: no `auto`); new writes use the size units, so
+ * a negative or out-of-range length never reaches the document.
+ */
+export function sectionSettingsValueRefusal<K extends SectionSettingsKey>(key: K, value: SectionSettingsValues[K]): string | undefined {
+  if (typeof value !== "object" || value === null || !("value" in value) || value.value === undefined) return undefined;
+  if (key === "logicalSizeField" && "field" in value) {
+    const field = value.field;
+    const schema = field.startsWith("min") ? minSizeValueSchema : field.startsWith("max") ? maxSizeValueSchema : sizeValueSchema;
+    if (!schema.safeParse(value.value).success)
+      return "Nothing changed: that isn't a valid value for this logical size (a length of 0 to 1,000,000 in a size unit, or a keyword this property accepts).";
+  }
+  if (key === "logicalInsetField" && !offsetSchema.safeParse(value.value).success)
+    return "Nothing changed: that isn't a valid inset (a length or Auto).";
   return undefined;
 }
 

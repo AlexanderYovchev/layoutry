@@ -1,0 +1,66 @@
+{
+ "resize": {
+  "runs": [
+   {
+    "pointerDownToFirstFrameMs": 149,
+    "probeGetComputedStyle": 5,
+    "dragGetComputedStyle": 40,
+    "dragStyleWrites": 0,
+    "commitMs": 96
+   },
+   {
+    "pointerDownToFirstFrameMs": 133,
+    "probeGetComputedStyle": 5,
+    "dragGetComputedStyle": 40,
+    "dragStyleWrites": 0,
+    "commitMs": 140
+   },
+   {
+    "pointerDownToFirstFrameMs": 138,
+    "probeGetComputedStyle": 5,
+    "dragGetComputedStyle": 40,
+    "dragStyleWrites": 0,
+    "commitMs": 98
+   },
+   {
+    "pointerDownToFirstFrameMs": 136,
+    "probeGetComputedStyle": 5,
+    "dragGetComputedStyle": 40,
+    "dragStyleWrites": 0,
+    "commitMs": 80
+   },
+   {
+    "pointerDownToFirstFrameMs": 116,
+    "probeGetComputedStyle": 5,
+    "dragGetComputedStyle": 40,
+    "dragStyleWrites": 0,
+    "commitMs": 94
+   }
+  ],
+  "medianFirstFrameMs": 136,
+  "medianCommitMs": 96
+ },
+ "bulkWidth": {
+  "runs": [
+   {
+    "selectMs": 1592,
+    "writeMs": 1021,
+    "undoMs": 866,
+    "writeStyleWrites": 1500
+   },
+   {
+    "selectMs": 1542,
+    "writeMs": 882,
+    "undoMs": 779,
+    "writeStyleWrites": 1500
+   },
+   {
+    "selectMs": 1325,
+    "writeMs": 929,
+    "undoMs": 863,
+    "writeStyleWrites": 1500
+   }
+  ],
+  "medianWriteMs": 929
+ }
+}

@@ -1,4 +1,15 @@
 import { create } from "zustand";
+import { applyFlowResizeWrite } from "@/features/editor/commands/flowResizeCommands";
+import type { FlowResizeWrite } from "@/features/editor/types/flowResize";
+import {
+  setElementsSizeAxis as setElementsSizeAxisCommand,
+  setElementsTypedSizeConstraint as setElementsTypedSizeConstraintCommand,
+  sizeAxisRefusal,
+  sizeConstraintRefusal,
+  type SizeAxis,
+} from "@/features/editor/commands/sizeCommands";
+import { legacyLength } from "@/features/editor/types/legacyLength";
+import type { SizeValue } from "@/features/editor/types/sizing";
 import { evaluateContextCapability } from "@/features/editor/rules/stylingContextPredicates";
 import { canActivateInteractions } from "@/features/editor/rules/accessibilityAttributes";
 import {
@@ -9,6 +20,7 @@ import {
 import {
   applySectionSettings,
   logicalWriteCapability,
+  sectionSettingsValueRefusal,
   type SectionSettingsKey,
   type SectionSettingsValues,
 } from "@/features/editor/commands/sectionSettingsCommands";
@@ -583,6 +595,8 @@ interface EditorState {
     primaryId: string,
   ) => MoveOutcome;
   resizeElement: (nodeId: string, dimensions: ElementDimensions) => void;
+  /** BC-17.7.D (OD-4): one Flow resize frame written per axis to the winning field, in the authored unit (no history; inside the resize transaction). */
+  resizeElementAxes: (nodeId: string, write: FlowResizeWrite) => void;
   beginResizeTransaction: () => void;
   commitResizeTransaction: () => void;
   cancelResizeTransaction: () => void;
@@ -1131,6 +1145,18 @@ interface EditorState {
     ids: readonly string[],
     dimensions: ElementDimensions | undefined,
   ) => void;
+  /** BC-17.7.D: one Flow axis (any size unit or keyword; undefined resets that axis), single or multi-selection, validated before mutation, one history entry. */
+  setElementsSizeAxis: (
+    ids: readonly string[],
+    axis: SizeAxis,
+    value: SizeValue | undefined,
+  ) => void;
+  /** BC-17.7.D: one min/max field as a legacy px number or a typed size, validated before mutation, one history entry. */
+  setElementsTypedSizeConstraint: (
+    ids: readonly string[],
+    field: keyof SizeConstraints,
+    value: SizeConstraints[keyof SizeConstraints],
+  ) => void;
 
   /**
    * Generic continuous-interaction transaction (Checkpoint 4.3.1) — the
@@ -1643,6 +1669,16 @@ function guardedStyleMutation(
  * ancestor or, if the blocked targets are protected by different
  * ancestors, shows one generic message (never one notice per target).
  */
+/** BC-17.7.D: typed sizes are Default-styling only until conditional sizing (BC-17.7.E). */
+const CONDITIONAL_SIZE_NOTICE =
+  "Nothing changed: sizes in units other than px, and sizing keywords, can't be set for a state yet. Switch to Default to set them.";
+
+/** A logical size write whose value is a typed form (not a legacy CssLength length). */
+function isTypedOnlyLogicalSize(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || !("value" in value)) return false;
+  return value.value !== undefined && legacyLength(value.value) === undefined;
+}
+
 function guardedBulkStyleMutation(
   state: EditorState,
   ids: readonly string[],
@@ -2023,6 +2059,9 @@ export const STYLE_PASTE_UNCHANGED_NOTICE =
   "The selected elements already have these CSS settings.";
 export const STYLE_PASTE_FREE_SIZE_NOTICE =
   "The copied size doesn't fit inside a Free container it would apply to, so nothing was pasted.";
+/** BC-17.7.D: a Free child's limits stay px (Free resizing reads px only). */
+export const STYLE_PASTE_FREE_LIMITS_NOTICE =
+  "The copied size limits use units a Free-layout element can't take (its limits are px only), so nothing was pasted.";
 export const STYLE_PASTE_INVALID_NOTICE =
   "These CSS settings can't be applied here, so nothing was pasted.";
 export const stylePastedWithSkipsNotice = (labels: readonly string[]) =>
@@ -2268,7 +2307,9 @@ function pasteStyleIntoSelection(
       state,
       result.reason === "free-size"
         ? STYLE_PASTE_FREE_SIZE_NOTICE
-        : STYLE_PASTE_INVALID_NOTICE,
+        : result.reason === "free-limits"
+          ? STYLE_PASTE_FREE_LIMITS_NOTICE
+          : STYLE_PASTE_INVALID_NOTICE,
     );
   // A copied uploaded background image on several elements must still fit the save limit (BC-07.2).
   const image = groups.includes("background")
@@ -2975,6 +3016,15 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       };
     }),
 
+  resizeElementAxes: (nodeId, write) =>
+    set((state) => {
+      if (getStyleProtection(state.document, nodeId).protected) return {};
+      return {
+        document: applyFlowResizeWrite(state.document, nodeId, write),
+        ...recordLiveGesture(state, [[nodeId, "flow-size"]]),
+      };
+    }),
+
   beginResizeTransaction: () =>
     set((state) =>
       state.transactionSnapshot ? {} : { transactionSnapshot: snapshot(state) },
@@ -3221,7 +3271,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
         ...recordLiveGesture(state, [
           ...(selfUpdate.freeLayout
             ? [[containerId, "free-geometry"] as const]
-            : selfUpdate.dimensions
+            : selfUpdate.dimensions || selfUpdate.flowWrite
               ? [[containerId, "flow-size"] as const]
               : []),
           ...Object.keys(childGeometries).map(
@@ -4878,6 +4928,11 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
         const refusal = layoutSettingsRefusal(key, value);
         if (refusal) return nextEditorNoticeState(state, refusal);
       }
+      // BC-17.7.D (QA-07): a single field's value is validated for its own property first.
+      const valueRefusal = sectionSettingsValueRefusal(key, value);
+      if (valueRefusal) return nextEditorNoticeState(state, valueRefusal);
+      if (key === "logicalSizeField" && isTypedOnlyLogicalSize(value) && activeStylingCondition(state, ids) !== null)
+        return nextEditorNoticeState(state, CONDITIONAL_SIZE_NOTICE);
       // BC-17.4.1: a logical write must be offered on EVERY target (Free layout stays physical): otherwise nothing changes (no partial edit).
       const capability = logicalWriteCapability(key, value);
       if (capability) {
@@ -5113,6 +5168,27 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       if (refusal) return nextEditorNoticeState(state, refusal);
       return guardedBulkStyleMutation(state, ids, (document) =>
         setElementsDimensionsCommand(document, new Set(ids), dimensions),
+      );
+    }),
+
+  setElementsSizeAxis: (ids, axis, value) =>
+    set((state) => {
+      if (activeStylingCondition(state, ids) !== null)
+        return nextEditorNoticeState(state, CONDITIONAL_SIZE_NOTICE);
+      const refusal = sizeAxisRefusal(state.document, ids, axis, value);
+      if (refusal) return nextEditorNoticeState(state, refusal);
+      return guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsSizeAxisCommand(document, ids, axis, value),
+      );
+    }),
+  setElementsTypedSizeConstraint: (ids, field, value) =>
+    set((state) => {
+      if (typeof value === "object" && activeStylingCondition(state, ids) !== null)
+        return nextEditorNoticeState(state, CONDITIONAL_SIZE_NOTICE);
+      const refusal = sizeConstraintRefusal(state.document, ids, field, value);
+      if (refusal) return nextEditorNoticeState(state, refusal);
+      return guardedBulkStyleMutation(state, ids, (document) =>
+        setElementsTypedSizeConstraintCommand(document, ids, field, value),
       );
     }),
 

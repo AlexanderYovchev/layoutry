@@ -9,7 +9,7 @@ serves browser storage (PROJECT-1.2, see
 - **Code:** `src/features/project/`. Public API: `src/features/project/index.ts`.
 - **Document schema:** `src/features/editor/schemas/editorDocumentSchema.ts`.
 
-## Structure (format version 4, revision 4)
+## Structure (format version 4, revision 5)
 
 ```json
 {
@@ -173,6 +173,20 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   the other seven pseudo-element targets were already part of revision
   0 (BC-17.2) and are unchanged; BC-17.6 only makes them authorable.
   Frozen fixture: `project-4.2-pseudo-elements.layoutry`.
+- **Revision 5 (BC-17.7.D, OD-C1-1 Option B, owner-approved): the min()
+  grid breadth.** A typed grid track breadth `{ kind: "min", lengths:
+  [SizeLength, SizeLength] }` (exactly two lengths in a size unit; printed
+  `min(a, b)`), accepted wherever an inflexible breadth is (a track, or a
+  minmax() minimum or maximum). A newly applied **Auto-fill cards** preset
+  writes `repeat(auto-fill, minmax(min(160px, 100%), 1fr))`. The
+  (4,4) → (4,5) step changes no content and never converts an existing
+  track; a file claiming revision 4 or older that already holds a min()
+  breadth anywhere in the document (element template or implicit tracks,
+  rule, keyframe stop or preset — a deep scan, since "min" is the only
+  such kind) is refused as forged (`migration-failed`). Stage D's typed
+  width/height, typed limits, typed logical sizes and logical insets
+  needed no format change: revision 3 already stores them. Frozen fixture:
+  `project-4.5-grid-min.layoutry`.
 - **Revision 4 (BC-17.7.B, B-R1): sideways writing modes.** The
   typography writing-mode enum gains `sideways-rl` and `sideways-lr`,
   added only after a three-engine visual check (Chromium, Firefox and
@@ -305,10 +319,12 @@ BC-17.7.B.2 (pseudo-element allow-lists widened). The historical 4.4
 fixture comparison is in
 `docs/reports/BC-17.7.B.2.1-evidence/activation/`.
 
-### Planned Grid track extension: min() (owner decision OD-C1-1)
+### Grid track extension: min() (owner decision OD-C1-1) — implemented in 4.5
 
 Owner decision **OD-C1-1, Option B** (approved in BC-17.7.C.1.1) schedules
-a Grid track model extension for **BC-17.7.D**. It is not implemented yet.
+a Grid track model extension for **BC-17.7.D**. It is implemented as
+revision 5 (the owner approved the revision in BC-17.7.D); see Revision 5
+above.
 
 - The typed track model gains `min()` as a track breadth. The schema,
   the Inspector track editor and the compiler change together.
@@ -322,8 +338,9 @@ a Grid track model extension for **BC-17.7.D**. It is not implemented yet.
 - If the extension requires a format revision, it follows the migration
   contract below and needs owner approval before implementation.
 
-Until then, format 4.4 is unchanged. The preset stays `minmax(160px, 1fr)`,
-and its description and the track editor state the 160px minimum.
+Tracks authored before 4.5 (including an earlier Auto-fill preset's
+`minmax(160px, 1fr)`) keep their 160px minimum; the track editor
+explains it and offers min() to cap a track at its container.
 
 ### Migration contract
 

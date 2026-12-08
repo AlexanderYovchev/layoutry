@@ -114,8 +114,15 @@ export function InspectorBulkLayoutSection({ nodes, parents, measured, actions }
             ))}
           </ul>
         )}
-        {lines?.some((line) => line.status === "Unknown") && (
+        {lines?.some((line) => line.unknownReason === "unreadable") && (
           <p className="px-0.5 text-[11px] text-fg-secondary">Unknown: some selected containers aren&apos;t rendered (or can&apos;t be measured in this state), so their values can&apos;t be compared.</p>
+        )}
+        {/* BC-17.7.D: every container was read, but a value depends on each container in a way that can't be compared (e.g. a percentage row gap). */}
+        {lines?.some((line) => line.unknownReason === "not-comparable") && (
+          <p className="px-0.5 text-[11px] text-fg-secondary">
+            Unknown: every container was read, but some values depend on each container&apos;s own size in ways that can&apos;t be compared reliably (for example a
+            percentage row gap), so it&apos;s unknown whether they render the same.
+          </p>
         )}
       </div>
       {isGrid ? (

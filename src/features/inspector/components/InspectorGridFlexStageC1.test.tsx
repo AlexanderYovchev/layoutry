@@ -166,10 +166,11 @@ describe("track grammar in the editor (C-QA-03)", () => {
     }
     render(<Grid />);
     const plainKinds = within(screen.getByLabelText("Column track 1 size")).getAllByRole("option").map((option) => option.textContent);
-    expect(plainKinds).toEqual(["Length", "Min–max"]);
-    // minmax(100px, 1fr): the minimum is the fixed side, so it offers only Length; the maximum may be anything.
+    // BC-17.7.D (format 4.5): min(a, b) is a fixed size too.
+    expect(plainKinds).toEqual(["Length", "Smaller of (min)", "Min–max"]);
+    // minmax(100px, 1fr): the minimum is the fixed side, so it offers only fixed breadths (Length, and min() since BC-17.7.D); the maximum may be anything.
     const minimumKinds = within(screen.getByLabelText("Column repeat 2, track 1 minimum kind")).getAllByRole("option").map((option) => option.textContent);
-    expect(minimumKinds).toEqual(["Length"]);
+    expect(minimumKinds).toEqual(["Length", "Smaller of (min)"]);
     expect(within(screen.getByLabelText("Column repeat 2, track 1 maximum kind")).getAllByRole("option").map((option) => option.textContent)).toContain("fr");
     expect(screen.getByText(/always keeps at least one repeat\(auto-fill, minmax\(100px, 1fr\)\) track/)).toBeInTheDocument();
   });

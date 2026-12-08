@@ -20,13 +20,17 @@ import { MAX_SIZE_MAGNITUDE, SIZE_UNITS, type SizeLength, type SizeUnit } from "
  *   alert) so the menu never misrepresents it;
  * - an implicit (auto rows/columns) track: every form (no repeat there).
  * minmax()'s minimum is never fr (fr is only a maximum).
+ * BC-17.7.D (format 4.5): "Smaller of (min)" — min(a, b) of two lengths, a
+ * fixed breadth, so it is offered wherever a length is (including the
+ * fixed side of an auto-repeated minmax).
  */
 
-type TrackKind = "length" | "fr" | "auto" | "min-content" | "max-content" | "minmax" | "fit-content";
-type BreadthKind = "length" | "auto" | "min-content" | "max-content" | "fr";
+type TrackKind = "length" | "min" | "fr" | "auto" | "min-content" | "max-content" | "minmax" | "fit-content";
+type BreadthKind = "length" | "min" | "auto" | "min-content" | "max-content" | "fr";
 
 const TRACK_KIND_LABELS: Record<TrackKind, string> = {
   length: "Length",
+  min: "Smaller of (min)",
   fr: "Flexible (fr)",
   auto: "Auto",
   "min-content": "Min-content",
@@ -36,6 +40,7 @@ const TRACK_KIND_LABELS: Record<TrackKind, string> = {
 };
 const BREADTH_KIND_LABELS: Record<BreadthKind, string> = {
   length: "Length",
+  min: "Smaller of (min)",
   auto: "Auto",
   "min-content": "Min-content",
   "max-content": "Max-content",
@@ -43,6 +48,13 @@ const BREADTH_KIND_LABELS: Record<BreadthKind, string> = {
 };
 
 const DEFAULT_LENGTH: SizeLength = { value: 100, unit: "px" };
+/** BC-17.7.D: min(<length>, 100%) — a track that never exceeds its container (the Auto-fill cards form). */
+const FULL: SizeLength = { value: 100, unit: "%" };
+
+/** A fixed breadth (a length or min(), CSS <fixed-breadth>). */
+function isFixedBreadth(breadth: { kind: string }): boolean {
+  return breadth.kind === "length" || breadth.kind === "min";
+}
 
 function trackKindOf(size: TrackSize): TrackKind {
   return size.kind === "keyword" ? size.keyword : size.kind;
@@ -58,6 +70,8 @@ function sizeOfKind(kind: TrackKind, current: TrackSize): TrackSize {
   switch (kind) {
     case "length":
       return { kind: "length", length: currentLength };
+    case "min":
+      return { kind: "min", lengths: [currentLength, FULL] };
     case "fr":
       return { kind: "fr", fr: current.kind === "fr" ? current.fr : 1 };
     case "auto":
@@ -74,6 +88,7 @@ function sizeOfKind(kind: TrackKind, current: TrackSize): TrackSize {
 function breadthOfKind<K extends BreadthKind>(kind: K, current: InflexibleBreadth | { kind: "fr"; fr: number }) {
   const currentLength = current.kind === "length" ? current.length : DEFAULT_LENGTH;
   if (kind === "length") return { kind: "length" as const, length: currentLength };
+  if (kind === "min") return { kind: "min" as const, lengths: [currentLength, FULL] satisfies [SizeLength, SizeLength] };
   if (kind === "fr") return { kind: "fr" as const, fr: current.kind === "fr" ? current.fr : 1 };
   return null;
 }
@@ -161,7 +176,7 @@ function BreadthEditor({
   lengthOnly?: boolean;
   onChange: (value: InflexibleBreadth | { kind: "fr"; fr: number }) => void;
 }) {
-  const allowed: BreadthKind[] = lengthOnly ? ["length"] : allowFr ? ["length", "fr", "auto", "min-content", "max-content"] : ["length", "auto", "min-content", "max-content"];
+  const allowed: BreadthKind[] = lengthOnly ? ["length", "min"] : allowFr ? ["length", "min", "fr", "auto", "min-content", "max-content"] : ["length", "min", "auto", "min-content", "max-content"];
   const current = breadthKindOf(value);
   const kinds: BreadthKind[] = allowed.includes(current) ? allowed : [...allowed, current];
   return (
@@ -179,6 +194,17 @@ function BreadthEditor({
       />
       {value.kind === "length" && <LengthInput label={label} value={value.length} onChange={(length) => onChange({ kind: "length", length })} />}
       {value.kind === "fr" && <FrInput label={label} value={value.fr} onChange={(fr) => onChange({ kind: "fr", fr })} />}
+      {value.kind === "min" && <MinInputs label={label} lengths={value.lengths} onChange={(lengths) => onChange({ kind: "min", lengths })} />}
+    </div>
+  );
+}
+
+/** BC-17.7.D: the two arguments of min(a, b), each a typed length. */
+function MinInputs({ label, lengths, onChange }: { label: string; lengths: [SizeLength, SizeLength]; onChange: (lengths: [SizeLength, SizeLength]) => void }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <LengthInput label={`${label} min() first`} value={lengths[0]} onChange={(first) => onChange([first, lengths[1]])} />
+      <LengthInput label={`${label} min() second`} value={lengths[1]} onChange={(second) => onChange([lengths[0], second])} />
     </div>
   );
 }
@@ -193,7 +219,7 @@ interface InspectorGridTrackSizeFieldProps {
 }
 
 export function InspectorGridTrackSizeField({ label, value, onChange, fixedOnly = false }: InspectorGridTrackSizeFieldProps) {
-  const allowed: TrackKind[] = fixedOnly ? ["length", "minmax"] : ["length", "fr", "auto", "min-content", "max-content", "minmax", "fit-content"];
+  const allowed: TrackKind[] = fixedOnly ? ["length", "min", "minmax"] : ["length", "min", "fr", "auto", "min-content", "max-content", "minmax", "fit-content"];
   const current = trackKindOf(value);
   const kinds: TrackKind[] = allowed.includes(current) ? allowed : [...allowed, current];
   return (
@@ -201,6 +227,7 @@ export function InspectorGridTrackSizeField({ label, value, onChange, fixedOnly 
       <KindSelect label={`${label} size`} value={trackKindOf(value)} options={kinds} labels={TRACK_KIND_LABELS} onChange={(kind) => onChange(sizeOfKind(kind, value))} />
       {value.kind === "length" && <LengthInput label={`${label} length`} value={value.length} onChange={(length) => onChange({ kind: "length", length })} />}
       {value.kind === "fr" && <FrInput label={`${label} fraction`} value={value.fr} onChange={(fr) => onChange({ kind: "fr", fr })} />}
+      {value.kind === "min" && <MinInputs label={label} lengths={value.lengths} onChange={(lengths) => onChange({ kind: "min", lengths })} />}
       {value.kind === "fit-content" && (
         <LengthInput label={`${label} fit-content limit`} value={value.limit} onChange={(limit) => onChange({ kind: "fit-content", limit })} />
       )}
@@ -210,12 +237,12 @@ export function InspectorGridTrackSizeField({ label, value, onChange, fixedOnly 
             label={`${label} minimum`}
             value={value.min}
             allowFr={false}
-            lengthOnly={fixedOnly && value.max.kind !== "length"}
+            lengthOnly={fixedOnly && !isFixedBreadth(value.max)}
             onChange={(min) => {
               if (min.kind !== "fr") onChange({ ...value, min });
             }}
           />
-          <BreadthEditor label={`${label} maximum`} value={value.max} allowFr lengthOnly={fixedOnly && value.min.kind !== "length"} onChange={(max) => onChange({ ...value, max })} />
+          <BreadthEditor label={`${label} maximum`} value={value.max} allowFr lengthOnly={fixedOnly && !isFixedBreadth(value.min)} onChange={(max) => onChange({ ...value, max })} />
         </>
       )}
     </div>

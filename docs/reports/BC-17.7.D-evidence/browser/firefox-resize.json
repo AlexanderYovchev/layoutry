@@ -1,0 +1,21 @@
+{
+ "browserName": "firefox",
+ "ltrPercent": {
+  "declared": "60%",
+  "rendered": 480
+ },
+ "rtl": {
+  "declared": "60%",
+  "rightEdgeKept": true
+ },
+ "verticalRl": {
+  "inlineSize": "12rem",
+  "height": 192
+ },
+ "verticalLr": {
+  "blockSize": "6em",
+  "width": 96
+ },
+ "keyword": "106px",
+ "limit": "200px"
+}

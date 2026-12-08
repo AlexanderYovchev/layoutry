@@ -1,4 +1,5 @@
 import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
+import { isLengthSize, sizeValueCss, type ElementSize, type FlowOffset } from "@/features/editor/types/sizing";
 import type { CSSProperties } from "react";
 import { getElementSpacing, hasAuthoredEdge } from "@/features/editor/types/spacing";
 import type { ElementDimensions, EditorElementNode } from "@/features/editor/types/document";
@@ -91,6 +92,38 @@ export function elementDimensionsStyle(
 }
 
 /**
+ * BC-17.7.D — an authored Flow size that isn't the legacy px pair: any
+ * unit, any width/height keyword, or one axis alone (format 4.3, rendered
+ * from Stage D; persisted-only before). The px pair keeps
+ * elementDimensionsStyle's exact output (byte-identical legacy CSS).
+ * - Each authored axis prints its own value; an unset axis prints nothing.
+ * - flex-shrink: 0 only while an axis holds a LENGTH (an explicit size stays
+ *   honest in a flex parent, as the px pair); a keyword asks the browser to
+ *   size the box, so it keeps the default shrink.
+ * - The west/north resize offset and the authored margin compose exactly as
+ *   for the px pair.
+ * - The text clip applies only while the height is a length (a keyword
+ *   height grows with its content, so it never clips).
+ * Containment (max-width/max-height) is resolveSizeConstraintsStyle's.
+ */
+export function typedFlowSizeStyle(
+  size: ElementSize | undefined,
+  offset: FlowOffset | undefined,
+  options?: { clipOverflowY?: boolean; extraMarginLeft?: number; extraMarginTop?: number },
+): CSSProperties | undefined {
+  const marginLeft = composedMargin(offset?.x ?? 0, options?.extraMarginLeft);
+  const marginTop = composedMargin(offset?.y ?? 0, options?.extraMarginTop);
+  const style: CSSProperties = {};
+  if (size?.width !== undefined) style.width = sizeValueCss(size.width);
+  if (size?.height !== undefined) style.height = sizeValueCss(size.height);
+  if (isLengthSize(size?.width) || isLengthSize(size?.height)) style.flexShrink = 0;
+  if (marginLeft !== undefined) style.marginLeft = marginLeft;
+  if (marginTop !== undefined) style.marginTop = marginTop;
+  if (options?.clipOverflowY && isLengthSize(size?.height)) style.overflow = "hidden";
+  return Object.keys(style).length > 0 ? style : undefined;
+}
+
+/**
  * The one place every element component decides which geometry source
  * actually applies to it: freeChildStyle(node.freeLayout) when its
  * parent is a Free-mode container, else elementDimensionsStyle(flowGeometryOf(node))
@@ -113,11 +146,18 @@ export function elementPositionStyle(
           extraMarginLeft: spacing.margin.left,
           extraMarginTop: spacing.margin.top,
         })
-      : elementDimensionsStyle(flowGeometryOf(node), {
-          clipOverflowY: options?.clipOverflowY,
-          extraMarginLeft: spacing.margin.left,
-          extraMarginTop: spacing.margin.top,
-        });
+      : // BC-17.7.D: a resize shift kept without a size (its axes converted to logical sizes) still prints its margins.
+        flowGeometryOf(node) !== undefined || (node.size === undefined && node.flowOffset === undefined)
+        ? elementDimensionsStyle(flowGeometryOf(node), {
+            clipOverflowY: options?.clipOverflowY,
+            extraMarginLeft: spacing.margin.left,
+            extraMarginTop: spacing.margin.top,
+          })
+        : typedFlowSizeStyle(node.size, node.flowOffset, {
+            clipOverflowY: options?.clipOverflowY,
+            extraMarginLeft: spacing.margin.left,
+            extraMarginTop: spacing.margin.top,
+          });
 
   // Authored sides only, 0 included (BC-05.3): an explicit 0 is a real
   // declaration that overrides a default presentation (a button's own

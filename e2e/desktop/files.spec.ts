@@ -222,25 +222,26 @@ test("a file deleted outside Layoutry is reported, and can be saved again", asyn
   expect((await readProject(target)).format).toBe("layoutry-project");
 });
 
-test("BC-17.7.B: a format 4 revision 4 file (frozen 4.4 typography fixture: container inheritance, every Stage B field, pseudo-element typography, sideways writing modes) reopens and saves without an upgrade prompt, every part kept", async () => {
+test("BC-17.7.D: a format 4 revision 5 file (frozen 4.5 fixture: min() grid tracks in a template, implicit rows and a Hover rule, typed sizes and limits, logical sizes and insets) reopens and saves without an upgrade prompt, every part kept", async () => {
   const target = path.join(folder, "Model.layoutry");
-  await writeFile(target, await readFile(path.join(REPO_ROOT, "test", "fixtures", "persistence", "project-4.4-typography.layoutry")));
+  await writeFile(target, await readFile(path.join(REPO_ROOT, "test", "fixtures", "persistence", "project-4.5-grid-min.layoutry")));
   layoutry = await launchLayoutry({ extraArgs: [target] });
   const { page } = layoutry;
   await expect(page.locator("[data-project-source]")).toHaveText(/Model.layoutry/);
-  await expect(page.locator('[data-document-surface] [data-node-id="sideways"]')).toBeAttached();
+  await expect(page.locator('[data-document-surface] [data-node-id="cards"]')).toBeAttached();
   await dragInsertContainer(page);
   await page.keyboard.press("Control+s");
   await expect(status(page)).toHaveText("Saved");
   await expect(page.getByRole("dialog", { name: "Upgrade Project File?" })).toBeHidden();
   const text = await readFile(target, "utf8");
   const saved: unknown = JSON.parse(text);
-  expect(typeof saved === "object" && saved !== null ? Reflect.get(saved, "formatRevision") : null).toBe(4);
-  for (const id of ["ts-a", "ts-b", "fl-1", "card-hover", "type-b-first-line", "type-b-hover", "field-ph"]) expect(text, id).toContain(`"id": "${id}"`);
-  for (const fragment of ['"sideways-lr"', '"sideways-rl"', '"fontVariationSettings"', '"fontFeatureSettings"', '"textShadow"', '"lineClamp"', '"textEmphasis"']) expect(text, fragment).toContain(fragment);
+  expect(typeof saved === "object" && saved !== null ? Reflect.get(saved, "formatRevision") : null).toBe(5);
+  for (const id of ["cards-repeat", "cards-hover", "cards-hover-repeat", "sized", "logical"]) expect(text, id).toContain(`"id": "${id}"`);
+  expect(text.match(/"kind": "min"/g)).toHaveLength(3);
+  for (const fragment of ['"insetLogical"', '"inlineSize"', '"maxBlockSize"', '"fit-content"', '"max-content"']) expect(text, fragment).toContain(fragment);
   await layoutry.dispose();
   layoutry = await launchLayoutry({ extraArgs: [target] });
-  await expect(layoutry.page.locator('[data-document-surface] [data-node-id="card-title"]')).toBeAttached();
+  await expect(layoutry.page.locator('[data-document-surface] [data-node-id="card-a"]')).toBeAttached();
 });
 
 test("BC-17.6.1: a format 4 revision 2 file (frozen corrections fixture: pseudo-element content, Marker content, counters, drop caps, a component root, inactive rules) is protected on save like any older format and keeps every part (BC-17.7.A: 4.2 is no longer current)", async () => {
@@ -266,7 +267,7 @@ test("BC-17.6.1: a format 4 revision 2 file (frozen corrections fixture: pseudo-
   expect(text.match(/"component": "card"/g)?.length).toBe(1);
   expect(text).toContain('"initialLetter"');
   expect(text).toContain('"counter-steps"');
-  // Reopens: the saved file is a valid 4.4 project (BC-17.7.B).
+  // Reopens: the saved file is a valid current (4.5, BC-17.7.D) project.
   await layoutry.dispose();
   layoutry = await launchLayoutry({ extraArgs: [target] });
   await expect(layoutry.page.locator('[data-document-surface] [data-node-id="dc3"]')).toBeAttached();
@@ -280,10 +281,10 @@ test("invalid, newer-version and wrong-type files are refused and change nothing
       '{"format":"layoutry-project","formatVersion":99}',
       /newer version of Layoutry/,
     ],
-    // BC-17.5.2: a newer REVISION of the current format is refused the same way, never stripped (BC-17.7.B: 4.4 is current, so 4.5).
+    // BC-17.5.2: a newer REVISION of the current format is refused the same way, never stripped (BC-17.7.D: 4.5 is current, so 4.6).
     [
       "FutureRevision.layoutry",
-      '{"format":"layoutry-project","formatVersion":4,"formatRevision":5}',
+      '{"format":"layoutry-project","formatVersion":4,"formatRevision":6}',
       /newer version of Layoutry/,
     ],
     ["notes.txt", "hello", /isn't a valid Layoutry project file location/],

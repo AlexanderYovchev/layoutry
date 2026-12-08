@@ -1,0 +1,54 @@
+{
+ "browserName": "chromium",
+ "design": {
+  "narrow": {
+   "tracks": "120px",
+   "overflows": false,
+   "firstCardWidth": 120
+  },
+  "threshold": {
+   "tracks": "160px",
+   "overflows": false,
+   "firstCardWidth": 160
+  },
+  "wide": {
+   "tracks": "200px 200px",
+   "overflows": false,
+   "firstCardWidth": 200
+  }
+ },
+ "preview": {
+  "narrow": {
+   "tracks": "120px",
+   "overflows": false,
+   "firstCardWidth": 120
+  },
+  "threshold": {
+   "tracks": "160px",
+   "overflows": false,
+   "firstCardWidth": 160
+  },
+  "wide": {
+   "tracks": "200px 200px",
+   "overflows": false,
+   "firstCardWidth": 200
+  }
+ },
+ "export": {
+  "narrow": {
+   "tracks": "120px",
+   "overflows": false,
+   "firstCardWidth": 120
+  },
+  "threshold": {
+   "tracks": "160px",
+   "overflows": false,
+   "firstCardWidth": 160
+  },
+  "wide": {
+   "tracks": "200px 200px",
+   "overflows": false,
+   "firstCardWidth": 200
+  }
+ }
+}

@@ -1,0 +1,43 @@
+{
+ "browserName": "chromium",
+ "h": {
+  "before": {
+   "x": 331,
+   "y": 175,
+   "width": 140,
+   "height": 60
+  },
+  "logical": {
+   "x": 331,
+   "y": 175,
+   "width": 140,
+   "height": 60
+  },
+  "physical": {
+   "x": 331,
+   "y": 175,
+   "width": 140,
+   "height": 60
+  }
+ },
+ "v": {
+  "before": {
+   "x": 641,
+   "y": 401,
+   "width": 90,
+   "height": 120
+  },
+  "logical": {
+   "x": 641,
+   "y": 401,
+   "width": 90,
+   "height": 120
+  },
+  "physical": {
+   "x": 641,
+   "y": 401,
+   "width": 90,
+   "height": 120
+  }
+ }
+}

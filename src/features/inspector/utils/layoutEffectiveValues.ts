@@ -299,7 +299,14 @@ export function effectiveLayoutValue(nodeId: string, field: LayoutField, measure
     case "columnGap": {
       const text = collapse(raw).toLowerCase();
       if (text === "normal") return "0px";
-      return resolvedLength(text, contentSize(row, field === "rowGap" ? "height" : "width"));
+      if (!text.includes("%")) return resolvedLength(text, undefined);
+      // BC-17.7.D three-engine probe: a percentage column-gap resolves against the INLINE size (the height
+      // in vertical modes), a row-gap against the BLOCK size — which may be indefinite (Flex then uses 0,
+      // Grid sizes as 0 but paints against the final size), and computed styles can't tell: identity only.
+      const mode = collapse(row["writing-mode"] ?? "").toLowerCase();
+      if (mode === "") return undefined;
+      if (field === "rowGap" || !/^-?\d*\.?\d+%$/.test(text)) return `${text}${IDENTITY_MARK}${nodeId}`;
+      return resolvedLength(text, contentSize(row, mode.startsWith("horizontal") ? "width" : "height"));
     }
     case "columnTracks":
     case "rowTracks":
@@ -359,6 +366,8 @@ export function effectiveLayoutValue(nodeId: string, field: LayoutField, measure
 /** Every element's effective value folded into Shared / Mixed / Unknown (BC-10.3 rule: any two known different values → Mixed). */
 export function sharedLayoutValue(ids: readonly string[], field: LayoutField, measured: MeasuredStyles | null, parentIds?: readonly (string | undefined)[]): SharedValue<string> {
   const values = ids.map((id, index) => effectiveLayoutValue(id, field, measured, parentIds?.[index]));
+  // BC-17.7.D: Unknown says why — an element couldn't be read, or every value was read but can't be compared.
+  const reason = values.some((value) => value === undefined) ? "unreadable" : "not-comparable";
   // An identity-compared value equals only itself; among different values it can't be compared (Unknown), never Shared.
   const allSame = values.every((value) => value !== undefined && value === values[0]);
   const comparable = allSame ? values : values.map((value) => (value?.includes(IDENTITY_MARK) ? undefined : value));
@@ -367,15 +376,24 @@ export function sharedLayoutValue(ids: readonly string[], field: LayoutField, me
   const percent = known.filter((value) => value.endsWith(PERCENT_MARK));
   if (percent.length > 0 && percent.length < known.length) {
     const sizes = new Set(known.map(layoutDisplayValue));
-    return sizes.size > 1 ? { kind: "mixed" } : { kind: "unresolved" };
+    return sizes.size > 1 ? { kind: "mixed" } : { kind: "unresolved", reason };
   }
   const shared = resolveSharedEffective(comparable, (value) => value);
+  if (shared.kind === "unresolved") return { kind: "unresolved", reason };
   return shared.kind === "same" ? { kind: "same", value: layoutDisplayValue(shared.value) } : shared;
 }
 
-/** Whether no two READABLE elements differ on any of `fields` (unreadable ones don't count as a difference). */
+/**
+ * Whether one shared editor can stand for every element on `fields`: no two READABLE elements differ
+ * (unreadable ones don't count as a difference) and — BC-17.7.D — no field is read on every element
+ * yet not comparable (identical records whose values depend on different containers, e.g. a block-axis
+ * percentage basis or gap): those go to the field-level section, which shows Unknown with its reason.
+ */
 export function noKnownDifference(ids: readonly string[], fields: readonly LayoutField[], measured: MeasuredStyles | null, parentIds?: readonly (string | undefined)[]): boolean {
-  return fields.every((field) => sharedLayoutValue(ids, field, measured, parentIds).kind !== "mixed");
+  return fields.every((field) => {
+    const shared = sharedLayoutValue(ids, field, measured, parentIds);
+    return shared.kind !== "mixed" && !(shared.kind === "unresolved" && shared.reason === "not-comparable");
+  });
 }
 
 // --- Authored track structure (ids ignored) ---------------------------------

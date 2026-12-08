@@ -70,22 +70,50 @@ export function computeResizeResult(
 
   let width = startWidth;
   let height = startHeight;
+  // BC-17.7.D: the effective CSS min/max (measured) join the tag floor and the containing block.
+  const limits = session.limits;
+  const minWidth = Math.max(constraints.minWidth, limits?.minWidth ?? 0);
+  const minHeight = Math.max(constraints.minHeight, limits?.minHeight ?? 0);
+  const maxWidth = limits?.maxWidth ?? Infinity;
+  const maxHeight = limits?.maxHeight ?? Infinity;
+  const anchorX = session.anchors?.x ?? "start";
+  const anchorY = session.anchors?.y ?? "start";
 
+  const widthBound = direction.includes("w") ? startLeft + startWidth - bounds.left : bounds.right - startLeft;
+  const heightBound = direction.includes("n") ? startTop + startHeight - bounds.top : bounds.bottom - startTop;
   if (direction.includes("e")) {
-    width = clamp(startWidth + deltaX, constraints.minWidth, bounds.right - startLeft);
+    width = clamp(startWidth + deltaX, minWidth, Math.min(widthBound, maxWidth));
   }
   if (direction.includes("w")) {
-    width = clamp(startWidth - deltaX, constraints.minWidth, startLeft + startWidth - bounds.left);
+    width = clamp(startWidth - deltaX, minWidth, Math.min(widthBound, maxWidth));
   }
   if (direction.includes("s")) {
-    height = clamp(startHeight + deltaY, constraints.minHeight, bounds.bottom - startTop);
+    height = clamp(startHeight + deltaY, minHeight, Math.min(heightBound, maxHeight));
   }
   if (direction.includes("n")) {
-    height = clamp(startHeight - deltaY, constraints.minHeight, startTop + startHeight - bounds.top);
+    height = clamp(startHeight - deltaY, minHeight, Math.min(heightBound, maxHeight));
   }
 
-  const offsetX = direction.includes("w") ? startOffsetX - (width - startWidth) : startOffsetX;
-  const offsetY = direction.includes("n") ? startOffsetY - (height - startHeight) : startOffsetY;
+  // BC-17.7.D: a corner keeps the starting ratio while the lock is on (the
+  // same rule as a Free child's corner resize): width leads, height
+  // follows; if that height can't fit, height leads instead.
+  if (direction.length === 2 && session.aspectRatioLocked && startWidth > 0 && startHeight > 0) {
+    const ratio = startWidth / startHeight;
+    const widthMax = Math.min(widthBound, maxWidth);
+    const heightMax = Math.min(heightBound, maxHeight);
+    let lockedHeight = clamp(width / ratio, minHeight, heightMax);
+    let lockedWidth = lockedHeight * ratio;
+    if (lockedWidth > widthMax || lockedWidth < minWidth) {
+      lockedWidth = clamp(lockedWidth, minWidth, widthMax);
+      lockedHeight = lockedWidth / ratio;
+    }
+    width = lockedWidth;
+    height = lockedHeight;
+  }
+
+  // The west/north shift only compensates a start-anchored axis (see ResizeSession.anchors).
+  const offsetX = direction.includes("w") && anchorX === "start" ? startOffsetX - (width - startWidth) : startOffsetX;
+  const offsetY = direction.includes("n") && anchorY === "start" ? startOffsetY - (height - startHeight) : startOffsetY;
 
   return { preferredWidth: width, preferredHeight: height, offsetX, offsetY };
 }

@@ -21,7 +21,7 @@ import {
  */
 
 const BOX = { "box-sizing": "border-box", "padding-top": "0px", "padding-right": "0px", "padding-bottom": "0px", "padding-left": "0px", "border-top-width": "1px", "border-right-width": "1px", "border-bottom-width": "1px", "border-left-width": "1px" };
-const grid = (extra: Record<string, string>) => ({ display: "grid", width: "402px", height: "202px", ...BOX, ...extra });
+const grid = (extra: Record<string, string>) => ({ display: "grid", "writing-mode": "horizontal-tb", width: "402px", height: "202px", ...BOX, ...extra });
 const measured = (rows: Record<string, Record<string, string>>): MeasuredStyles => new Map(Object.entries(rows));
 
 describe("effective layout values (C-QA-01)", () => {
@@ -36,20 +36,42 @@ describe("effective layout values (C-QA-01)", () => {
     expect(sharedLayoutValue(["a", "c"], "rowGap", rows)).toEqual({ kind: "mixed" });
   });
 
-  it("percentage gaps resolve against each container's content box", () => {
-    // 10% of a 400px content box (402 − 2 × 1px border) = 40px; of 200px height = 20px.
+  it("percentage column gaps resolve against each container's content box (inline size)", () => {
+    // 10% of a 400px content box (402 − 2 × 1px border) = 40px.
     const rows = measured({
       a: grid({ "column-gap": "10%", "row-gap": "10%" }),
       b: grid({ "column-gap": "40px", "row-gap": "20px" }),
       c: grid({ "column-gap": "10%", width: "802px" }),
     });
     expect(effectiveLayoutValue("a", "columnGap", rows)).toBe("40px");
-    expect(effectiveLayoutValue("a", "rowGap", rows)).toBe("20px");
     expect(sharedLayoutValue(["a", "b"], "columnGap", rows).kind).toBe("same");
     // The same 10% in a wider box is a different gap.
     expect(sharedLayoutValue(["a", "c"], "columnGap", rows).kind).toBe("mixed");
     // A percentage whose box can't be read is Unknown, never a guess.
-    expect(effectiveLayoutValue("x", "columnGap", measured({ x: { display: "grid", "column-gap": "10%", width: "auto" } }))).toBeUndefined();
+    expect(effectiveLayoutValue("x", "columnGap", measured({ x: { display: "grid", "writing-mode": "horizontal-tb", "column-gap": "10%", width: "auto" } }))).toBeUndefined();
+  });
+
+  it("BC-17.7.D: in vertical modes a percentage column gap resolves against the height (the inline size), in Flex and Grid", () => {
+    // Three-engine probe: a 400 × 200 vertical-rl container with gap: 10% → column gap 20px (10% of 200), not 40px.
+    const rows = measured({
+      v: grid({ "writing-mode": "vertical-rl", "column-gap": "10%" }),
+      vf: { ...grid({ "writing-mode": "vertical-lr", "column-gap": "10%" }), display: "flex" },
+      px20: grid({ "writing-mode": "vertical-rl", "column-gap": "20px" }),
+      h: grid({ "column-gap": "10%" }),
+    });
+    expect(effectiveLayoutValue("v", "columnGap", rows)).toBe("20px");
+    expect(effectiveLayoutValue("vf", "columnGap", rows)).toBe("20px");
+    expect(sharedLayoutValue(["v", "px20"], "columnGap", rows).kind).toBe("same");
+    // The same 10% in a horizontal and a vertical container of the same box: 40px vs 20px.
+    expect(sharedLayoutValue(["v", "h"], "columnGap", rows).kind).toBe("mixed");
+  });
+
+  it("BC-17.7.D: a percentage row gap (block axis, possibly indefinite) is compared by identity only — Unknown (not comparable) across containers", () => {
+    const rows = measured({ a: grid({ "row-gap": "10%" }), b: grid({ "row-gap": "10%" }), px: grid({ "row-gap": "20px" }) });
+    expect(sharedLayoutValue(["a", "b"], "rowGap", rows)).toEqual({ kind: "unresolved", reason: "not-comparable" });
+    expect(sharedLayoutValue(["a", "px"], "rowGap", rows)).toEqual({ kind: "unresolved", reason: "not-comparable" });
+    // Identical records whose value depends on the container don't fan out to one shared editor.
+    expect(noKnownDifference(["a", "b"], ["rowGap"], rows)).toBe(false);
   });
 
   it("equivalent track representations resolve to the same tracks; different resolved tracks are Mixed", () => {
@@ -174,7 +196,7 @@ describe("effective layout values (C-QA-01)", () => {
     expect(sharedLayoutValue(["a", "px200"], "flexBasis", rows, ["row400", "row400"]).kind).toBe("mixed");
     // A percentage beside an equal px length: a measured size doesn't establish definiteness (shrink-to-fit
     // containers size differently for the two in Chromium) — Unknown, never Shared.
-    expect(sharedLayoutValue(["a", "px100"], "flexBasis", rows, ["row400", "row400"]).kind).toBe("unresolved");
+    expect(sharedLayoutValue(["a", "px100"], "flexBasis", rows, ["row400", "row400"])).toEqual({ kind: "unresolved", reason: "not-comparable" });
     // Plain lengths still compare directly.
     expect(sharedLayoutValue(["px100", "px100"], "flexBasis", rows, ["row400", "vertical"])).toEqual({ kind: "same", value: "100px" });
   });
@@ -203,7 +225,7 @@ describe("effective layout values (C-QA-01)", () => {
 
   it("Unknown only for an element that can't be read; a known difference still wins", () => {
     const rows = measured({ a: grid({ "row-gap": "16px" }), b: grid({ "row-gap": "20px" }), locked: UNMEASURABLE_ROW });
-    expect(sharedLayoutValue(["a", "missing"], "rowGap", rows).kind).toBe("unresolved");
+    expect(sharedLayoutValue(["a", "missing"], "rowGap", rows)).toEqual({ kind: "unresolved", reason: "unreadable" });
     expect(sharedLayoutValue(["a", "locked"], "rowGap", rows).kind).toBe("unresolved");
     expect(sharedLayoutValue(["a", "b", "missing"], "rowGap", rows).kind).toBe("mixed");
     expect(noKnownDifference(["a", "missing"], ["rowGap"], rows)).toBe(true);

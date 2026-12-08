@@ -626,11 +626,49 @@ function migrateToSidewaysWritingModes(
   return { ...file, formatRevision: 4 };
 }
 
+/**
+ * Whether `value` holds, anywhere, a typed min() grid breadth
+ * ({ kind: "min", lengths: [...] } — the only "min" kind in the model, in
+ * element, rule, keyframe and preset grid tracks alike).
+ */
+export function hasRevision5Content(value: unknown): boolean {
+  const pending: unknown[] = [value];
+  while (pending.length > 0) {
+    const entry = pending.pop();
+    if (Array.isArray(entry)) {
+      pending.push(...entry);
+      continue;
+    }
+    if (!isPlainObject(entry)) continue;
+    if (entry.kind === "min" && Array.isArray(entry.lengths)) return true;
+    pending.push(...Object.values(entry));
+  }
+  return false;
+}
+
+/**
+ * (4,4) → (4,5), BC-17.7.D (OD-C1-1 Option B, owner-approved): the typed
+ * min() grid breadth (e.g. the Auto-fill cards preset's
+ * minmax(min(160px, 100%), 1fr)). Content-neutral — every revision 4 value
+ * means the same in revision 5, and existing tracks are never converted.
+ * Refuses (migration-failed, file untouched) a file that claims revision 4
+ * or older but already holds a min() breadth anywhere: an older build could
+ * not have written it.
+ */
+function migrateToMinGridBreadth(file: Record<string, unknown>): Record<string, unknown> {
+  if (hasRevision5Content(file.document))
+    throw new Error(
+      "the file claims format revision 4 or older but contains a min() grid track size, which only revision 5 has",
+    );
+  return { ...file, formatRevision: 5 };
+}
+
 export const PROJECT_REVISION_MIGRATIONS: readonly RevisionMigration[] = [
   { from: 0, migrate: migrateToComponentIdentity },
   { from: 1, migrate: migrateToDropCap },
   { from: 2, migrate: migrateToIndependentSize },
   { from: 3, migrate: migrateToSidewaysWritingModes },
+  { from: 4, migrate: migrateToMinGridBreadth },
 ];
 
 /** The oldest format this build still opens. */

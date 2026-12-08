@@ -12,6 +12,19 @@ import { computeContainerChildScaling, deriveFlooredContainerOuterSize } from "@
 import { computeResizeResult } from "@/features/canvas/utils/computeResizeResult";
 import { resolveContainerScalingSnapshot, type ContainerScalingSnapshot } from "@/features/canvas/utils/resolveContainerScalingSnapshot";
 import { resolveResizeBounds } from "@/features/canvas/utils/resolveResizeBounds";
+import {
+  axisNote,
+  flowResizeWrite,
+  pairFromRendered,
+  planFlowResize,
+  writeUnitOf,
+  type AxisScales,
+  type FlowResizePlan,
+} from "@/features/canvas/utils/flowResizePlan";
+import { probeFlowResizeAxis, type AxisProbe } from "@/features/canvas/utils/probeFlowResize";
+import { getEffectiveAspectRatioLocked } from "@/features/editor/rules/elementCapabilities";
+import { evaluateContextCapability } from "@/features/editor/rules/stylingContextPredicates";
+import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { describeStyleLockNotice, getStyleProtection } from "@/features/editor/rules/styleProtection";
 import { getResizeConstraintsForTag, type ElementResizeConstraints } from "@/features/editor/types/layout";
@@ -85,6 +98,7 @@ export function useResizeSession(
   canvasRootRef: RefObject<HTMLElement | null>,
 ): UseResizeSessionResult {
   const resizeElement = useEditorStore((state) => state.resizeElement);
+  const resizeElementAxes = useEditorStore((state) => state.resizeElementAxes);
   const applyFreeContainerChildGeometriesLive = useEditorStore(
     (state) => state.applyFreeContainerChildGeometriesLive,
   );
@@ -102,6 +116,8 @@ export function useResizeSession(
   // pointermove events in between). See endSession's own comment for the
   // fix.
   const didMoveRef = useRef(false);
+  // BC-17.7.D (OD-4): the winning field per axis, the measured unit scales, and the notes to show once committed.
+  const planRef = useRef<{ plan: FlowResizePlan; scales: { width: AxisScales; height: AxisScales }; notes: string[] } | null>(null);
 
   const commit = useCallback(() => {
     frameRef.current = null;
@@ -119,6 +135,7 @@ export function useResizeSession(
     // must also proportionally scale/clamp them, atomically, in the
     // same store write (see applyFreeContainerChildGeometries). The
     // plain leaf/non-Free-container path below is completely unchanged.
+    const planned = planRef.current;
     const containerScaling = containerScalingRef.current;
     if (containerScaling) {
       const flooredSize = deriveFlooredContainerOuterSize(
@@ -137,16 +154,23 @@ export function useResizeSession(
         newContentBounds,
         containerScaling.policy,
       );
+      const flooredResult = { ...result, preferredWidth: flooredSize.width, preferredHeight: flooredSize.height };
       applyFreeContainerChildGeometriesLive(
         containerScaling.containerId,
-        { dimensions: { ...result, preferredWidth: flooredSize.width, preferredHeight: flooredSize.height } },
+        planned && planned.plan.mode === "axes"
+          ? { flowWrite: flowResizeWrite(planned.plan, session.direction, flooredResult, planned.scales) }
+          : { dimensions: planned ? pairFromRendered(flooredResult, planned.scales) : flooredResult },
         childGeometries,
       );
       return;
     }
 
-    resizeElement(session.nodeId, result);
-  }, [resizeElement, applyFreeContainerChildGeometriesLive]);
+    if (planned && planned.plan.mode === "axes") {
+      resizeElementAxes(session.nodeId, flowResizeWrite(planned.plan, session.direction, result, planned.scales));
+      return;
+    }
+    resizeElement(session.nodeId, planned ? pairFromRendered(result, planned.scales) : result);
+  }, [resizeElement, resizeElementAxes, applyFreeContainerChildGeometriesLive]);
 
   const scheduleCommit = useCallback(() => {
     if (frameRef.current !== null) return;
@@ -202,6 +226,36 @@ export function useResizeSession(
           start.startHeight,
         );
 
+        // BC-17.7.D (OD-4): who owns each axis, and one measurement pass (see probeFlowResize).
+        const node = findNodeById(store.document, nodeId);
+        const parentId = findParentId(store.document, nodeId);
+        const parent = parentId ? findNodeById(store.document, parentId) : undefined;
+        let probes: { width: AxisProbe; height: AxisProbe } | null = null;
+        planRef.current = null;
+        if (node && targetEl) {
+          const writingMode = getComputedStyle(targetEl).writingMode;
+          const plan = planFlowResize(node, {
+            logicalSizeApplies: evaluateContextCapability("logicalSize", node, parent).status === "applicable",
+            inlineAxisHorizontal: writingMode === "" || writingMode.startsWith("horizontal"),
+          });
+          probes = {
+            width: probeFlowResizeAxis(targetEl, "width", plan.width.field, writeUnitOf(plan.width)),
+            height: probeFlowResizeAxis(targetEl, "height", plan.height.field, writeUnitOf(plan.height)),
+          };
+          const scales = {
+            width: { unit: probes.width.unit, px: probes.width.px },
+            height: { unit: probes.height.unit, px: probes.height.px },
+          };
+          const moved = [
+            ...(direction.includes("e") || direction.includes("w") ? (["width"] as const) : []),
+            ...(direction.includes("n") || direction.includes("s") ? (["height"] as const) : []),
+          ];
+          const notes = plan.mode === "axes"
+            ? moved.flatMap((axis) => axisNote(axis, plan[axis], scales[axis].unit) ?? [])
+            : [];
+          planRef.current = { plan, scales, notes };
+        }
+
         sessionRef.current = {
           nodeId,
           direction,
@@ -214,6 +268,18 @@ export function useResizeSession(
           startPointerX: event.clientX,
           startPointerY: event.clientY,
           bounds,
+          ...(probes
+            ? {
+                limits: {
+                  minWidth: probes.width.px ? probes.width.min : 0,
+                  maxWidth: probes.width.px ? probes.width.max : Infinity,
+                  minHeight: probes.height.px ? probes.height.min : 0,
+                  maxHeight: probes.height.px ? probes.height.max : Infinity,
+                },
+                anchors: { x: probes.width.anchor, y: probes.height.anchor },
+              }
+            : {}),
+          aspectRatioLocked: node ? getEffectiveAspectRatioLocked(node) : false,
         };
         latestPointerRef.current = { x: event.clientX, y: event.clientY };
         setActiveDirection(direction);
@@ -254,12 +320,16 @@ export function useResizeSession(
       if (didMoveRef.current) {
         commit();
         useEditorStore.getState().commitResizeTransaction();
+        // BC-17.7.D: say when an axis couldn't keep its authored form (a keyword, or a unit with no definite reference).
+        const notes = planRef.current?.notes ?? [];
+        if (notes.length > 0) useEditorStore.getState().showEditorNotice(notes.join(" "));
       } else {
         useEditorStore.getState().cancelResizeTransaction();
       }
 
       event.currentTarget.releasePointerCapture(event.pointerId);
       sessionRef.current = null;
+      planRef.current = null;
       containerScalingRef.current = null;
       setActiveDirection(null);
       document.body.style.cursor = "";
@@ -294,6 +364,7 @@ export function useResizeSession(
       store.cancelResizeTransaction();
 
       sessionRef.current = null;
+      planRef.current = null;
       containerScalingRef.current = null;
       setActiveDirection(null);
       document.body.style.cursor = "";

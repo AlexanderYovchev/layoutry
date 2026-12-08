@@ -1,0 +1,43 @@
+BC-17.7.D §6 percentage-gap probe (2026-12-08). Container: width 400px, height 200px (definite) or auto block size; padding 0; gap: 10%.
+Grid: 20px x 20px tracks, 2 x 2 items. Flex: wrap, align-content: start, items inline-size 40%, block-size 20px.
+cs = getComputedStyle value; measured = distance between item boxes.
+
+== chromium
+grid horizontal-tb definite   box 400x200  cs row=10% col=10% | measured col-gap=40 row-gap=20
+grid horizontal-tb auto-block box 400x40   cs row=10% col=10% | measured col-gap=40 row-gap=4
+grid vertical-rl   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+grid vertical-rl   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=4
+grid vertical-lr   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+grid vertical-lr   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=4
+flex horizontal-tb definite   box 400x200  cs row=10% col=10% | measured col-gap=40 row-gap=20
+flex horizontal-tb auto-block box 400x40   cs row=10% col=10% | measured col-gap=40 row-gap=0
+flex vertical-rl   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+flex vertical-rl   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=0
+flex vertical-lr   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+flex vertical-lr   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=0
+== firefox
+grid horizontal-tb definite   box 400x200  cs row=10% col=10% | measured col-gap=40 row-gap=20
+grid horizontal-tb auto-block box 400x40   cs row=10% col=10% | measured col-gap=40 row-gap=4
+grid vertical-rl   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+grid vertical-rl   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=4
+grid vertical-lr   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+grid vertical-lr   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=4
+flex horizontal-tb definite   box 400x200  cs row=10% col=10% | measured col-gap=40 row-gap=20
+flex horizontal-tb auto-block box 400x40   cs row=10% col=10% | measured col-gap=40 row-gap=0
+flex vertical-rl   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+flex vertical-rl   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=0
+flex vertical-lr   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+flex vertical-lr   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=0
+== webkit
+grid horizontal-tb definite   box 400x200  cs row=10% col=10% | measured col-gap=40 row-gap=20
+grid horizontal-tb auto-block box 400x40   cs row=10% col=10% | measured col-gap=40 row-gap=4
+grid vertical-rl   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+grid vertical-rl   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=4
+grid vertical-lr   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+grid vertical-lr   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=4
+flex horizontal-tb definite   box 400x200  cs row=10% col=10% | measured col-gap=40 row-gap=20
+flex horizontal-tb auto-block box 400x40   cs row=10% col=10% | measured col-gap=40 row-gap=0
+flex vertical-rl   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+flex vertical-rl   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=0
+flex vertical-lr   definite   box 400x200  cs row=10% col=10% | measured col-gap=20 row-gap=40
+flex vertical-lr   auto-block box 40x400   cs row=10% col=10% | measured col-gap=40 row-gap=0

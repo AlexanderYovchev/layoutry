@@ -20,7 +20,8 @@ import {
  * their label: the authored track structure (sizing functions, entry ids
  * ignored) and whether a subgrid axis is active (the compiler's own rule).
  * The resolved track geometry and the authored structure are separate
- * lines. Unknown only when an element can't be read.
+ * lines. Unknown when an element can't be read, or (BC-17.7.D) when every
+ * value was read but they can't be compared reliably — the line says which.
  */
 
 export type LayoutAspectStatus = "Shared" | "Mixed" | "Unknown";
@@ -28,6 +29,8 @@ export type LayoutAspectStatus = "Shared" | "Mixed" | "Unknown";
 export interface LayoutAspectLine {
   label: string;
   status: LayoutAspectStatus;
+  /** BC-17.7.D: for Unknown, why ("unreadable" wins when both apply). */
+  unknownReason?: "unreadable" | "not-comparable";
 }
 
 export function statusOf(shared: SharedValue<unknown>): LayoutAspectStatus {
@@ -40,7 +43,9 @@ export function statusOf(shared: SharedValue<unknown>): LayoutAspectStatus {
 function aspect(label: string, results: readonly SharedValue<unknown>[]): LayoutAspectLine {
   const statuses = results.map(statusOf);
   const status: LayoutAspectStatus = statuses.includes("Mixed") ? "Mixed" : statuses.includes("Unknown") ? "Unknown" : "Shared";
-  return { label, status };
+  if (status !== "Unknown") return { label, status };
+  const unreadable = results.some((result) => result.kind === "unresolved" && result.reason !== "not-comparable");
+  return { label, status, unknownReason: unreadable ? "unreadable" : "not-comparable" };
 }
 
 /**

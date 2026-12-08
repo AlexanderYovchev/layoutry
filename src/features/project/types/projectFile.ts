@@ -35,8 +35,12 @@ export const CURRENT_PROJECT_FORMAT_VERSION = 4;
  * - 4 (BC-17.7.B, B-R1): the sideways-rl / sideways-lr writing modes (an
  *   enum widening of typography.writingMode, visually verified in three
  *   engines). The step (4,3)→(4,4) changes no content.
+ * - 5 (BC-17.7.D, OD-C1-1 Option B, owner-approved): the typed min() grid
+ *   breadth — min(length, length), e.g. the Auto-fill cards preset's
+ *   minmax(min(160px, 100%), 1fr). The step (4,4)→(4,5) changes no content;
+ *   a file claiming revision ≤ 4 that holds a min() breadth is refused.
  */
-export const CURRENT_PROJECT_FORMAT_REVISION = 4;
+export const CURRENT_PROJECT_FORMAT_REVISION = 5;
 /** The first format version that carries formatRevision. */
 export const REVISIONED_FORMAT_VERSION = 4;
 export const PROJECT_FILE_EXTENSION = ".layoutry";

@@ -1,0 +1,50 @@
+BC-17.7.D evidence manifest (2026-12-08)
+Paths are repository-relative. No local paths, personal information or
+secrets (OD-C12-1: new evidence leaves them out). Every file here is
+intended to be tracked. The narrative reports (docs/reports/*.txt) are
+gitignored by policy.
+
+browser/<engine>-resize.json        (engine = chromium, firefox, webkit)
+  source: e2e/sizing-stage-d.spec.ts, test 1
+  content: declared CSS after a Canvas resize:
+    - LTR 50% → 60% (and its rendered px);
+    - RTL west handle → %, right edge kept;
+    - vertical-rl inline-size → 12rem;
+    - vertical-lr block-size → 6em;
+    - Fit content → px;
+    - max-width clamp → 200px.
+browser/<engine>-conversion.json
+  source: e2e/sizing-stage-d.spec.ts, test 2
+  content: the element box before, after Convert to logical and after
+    Convert to physical (horizontal; vertical-rl).
+browser/<engine>-min-breadth.json
+  source: e2e/sizing-stage-d.spec.ts, test 3
+  content: computed grid-template-columns, overflow and first-card width
+    for the Auto-fill cards min() grid at 120 / 160 / 400px, on Design,
+    Preview and Export.
+browser/<engine>-gaps.json
+  source: e2e/sizing-stage-d.spec.ts, test 4
+  content: computed gaps and writing modes, and the Inspector outcomes:
+    - vertical % column gap = 20px Shared;
+    - identical % row gaps Unknown, not comparable.
+perf/sizing.json
+  source: e2e/perf/sizing-stage-d.spec.ts (LAYOUTRY_PERF=1, Chromium,
+    production build via next start)
+  content: per run:
+    - resize pointer-down → first frame, probe reads, reads and
+      stylesheet writes during the drag, commit time;
+    - bulk Width on 1,000 elements: selection, write and undo time.
+probes/percentage-gaps.txt
+  source: throwaway three-engine probe (Playwright library, no app):
+    Grid and Flex, horizontal-tb / vertical-rl / vertical-lr, definite
+    and auto block size, gap: 10%.
+  content: the console output, verbatim.
+snapshots/BC-17.7.1-Owner-Decisions.snapshot-2026-12-08-D.txt
+  The owner register with the BC-17.7.D addendum (OD-C12-1 Option A,
+  OD-D-1 format 4.5, OD-C1-1 implemented). The original is gitignored.
+snapshots/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.snapshot-2026-12-08-D.txt
+  The capability matrix with the BC-17.7.D addendum. The original is
+  gitignored.
+
+Snapshots are point-in-time. Later edits to the ignored originals aren't
+tracked unless re-snapshotted.

@@ -1,0 +1,157 @@
+import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import type { FlowAxisWrite, FlowResizeWrite, FlowSizeField } from "@/features/editor/types/flowResize";
+import type { ResizeDirection, ResizeResult } from "@/features/editor/types/resize";
+import {
+  isSizeLength,
+  MAX_SIZE_KEYWORDS,
+  SIZE_KEYWORD_LABELS,
+  WIDTH_KEYWORDS,
+  type AnySizeValue,
+  type SizeLength,
+  type SizeUnit,
+} from "@/features/editor/types/sizing";
+
+/**
+ * BC-17.7.D — Canvas resize ownership (OD-4 Option A), the pure half.
+ *
+ * For each PHYSICAL axis a handle moves, the write goes to the field that
+ * wins on that axis inside the element: the authored logical inline/block
+ * size that maps to it in the effective writing mode (when logical sizing
+ * applies), else the authored width/height, else width/height. The
+ * overridden twin is never written, and an axis the handle doesn't move is
+ * left exactly as it was.
+ *
+ * The new size keeps the authored UNIT: the DOM probe at pointer-down
+ * (probeFlowResize) measured how the rendered border box responds to that
+ * unit (rendered = k × value + c, which carries the percentage reference,
+ * em/rem/viewport sizes, box-sizing, padding and borders). When the unit
+ * gets no definite response (a percentage of an auto height, a zero
+ * reference) the axis is written in px and a note says so — never a silent
+ * conversion. A keyword (Auto, Fit content, …) becomes an explicit px size,
+ * also with a note. An element with no authored size, or the px pair, keeps
+ * the legacy px-pair write (byte-identical documents).
+ */
+
+export interface AxisPlan {
+  /** The field this axis writes. */
+  field: FlowSizeField;
+  /** Its authored value at pointer-down (undefined = unset). */
+  authored: AnySizeValue | undefined;
+}
+
+export interface FlowResizePlan {
+  /** "pair": the legacy px pair (no authored size, or the px pair, and no logical size on either axis). */
+  mode: "pair" | "axes";
+  width: AxisPlan;
+  height: AxisPlan;
+}
+
+/** Rendered border box = k × value + c, for the axis's authored unit (measured); null = no definite response. */
+export interface UnitScale {
+  k: number;
+  c: number;
+}
+
+function logicalFieldFor(axis: "width" | "height", inlineAxisHorizontal: boolean): "inlineSize" | "blockSize" {
+  return (axis === "width") === inlineAxisHorizontal ? "inlineSize" : "blockSize";
+}
+
+/** A logical size value as a typed size (legacy CssLength in a size unit reads as a length). */
+function asSizeValue(value: unknown): AnySizeValue | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  if ("keyword" in value) {
+    const keyword = [...WIDTH_KEYWORDS, ...MAX_SIZE_KEYWORDS].find((entry) => entry === value.keyword);
+    return keyword === undefined ? undefined : { keyword };
+  }
+  return isSizeLength(value) ? value : undefined;
+}
+
+export function planFlowResize(
+  node: EditorElementNode,
+  options: { logicalSizeApplies: boolean; inlineAxisHorizontal: boolean },
+): FlowResizePlan {
+  const axisPlan = (axis: "width" | "height"): AxisPlan => {
+    const logicalField = logicalFieldFor(axis, options.inlineAxisHorizontal);
+    const logical = options.logicalSizeApplies ? node.logicalSize?.[logicalField] : undefined;
+    if (logical !== undefined) return { field: logicalField, authored: asSizeValue(logical) };
+    return { field: axis, authored: node.size?.[axis] };
+  };
+  const width = axisPlan("width");
+  const height = axisPlan("height");
+  const logicalOwned = width.field !== "width" || height.field !== "height";
+  const legacy = node.size === undefined || flowGeometryOf(node) !== undefined;
+  return { mode: !logicalOwned && legacy ? "pair" : "axes", width, height };
+}
+
+/** The unit an axis is written in: the authored length's unit, else px. */
+export function writeUnitOf(plan: AxisPlan): SizeUnit {
+  return plan.authored !== undefined && isSizeLength(plan.authored) ? plan.authored.unit : "px";
+}
+
+/** A rendered px size → the authored value in `unit`, or undefined when the scale is unknown. Rounded to 2 decimals. */
+export function pxToUnit(px: number, scale: UnitScale | null): number | undefined {
+  if (scale === null || !(Math.abs(scale.k) > 1e-6)) return undefined;
+  const value = (px - scale.c) / scale.k;
+  if (!Number.isFinite(value)) return undefined;
+  return Math.max(0, Math.round(value * 100) / 100);
+}
+
+/** Why an axis can't keep its authored form (shown once the gesture is committed), or undefined. */
+export function axisNote(axis: "width" | "height", plan: AxisPlan, unitScale: UnitScale | null): string | undefined {
+  const label = FIELD_LABELS[plan.field];
+  if (plan.authored !== undefined && !isSizeLength(plan.authored))
+    return `${label} was ${SIZE_KEYWORD_LABELS[plan.authored.keyword]}; resizing set it to an explicit px size.`;
+  const unit = writeUnitOf(plan);
+  if (unit !== "px" && unitScale === null)
+    return `${label} is in ${unit}, but its reference size here isn't definite (for example a percentage of an auto ${axis}), so resizing set it in px.`;
+  return undefined;
+}
+
+const FIELD_LABELS: Record<FlowSizeField, string> = {
+  width: "Width",
+  height: "Height",
+  inlineSize: "Inline size",
+  blockSize: "Block size",
+};
+
+export interface AxisScales {
+  /** The scale of the axis's own unit (null: no definite response). */
+  unit: UnitScale | null;
+  /** The px scale (k ≈ 1; c = the padding and border a content-box size adds). */
+  px: UnitScale | null;
+}
+
+/** One axis's write for a rendered px size: the authored unit when it resolves, else px. */
+function axisWrite(plan: AxisPlan, renderedPx: number, scales: AxisScales): FlowAxisWrite {
+  const unit = writeUnitOf(plan);
+  const inUnit = unit === "px" ? undefined : pxToUnit(renderedPx, scales.unit);
+  if (inUnit !== undefined) return { field: plan.field, value: { value: inUnit, unit } };
+  const inPx = pxToUnit(renderedPx, scales.px) ?? Math.round(renderedPx * 100) / 100;
+  return { field: plan.field, value: { value: inPx, unit: "px" } satisfies SizeLength };
+}
+
+/** The per-axis write for one frame: only the axes the handle moves. */
+export function flowResizeWrite(
+  plan: FlowResizePlan,
+  direction: ResizeDirection,
+  result: ResizeResult,
+  scales: { width: AxisScales; height: AxisScales },
+): FlowResizeWrite {
+  const write: FlowResizeWrite = { offset: { x: result.offsetX, y: result.offsetY } };
+  if (direction.includes("e") || direction.includes("w")) write.width = axisWrite(plan.width, result.preferredWidth, scales.width);
+  if (direction.includes("n") || direction.includes("s")) write.height = axisWrite(plan.height, result.preferredHeight, scales.height);
+  return write;
+}
+
+/** The legacy px pair for a rendered size (box-sizing: content-box subtracts the measured padding and border). */
+export function pairFromRendered(result: ResizeResult, scales: { width: AxisScales; height: AxisScales }): ResizeResult {
+  const width = pxToUnit(result.preferredWidth, scales.width.px);
+  const height = pxToUnit(result.preferredHeight, scales.height.px);
+  // A border-box element measures c = 0: the rendered size is written unchanged (exactly as before).
+  return {
+    ...result,
+    preferredWidth: scales.width.px && Math.abs(scales.width.px.c) > 0.01 && width !== undefined ? width : result.preferredWidth,
+    preferredHeight: scales.height.px && Math.abs(scales.height.px.c) > 0.01 && height !== undefined ? height : result.preferredHeight,
+  };
+}

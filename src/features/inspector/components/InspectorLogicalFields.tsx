@@ -1,7 +1,14 @@
 "use client";
 
-import { flowGeometryOf } from "@/features/editor/utils/flowGeometry";
-import { constraintPx } from "@/features/editor/types/sizeConstraints";
+import {
+  MAX_SIZE_KEYWORDS,
+  MIN_SIZE_KEYWORDS,
+  SIZE_UNITS,
+  sizeValueCss,
+  WIDTH_KEYWORDS,
+  type AnySizeValue,
+} from "@/features/editor/types/sizing";
+import { InspectorSizeValueControl, type SizeKeywordOption } from "@/features/inspector/components/InspectorSizeValueControl";
 import { legacyLength } from "@/features/editor/types/legacyLength";
 import { circularRadius } from "@/features/editor/types/borderRadius";
 import { InspectorSavedValueNote } from "@/features/inspector/components/InspectorSavedValueNote";
@@ -31,7 +38,8 @@ import {
   SPACING_MIN_PX,
   clampSpacingValue,
 } from "@/features/editor/types/spacing";
-import type { CssLengthValue } from "@/features/editor/types/typography";
+import type { CssLengthValue, CssUnit } from "@/features/editor/types/typography";
+import { OFFSET_UNITS, type OffsetValue } from "@/features/editor/types/position";
 import { isValidCssColor } from "@/features/editor/utils/cssColor";
 import {
   findAncestorChain,
@@ -149,7 +157,8 @@ function useWriter() {
       | "logicalEdge"
       | "logicalSizeField"
       | "logicalBorderSideField"
-      | "logicalCornerField",
+      | "logicalCornerField"
+      | "logicalInsetField",
   >(
     targets: readonly Target[],
     key: K,
@@ -543,35 +552,30 @@ function physicalSizeName(
   return axis;
 }
 
-function optionalPx(value: number | undefined): string | undefined {
-  return value === undefined ? undefined : px(value);
-}
-
 /** The authored physical value for a mapped size, as CSS text, or undefined when unset. */
 function physicalSizeValue(
   node: EditorElementNode,
   name: ReturnType<typeof physicalSizeName>,
   isFreeChild: boolean,
 ): string | undefined {
+  // BC-17.7.D: every authored form (any size unit or keyword), as CSS text.
+  const constraint = (value: number | AnySizeValue | undefined) =>
+    value === undefined ? undefined : typeof value === "number" ? px(value) : sizeValueCss(value);
   switch (name) {
-    // BC-17.7.A: px Flow sizes and px constraints as before; the format 4.3
-    // forms (keywords, other units) are persisted-only until BC-17.7.D.
-    case "width": {
-      const flow = isFreeChild ? undefined : flowGeometryOf(node);
-      return flow ? px(flow.preferredWidth) : undefined;
-    }
+    case "width":
     case "height": {
-      const flow = isFreeChild ? undefined : flowGeometryOf(node);
-      return flow ? px(flow.preferredHeight) : undefined;
+      if (isFreeChild) return undefined;
+      const value = node.size?.[name];
+      return value === undefined ? undefined : sizeValueCss(value);
     }
     case "min width":
-      return optionalPx(constraintPx(node.sizeConstraints?.minWidth));
+      return constraint(node.sizeConstraints?.minWidth);
     case "max width":
-      return optionalPx(constraintPx(node.sizeConstraints?.maxWidth));
+      return constraint(node.sizeConstraints?.maxWidth);
     case "min height":
-      return optionalPx(constraintPx(node.sizeConstraints?.minHeight));
+      return constraint(node.sizeConstraints?.minHeight);
     case "max height":
-      return optionalPx(constraintPx(node.sizeConstraints?.maxHeight));
+      return constraint(node.sizeConstraints?.maxHeight);
   }
 }
 
@@ -616,6 +620,44 @@ const SIZE_MEASURED = SIZE_FIELDS.filter(
   ({ field }) => field !== "inlineSize" && field !== "blockSize",
 ).map(({ css }) => css);
 
+/** A logical size as a typed value for the control: legacy lengths in a size unit read as lengths; undefined for a form it can't show. */
+function typedLogicalSize(value: LogicalSizeSettings[keyof LogicalSizeSettings]): AnySizeValue | undefined {
+  if (value === undefined) return undefined;
+  if ("keyword" in value) return value;
+  const unit = SIZE_UNITS.find((option) => option === value.unit);
+  return unit ? { value: value.value, unit } : undefined;
+}
+
+function TypedSizeRow({
+  label,
+  ariaLabel,
+  value,
+  keywords,
+  unsetPlaceholder,
+  onCommit,
+  onReset,
+}: {
+  label: string;
+  ariaLabel: string;
+  value: AnySizeValue | undefined;
+  keywords: readonly SizeKeywordOption[];
+  unsetPlaceholder: string;
+  onCommit: (value: AnySizeValue | undefined) => void;
+  onReset: () => void;
+}) {
+  const set = value !== undefined;
+  return (
+    <div {...resetScopeProps} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-2 text-xs">
+      <div className="flex min-w-0 items-center gap-1">
+        <span className={set ? "text-fg-primary truncate font-medium" : "text-fg-secondary truncate"}>{label}</span>
+        <InspectorPropertyStateDot state={set ? "set" : "unset"} />
+      </div>
+      <InspectorSizeValueControl ariaLabel={ariaLabel} value={value} keywords={keywords} unsetPlaceholder={unsetPlaceholder} onCommit={onCommit} />
+      <InspectorResetButton onReset={onReset} disabled={!set} label={`Reset ${ariaLabel.toLowerCase()}`} />
+    </div>
+  );
+}
+
 export function InspectorLogicalSizeFields({
   node,
   nodes,
@@ -643,9 +685,10 @@ export function InspectorLogicalSizeFields({
       if (first.node.logicalSize?.[field] === undefined) continue;
       const physical = physicalSizeName(field, horizontal);
       if (physicalSizeValue(first.node, physical, isFreeChild) !== undefined) {
+        // BC-17.7.D (OD-4): Canvas resizing writes the field that wins (this logical one).
         const resize =
           field === "inlineSize" || field === "blockSize"
-            ? " Resizing on the Canvas changes the physical size, which this overrides."
+            ? ` Resizing on the Canvas changes ${ARIA_SIZE_LABELS[field].toLowerCase()} (the value that renders).`
             : "";
         hints.push(
           `${physical[0].toUpperCase()}${physical.slice(1)} is overridden by ${ARIA_SIZE_LABELS[field].toLowerCase()} (logical wins inside one element).${resize}`,
@@ -683,27 +726,22 @@ export function InspectorLogicalSizeFields({
               onReset={reset}
             />
           );
+        // BC-17.7.D: every form is edited in place (any size unit or the field's own keywords, QA-07).
         const raw = first.node.logicalSize?.[field];
-        const value = legacyLength(raw);
-        // BC-17.7.A: a keyword or new-unit size (format 4.3) is kept, not edited, until BC-17.7.D.
-        if (raw !== undefined && value === undefined)
+        const shown = typedLogicalSize(raw);
+        if (raw !== undefined && shown === undefined)
           return <InspectorSavedValueNote key={field} label={label} />;
         return (
-          <div key={field} className="flex flex-col gap-0.5">
-            <ValueRow
-              label={label}
-              ariaLabel={ARIA_SIZE_LABELS[field]}
-              value={value?.value}
-              onCommit={commit}
-              onReset={reset}
-            />
-            {value && value.unit !== "px" && (
-              <p className="text-fg-muted px-1 text-[11px]">
-                Stored as {value.value}
-                {value.unit}; typing a value sets px.
-              </p>
-            )}
-          </div>
+          <TypedSizeRow
+            key={field}
+            label={label}
+            ariaLabel={ARIA_SIZE_LABELS[field]}
+            value={shown}
+            keywords={field.startsWith("max") ? MAX_SIZE_KEYWORDS : field.startsWith("min") ? MIN_SIZE_KEYWORDS : WIDTH_KEYWORDS}
+            unsetPlaceholder={field.startsWith("max") ? "None" : "Auto"}
+            onCommit={(next) => write(targets, "logicalSizeField", { field, value: next })}
+            onReset={reset}
+          />
         );
       })}
       <p className="text-fg-muted px-1 text-[11px]">
@@ -1159,6 +1197,92 @@ export function InspectorLogicalBorderFields({
           <CollisionHints hints={cornerHints} />
         </>
       )}
+    </div>
+  );
+}
+
+// --- Insets (BC-17.7.D) -------------------------------------------------------
+
+const INSET_UNITS: readonly CssUnit[] = OFFSET_UNITS;
+
+/** The CSS text of an inset (for comparison and hints). */
+function insetText(value: OffsetValue | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  return value === "auto" ? "auto" : length(value);
+}
+
+/**
+ * BC-17.7.D — the logical insets (inset-block-start …) inside the Position
+ * section's Logical sides disclosure. Each side writes one field
+ * (logicalInsetField, validated before mutation); a multi-selection shows a
+ * side's value when every element declares the same one, else Mixed, and a
+ * write sets that side on every element (one Undo step). Physical-then-
+ * logical precedence: a logical inset wins over the physical side it maps
+ * to inside one element (collision hint). Free layout owns position on its
+ * children, so the Position section (and this) isn't shown there.
+ */
+export function InspectorLogicalInsetFields({
+  node,
+  nodes,
+}: {
+  node: EditorElementNode;
+  nodes?: readonly EditorElementNode[];
+}) {
+  const targets = useTargets(node, nodes);
+  const write = useWriter();
+  const applicability = selectionApplicability(targets, "logicalInsets");
+  if (applicability.status !== "applicable")
+    return <LimitationNote reason={applicability.reason} />;
+  const [first] = targets;
+  const multi = targets.length > 1;
+  const hints: string[] = [];
+  if (!multi) {
+    for (const side of LOGICAL_SIDES) {
+      if (first.node.position?.insetLogical?.[side] === undefined) continue;
+      const physical = physicalSideOf(side, first.context);
+      if (physical && first.node.position?.[physical] !== undefined)
+        hints.push(`${PHYSICAL_SIDE_LABELS[physical]} is overridden by inset ${LOGICAL_SIDE_LABELS[side].toLowerCase()} (logical wins inside one element).`);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      {LOGICAL_SIDES.map((side) => {
+        const values = targets.map((target) => target.node.position?.insetLogical?.[side]);
+        const shared = values.every((value) => insetText(value) === insetText(values[0]));
+        const value = shared ? values[0] : undefined;
+        const anySet = values.some((value) => value !== undefined);
+        const label = `Inset ${LOGICAL_SIDE_LABELS[side].toLowerCase()}`;
+        const commit = (next: OffsetValue | undefined) => write(targets, "logicalInsetField", { side, value: next });
+        return (
+          <div key={side} {...resetScopeProps} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-2 text-xs">
+            <div className="flex min-w-0 items-center gap-1">
+              <span className={anySet ? "text-fg-primary truncate font-medium" : "text-fg-secondary truncate"}>{LOGICAL_SIDE_LABELS[side]}</span>
+              <InspectorPropertyStateDot state={!shared ? "mixed" : anySet ? "set" : "unset"} />
+            </div>
+            <InspectorNumericValueControl
+              ariaLabel={label}
+              value={value === undefined || value === "auto" ? "auto" : value.value}
+              allowAuto
+              keywordPlaceholder={!shared ? "Mixed" : value === "auto" ? "Auto" : "Not set"}
+              unit={value !== undefined && value !== "auto" ? value.unit : "px"}
+              allowedUnits={INSET_UNITS}
+              onUnitChange={(unit) => {
+                if (value !== undefined && value !== "auto") commit({ value: value.value, unit });
+              }}
+              onCommit={(next) =>
+                commit(next === "auto" ? "auto" : { value: next, unit: value !== undefined && value !== "auto" ? value.unit : "px" })
+              }
+            />
+            <InspectorResetButton onReset={() => commit(undefined)} disabled={!anySet} label={`Reset ${label.toLowerCase()}`} />
+          </div>
+        );
+      })}
+      <p className="text-fg-muted px-1 text-[11px]">
+        {multi
+          ? "Each value is the inset the elements declare on that logical side."
+          : `Inline start is the ${physicalSideOf("inlineStart", first.context) ?? "start"} side here; block start the ${physicalSideOf("blockStart", first.context) ?? "start"} side.`}
+      </p>
+      <CollisionHints hints={hints} />
     </div>
   );
 }
