@@ -1,5 +1,5 @@
 import type { EditorElementNode } from "@/features/editor/types/document";
-import { getGridContainerSettings, type GridContainerSettings } from "@/features/editor/types/flowLayout";
+import type { GridContainerSettings } from "@/features/editor/types/flowLayout";
 import type { InflexibleBreadth, TrackList, TrackSize } from "@/features/editor/types/gridTracks";
 import { normalizeCssPx, resolveSharedEffective, UNMEASURABLE_ROW, type MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
 import type { SharedValue } from "@/features/inspector/types/sharedValue";
@@ -31,15 +31,28 @@ import type { SharedValue } from "@/features/inspector/types/sharedValue";
  * - Grid placement is compared per AXIS (start and end together, C.1.1):
  *   "span 1" equals "auto" only where the browser places both the same —
  *   a start "span 1" before an end span N is NOT an automatic span N.
- * - A percentage flex basis resolves against a definite parent main size.
- *   A row container's width is always resolved (probed in every
- *   shrink-to-fit context); a column container's height may be indefinite
- *   (then the percentage behaves as content), which computed styles can't
- *   tell apart, so such a basis is comparable only by identity (the same
- *   percentage in the same parent) and is Unknown otherwise.
- * - Subgrid is active per axis only for an in-flow grid container whose
- *   parent is a grid and that has no layout/paint containment (probed);
- *   measured in the same pass.
+ * - A percentage flex basis (C.1.2, C11-QA-01; three-engine probe over
+ *   four writing modes × four directions × seven container sizings): the
+ *   main axis is the parent's INLINE axis for row / row-reverse and its
+ *   BLOCK axis for column / column-reverse — physical width or height
+ *   follows the parent's writing-mode (row in vertical-rl is the height).
+ *   On the inline axis every engine resolved the percentage against the
+ *   container's final size, so it is compared as that px size, but it is
+ *   tagged as a percentage: a measured px size doesn't establish
+ *   definiteness, and in shrink-to-fit containers the percentage and its
+ *   px twin size the container differently (Chromium), so a percentage
+ *   equals a px length only as Unknown (Mixed when the px differ). On the
+ *   block axis the size may be indefinite (the percentage then behaves as
+ *   content), which computed styles can't tell apart: comparable only by
+ *   identity (the same percentage in the same parent), Unknown otherwise.
+ *   A calc() mixing a percentage is identity-compared on either axis.
+ * - Subgrid is active per axis exactly when the element's computed
+ *   grid-template-columns / -rows is a subgrid line-name list
+ *   ("subgrid [] …") — C.1.2, C11-QA-02, three-engine probe: that is the
+ *   case in every active context and in none of the inactive ones
+ *   (non-grid parent, absolute / fixed, layout / paint / strict / content
+ *   containment, container-type size / inline-size, content-visibility
+ *   auto / hidden), whatever the authored flags say. Read in the same pass.
  * - Grid tracks: the RESOLVED track geometry (the browser's used track
  *   sizes, px) is reported separately from the AUTHORED track structure
  *   (the sizing functions, entry ids ignored, a fixed repeat() expanded):
@@ -107,10 +120,9 @@ const FIELD_PROPERTY: Readonly<Record<LayoutField, string>> = {
   flexBasis: "flex-basis",
 };
 
-/** The box properties a percentage is resolved against (content box = border box − padding − border under border-box), plus subgrid applicability (position, containment). */
+/** The box properties a percentage is resolved against (content box = border box − padding − border under border-box) and the writing mode that maps a flex container's inline / block axis to width / height. */
 const BOX_PROPERTIES = [
-  "position",
-  "contain",
+  "writing-mode",
   "box-sizing",
   "width",
   "height",
@@ -227,10 +239,24 @@ const PLACEMENT_AXIS: Readonly<Record<"columnStart" | "columnEnd" | "rowStart" |
 /** Marks a value comparable only by identity (a percentage of a possibly indefinite size): "25%@parent". */
 const IDENTITY_MARK = "@";
 
-/** The value as shown to the user (an identity-compared value without its parent mark). */
+/** Marks a px size resolved from a percentage (C.1.2): equal only to another resolved percentage, never Shared with a px length. */
+const PERCENT_MARK = "~%";
+
+/** The value as shown to the user (an identity-compared value without its parent mark; a resolved percentage as its px). */
 export function layoutDisplayValue(value: string): string {
   const at = value.indexOf(IDENTITY_MARK);
-  return at === -1 ? value : value.slice(0, at);
+  const shown = at === -1 ? value : value.slice(0, at);
+  return shown.endsWith(PERCENT_MARK) ? shown.slice(0, -PERCENT_MARK.length) : shown;
+}
+
+/** The physical side ("width" / "height") of a flex container's main axis, from its writing mode and direction; undefined when unreadable. */
+function flexMainAxis(container: Readonly<Record<string, string>>): { axis: "width" | "height"; inline: boolean } | undefined {
+  const mode = collapse(container["writing-mode"] ?? "").toLowerCase();
+  const direction = collapse(container["flex-direction"] ?? "").toLowerCase();
+  if (mode === "" || direction === "") return undefined;
+  const inline = direction.startsWith("row");
+  const horizontal = mode.startsWith("horizontal");
+  return { axis: inline === horizontal ? "width" : "height", inline };
 }
 
 /** "dense" alone is "row dense". */
@@ -313,12 +339,15 @@ export function effectiveLayoutValue(nodeId: string, field: LayoutField, measure
     }
     case "flexBasis": {
       const parent = parentId ? measured?.get(parentId) : undefined;
-      const column = parent?.["flex-direction"]?.trim().startsWith("column") === true;
       if (!parent || parent === UNMEASURABLE_ROW) return undefined;
       const text = collapse(raw).toLowerCase();
-      // A column container's height may be indefinite (the percentage then behaves as content): identity only.
-      if (column && /%$/.test(text)) return `${text}${IDENTITY_MARK}${parentId ?? ""}`;
-      return resolvedLength(text, contentSize(parent, column ? "height" : "width"));
+      if (!text.includes("%")) return resolvedLength(text, undefined);
+      const main = flexMainAxis(parent);
+      if (!main) return undefined;
+      // Block axis (possibly indefinite: then the percentage behaves as content) or a calc() mixing a percentage: identity only.
+      if (!main.inline || !/^-?\d*\.?\d+%$/.test(text)) return `${text}${IDENTITY_MARK}${parentId ?? ""}`;
+      const resolved = resolvedLength(text, contentSize(parent, main.axis));
+      return resolved === undefined ? undefined : `${resolved}${PERCENT_MARK}`;
     }
     case "display":
     case "flexDirection":
@@ -333,6 +362,13 @@ export function sharedLayoutValue(ids: readonly string[], field: LayoutField, me
   // An identity-compared value equals only itself; among different values it can't be compared (Unknown), never Shared.
   const allSame = values.every((value) => value !== undefined && value === values[0]);
   const comparable = allSame ? values : values.map((value) => (value?.includes(IDENTITY_MARK) ? undefined : value));
+  // A resolved percentage beside a px length: different px → Mixed; equal px isn't established equivalence → Unknown.
+  const known = comparable.filter((value): value is string => value !== undefined);
+  const percent = known.filter((value) => value.endsWith(PERCENT_MARK));
+  if (percent.length > 0 && percent.length < known.length) {
+    const sizes = new Set(known.map(layoutDisplayValue));
+    return sizes.size > 1 ? { kind: "mixed" } : { kind: "unresolved" };
+  }
   const shared = resolveSharedEffective(comparable, (value) => value);
   return shared.kind === "same" ? { kind: "same", value: layoutDisplayValue(shared.value) } : shared;
 }
@@ -379,32 +415,28 @@ export function trackStructure(grid: GridContainerSettings, axis: "columns" | "r
   return tokens.join(" ");
 }
 
-const isGridDisplay = (row: Readonly<Record<string, string>> | undefined) => {
-  const display = row?.display?.trim();
-  return display === "grid" || display === "inline-grid";
-};
+/** An ACTIVE subgrid computes as its line-name list ("subgrid [] [] []"); an inactive one as tracks, "none" or a bare "subgrid" (WebKit). */
+const ACTIVE_SUBGRID = /^subgrid\s*\[/i;
 
 /**
- * The subgrid axes that are ACTIVE for `node` (C.1.1, C1-QA-01): an axis
- * authored as subgrid applies only when the element renders as a grid
- * container, is an in-flow item of a grid (not absolutely / fixed
- * positioned) and has no layout or paint containment — all read from the
- * same measurement pass (three-engine probe; computed
- * grid-template-columns can't be used: engines report an inactive subgrid
- * differently). undefined when the element or its parent can't be read.
+ * The subgrid axes that are ACTIVE for `node` (C.1.2, C11-QA-02): per axis,
+ * whether its computed grid-template-columns / -rows is a subgrid
+ * line-name list — exactly the rendered activity in the three-engine probe
+ * (see the file comment), so neither the authored flag nor a grid parent
+ * alone makes an axis active, and every engine-specific blocker
+ * (containment, container-type, content-visibility, out of flow, a
+ * display:contents wrapper between the grids) is covered by the browser
+ * itself. Authored flags are only displayed elsewhere, never rewritten.
+ * undefined when the element can't be read.
  */
-export function effectiveSubgrid(node: EditorElementNode, parentId: string | undefined, measured: MeasuredStyles | null): string | undefined {
-  const subgrid = getGridContainerSettings(node).subgrid;
-  if (!subgrid?.columns && !subgrid?.rows) return "none";
+export function effectiveSubgrid(node: EditorElementNode, measured: MeasuredStyles | null): string | undefined {
   const row = measured?.get(node.id);
-  const parentRow = parentId ? measured?.get(parentId) : undefined;
-  if (!row || row === UNMEASURABLE_ROW || !parentRow || parentRow === UNMEASURABLE_ROW) return undefined;
-  const position = collapse(row.position ?? "static");
-  const contain = collapse(row.contain ?? "none").split(" ");
-  const contained = contain.some((token) => token === "layout" || token === "paint" || token === "strict" || token === "content");
-  const active = isGridDisplay(row) && isGridDisplay(parentRow) && position !== "absolute" && position !== "fixed" && !contained;
-  if (!active) return "none";
-  return [subgrid.columns ? "columns" : "", subgrid.rows ? "rows" : ""].filter(Boolean).join(" ");
+  if (!row || row === UNMEASURABLE_ROW) return undefined;
+  const columns = row[FIELD_PROPERTY.columnTracks];
+  const rows = row[FIELD_PROPERTY.rowTracks];
+  if (columns === undefined || rows === undefined) return undefined;
+  const active = [ACTIVE_SUBGRID.test(columns.trim()) ? "columns" : "", ACTIVE_SUBGRID.test(rows.trim()) ? "rows" : ""].filter(Boolean).join(" ");
+  return active === "" ? "none" : active;
 }
 
 /** Folds plain (always readable) values: Shared when all equal, otherwise Mixed. */

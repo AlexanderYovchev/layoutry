@@ -1,0 +1,1097 @@
+BC-17.7.C.1.2 — recovered command log (verbatim, in order)
+Source: this checkpoint's session transcript. Every Bash / PowerShell tool
+command issued after the C.1.2 brief, with its UTC timestamp. Results are in
+BC-17.7.C.1.2-Closure-and-Verification.txt §4.
+Redactions (machine-specific or personal; nothing else changed):
+  <scratchpad>                 = the session's local temporary folder
+  <session-transcript.jsonl>   = the local session log file
+  <claude-project-dir>         = the local assistant project folder
+  <owner-...>, <mail-domain>   = personal-data search terms inside the
+                                 private-data scan commands
+Not shell commands, so not listed:
+  - file reads;
+  - Edit tool edits (BC-17.7.C.1.1-Test-and-Performance.txt,
+    BC-17.7.C.1.1-Checkpoint-Summary.txt, the C.1.1 changelog,
+    docs/roadmap/milestones.md);
+  - Write tool reports and this redaction script.
+The last listed commands are this log's own recovery and redaction; later
+commands are described in the report's §4.
+======================================================================
+
+[2026-12-08T06:13:34.810Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && git log --oneline -1 && git status --short | head -30 && grep -n "BOX_PROPERTIES\|function layoutContextOf\|function contentSize\|function resolvedLength\|export function effectiveSubgrid" src/features/inspector/utils/layoutEffectiveValues.ts
+
+[2026-12-08T06:13:41.394Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && git show --stat 08092b7 | tail -40; for d in BC-17.7.C-evidence BC-17.7.C.1-evidence BC-17.7.C.1.1-evidence; do echo "== $d tracked:"; git ls-files docs/reports/$d | wc -l; ls -R docs/reports/$d 2>/dev/null | head -40; done
+
+[2026-12-08T06:13:52.511Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -n 70,90p .gitignore; echo ---tracked txt directly in docs/reports:; git ls-files 'docs/reports/*.txt' | grep -v "/.*/" | head; git ls-files docs/reports | grep -v "evidence" | head; echo ---; git ls-files docs/reports | awk -F/ '{print $3}' | sort | uniq -c | sort -rn | head -30
+
+[2026-12-08T06:14:01.440Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "reports\|evidence\|probe\|changelog\|SUMMARY\|summary" .gitignore; echo ---; for f in docs/reports/BC-17.7.C.1.1-evidence/c1-recovered-commands.txt docs/reports/BC-17.7.C.1-evidence/stage-c-recovered-commands.txt docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt docs/reports/BC-17.7.B.2-evidence/final-coverage-matrix.txt docs/reports/BC-17.7.1-Owner-Decisions.txt docs/reports/BC-17.7.C.1.1-Checkpoint-Summary.txt docs/reports/BC-17.7.C-evidence/performance/perf-script.test.ts.txt; do printf "%s | tracked=%s | " "$f" "$(git ls-files --error-unmatch "$f" >/dev/null 2>&1 && echo yes || echo no)"; git check-ignore -v "$f" || echo "not ignored"; done
+
+[2026-12-08T06:14:22.178Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && cat docs/reports/BC-17.7.C.1.1-evidence/probes/probe.spec.ts.txt | head -88; sed -n 100,200p src/features/inspector/utils/layoutEffectiveValues.ts
+
+[2026-12-08T06:14:32.320Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project/docs/reports/BC-17.7.C.1.1-evidence/probes" && for e in chromium firefox webkit; do node -e 'const d=require("./'$e'.json");console.log("'$e'",JSON.stringify(d.basis));console.log(JSON.stringify(d.subgrid))'; done; head -c 1500 chromium-2.json
+
+[2026-12-08T06:15:45.374Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -n 82,100p src/features/inspector/utils/layoutEffectiveValues.ts && sed -n 380,430p src/features/inspector/utils/layoutEffectiveValues.ts && grep -n "effectiveSubgrid\|flexBasis\|column % \|IDENTITY" src/features/inspector/utils/layoutEffectiveValues.test.ts src/features/inspector/utils/layoutComparison.ts | head
+
+[2026-12-08T06:16:37.171Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && mkdir -p e2e/zzprobe12 && cat > playwright.zzprobe12.config.ts <<'EOF'
+import { defineConfig, devices } from "@playwright/test";
+// Throwaway: BC-17.7.C.1.2 raw-HTML geometry probes, three engines, no web server (deleted after use; kept as .txt evidence).
+export default defineConfig({
+  testDir: "./e2e/zzprobe12",
+  reporter: "list",
+  workers: 3,
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
+});
+EOF
+cat > e2e/zzprobe12/probe.spec.ts <<'EOF'
+import fs from "node:fs";
+import { test } from "@playwright/test";
+
+const OUT = "test-results/bc17-7-c1-2-probe";
+
+/*
+ * C11-QA-01: a 25% flex basis per writing mode × direction × container sizing, each with an
+ * absolute twin (basis = 25% of the measured main content size, px). C11-QA-02: subgrid activity
+ * per axis, measured by GEOMETRY (do the subgrid's children sit on the parent's tracks?).
+ */
+test("C11-QA-01 percentage flex basis", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const modes = ["horizontal-tb", "vertical-rl", "vertical-lr", "sideways-rl"];
+  const dirs = ["row", "row-reverse", "column", "column-reverse"];
+  // Wrapper (horizontal-tb, 700 × 600) + container style per sizing.
+  const sizings: Record<string, { wrap: string; box: string }> = {
+    "definite-400": { wrap: "", box: "width:400px;height:400px" },
+    "definite-800": { wrap: "", box: "width:800px;height:800px" },
+    auto: { wrap: "", box: "" },
+    "inline-flex-auto": { wrap: "", box: "display:inline-flex" },
+    "abs-auto": { wrap: "position:relative", box: "position:absolute;top:0;left:0" },
+    "grid-stretched-400": { wrap: "display:grid;grid-template:400px/400px", box: "" },
+    "percent-of-400": { wrap: "width:400px;height:400px", box: "width:100%;height:100%" },
+  };
+  const cases: { id: string; wm: string; dir: string; sizing: string }[] = [];
+  for (const wm of modes) for (const dir of dirs) for (const sizing of Object.keys(sizings)) cases.push({ id: `${wm}_${dir}_${sizing}`, wm, dir, sizing });
+  const html = cases
+    .map((c) => {
+      const s = sizings[c.sizing];
+      return `<section style="width:900px;height:900px;${s.wrap}"><div class="c" id="${c.id}" style="display:flex;writing-mode:${c.wm};flex-direction:${c.dir};${s.box}"><b class="a" style="flex:0 0 25%"><u></u></b><b class="s"></b></div></section>`;
+    })
+    .join("");
+  await page.setContent(`<!doctype html><style>
+    *{box-sizing:border-box;margin:0}
+    .c b{display:block;min-width:0;min-height:0}
+    .c u{display:block;width:30px;height:30px}
+    .c .s{flex:0 0 200px;width:20px;height:20px}
+  </style>${html}`);
+  const result = await page.evaluate((list) => {
+    const mainOf = (el: Element) => {
+      const cs = getComputedStyle(el);
+      const horizontalInline = cs.writingMode === "horizontal-tb";
+      const row = cs.flexDirection.startsWith("row");
+      return row === horizontalInline ? "width" : "height";
+    };
+    const inner = (el: Element, axis: "width" | "height") => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect()[axis];
+      return axis === "width"
+        ? r - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth)
+        : r - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth);
+    };
+    const out: Record<string, unknown> = {};
+    for (const c of list) {
+      const container = document.getElementById(c.id)!;
+      const item = container.querySelector(".a")!;
+      const axis = mainOf(container);
+      const containerMain = inner(container, axis);
+      const itemMain = item.getBoundingClientRect()[axis];
+      // The absolute twin: same container, basis = 25% of the measured main content size.
+      const twin = container.cloneNode(true) as HTMLElement;
+      twin.id = `${c.id}-twin`;
+      const px = Math.round(containerMain * 0.25 * 100) / 100;
+      (twin.querySelector(".a") as HTMLElement).style.flex = `0 0 ${px}px`;
+      container.parentElement!.appendChild(twin);
+      const twinContainerMain = inner(twin, axis);
+      const twinItemMain = twin.querySelector(".a")!.getBoundingClientRect()[axis];
+      twin.remove();
+      const cs = getComputedStyle(container);
+      out[c.id] = {
+        writingModeComputed: cs.writingMode,
+        mainAxis: axis,
+        computedBasis: getComputedStyle(item).flexBasis,
+        containerMain: Math.round(containerMain * 100) / 100,
+        itemMain: Math.round(itemMain * 100) / 100,
+        behaves: Math.abs(itemMain - containerMain * 0.25) < 0.6 ? "percentage" : Math.abs(itemMain - 30) < 0.6 ? "content" : "other",
+        twinBasisPx: px,
+        twinItemMain: Math.round(twinItemMain * 100) / 100,
+        twinContainerMain: Math.round(twinContainerMain * 100) / 100,
+        equivalentToPx: Math.abs(twinItemMain - itemMain) < 0.6 && Math.abs(twinContainerMain - containerMain) < 0.6,
+      };
+    }
+    return out;
+  }, cases);
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(`${OUT}/${browserName}-basis.json`, JSON.stringify(result, null, 1));
+});
+
+test("C11-QA-02 subgrid applicability", async ({ page, browserName }) => {
+  // [id, parent style, wrapper between parent and subgrid (or ""), subgrid style]
+  const cases: [string, string, string, string][] = [
+    ["grid-cols", "", "", "display:grid;grid-template-columns:subgrid"],
+    ["grid-rows", "", "", "display:grid;grid-template-rows:subgrid"],
+    ["grid-both", "", "", "display:grid;grid-template-columns:subgrid;grid-template-rows:subgrid"],
+    ["inline-grid-cols", "", "", "display:inline-grid;grid-template-columns:subgrid"],
+    ["inline-grid-rows", "", "", "display:inline-grid;grid-template-rows:subgrid"],
+    ["parent-inline-grid-cols", "display:inline-grid", "", "display:grid;grid-template-columns:subgrid"],
+    ["parent-block-cols", "display:block", "", "display:grid;grid-template-columns:subgrid"],
+    ["parent-flex-cols", "display:flex", "", "display:grid;grid-template-columns:subgrid"],
+    ["child-flex-cols", "", "", "display:flex;grid-template-columns:subgrid"],
+    ["abs-cols", "position:relative", "", "display:grid;grid-template-columns:subgrid;position:absolute"],
+    ["fixed-cols", "", "", "display:grid;grid-template-columns:subgrid;position:fixed"],
+    ["relative-cols", "", "", "display:grid;grid-template-columns:subgrid;position:relative"],
+    ["sticky-cols", "", "", "display:grid;grid-template-columns:subgrid;position:sticky;top:0"],
+    ["float-cols", "", "", "display:grid;grid-template-columns:subgrid;float:left"],
+    ["contain-layout", "", "", "display:grid;grid-template-columns:subgrid;contain:layout"],
+    ["contain-paint", "", "", "display:grid;grid-template-columns:subgrid;contain:paint"],
+    ["contain-size", "", "", "display:grid;grid-template-columns:subgrid;contain:size"],
+    ["contain-inline-size", "", "", "display:grid;grid-template-columns:subgrid;contain:inline-size"],
+    ["contain-style", "", "", "display:grid;grid-template-columns:subgrid;contain:style"],
+    ["contain-strict", "", "", "display:grid;grid-template-columns:subgrid;contain:strict"],
+    ["contain-content", "", "", "display:grid;grid-template-columns:subgrid;contain:content"],
+    ["container-size", "", "", "display:grid;grid-template-columns:subgrid;container-type:size"],
+    ["container-inline-size", "", "", "display:grid;grid-template-columns:subgrid;container-type:inline-size"],
+    ["cv-auto", "", "", "display:grid;grid-template-columns:subgrid;content-visibility:auto"],
+    ["cv-hidden", "", "", "display:grid;grid-template-columns:subgrid;content-visibility:hidden"],
+    ["contents-wrapper-cols", "", "display:contents", "display:grid;grid-template-columns:subgrid"],
+    ["nested-subgrid-cols", "", "nested", "display:grid;grid-template-columns:subgrid"],
+    ["rows-only-authored-cols-check", "", "", "display:grid;grid-template-rows:subgrid"],
+  ];
+  const html = cases
+    .map(([id, parent, wrap, sub]) => {
+      const subgrid = `<div class="sg" id="${id}" style="${sub}"><i class="i1"></i><i class="i2"></i></div>`;
+      const inner = wrap === "nested" ? `<div class="sg" style="display:grid;grid-template-columns:subgrid">${subgrid}</div>` : wrap ? `<div style="${wrap}">${subgrid}</div>` : subgrid;
+      return `<section><div class="pg" id="${id}-parent" style="${parent}">${inner}</div></section>`;
+    })
+    .join("");
+  await page.setContent(`<!doctype html><style>
+    *{box-sizing:border-box;margin:0}
+    section{height:120px;position:relative}
+    .pg{display:grid;grid-template-columns:100px 60px;grid-template-rows:30px 40px;width:300px}
+    .sg{grid-column:1/3;grid-row:1/3;width:auto;min-height:70px}
+    .sg i{display:block;min-height:0}
+  </style>${html}`);
+  const result = await page.evaluate((ids) => {
+    const out: Record<string, unknown> = {};
+    for (const id of ids) {
+      const el = document.getElementById(id)!;
+      const pg = document.getElementById(`${id}-parent`)!;
+      const i1 = el.querySelector(".i1")!.getBoundingClientRect();
+      const i2 = el.querySelector(".i2")!.getBoundingClientRect();
+      const g = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      // Columns active: the two auto-placed items take the parent's 100px and 60px columns side by side.
+      const columnsActive = Math.round(i1.width) === 100 && Math.round(i2.left - g.left) === 100;
+      out[id] = {
+        computedColumns: cs.gridTemplateColumns,
+        computedRows: cs.gridTemplateRows,
+        display: cs.display,
+        position: cs.position,
+        contain: cs.contain,
+        containerType: cs.getPropertyValue("container-type"),
+        contentVisibility: cs.getPropertyValue("content-visibility"),
+        domParentDisplay: getComputedStyle(el.parentElement!).display,
+        gridParentDisplay: getComputedStyle(pg).display,
+        items: { i1: [Math.round(i1.left - g.left), Math.round(i1.top - g.top), Math.round(i1.width), Math.round(i1.height)], i2: [Math.round(i2.left - g.left), Math.round(i2.top - g.top), Math.round(i2.width), Math.round(i2.height)] },
+        columnsActiveByGeometry: columnsActive,
+      };
+    }
+    return out;
+  }, cases.map((c) => c[0]));
+  // Rows: a separate pass with column-flow items so the two items take the parent's 30px and 40px rows.
+  await page.addStyleTag({ content: ".sg{grid-auto-flow:column}" });
+  const rows = await page.evaluate((ids) => {
+    const out: Record<string, boolean> = {};
+    for (const id of ids) {
+      const el = document.getElementById(id)!;
+      const i1 = el.querySelector(".i1")!.getBoundingClientRect();
+      const i2 = el.querySelector(".i2")!.getBoundingClientRect();
+      const g = el.getBoundingClientRect();
+      out[id] = Math.round(i1.height) === 30 && Math.round(i2.top - g.top) === 30;
+    }
+    return out;
+  }, cases.map((c) => c[0]));
+  for (const [id, active] of Object.entries(rows)) (result[id] as Record<string, unknown>).rowsActiveByGeometry = active;
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(`${OUT}/${browserName}-subgrid.json`, JSON.stringify(result, null, 1));
+});
+EOF
+npx playwright test -c playwright.zzprobe12.config.ts 2>&1 | tail -8
+
+[2026-12-08T06:18:05.631Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project/test-results/bc17-7-c1-2-probe" && ls && node -e '
+const fs=require("fs");
+for (const e of ["chromium","firefox","webkit"]) {
+  const d=JSON.parse(fs.readFileSync(e+"-basis.json"));
+  const rows={};
+  for (const [id,v] of Object.entries(d)) {
+    const [wm,dir,sz]=id.split("_");
+    const k=v.behaves+(v.equivalentToPx?"":"!px");
+    (rows[wm+" "+dir.replace("-reverse","R")]??={})[sz]=k+":"+v.mainAxis+":"+v.containerMain+"/"+v.itemMain;
+  }
+  console.log("==",e);
+  for (const [k,r] of Object.entries(rows)) console.log(k.padEnd(26), Object.entries(r).map(([s,x])=>s+"="+x).join("  "));
+}'
+
+[2026-12-08T06:18:39.736Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project/test-results/bc17-7-c1-2-probe" && node -e '
+const fs=require("fs");
+for (const e of ["chromium","firefox","webkit"]) {
+  const d=JSON.parse(fs.readFileSync(e+"-subgrid.json"));
+  console.log("==",e);
+  for (const [id,v] of Object.entries(d)) console.log(id.padEnd(30), ("C="+v.columnsActiveByGeometry+" R="+v.rowsActiveByGeometry).padEnd(16), JSON.stringify(v.computedColumns).padEnd(26), JSON.stringify(v.computedRows).padEnd(26), v.display, v.contain, v.containerType, v.contentVisibility);
+}'
+
+[2026-12-08T06:18:52.316Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "IDENTITY_MARK\|export function resolveSharedEffective\|function resolvedLength\|function contentSize\|BOX_PROPERTIES\|LAYOUT_MEASURED_PROPERTIES\|function isGridDisplay\|UNMEASURABLE_ROW =" src/features/inspector/utils/*.ts | head -40
+
+[2026-12-08T06:18:53.470Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "" src/features/inspector/utils/layoutEffectiveValues.ts | sed -n '1,400p' | grep -n "" | awk 'NR<=400' | cut -c1-220 | sed -n '1,330p'
+
+[2026-12-08T06:18:55.743Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -n '329,420p' src/features/inspector/utils/layoutEffectiveValues.ts; sed -n '120,175p' src/features/inspector/utils/effectiveCss.ts
+
+[2026-12-08T06:19:28.501Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -rn "effectiveSubgrid\|layoutDisplayValue\|effectiveLayoutValue(" src --include=*.ts --include=*.tsx | grep -v "^src/features/inspector/utils/layoutEffectiveValues.ts"; sed -n '130,210p' src/features/inspector/utils/layoutEffectiveValues.test.ts
+
+[2026-12-08T06:20:04.037Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && node - <<'EOF'
+const fs = require("fs");
+const f = "src/features/inspector/utils/layoutEffectiveValues.ts";
+let s = fs.readFileSync(f, "utf8");
+const rep = (a, b) => { if (!s.includes(a)) throw new Error("missing: " + a.slice(0, 60)); s = s.replace(a, b); };
+rep(` * - A percentage flex basis resolves against a definite parent main size.
+ *   A row container's width is always resolved (probed in every
+ *   shrink-to-fit context); a column container's height may be indefinite
+ *   (then the percentage behaves as content), which computed styles can't
+ *   tell apart, so such a basis is comparable only by identity (the same
+ *   percentage in the same parent) and is Unknown otherwise.
+ * - Subgrid is active per axis only for an in-flow grid container whose
+ *   parent is a grid and that has no layout/paint containment (probed);
+ *   measured in the same pass.`,
+` * - A percentage flex basis (C.1.2, C11-QA-01; three-engine probe over
+ *   four writing modes × four directions × seven container sizings): the
+ *   main axis is the parent's INLINE axis for row / row-reverse and its
+ *   BLOCK axis for column / column-reverse — physical width or height
+ *   follows the parent's writing-mode (row in vertical-rl is the height).
+ *   On the inline axis every engine resolved the percentage against the
+ *   container's final size, so it is compared as that px size, but it is
+ *   tagged as a percentage: a measured px size doesn't establish
+ *   definiteness, and in shrink-to-fit containers the percentage and its
+ *   px twin size the container differently (Chromium), so a percentage
+ *   equals a px length only as Unknown (Mixed when the px differ). On the
+ *   block axis the size may be indefinite (the percentage then behaves as
+ *   content), which computed styles can't tell apart: comparable only by
+ *   identity (the same percentage in the same parent), Unknown otherwise.
+ *   A calc() mixing a percentage is identity-compared on either axis.
+ * - Subgrid is active per axis exactly when the element's computed
+ *   grid-template-columns / -rows is a subgrid line-name list
+ *   ("subgrid [] …") — C.1.2, C11-QA-02, three-engine probe: that is the
+ *   case in every active context and in none of the inactive ones
+ *   (non-grid parent, absolute / fixed, layout / paint / strict / content
+ *   containment, container-type size / inline-size, content-visibility
+ *   auto / hidden), whatever the authored flags say. Read in the same pass.`);
+rep(`/** The box properties a percentage is resolved against (content box = border box − padding − border under border-box), plus subgrid applicability (position, containment). */
+const BOX_PROPERTIES = [
+  "position",
+  "contain",
+  "box-sizing",`,
+`/** The box properties a percentage is resolved against (content box = border box − padding − border under border-box) and the writing mode that maps a flex container's inline / block axis to width / height. */
+const BOX_PROPERTIES = [
+  "writing-mode",
+  "box-sizing",`);
+rep(`/** Marks a value comparable only by identity (a percentage of a possibly indefinite size): "25%@parent". */
+const IDENTITY_MARK = "@";
+
+/** The value as shown to the user (an identity-compared value without its parent mark). */
+export function layoutDisplayValue(value: string): string {
+  const at = value.indexOf(IDENTITY_MARK);
+  return at === -1 ? value : value.slice(0, at);
+}`,
+`/** Marks a value comparable only by identity (a percentage of a possibly indefinite size): "25%@parent". */
+const IDENTITY_MARK = "@";
+
+/** Marks a px size resolved from a percentage (C.1.2): equal only to another resolved percentage, never Shared with a px length. */
+const PERCENT_MARK = "~%";
+
+/** The value as shown to the user (an identity-compared value without its parent mark; a resolved percentage as its px). */
+export function layoutDisplayValue(value: string): string {
+  const at = value.indexOf(IDENTITY_MARK);
+  const shown = at === -1 ? value : value.slice(0, at);
+  return shown.endsWith(PERCENT_MARK) ? shown.slice(0, -PERCENT_MARK.length) : shown;
+}
+
+/** The physical side ("width" / "height") of a flex container's main axis, from its writing mode and direction; undefined when unreadable. */
+function flexMainAxis(container: Readonly<Record<string, string>>): { axis: "width" | "height"; inline: boolean } | undefined {
+  const mode = collapse(container["writing-mode"] ?? "").toLowerCase();
+  const direction = collapse(container["flex-direction"] ?? "").toLowerCase();
+  if (mode === "" || direction === "") return undefined;
+  const inline = direction.startsWith("row");
+  const horizontal = mode.startsWith("horizontal");
+  return { axis: inline === horizontal ? "width" : "height", inline };
+}`);
+rep(`    case "flexBasis": {
+      const parent = parentId ? measured?.get(parentId) : undefined;
+      const column = parent?.["flex-direction"]?.trim().startsWith("column") === true;
+      if (!parent || parent === UNMEASURABLE_ROW) return undefined;
+      const text = collapse(raw).toLowerCase();
+      // A column container's height may be indefinite (the percentage then behaves as content): identity only.
+      if (column && /%$/.test(text)) return \`\${text}\${IDENTITY_MARK}\${parentId ?? ""}\`;
+      return resolvedLength(text, contentSize(parent, column ? "height" : "width"));
+    }`,
+`    case "flexBasis": {
+      const parent = parentId ? measured?.get(parentId) : undefined;
+      if (!parent || parent === UNMEASURABLE_ROW) return undefined;
+      const text = collapse(raw).toLowerCase();
+      if (!text.includes("%")) return resolvedLength(text, undefined);
+      const main = flexMainAxis(parent);
+      if (!main) return undefined;
+      // Block axis (possibly indefinite: then the percentage behaves as content) or a calc() mixing a percentage: identity only.
+      if (!main.inline || !/^-?\\d*\\.?\\d+%$/.test(text)) return \`\${text}\${IDENTITY_MARK}\${parentId ?? ""}\`;
+      const resolved = resolvedLength(text, contentSize(parent, main.axis));
+      return resolved === undefined ? undefined : \`\${resolved}\${PERCENT_MARK}\`;
+    }`);
+rep(`  // An identity-compared value equals only itself; among different values it can't be compared (Unknown), never Shared.
+  const allSame = values.every((value) => value !== undefined && value === values[0]);
+  const comparable = allSame ? values : values.map((value) => (value?.includes(IDENTITY_MARK) ? undefined : value));
+  const shared = resolveSharedEffective(comparable, (value) => value);`,
+`  // An identity-compared value equals only itself; among different values it can't be compared (Unknown), never Shared.
+  const allSame = values.every((value) => value !== undefined && value === values[0]);
+  const comparable = allSame ? values : values.map((value) => (value?.includes(IDENTITY_MARK) ? undefined : value));
+  // A resolved percentage beside a px length: different px → Mixed; equal px isn't established equivalence → Unknown.
+  const known = comparable.filter((value): value is string => value !== undefined);
+  const percent = known.filter((value) => value.endsWith(PERCENT_MARK));
+  if (percent.length > 0 && percent.length < known.length) {
+    const sizes = new Set(known.map(layoutDisplayValue));
+    return sizes.size > 1 ? { kind: "mixed" } : { kind: "unresolved" };
+  }
+  const shared = resolveSharedEffective(comparable, (value) => value);`);
+rep(`const isGridDisplay = (row: Readonly<Record<string, string>> | undefined) => {
+  const display = row?.display?.trim();
+  return display === "grid" || display === "inline-grid";
+};
+
+/**
+ * The subgrid axes that are ACTIVE for \`node\` (C.1.1, C1-QA-01): an axis
+ * authored as subgrid applies only when the element renders as a grid
+ * container, is an in-flow item of a grid (not absolutely / fixed
+ * positioned) and has no layout or paint containment — all read from the
+ * same measurement pass (three-engine probe; computed
+ * grid-template-columns can't be used: engines report an inactive subgrid
+ * differently). undefined when the element or its parent can't be read.
+ */
+export function effectiveSubgrid(node: EditorElementNode, parentId: string | undefined, measured: MeasuredStyles | null): string | undefined {
+  const subgrid = getGridContainerSettings(node).subgrid;
+  if (!subgrid?.columns && !subgrid?.rows) return "none";
+  const row = measured?.get(node.id);
+  const parentRow = parentId ? measured?.get(parentId) : undefined;
+  if (!row || row === UNMEASURABLE_ROW || !parentRow || parentRow === UNMEASURABLE_ROW) return undefined;
+  const position = collapse(row.position ?? "static");
+  const contain = collapse(row.contain ?? "none").split(" ");
+  const contained = contain.some((token) => token === "layout" || token === "paint" || token === "strict" || token === "content");
+  const active = isGridDisplay(row) && isGridDisplay(parentRow) && position !== "absolute" && position !== "fixed" && !contained;
+  if (!active) return "none";
+  return [subgrid.columns ? "columns" : "", subgrid.rows ? "rows" : ""].filter(Boolean).join(" ");
+}`,
+`/** An ACTIVE subgrid computes as its line-name list ("subgrid [] [] []"); an inactive one as tracks, "none" or a bare "subgrid" (WebKit). */
+const ACTIVE_SUBGRID = /^subgrid\\s*\\[/i;
+
+/**
+ * The subgrid axes that are ACTIVE for \`node\` (C.1.2, C11-QA-02): per axis,
+ * whether its computed grid-template-columns / -rows is a subgrid
+ * line-name list — exactly the rendered activity in the three-engine probe
+ * (see the file comment), so neither the authored flag nor a grid parent
+ * alone makes an axis active, and every engine-specific blocker
+ * (containment, container-type, content-visibility, out of flow, a
+ * display:contents wrapper between the grids) is covered by the browser
+ * itself. Authored flags are only displayed elsewhere, never rewritten.
+ * undefined when the element can't be read.
+ */
+export function effectiveSubgrid(node: EditorElementNode, measured: MeasuredStyles | null): string | undefined {
+  const row = measured?.get(node.id);
+  if (!row || row === UNMEASURABLE_ROW) return undefined;
+  const columns = row[FIELD_PROPERTY.columnTracks];
+  const rows = row[FIELD_PROPERTY.rowTracks];
+  if (columns === undefined || rows === undefined) return undefined;
+  const active = [ACTIVE_SUBGRID.test(columns.trim()) ? "columns" : "", ACTIVE_SUBGRID.test(rows.trim()) ? "rows" : ""].filter(Boolean).join(" ");
+  return active === "" ? "none" : active;
+}`);
+fs.writeFileSync(f, s);
+const c = "src/features/inspector/utils/layoutComparison.ts";
+let t = fs.readFileSync(c, "utf8");
+const before = "effectiveSubgrid(node, parents[index]?.id, measured)";
+if (!t.includes(before)) throw new Error("cmp");
+t = t.replace(before, "effectiveSubgrid(node, measured)");
+fs.writeFileSync(c, t);
+EOF
+grep -n "getGridContainerSettings\|parents\[index\]\|nodes.map((node, index)" src/features/inspector/utils/layoutEffectiveValues.ts src/features/inspector/utils/layoutComparison.ts
+
+[2026-12-08T06:20:08.904Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -i 's/import { getGridContainerSettings, type GridContainerSettings } from "@\/features\/editor\/types\/flowLayout";/import type { GridContainerSettings } from "@\/features\/editor\/types\/flowLayout";/' src/features/inspector/utils/layoutEffectiveValues.ts && sed -i 's/nodes.map((node, index) => effectiveSubgrid(node, measured))/nodes.map((node) => effectiveSubgrid(node, measured))/' src/features/inspector/utils/layoutComparison.ts && grep -rn '\.position\b\|\["position"\]\|row.contain\|"contain"' src/features/inspector/utils/layoutEffectiveValues.ts src/features/inspector/utils/layoutComparison.ts src/features/inspector/components/InspectorBulk*.tsx | head; sed -n '55,75p' src/features/inspector/utils/layoutComparison.ts
+
+[2026-12-08T06:20:12.561Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "parents" src/features/inspector/utils/layoutComparison.ts; grep -rn "compareContainerLayouts(" src --include=*.tsx --include=*.ts | grep -v test
+
+[2026-12-08T06:20:16.339Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -n '80,100p' src/features/inspector/components/InspectorBulkLayoutSection.tsx; grep -rn "compareContainerLayouts(" src | grep test
+
+[2026-12-08T06:20:18.872Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -n '44,56p' src/features/inspector/utils/layoutComparison.ts
+
+[2026-12-08T06:20:24.369Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && node - <<'EOF'
+const fs=require("fs");
+const edit=(f,a,b)=>{let s=fs.readFileSync(f,"utf8"); if(!s.includes(a)) throw new Error(f+": "+a.slice(0,50)); s=s.split(a).join(b); fs.writeFileSync(f,s);};
+const c="src/features/inspector/utils/layoutComparison.ts";
+edit(c," * or all Flow Grid. `parents[i]` is nodes[i]'s parent; `measured` must\n * include the containers (useRenderedStyles with LAYOUT_MEASURED_PROPERTIES)."," * or all Flow Grid. `measured` must include the containers\n * (useRenderedStyles with LAYOUT_MEASURED_PROPERTIES).");
+edit(c,"  nodes: readonly EditorElementNode[],\n  parents: readonly (EditorElementNode | undefined)[],\n  measured: MeasuredStyles | null,","  nodes: readonly EditorElementNode[],\n  measured: MeasuredStyles | null,");
+edit("src/features/inspector/components/InspectorBulkLayoutSection.tsx","compareContainerLayouts(nodes, parents, measured)","compareContainerLayouts(nodes, measured)");
+edit("src/features/inspector/utils/layoutEffectiveValues.test.ts","compareContainerLayouts(nodes, [undefined, undefined], ","compareContainerLayouts(nodes, ");
+EOF
+npx tsc --noEmit -p . 2>&1 | head -20; echo TSC=$?
+
+[2026-12-08T06:20:40.288Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -n '1,40p' src/features/inspector/utils/layoutEffectiveValues.test.ts
+
+[2026-12-08T06:21:06.110Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && node - <<'EOF'
+const fs=require("fs");
+const f="src/features/inspector/utils/layoutEffectiveValues.test.ts";
+let s=fs.readFileSync(f,"utf8");
+const edit=(a,b)=>{ if(!s.includes(a)) throw new Error(a.slice(0,60)); s=s.replace(a,b); };
+edit(`expect(LAYOUT_MEASURED_PROPERTIES).toEqual(expect.arrayContaining(["grid-template-columns", "row-gap", "justify-self", "flex-basis", "width", "box-sizing"]));`,
+`expect(LAYOUT_MEASURED_PROPERTIES).toEqual(expect.arrayContaining(["grid-template-columns", "row-gap", "justify-self", "flex-basis", "width", "box-sizing", "writing-mode"]));`);
+edit(`const column = { display: "flex", "flex-direction": "column", width: "100px",`, `const column = { display: "flex", "flex-direction": "column", "writing-mode": "horizontal-tb", width: "100px",`);
+edit(`  it("a percentage flex basis resolves against the parent's main size", () => {
+    const rows = measured({
+      row: { display: "flex", "flex-direction": "row", width: "400px", height: "100px", ...BOX, "border-left-width": "0px", "border-right-width": "0px" },
+      a: { "flex-basis": "25%" },
+      b: { "flex-basis": "100px" },
+    });
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["row", "row"])).toEqual({ kind: "same", value: "100px" });
+  });`,
+`  it("a row (inline-axis) percentage basis resolves against the parent's final main size, as a percentage (C.1.2)", () => {
+    const flex = (direction: string, mode: string, width: number, height: number) => ({ display: "flex", "flex-direction": direction, "writing-mode": mode, width: \`\${width}px\`, height: \`\${height}px\`, ...BOX, "border-top-width": "0px", "border-right-width": "0px", "border-bottom-width": "0px", "border-left-width": "0px" });
+    const rows = measured({
+      row400: flex("row", "horizontal-tb", 400, 100),
+      row800: flex("row", "horizontal-tb", 800, 100),
+      reverse400: flex("row-reverse", "horizontal-tb", 400, 50),
+      vertical: flex("row", "vertical-rl", 100, 400),
+      verticalWide: flex("row", "vertical-lr", 400, 800),
+      a: { "flex-basis": "25%" },
+      b: { "flex-basis": "25%" },
+      half: { "flex-basis": "50%" },
+      px100: { "flex-basis": "100px" },
+      px200: { "flex-basis": "200px" },
+    });
+    // Two percentages resolving to the same px (same or different parents, any writing mode): Shared, shown as px.
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["row400", "reverse400"])).toEqual({ kind: "same", value: "100px" });
+    expect(sharedLayoutValue(["a", "half"], "flexBasis", rows, ["row400", "verticalWide"])).toEqual({ kind: "same", value: "200px" });
+    // Probed: in a vertical writing mode the row main axis is the HEIGHT (25% of 400px high = 100px, not 25% of 100px wide).
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["row400", "vertical"])).toEqual({ kind: "same", value: "100px" });
+    // Different resolved sizes: Mixed.
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["row400", "row800"]).kind).toBe("mixed");
+    expect(sharedLayoutValue(["a", "px200"], "flexBasis", rows, ["row400", "row400"]).kind).toBe("mixed");
+    // A percentage beside an equal px length: a measured size doesn't establish definiteness (shrink-to-fit
+    // containers size differently for the two in Chromium) — Unknown, never Shared.
+    expect(sharedLayoutValue(["a", "px100"], "flexBasis", rows, ["row400", "row400"]).kind).toBe("unresolved");
+    // Plain lengths still compare directly.
+    expect(sharedLayoutValue(["px100", "px100"], "flexBasis", rows, ["row400", "vertical"])).toEqual({ kind: "same", value: "100px" });
+  });
+
+  it("a column (block-axis) percentage basis is identity-only in every writing mode; calc() with % too (C.1.2)", () => {
+    const flex = (direction: string, mode: string) => ({ display: "flex", "flex-direction": direction, "writing-mode": mode, width: "400px", height: "400px", ...BOX });
+    const rows = measured({
+      colV1: flex("column", "vertical-rl"),
+      colV2: flex("column-reverse", "vertical-lr"),
+      row1: flex("row", "horizontal-tb"),
+      row2: flex("row", "horizontal-tb"),
+      noMode: { display: "flex", "flex-direction": "row", width: "400px", height: "400px", ...BOX },
+      a: { "flex-basis": "25%" },
+      b: { "flex-basis": "25%" },
+      calc: { "flex-basis": "calc(10% + 4px)" },
+      calc2: { "flex-basis": "calc(10% + 4px)" },
+    });
+    // Probed: column in vertical-rl is the WIDTH (block axis), and an indefinite block size makes 25% behave as content.
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["colV1", "colV1"])).toEqual({ kind: "same", value: "25%" });
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["colV1", "colV2"]).kind).toBe("unresolved");
+    expect(sharedLayoutValue(["calc", "calc2"], "flexBasis", rows, ["row1", "row1"])).toEqual({ kind: "same", value: "calc(10% + 4px)" });
+    expect(sharedLayoutValue(["calc", "calc2"], "flexBasis", rows, ["row1", "row2"]).kind).toBe("unresolved");
+    // The parent's writing mode unreadable: the main axis can't be established — Unknown.
+    expect(effectiveLayoutValue("a", "flexBasis", rows, "noMode")).toBeUndefined();
+  });`);
+edit(`  it("a subgrid axis is active only for an in-flow, uncontained grid item of a grid (C.1.1, measured)", () => {
+    const node: EditorElementNode = { id: "n", tag: "div", flowLayout: { display: "grid", grid: settings({ subgrid: { columns: true } }) } };
+    const item = { display: "grid", position: "static", contain: "none" };
+    const at = (row: Record<string, string>, parent: Record<string, string>) => effectiveSubgrid(node, "p", measured({ n: row, p: parent }));
+    expect(at(item, { display: "grid" })).toBe("columns");
+    expect(at(item, { display: "block" })).toBe("none");
+    expect(at(item, { display: "flex" })).toBe("none");
+    // Probed in three engines: out of flow or layout/paint containment drops the subgrid; size containment doesn't.
+    expect(at({ ...item, position: "absolute" }, { display: "grid" })).toBe("none");
+    expect(at({ ...item, contain: "layout" }, { display: "grid" })).toBe("none");
+    expect(at({ ...item, contain: "paint" }, { display: "grid" })).toBe("none");
+    expect(at({ ...item, contain: "size" }, { display: "grid" })).toBe("columns");
+    expect(at({ ...item, display: "flex" }, { display: "grid" })).toBe("none");
+    // Unreadable: Unknown, not a guess.
+    expect(effectiveSubgrid(node, "p", measured({ n: item }))).toBeUndefined();
+  });`,
+`  it("a subgrid axis is active exactly when its computed track list is a subgrid line-name list (C.1.2, probed)", () => {
+    const node: EditorElementNode = { id: "n", tag: "div", flowLayout: { display: "grid", grid: settings({ subgrid: { columns: true, rows: true } }) } };
+    const at = (columns: string, rows: string) => effectiveSubgrid(node, measured({ n: { "grid-template-columns": columns, "grid-template-rows": rows } }));
+    // Active (every engine): "subgrid [] [] []" per active axis, independently.
+    expect(at("subgrid [] [] []", "subgrid [] [] []")).toBe("columns rows");
+    expect(at("subgrid [] [] []", "70px")).toBe("columns");
+    expect(at("160px", "subgrid [a] [] [b]")).toBe("rows");
+    // Inactive while authored (non-grid parent, absolute/fixed, layout/paint/strict/content containment,
+    // container-type size/inline-size, content-visibility auto/hidden): Chromium/Firefox report tracks
+    // or "none", WebKit a bare "subgrid" — never active because the flag exists or the parent is a Grid.
+    expect(at("160px", "35px 35px")).toBe("none");
+    expect(at("0px", "35px 35px")).toBe("none");
+    expect(at("subgrid", "35px 35px")).toBe("none");
+    expect(at("subgrid", "none")).toBe("none");
+    // Unreadable: Unknown, not a guess.
+    expect(effectiveSubgrid(node, measured({}))).toBeUndefined();
+    expect(effectiveSubgrid(node, measured({ n: UNMEASURABLE_ROW }))).toBeUndefined();
+  });`);
+fs.writeFileSync(f,s);
+EOF
+npx vitest run src/features/inspector/utils/layoutEffectiveValues.test.ts 2>&1 | tail -25
+
+[2026-12-08T06:21:25.055Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -i 's/expect(sharedLayoutValue(\["a", "half"\], "flexBasis", rows, \["row400", "verticalWide"\])).toEqual({ kind: "same", value: "200px" });/expect(sharedLayoutValue(["a", "half"], "flexBasis", rows, ["row800", "vertical"])).toEqual({ kind: "same", value: "200px" });\n    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["row800", "verticalWide"])).toEqual({ kind: "same", value: "200px" });/' src/features/inspector/utils/layoutEffectiveValues.test.ts && npx vitest run src/features/inspector/utils/layoutEffectiveValues.test.ts 2>&1 | tail -5
+
+[2026-12-08T06:21:34.724Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -rln "flex-basis\|Subgrid (active\|writing-mode\|effectiveSubgrid\|compareContainerLayouts" src e2e --include=*.test.tsx --include=*.test.ts --include=*.spec.ts | grep -v zzprobe
+
+[2026-12-08T06:21:37.067Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "flex-basis\|Subgrid\|subgrid\|basis\|test(" e2e/grid-flex-stage-c1-1.spec.ts | head -50
+
+[2026-12-08T06:21:41.651Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -rln "writingMode\|writing-mode" src/features/editor/types src/features/editor/schemas | head; grep -rn "containerType\|contentVisibility\|container-type" src/features/editor/types | head -5
+
+[2026-12-08T06:21:45.928Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "writingMode\|writing-mode" src/features/editor/types/typography.ts | head; grep -rn "writingMode" src/features/editor/factories src/features/canvas/utils/*.ts 2>/dev/null | grep -v test | head -5; sed -n '60,126p' e2e/grid-flex-stage-c1-1.spec.ts
+
+[2026-12-08T06:21:54.886Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "WritingModeValue\b.*=\|export type WritingModeValue" -A3 src/features/editor/types/typography.ts | head; sed -n '95,112p' src/features/editor/types/typography.ts; grep -n "typography?:\|  typography" src/features/editor/types/document.ts | head -3; sed -n '1,58p' e2e/grid-flex-stage-c1-1.spec.ts
+
+[2026-12-08T06:22:02.980Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && cat src/features/inspector/components/InspectorBulkFlexBasisRows.tsx | head -80; grep -rn "couldn't be read" src/features/inspector/components/*.tsx | grep -v test | head -5
+
+[2026-12-08T06:22:05.323Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "Mixed\|couldn't\|unresolved\|mixed" src/features/inspector/components/InspectorEffectiveSegmentedRow.tsx | head
+
+[2026-12-08T06:22:07.451Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -n '20,80p' src/features/inspector/components/InspectorEffectiveSegmentedRow.tsx; grep -rn "data-state\|state=" src/features/inspector/components/InspectorPropertyRow.tsx | head -5
+
+[2026-12-08T06:22:09.781Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && cat src/features/inspector/components/InspectorSharedValueNote.tsx | sed -n '1,60p'; grep -n "aria-label\|title=" src/features/inspector/components/InspectorPropertyStateDot.tsx | head
+
+[2026-12-08T06:22:12.264Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -n '1,50p' src/features/inspector/components/InspectorPropertyStateDot.tsx; grep -rn "mixed:" src/features/inspector/*/propertyState*.ts src/features/inspector/types/*.ts 2>/dev/null | head -3
+
+[2026-12-08T06:22:19.362Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "export function sharedExplanation" -A14 src/features/inspector/types/sharedValue.ts; sed -n '1,40p' src/features/inspector/components/InspectorSegmentedRow.tsx | grep -n "role=\|group\|aria" 
+
+[2026-12-08T06:22:47.989Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "WritingModeValue =" -A2 src/features/editor/types/*.ts | head -4; cat > e2e/grid-flex-stage-c1-2.spec.ts <<'EOF'
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { gotoApp } from "./support/gotoApp";
+import { canvasNode } from "./support/inspector";
+import { importDocument } from "./support/parityFixtures";
+import { installDeclaredStyle } from "./support/declaredStyle";
+import type { EditorElementNode } from "../src/features/editor/types/document";
+import { DEFAULT_FLEX_SETTINGS } from "../src/features/editor/types/flowLayout";
+import type { WritingModeValue } from "../src/features/editor/types/typography";
+
+test.beforeEach(({ page }) => installDeclaredStyle(page));
+
+/*
+ * BC-17.7.C.1.2 (C11-QA-01) — a percentage flex basis in the real editor,
+ * measured in Chromium, Firefox and WebKit: the main axis follows the
+ * container's writing mode (a row in vertical-rl runs along the HEIGHT).
+ * - 25% in a vertical-rl row 400px high and 25% in a horizontal row 400px
+ *   wide both render 100px → Shared (Fixed, 100).
+ * - 25% in vertical-rl rows 400px vs 800px high (equal widths) render 100
+ *   vs 200px → Mixed (C.1.1 resolved both against the equal WIDTH: Shared).
+ * - 25% vs a 100px basis, both rendering 100px → Unknown: a measured size
+ *   doesn't establish that the percentage and the length are equivalent.
+ * Evidence: test-results/bc17-7-c1-2/<browser>-basis.json.
+ */
+
+const OUT = path.join("test-results", "bc17-7-c1-2");
+const px = (value: number) => ({ value, unit: "px" as const });
+const inspector = (page: Page) => page.getByRole("complementary", { name: "Inspector panel" });
+const basisGroup = (page: Page) => inspector(page).getByRole("group", { name: "Basis", exact: true });
+const UNKNOWN_NOTE = /couldn't be read/;
+
+async function openSection(page: Page, name: string) {
+  const header = inspector(page).getByRole("button", { name, exact: true });
+  if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
+  await expect(header).toHaveAttribute("aria-expanded", "true");
+}
+
+async function selectPair(page: Page, first: string, second: string) {
+  await canvasNode(page, first).click({ position: { x: 5, y: 5 } });
+  await canvasNode(page, second).click({ position: { x: 5, y: 5 }, modifiers: ["Shift"] });
+  await expect(inspector(page).getByText(/2 elements selected|2 selected/).first()).toBeVisible();
+  await openSection(page, "Flex item");
+}
+
+const row = (id: string, width: number, height: number, mode: WritingModeValue, basis: EditorElementNode["flexChild"]): EditorElementNode => ({
+  id,
+  htmlId: id,
+  tag: "div",
+  size: { width: px(width), height: px(height) },
+  spacing: { padding: { top: 0, right: 0, bottom: 0, left: 0 } },
+  typography: { writingMode: mode },
+  flowLayout: { display: "flex", flex: { ...DEFAULT_FLEX_SETTINGS, direction: "row" } },
+  children: [{ id: `${id}-item`, htmlId: `${id}-item`, tag: "div", spacing: { padding: { top: 0, right: 0, bottom: 0, left: 0 } }, flexChild: basis }],
+});
+
+test("C11-QA-01: percentage basis follows the writing mode in the editor", async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1600, height: 1400 });
+  await gotoApp(page);
+  const percent = { grow: 0, shrink: 0, basis: { value: 25, unit: "%" as const }, alignSelf: "auto" as const };
+  const fixture: EditorElementNode = {
+    id: "page-root",
+    tag: "page",
+    children: [
+      row("vA", 200, 400, "vertical-rl", percent),
+      row("vB", 200, 800, "vertical-rl", percent),
+      row("hC", 400, 100, "horizontal-tb", percent),
+      row("vD", 200, 400, "vertical-rl", { ...percent, basis: px(100) }),
+    ],
+  };
+  await importDocument(page, fixture, "vA-item");
+  const evidence: Record<string, unknown> = { browserName };
+  // Rendered main sizes (height in the vertical rows, width in the horizontal one).
+  evidence.rendered = await page.evaluate(() =>
+    Object.fromEntries(
+      [["vA", "height"], ["vB", "height"], ["hC", "width"], ["vD", "height"]].map(([id, axis]) => {
+        const container = document.querySelector(`[data-document-surface] [data-node-id="${id}"]`);
+        const item = document.querySelector(`[data-document-surface] [data-node-id="${id}-item"]`);
+        const size = item ? Math.round(item.getBoundingClientRect()[axis === "height" ? "height" : "width"] * 100) / 100 : null;
+        return [id, { writingMode: container ? getComputedStyle(container).writingMode : null, itemMain: size, computedBasis: item ? getComputedStyle(item).flexBasis : null }];
+      }),
+    ),
+  );
+  expect(evidence.rendered).toMatchObject({
+    vA: { writingMode: "vertical-rl", itemMain: 100 },
+    vB: { writingMode: "vertical-rl", itemMain: 200 },
+    hC: { writingMode: "horizontal-tb", itemMain: 100 },
+    vD: { writingMode: "vertical-rl", itemMain: 100 },
+  });
+
+  // Same rendered 100px from two percentages on different physical axes: Shared.
+  await selectPair(page, "vA-item", "hC-item");
+  await expect(basisGroup(page).getByRole("button", { name: "Fixed" })).toHaveAttribute("aria-pressed", "true");
+  await expect(inspector(page).getByRole("spinbutton", { name: "Basis length" })).toHaveValue("100");
+  evidence.verticalVsHorizontal = "Shared 100";
+
+  // Equal widths, different heights: Mixed (no option, no Unknown note under the row).
+  await selectPair(page, "vA-item", "vB-item");
+  await expect(basisGroup(page).getByRole("button", { pressed: true })).toHaveCount(0);
+  await expect(inspector(page).getByRole("spinbutton", { name: "Basis length" })).toHaveCount(0);
+  await expect(inspector(page).getByText(UNKNOWN_NOTE)).toHaveCount(0);
+  await expect(inspector(page).getByText("Mixed values across the selection").first()).toBeAttached();
+  evidence.verticalHeights = "Mixed";
+
+  // 25% vs 100px, both rendering 100px: Unknown, never Shared.
+  await selectPair(page, "vA-item", "vD-item");
+  await expect(basisGroup(page).getByRole("button", { pressed: true })).toHaveCount(0);
+  await expect(inspector(page).getByText(UNKNOWN_NOTE).first()).toBeVisible();
+  evidence.percentVsLength = "Unknown";
+
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, `${browserName}-basis.json`), JSON.stringify(evidence, null, 1));
+});
+EOF
+cat playwright.config.ts | grep -n "projects\|webServer\|command\|reuseExisting\|testDir\|use:" | head
+
+[2026-12-08T06:22:51.351Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -i 's#import type { WritingModeValue } from "../src/features/editor/types/typography";#import type { WritingModeValue } from "../src/features/editor/types/logicalProperties";#' e2e/grid-flex-stage-c1-2.spec.ts && cat playwright.config.ts
+
+[2026-12-08T06:22:57.585Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed 's#      use: { ...devices\["Desktop Chrome"\] },\n    },#X#' playwright.config.ts | node -e '
+let s=require("fs").readFileSync(0,"utf8");
+s=s.replace(/projects: \[[\s\S]*?\n  \],/, `projects: [\n    { name: "chromium", use: { ...devices["Desktop Chrome"] } },\n    { name: "firefox", use: { ...devices["Desktop Firefox"] } },\n    { name: "webkit", use: { ...devices["Desktop Safari"] } },\n  ],`);
+require("fs").writeFileSync("playwright.zzc12.config.ts", s);' && npx tsc --noEmit -p . 2>&1 | head; echo TSC_DONE; npx playwright test -c playwright.zzc12.config.ts e2e/grid-flex-stage-c1-2.spec.ts --project=chromium 2>&1 | tail -30
+
+[2026-12-08T06:23:49.263Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -i 's/row("vA", 200, 400, /row("vA", 202, 402, /; s/row("vB", 200, 800, /row("vB", 202, 802, /; s/row("hC", 400, 100, /row("hC", 402, 102, /; s/row("vD", 200, 400, /row("vD", 202, 402, /' e2e/grid-flex-stage-c1-2.spec.ts && sed -i 's#^ \* - 25% in a vertical-rl row 400px high# * (Containers are 2px larger than their content box: the editor gives a bare\n * container a 1px border.)\n * - 25% in a vertical-rl row 400px high#' e2e/grid-flex-stage-c1-2.spec.ts && npx playwright test -c playwright.zzc12.config.ts e2e/grid-flex-stage-c1-2.spec.ts --project=chromium 2>&1 | tail -15
+
+[2026-12-08T06:24:24.513Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "Basis\|spinbutton\|Received\|Expected" "test-results/grid-flex-stage-c1-2-C11-Q-5fffb--writing-mode-in-the-editor-chromium/error-context.md" | head -20; npx playwright test -c playwright.zzc12.config.ts e2e/grid-flex-stage-c1-2.spec.ts --project=chromium 2>&1 | grep -n "Received\|Expected\|resolved\|unexpected value" | head
+
+[2026-12-08T06:24:52.042Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "order" src/features/editor/types/flowLayout.ts | head -5
+
+[2026-12-08T06:24:57.477Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && node - <<'EOF'
+const fs=require("fs"); const f="e2e/grid-flex-stage-c1-2.spec.ts"; let s=fs.readFileSync(f,"utf8");
+const edit=(a,b)=>{ if(!s.includes(a)) throw new Error(a); s=s.replace(a,b); };
+edit(`      row("vA", 202, 402, "vertical-rl", percent),
+      row("vB", 202, 802, "vertical-rl", percent),
+      row("hC", 402, 102, "horizontal-tb", percent),
+      row("vD", 202, 402, "vertical-rl", { ...percent, basis: px(100) }),`,
+`      // Each item has its own order (one item per container: no visual effect) so the records differ and the
+      // Inspector shows the effective bulk Basis row, not the identical-records section.
+      row("vA", 202, 402, "vertical-rl", { ...percent, order: 1 }),
+      row("vB", 202, 802, "vertical-rl", { ...percent, order: 2 }),
+      row("hC", 402, 102, "horizontal-tb", { ...percent, order: 3 }),
+      row("vD", 202, 402, "vertical-rl", { ...percent, basis: px(100), order: 4 }),`);
+fs.writeFileSync(f,s);
+EOF
+npx playwright test -c playwright.zzc12.config.ts e2e/grid-flex-stage-c1-2.spec.ts --project=chromium 2>&1 | tail -15
+
+[2026-12-08T06:25:21.209Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && SP="<scratchpad>" && mkdir -p "$SP/bak" && cp src/features/inspector/utils/layoutEffectiveValues.ts src/features/inspector/utils/layoutComparison.ts src/features/inspector/components/InspectorBulkLayoutSection.tsx "$SP/bak/" && git show HEAD:src/features/inspector/utils/layoutEffectiveValues.ts > src/features/inspector/utils/layoutEffectiveValues.ts && git show HEAD:src/features/inspector/utils/layoutComparison.ts > src/features/inspector/utils/layoutComparison.ts && git show HEAD:src/features/inspector/components/InspectorBulkLayoutSection.tsx > src/features/inspector/components/InspectorBulkLayoutSection.tsx && npx playwright test -c playwright.zzc12.config.ts e2e/grid-flex-stage-c1-2.spec.ts --project=chromium 2>&1 | grep -E "passed|failed|Error:|> [0-9]+ \|" | head -6; cp "$SP/bak/layoutEffectiveValues.ts" "$SP/bak/layoutComparison.ts" src/features/inspector/utils/ && cp "$SP/bak/InspectorBulkLayoutSection.tsx" src/features/inspector/components/ && git diff --stat
+
+[2026-12-08T06:25:56.544Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && npx playwright test -c playwright.zzc12.config.ts e2e/grid-flex-stage-c1-2.spec.ts e2e/grid-flex-stage-c1-1.spec.ts -g "C11-QA-01|C1-QA-01" --workers=3 2>&1 | tail -10
+
+[2026-12-08T06:26:56.243Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && npx vitest run src/features/inspector/utils/layoutEffectiveValues.test.ts src/features/inspector/components/InspectorGridFlexStageC1.test.tsx src/features/inspector/components/InspectorGridFlexStageC.test.tsx src/features/inspector/components/InspectorMultiNodeSummary.sharedControls.test.tsx src/features/inspector/components/InspectorBulkStructuredLayout.test.tsx src/features/inspector/components/InspectorFlexChildSection.test.tsx 2>&1 | tail -6; npx eslint src/features/inspector/utils/layoutEffectiveValues.ts src/features/inspector/utils/layoutComparison.ts src/features/inspector/components/InspectorBulkLayoutSection.tsx src/features/inspector/utils/layoutEffectiveValues.test.ts e2e/grid-flex-stage-c1-2.spec.ts; echo ESLINT=$?
+
+[2026-12-08T06:27:40.140Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && git diff -U0 -- src ':!*.test.ts' ':!*.test.tsx' | grep '^+' | grep -v '^+++' | grep -nE '\bas [A-Z{(a-z]|[a-zA-Z)\]]!\.|[a-zA-Z)\]]!\)|[a-zA-Z)\]]!;' ; echo SCAN_DONE; npx next build 2>&1 | tail -6
+
+[2026-12-08T06:28:39.578Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -n '70,90p' .gitignore; echo ---; ls -la docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt docs/reports/BC-17.7.1-Owner-Decisions.txt; grep -cE "<owner-mail-name>|@<mail-domain>|C:\\\\Users|C:/Users|<owner-surname>" docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt docs/reports/BC-17.7.1-Owner-Decisions.txt; grep -rlE "<owner-mail-name>|@<mail-domain>|C:\\\\Users|C:/Users|<owner-surname>" docs/reports/BC-17.7.C-evidence docs/reports/BC-17.7.C.1-evidence docs/reports/BC-17.7.C.1.1-evidence test-results/bc17-7-c1-2-probe test-results/bc17-7-c1-2 test-results/bc17-7-c1-1 2>/dev/null; echo PRIV_DONE
+
+[2026-12-08T06:28:46.107Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -noE ".{0,60}(<owner-mail-name>|@<mail-domain>|C:\\\\Users|C:/Users|<owner-surname>).{0,60}" docs/reports/BC-17.7.C.1.1-evidence/c1-recovered-commands.txt | head; git ls-files docs/reports/BC-17.7.C.1.1-evidence/c1-recovered-commands.txt; grep -rlE "C:\\\\Users|C:/Users|<owner-surname>|<mail-domain>" docs/reports/*-evidence 2>/dev/null
+
+[2026-12-08T06:29:00.563Z] (Bash)
+SP="<scratchpad>"; cat > "$SP/recover12.js" <<'EOF'
+const fs = require("fs");
+const lines = fs.readFileSync(process.argv[2], "utf8").split("\n").filter(Boolean);
+let started = false; const out = [];
+for (const line of lines) {
+  let e; try { e = JSON.parse(line); } catch { continue; }
+  const content = e.message?.content;
+  if (!started && e.type === "user") {
+    const text = typeof content === "string" ? content : Array.isArray(content) ? content.map((c) => c.text ?? "").join("") : "";
+    if (text.includes("BC-17.7.C.1.2") && text.includes("C11-QA-01")) started = true;
+  }
+  if (!started || e.type !== "assistant" || !Array.isArray(content)) continue;
+  for (const c of content) if (c.type === "tool_use" && (c.name === "Bash" || c.name === "PowerShell")) out.push(`[${e.timestamp}] (${c.name})\n${c.input.command}\n`);
+}
+console.log(out.length + " commands"); fs.writeFileSync(process.argv[3], out.join("\n"));
+EOF
+cd "$SP" && node recover12.js "<session-transcript.jsonl>" "$SP/c12-commands.raw.txt" && grep -c "" "$SP/c12-commands.raw.txt" && grep -o "^\[[^]]*\] ([A-Za-z]*)" "$SP/c12-commands.raw.txt" | head -60
+
+[2026-12-08T06:29:13.518Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && tail -40 docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt; grep -n "C.1.1\|C1-QA" docs/reports/BC-17.7.1-Owner-Decisions.txt | head -5
+
+[2026-12-08T06:29:23.059Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && cat >> docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt <<'EOF'
+
+======================================================================
+ADDENDUM — BC-17.7.C.1.2 (2026-12-08; text above unchanged)
+======================================================================
+No field added or removed; format 4.4 unchanged. Effective comparison
+only (display; nothing written), both corrections probe-backed in
+Chromium, Firefox and WebKit:
+- Flex basis main axis (C11-QA-01): row / row-reverse = the container's
+  INLINE axis, column / column-reverse = its BLOCK axis; width or height
+  follows the container's writing-mode (row in vertical-rl/-lr or
+  sideways-rl = height). The C.1.1 rule (row = width) was wrong in
+  vertical writing modes. Inline-axis % resolves to px but stays tagged a
+  percentage: equal to another resolved % when the px match (Shared),
+  Mixed when the px differ, Unknown beside an equal px length (a measured
+  size doesn't establish definiteness; Chromium sizes shrink-to-fit
+  containers differently for % and px). Block-axis % and calc() with %:
+  identity only (same value, same parent), Unknown otherwise.
+  writing-mode is read in the same single measurement pass.
+- Subgrid (C11-QA-02): an axis is active exactly when its computed
+  grid-template-columns / -rows is a subgrid line-name list ("subgrid []
+  …"). Supersedes the C.1.1 rule, which missed container-type
+  size/inline-size and content-visibility auto/hidden (inactive in every
+  engine) and a display:contents wrapper between the grids (active).
+  Authored subgrid flags stay preserved and displayed as authored.
+Details: BC-17.7.C.1.2 Closure-and-Verification report.
+EOF
+EV=docs/reports/BC-17.7.C.1.2-evidence && mkdir -p $EV/probes $EV/e2e $EV/snapshots && cp test-results/bc17-7-c1-2-probe/*.json $EV/probes/ && cp e2e/zzprobe12/probe.spec.ts $EV/probes/probe.spec.ts.txt && cp playwright.zzprobe12.config.ts $EV/probes/playwright.zzprobe12.config.ts.txt && for b in chromium firefox webkit; do cp test-results/bc17-7-c1-2/$b-basis.json $EV/e2e/$b-basis.json; cp test-results/bc17-7-c1-1/$b-effective.json $EV/e2e/c1-1-rerun-$b-effective.json; done && cp playwright.zzc12.config.ts $EV/playwright.zzc12.config.ts.txt && cat $EV/e2e/firefox-basis.json && ls -la $EV/* && ls -la test-results/bc17-7-c1-1/
+
+[2026-12-08T06:29:30.731Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -c "ADDENDUM — BC-17.7.C.1.2" docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt; ls test-results/; EV=docs/reports/BC-17.7.C.1.2-evidence && mkdir -p $EV/probes $EV/e2e $EV/snapshots && for b in chromium firefox webkit; do cp test-results/bc17-7-c1-2/$b-basis.json $EV/e2e/$b-basis.json && cp test-results/bc17-7-c1-1/$b-effective.json $EV/e2e/c1-1-rerun-$b-effective.json; done; ls -la $EV/e2e
+
+[2026-12-08T06:29:35.431Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && npx playwright test -c playwright.zzprobe12.config.ts 2>&1 | tail -3 && EV=docs/reports/BC-17.7.C.1.2-evidence && cp test-results/bc17-7-c1-2-probe/*.json $EV/probes/ && cp e2e/zzprobe12/probe.spec.ts $EV/probes/probe.spec.ts.txt && cp playwright.zzprobe12.config.ts $EV/probes/playwright.zzprobe12.config.ts.txt && cp playwright.zzc12.config.ts $EV/playwright.zzc12.config.ts.txt && cat $EV/e2e/webkit-basis.json && ls -la $EV/probes
+
+[2026-12-08T06:29:56.180Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project/docs/reports/BC-17.7.C.1.2-evidence/probes" && node -e '
+const fs=require("fs"); let bad=0, n=0, nb=0, badb=0; const re=/^subgrid\s*\[/;
+for (const e of ["chromium","firefox","webkit"]) {
+  const d=JSON.parse(fs.readFileSync(e+"-subgrid.json"));
+  for (const [id,v] of Object.entries(d)) { n+=2; if (re.test(v.computedColumns)!==v.columnsActiveByGeometry) {bad++;console.log("COL",e,id);} if (re.test(v.computedRows)!==v.rowsActiveByGeometry) {bad++;console.log("ROW",e,id);} }
+  const b=JSON.parse(fs.readFileSync(e+"-basis.json"));
+  for (const [id,v] of Object.entries(b)) { nb++; const dir=id.split("_")[1]; const inline=dir.startsWith("row");
+    const expectAxis = inline === (v.writingModeComputed.startsWith("horizontal")) ? "width":"height";
+    if (v.mainAxis!==expectAxis) {badb++;console.log("AXIS",e,id);}
+    if (inline && v.behaves!=="percentage") {badb++;console.log("INLINE-NOT-PCT",e,id);} }
+}
+console.log("subgrid axis checks",n,"mismatches",bad,"| basis cases",nb,"violations",badb);'
+
+[2026-12-08T06:30:16.002Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && EV=docs/reports/BC-17.7.C.1.2-evidence && cp docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt $EV/snapshots/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.snapshot-2026-12-08.txt && cp docs/reports/BC-17.7.1-Owner-Decisions.txt $EV/snapshots/BC-17.7.1-Owner-Decisions.snapshot-2026-12-08.txt && cat > $EV/c12-verification-matrix.txt <<'EOF'
+BC-17.7.C.1.2 — verification matrix (point-in-time, 2026-12-08)
+Engines: Chromium, Firefox, WebKit (Playwright Desktop Chrome / Firefox /
+Safari). Raw data: probes/<engine>-basis.json, probes/<engine>-subgrid.json,
+e2e/<engine>-basis.json, e2e/c1-1-rerun-<engine>-effective.json.
+
+A. C11-QA-01 — 25% flex basis, raw-HTML probe
+   4 writing modes (horizontal-tb, vertical-rl, vertical-lr, sideways-rl)
+   × 4 directions (row, row-reverse, column, column-reverse)
+   × 7 sizings (definite 400, definite 800, auto block, inline-flex auto,
+   absolute auto, stretched grid item 400, 100% of a 400 box)
+   = 112 cases per engine, 336 total, each with a px twin
+   (basis = 25% of the measured main content size).
+
+   Main axis = inline axis for row*, block axis for column*; physical side
+   follows writing-mode. 0 violations in 336 cases (the item resolves 25%
+   of that axis's content size in every inline-axis case).
+
+                         definite  auto-block  inline-flex/abs  grid-400  100%-of-400
+   inline axis (row*)    %         %           %                %         %
+   block axis (column*)  %         content     content          %         %
+   (identical in all three engines and all four writing modes)
+
+   % vs px twin (container AND item equal):
+   - equal wherever the container's main size is definite by layout;
+   - NOT equal: Chromium inline-flex / absolute shrink-to-fit on the
+     inline axis (container 230 vs twin larger), and in all engines the
+     vertical-mode inline axis of an auto-height block (Chromium 230 / FF /
+     WK 50 container); block-axis indefinite (content vs px, expected);
+   - grid-400 block-axis twins differ only because the twin is appended
+     into the wrapper grid's implicit auto row (probe artifact, the
+     original's % resolved).
+   → Rule: inline-axis % compares as px but only with other percentages
+     (Shared) / Mixed when px differ / Unknown beside an equal px length;
+     block-axis % and calc() with %: identity only.
+
+B. C11-QA-02 — subgrid applicability, raw-HTML probe
+   28 cases × 2 axes × 3 engines = 168 axis checks; activity measured by
+   GEOMETRY (the subgrid's items land on the parent's 100px/60px columns
+   or 30px/40px rows).
+   Active (all engines): grid or inline-grid subgrid (computes "grid" as a
+   grid item), inline-grid parent, relative, sticky, float, contain:size,
+   contain:inline-size, contain:style, a display:contents wrapper between
+   the grids, nested subgrid; axes independent (cols only, rows only,
+   both).
+   Inactive (all engines): block / flex parent, child display:flex,
+   absolute, fixed, contain layout / paint / strict / content,
+   container-type size / inline-size, content-visibility auto / hidden.
+   Computed value: active axis = "subgrid [] [] []" in every engine;
+   inactive = tracks or "0px" (Chromium, Firefox), bare "subgrid"
+   (WebKit), "none" for non-grid display.
+   "Active ⇔ computed value matches /^subgrid\s*\[/": 0 mismatches / 168.
+   C.1.1 rule mismatches (now fixed): container-size, container-inline-
+   size, cv-auto, cv-hidden (rule said active), contents-wrapper (rule
+   used the DOM parent: said inactive).
+
+C. In-editor (e2e/grid-flex-stage-c1-2.spec.ts), three engines, PASS
+   vertical-rl row 25% (400 high) + horizontal row 25% (400 wide) → Shared 100
+   vertical-rl rows 400 vs 800 high, equal widths → Mixed
+   25% vs 100px, both 100 rendered → Unknown
+   Same spec against the HEAD 08092b7 utilities (Chromium) → FAIL at the
+   Shared assertion (C.1.1 resolved the vertical row against the width).
+   e2e/grid-flex-stage-c1-1.spec.ts test 1 (C.1.1 cases, incl. subgrid
+   active vs Flex parent → Mixed), three engines → PASS.
+
+D. Unit: layoutEffectiveValues.test.ts 16/16 (basis inline/block in
+   horizontal + vertical modes, % vs px, calc(), unreadable writing mode;
+   subgrid computed per axis incl. WebKit bare "subgrid").
+EOF
+ls -la $EV $EV/snapshots
+
+[2026-12-08T06:30:22.204Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project/docs/reports/BC-17.7.C.1.2-evidence/probes" && node -e '
+const fs=require("fs");
+for (const e of ["chromium","firefox","webkit"]) { const b=JSON.parse(fs.readFileSync(e+"-basis.json")); const m={};
+ for (const [id,v] of Object.entries(b)) { if (v.equivalentToPx) continue; const [wm,dir,sz]=id.split("_"); const k=(dir.startsWith("row")?"inline":"block")+" "+(wm==="horizontal-tb"?"H":"V")+" "+sz; m[k]=(m[k]??0)+1; }
+ console.log(e, JSON.stringify(m)); }'
+
+[2026-12-08T06:30:30.048Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && node - <<'EOF'
+const fs=require("fs"); const f="docs/reports/BC-17.7.C.1.2-evidence/c12-verification-matrix.txt"; let s=fs.readFileSync(f,"utf8");
+const a=`   % vs px twin (container AND item equal):
+   - equal wherever the container's main size is definite by layout;
+   - NOT equal: Chromium inline-flex / absolute shrink-to-fit on the
+     inline axis (container 230 vs twin larger), and in all engines the
+     vertical-mode inline axis of an auto-height block (Chromium 230 / FF /
+     WK 50 container); block-axis indefinite (content vs px, expected);
+   - grid-400 block-axis twins differ only because the twin is appended
+     into the wrapper grid's implicit auto row (probe artifact, the
+     original's % resolved).`;
+const b=`   % vs px twin (container AND item main size equal), per engine:
+   - inline axis, Firefox and WebKit: equal in every sizing;
+   - inline axis, Chromium: NOT equal where the inline size is content-
+     based — inline-flex and absolute (all modes) and an auto block in the
+     vertical modes (container 230px for %, larger for the twin);
+   - block axis, all engines: not equal where indefinite (auto, inline-
+     flex, absolute: the % behaves as content; expected);
+   - "grid-stretched-400" twins differ on the wrapper grid's ROW axis
+     (block H, inline V) only because the twin is appended into the
+     wrapper grid's implicit auto row — a probe artifact; the original %
+     resolved against 400px in every engine.`;
+if(!s.includes(a)) throw new Error("x"); s=s.replace(a,b); fs.writeFileSync(f,s);
+EOF
+echo ok
+
+[2026-12-08T06:30:38.448Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && git check-ignore -v docs/reports/BC-17.7.C.1.1-evidence/c1-recovered-commands.txt docs/reports/BC-17.7.C.1.1-evidence/probes/chromium.json; echo "check-ignore exit=$?"; git check-ignore -v docs/reports/BC-17.7.C.1.1-Checkpoint-Summary.txt docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt; git show --stat --format="%h %s" 08092b7 -- docs/reports | cut -c1-110 | head -30; git config core.ignorecase
+
+[2026-12-08T06:30:45.032Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && for d in BC-17.7.C-evidence BC-17.7.C.1-evidence BC-17.7.C.1.1-evidence BC-17.7.C.1.2-evidence; do echo "== $d"; find docs/reports/$d -type f | sort | while read f; do if git ls-files --error-unmatch "$f" >/dev/null 2>&1; then st=tracked; elif git check-ignore -q "$f"; then st=IGNORED; else st=untracked-eligible; fi; printf "%-20s %7s  %s\n" "$st" "$(wc -c < "$f")" "${f#docs/reports/}"; done; done; git status --porcelain --ignored -- docs/reports/BC-17.7.C.1.2-evidence | head
+
+[2026-12-08T06:31:18.689Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -rn "systematic\|run-to-run" docs/reports/BC-17.7.C.1.1-*.txt docs/roadmap/milestones.md changelogs/2026-12-07* | cut -c1-200; grep -n "C.1.1" docs/roadmap/milestones.md | head
+
+[2026-12-08T06:31:21.101Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && sed -n '80,135p' docs/roadmap/milestones.md; grep -n "BC-17.25" docs/roadmap/milestones.md | head
+
+[2026-12-08T06:31:24.336Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -rn "BC-17.25" docs --include=*.md | cut -c1-180 | head
+
+[2026-12-08T06:31:39.565Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -n "^#\|^- \*\*\|^| " docs/roadmap/known-issues.md | tail -15; wc -l docs/roadmap/known-issues.md
+
+[2026-12-08T06:31:41.476Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && cat docs/roadmap/known-issues.md
+
+[2026-12-08T06:31:46.821Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && cat >> docs/roadmap/known-issues.md <<'EOF'
+
+### Multi-selection "Unknown" note always says the elements "couldn't be read"
+
+- **Found:** BC-17.7.C.1.2, 2026-12-08
+  (`docs/reports/BC-17.7.C.1.2-Closure-and-Verification.txt`, §5).
+- **What happens:** the Shared / Mixed / Unknown comparison also returns
+  Unknown when every element WAS read but the values can't be compared
+  reliably. Examples:
+  - a percentage flex basis beside an equal px length;
+  - a column-container percentage in two different parents.
+  The note under the row still says "Some selected elements couldn't be
+  read…" (`sharedExplanation` in
+  `src/features/inspector/types/sharedValue.ts`).
+- **Impact:** wording only. The state, the controls and every write are
+  correct; the note gives the wrong reason.
+- **Suggested fix:** give `SharedValue`'s unresolved case a reason ("not
+  readable" or "not comparable") and word the note per reason. Update the
+  Inspector tests that assert the current note text.
+- **Scope:** small; inspector feature only. Out of C.1.2's verification-
+  only scope.
+EOF
+echo ok
+
+[2026-12-08T06:31:51.026Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && rm -rf e2e/zzprobe12 playwright.zzprobe12.config.ts playwright.zzc12.config.ts && ls e2e | grep -i zz; ls | grep -i zz; netstat -ano | grep -E ":3000 .*LISTEN" ; echo PORT_CHECK_DONE; git status --porcelain
+
+[2026-12-08T06:31:55.025Z] (PowerShell)
+$c = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue; if ($null -eq $c) { "port 3000 free" } else { $c | Select-Object OwningProcess }
+
+[2026-12-08T06:32:09.506Z] (Bash)
+SP="<scratchpad>"; cd "$SP" && node recover12.js "<session-transcript.jsonl>" "$SP/c12-commands.raw.txt" && node -e '
+const fs=require("fs"); let s=fs.readFileSync(process.argv[1],"utf8");
+s=s.replace(/C:\/Users\/User\/AppData\/Local\/Temp\/claude\/[0-9a-f]+\/[0-9a-f-]+\/scratchpad/g,"<scratchpad>")
+   .replace(/C:\/Users\/User\/\.claude\/projects\/[^"\s]+\.jsonl/g,"<session-transcript.jsonl>")
+   .replace(/C:\/Users\/User\/\.claude\/projects\/[^"\s]*/g,"<claude-project-dir>");
+const head=`BC-17.7.C.1.2 — recovered command log (verbatim, in order)
+Source: this checkpoint's session transcript; every Bash / PowerShell tool
+command issued after the C.1.2 brief, with its UTC timestamp. Results are in
+BC-17.7.C.1.2-Closure-and-Verification.txt §4.
+Redactions (machine-specific, nothing else changed):
+  <scratchpad>                 = the session's local temporary folder
+  <session-transcript.jsonl>   = the local session log file
+  <claude-project-dir>         = the local assistant project folder
+Not shell commands, so not listed: file reads, Edit tool edits (to
+docs/reports/BC-17.7.C.1.1-Test-and-Performance.txt,
+BC-17.7.C.1.1-Checkpoint-Summary.txt, the C.1.1 changelog and
+docs/roadmap/milestones.md) and the Write tool reports.
+Final listed command = this log's own recovery (the redaction step and
+later reporting commands are described in the report §4).
+======================================================================
+
+`;
+fs.writeFileSync(process.argv[2], head+s);
+const left=(head+s).match(/C:\/Users|C:\\\\Users|<mail-domain>|<owner-surname>/g); console.log("remaining private matches:", left?left.length:0);' "$SP/c12-commands.raw.txt" "c:/Main Projects/Visual CSS Playground Project/docs/reports/BC-17.7.C.1.2-evidence/c12-recovered-commands.txt" && grep -c "^\[2026" "c:/Main Projects/Visual CSS Playground Project/docs/reports/BC-17.7.C.1.2-evidence/c12-recovered-commands.txt"
+
+[2026-12-08T06:32:20.143Z] (Bash)
+SP="<scratchpad>"; cat > "$SP/redact12.js" <<'EOF'
+const fs = require("fs");
+let s = fs.readFileSync(process.argv[2], "utf8");
+s = s
+  .replace(/C:\/Users\/User\/AppData\/Local\/Temp\/claude\/[0-9a-f]+\/[0-9a-f-]+\/scratchpad/g, "<scratchpad>")
+  .replace(/C:\/Users\/User\/\.claude\/projects\/[^"\s]+\.jsonl/g, "<session-transcript.jsonl>")
+  .replace(/C:\/Users\/User\/\.claude\/projects\/[^"\s]*/g, "<claude-project-dir>");
+const head = `BC-17.7.C.1.2 — recovered command log (verbatim, in order)
+Source: this checkpoint's session transcript. Every Bash / PowerShell tool
+command issued after the C.1.2 brief, with its UTC timestamp. Results are in
+BC-17.7.C.1.2-Closure-and-Verification.txt §4.
+Redactions (machine-specific; nothing else changed):
+  <scratchpad>                 = the session's local temporary folder
+  <session-transcript.jsonl>   = the local session log file
+  <claude-project-dir>         = the local assistant project folder
+Not shell commands, so not listed:
+  - file reads;
+  - Edit tool edits (BC-17.7.C.1.1-Test-and-Performance.txt,
+    BC-17.7.C.1.1-Checkpoint-Summary.txt, the C.1.1 changelog,
+    docs/roadmap/milestones.md);
+  - Write tool reports.
+The last listed command is this log's own recovery. The redaction step and
+later commands are described in the report's §4.
+======================================================================
+
+`;
+const out = head + s;
+fs.writeFileSync(process.argv[3], out);
+const left = out.match(/C:\/Users|C:\\Users|<mail-domain>|<owner-surname>/g);
+console.log("remaining private matches:", left ? left.length : 0);
+EOF
+cd "$SP" && node redact12.js "$SP/c12-commands.raw.txt" "c:/Main Projects/Visual CSS Playground Project/docs/reports/BC-17.7.C.1.2-evidence/c12-recovered-commands.txt" && grep -c "^\[2026" "c:/Main Projects/Visual CSS Playground Project/docs/reports/BC-17.7.C.1.2-evidence/c12-recovered-commands.txt" && wc -c "c:/Main Projects/Visual CSS Playground Project/docs/reports/BC-17.7.C.1.2-evidence/c12-recovered-commands.txt"
+
+[2026-12-08T06:32:22.892Z] (Bash)
+cd "c:/Main Projects/Visual CSS Playground Project" && grep -noE ".{0,50}(C:/Users|C:\\\\Users|<mail-domain>|<owner-surname>).{0,50}" docs/reports/BC-17.7.C.1.2-evidence/c12-recovered-commands.txt | head -14
+
+[2026-12-08T06:32:33.073Z] (Bash)
+SP="<scratchpad>"; cd "$SP" && node -e '
+const fs=require("fs"); let s=fs.readFileSync("redact12.js","utf8");
+s=s.replace(`.replace(/C:\\/Users\\/User\\/\\.claude\\/projects\\/[^"\\s]*/g, "<claude-project-dir>");`,
+`.replace(/C:\\/Users\\/User\\/\\.claude\\/projects\\/[^"\\s]*/g, "<claude-project-dir>")
+  .replace(/a\\\\?\\.<owner-surname>/gi, "<owner-mail-name>")
+  .replace(/<owner-surname>/gi, "<owner-surname>")
+  .replace(/<owner-first-name>/gi, "<owner-first-name>")
+  .replace(/<mail-domain>/gi, "<mail-domain>");`);
+s=s.replace(`  <claude-project-dir>         = the local assistant project folder`,`  <claude-project-dir>         = the local assistant project folder
+  <owner-…>, <mail-domain>     = personal-data search terms inside the
+                                 private-data scan commands`);
+s=s.replace(`const left = out.match(/C:\\/Users|C:\\\\Users|<mail-domain>|<owner-surname>/g);`,`const left = out.match(/C:\\/Users|<mail-domain>|<owner-surname>|<owner-first-name>/gi);`);
+fs.writeFileSync("redact12.js",s);' && grep -n "replace\|match(" redact12.js && node redact12.js "$SP/c12-commands.raw.txt" "c:/Main Projects/Visual CSS Playground Project/docs/reports/BC-17.7.C.1.2-evidence/c12-recovered-commands.txt"; cd "c:/Main Projects/Visual CSS Playground Project" && grep -ciE "C:/Users|C:\\\\Users|<mail-domain>|<owner-surname>|<owner-first-name>|AppData" docs/reports/BC-17.7.C.1.2-evidence/c12-recovered-commands.txt; grep -rliE "C:/Users|C:\\\\Users|<mail-domain>|<owner-surname>|<owner-first-name>|AppData" docs/reports/BC-17.7.C.1.2-evidence; echo SCAN_ALL_DONE
+
+[2026-12-08T06:32:48.299Z] (Bash)
+SP="<scratchpad>"; cd "$SP" && node recover12.js "<session-transcript.jsonl>" "$SP/c12-commands.raw.txt" && node redact12.js "$SP/c12-commands.raw.txt" "c:/Main Projects/Visual CSS Playground Project/docs/reports/BC-17.7.C.1.2-evidence/c12-recovered-commands.txt"; cd "c:/Main Projects/Visual CSS Playground Project" && grep -rciE "C:/Users|C:\\\\Users|AppData|<mail-domain>|<owner-surname>|<owner-first-name>" docs/reports/BC-17.7.C.1.2-evidence | grep -v ":0$"; echo SCAN_DONE

@@ -1,0 +1,28 @@
+{
+ "browserName": "webkit",
+ "rendered": {
+  "vA": {
+   "writingMode": "vertical-rl",
+   "itemMain": 100,
+   "computedBasis": "25%"
+  },
+  "vB": {
+   "writingMode": "vertical-rl",
+   "itemMain": 200,
+   "computedBasis": "25%"
+  },
+  "hC": {
+   "writingMode": "horizontal-tb",
+   "itemMain": 100,
+   "computedBasis": "25%"
+  },
+  "vD": {
+   "writingMode": "vertical-rl",
+   "itemMain": 100,
+   "computedBasis": "100px"
+  }
+ },
+ "verticalVsHorizontal": "Shared 100",
+ "verticalHeights": "Mixed",
+ "percentVsLength": "Unknown"
+}

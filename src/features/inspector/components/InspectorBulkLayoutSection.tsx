@@ -94,7 +94,7 @@ interface InspectorBulkLayoutSectionProps {
 export function InspectorBulkLayoutSection({ nodes, parents, measured, actions }: InspectorBulkLayoutSectionProps) {
   const ids = nodes.map((node) => node.id);
   const setPatch = useEditorStore((state) => state.setElementsLayoutPatch);
-  const lines = compareContainerLayouts(nodes, parents, measured);
+  const lines = compareContainerLayouts(nodes, measured);
   const shared = (field: LayoutField) => sharedLayoutValue(ids, field, measured);
   const isGrid = getFlowLayoutSettings(nodes[0]).display === "grid";
 

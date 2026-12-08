@@ -99,7 +99,7 @@ within a milestone are scoped and approved when that milestone starts.
     - The track editor states the auto-repeat minimum.
     - Format 4.4 is unchanged.
 
-  - BC-17.7.C.1.1 final QA corrections (awaiting external QA review):
+  - BC-17.7.C.1.1 final QA corrections (committed 08092b7):
     - Effective comparison is context-aware: grid placement spans, reversed
       flex directions and wrap-reverse, percentage flex basis in column
       containers, and per-axis subgrid activity.
@@ -112,8 +112,30 @@ within a milestone are scoped and approved when that milestone starts.
     - The notice for an undefined named area no longer promises a location.
     - Format 4.4 is unchanged.
 
+  - BC-17.7.C.1.2 final verification and evidence retention (awaiting
+    external QA review):
+    - Percentage flex basis: the main axis follows the container's
+      writing mode (a row in a vertical mode runs along the height). A
+      percentage equals a px length only as Unknown.
+    - Subgrid is active per axis exactly when the browser computes a
+      subgrid line-name list. This also covers `container-type` and
+      `content-visibility`, which C.1.1 missed.
+    - Both rules are probed in three engines.
+    - Stage C to C.1.2 evidence is retained in tracked `-evidence/`
+      folders, with a manifest.
+    - Format 4.4 is unchanged.
+
   Reports: `docs/reports/BC-17.7.C-*.txt`, `docs/reports/BC-17.7.C.1-*.txt`,
-  `docs/reports/BC-17.7.C.1.1-*.txt`.
+  `docs/reports/BC-17.7.C.1.1-*.txt`, `docs/reports/BC-17.7.C.1.2-*.txt`.
+
+- **BC-17.25 — carried-forward requirement (from BC-17.7.C.1.2):** the
+  C.1 → C.1.1 multi-selection timings were single runs per version and
+  size. Measurement counts and stylesheet-write behaviour are proven
+  unchanged; timing equivalence is not. Re-measure with repeated runs
+  (median and spread per size and version) before any regression or
+  equivalence claim. This sits alongside the existing BC-17.25 items:
+  measurement consolidation, small- and large-selection latency, and
+  parallel Inspector test contention.
 
 - **BC-17.7.D — requirement from owner decision OD-C1-1 (Option B):**
   - Extend the typed Grid track model with `min()`: schema, Inspector

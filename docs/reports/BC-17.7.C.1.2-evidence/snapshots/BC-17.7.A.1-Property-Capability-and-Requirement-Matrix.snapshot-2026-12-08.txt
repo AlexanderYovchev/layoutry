@@ -1,0 +1,401 @@
+BC-17.7.A.1 — PROPERTY CAPABILITY AND REQUIREMENT MATRIX
+A-QA-05 (conditional authoring contract) and A-QA-06 (exact field-level reconciliation).
+Date: 2026-12-02. Format 4 revision 3. Authority: BC-17.7.1 Current Capability and Gap
+Audit (requirement tables §1–§7), BC-17.7.1 Proposed Architecture §1–§5 + QA-01…QA-08
+addendum, BC-17.7.1 Owner Decisions + addendum (OD-1 C, OD-2 A, OD-3 A without size/weight,
+OD-4 A), BC-17.7.1 Implementation Plan (stages B–H).
+
+======================================================================
+0. HOW TO READ THIS MATRIX
+======================================================================
+Paths: N. = element node (Default base groups), R. = a StyleRule's `groups` (partial).
+Schemas live in src/features/editor/schemas/extendedStylingSchemas.ts (X) and
+editorDocumentSchema.ts / stylingFoundationSchemas.ts (D). Types in editor/types/.
+
+Columns used per row:
+  Field     exact TypeScript path
+  Valid.    validator and bounds (S = signed allowed, ≥0 = non-negative)
+  Def       Default authorable (Y = by a command today; P = persisted-only, its stage
+            adds the control/command)
+  Cond      conditional (state) authoring contract:
+              STATE  = may be authored per state when its stage lands (approved)
+              D-ONLY = permanently Default-only (approved restriction)
+              E/F/G  = state authoring arrives in that stage (rule group exists now)
+  Ctx       required element/parent context (inactive, never deleted, when unmet)
+  Free      Free-layout restriction
+  Pseudo    pseudo-element allow-lists (Stage A: authoritative lists unchanged;
+            the new typography fields are NOT on any list yet → refused on every
+            pseudo target until 17.7.B extends the lists per O15)
+  Cmp/Insp  compiler stage / Inspector stage
+  Tests     existing automated tests (A = Stage A, A1 = this checkpoint)
+
+Five data categories (A-QA-05), and where each is enforced:
+  1 Structurally invalid persisted data .... rejected by the strict schema on load
+     (invalid-structure) or by the migration (migration-failed); never stored.
+  2 Valid but contextually inactive ......... stored, kept, reported by
+     computeInactiveStyling (context-inapplicable / group-/field-not-applicable).
+  3 Valid persisted-only Stage A capability . stored, kept; rule groups report
+     "awaiting-stage" + stage (A.1, new reason); base-group fields are kept and not
+     printed (the Inspector shows InspectorSavedValueNote where a control would
+     overwrite one — Stage A).
+  4 Permanently Default-only ................ refused at the state-write boundary
+     (applyInCondition / groupAuthorability / DEFAULT_STATE_ONLY_TYPOGRAPHY_FIELDS);
+     stored ones (older/hand-made rules) report context-limitation, kept.
+  5 Awaiting its functional stage ........... = 3 until the stage; listed per row.
+No category deletes data. Tests: conditionalRestrictions.test.ts (A1, 23),
+partialConditionalGroups.test.ts (A1, 27), inactiveStyling.test.ts (existing).
+
+State-write boundary facts verified by A1 (conditionalRestrictions.test.ts):
+- Refused per state: direction, unicode-bidi, writing-mode, text-orientation,
+  counter operations, transitions (BC-17.11), Free-layout geometry (BC-13), every
+  field outside a pseudo target's allow-list, every 4.3 typography field on a pseudo
+  target.
+- Never stored in a rule: every element property (layout mode Free/Flow, content-
+  layout display incl. Normal Flow, Width/Height size + flowOffset, Flex container,
+  Flex item, Grid item, columns, scroll incl. scroll-behavior and vendor sizes,
+  border image). REGISTERED PRE-EXISTING GAP (BC-17.5 routing, unchanged at
+  6b9a041): a direct store call that writes one of these while a state is selected
+  applies it to the element itself (Default), because the boundary applies every
+  non-group change to the node. The Inspector hides these controls in states
+  (STATE_HIDDEN, stateGeometryLimits); the Canvas resize path is OD-1 (Stage E). The
+  BC-17.5 comment "the store refuses them too" is therefore inaccurate for element
+  properties; Stage E must refuse them at the boundary when it adds the size/layout
+  rule groups (requirement E-R1 below). Not changed in A.1 (OD-1 functional work is
+  Stage E; changing the routing now would change Canvas resize in states).
+
+======================================================================
+1. SIZING (Audit §4; QA-07; OD-4) — stage D (values), E (states)
+======================================================================
+Field / Valid. / Def / Cond / Ctx / Free / Pseudo / Cmp,Insp / Tests
+N.size.width, N.size.height
+  Valid: X elementSizeSchema: per axis SizeLength {value, unit ∈ px % rem em vw vh dvh
+  svh lvh dvw svw lvw} or {keyword ∈ auto min-content max-content fit-content stretch};
+  px carries ANY finite number (A1, history: format ≤ 4.2 `finite`), other units 0…1e6;
+  never fr/none. Empty object refused. Independent axes; unset = CSS initial; explicit
+  {keyword:"auto"} distinct from unset.
+  Def: Y for px pairs (resize, Inspector W/H through flowGeometryOf/withFlowGeometry);
+  P for relative units/keywords/single axis (Inspector note; resize and bulk refuse —
+  A-QA-04). Cond: E (R.size). Ctx: Flow/Flex/Grid children; Free children never use it
+  (freeLayout owns geometry; a stored size on a Free child is not rendered). Free: N/A.
+  Pseudo: none (B/A get size in E only where box-shaped — architecture §5).
+  Cmp: px pair now (elementDimensionsStyle, byte-identical), other forms D.
+  Insp: D. Tests: extendedStylingSchemas (A), independentSizeCommands (A),
+  projectFormatV4r3(+Compatibility A1), useEditorStore.bulkSizeAtomicity (A1),
+  flowSizeInvalidation (A1).
+N.flowOffset {x, y}
+  Valid: finite S, non-zero only (A1: unbounded, history). Def: Y (resize west/north
+  only). Cond: never a rule field (an artifact of the px resize). Cmp: margins now.
+R.size  Valid: X ruleSizeSchema = authoring range (≥0, ≤1e6). Cond: E (A1: awaiting-stage).
+N.sizeConstraints.minWidth/minHeight  Valid: X minConstraintSchema = legacy px number
+  (finite, as ≤4.2) | SizeLength ≥0 | keyword (auto min-content max-content fit-content
+  stretch). maxWidth/maxHeight: legacy number | SizeLength | keyword (none min-content
+  max-content fit-content stretch; never auto). Def: Y px (Inspector), P typed.
+  Cond: STATE (already a projected group; typed values arrive with D).
+  Free: a Free child's limits are D-ONLY per state (BC-13, existing). Cmp: px now, typed D.
+N.logicalSize.inlineSize/blockSize/min*/max* Valid: D logicalSize*ValueSchema = legacy
+  CssLength (as since 4.0) | property-specific typed value. Def: Y legacy, P typed.
+  Cond: STATE (projected). Ctx: logicalSize predicate (Free children physical).
+N.aspectRatio  unchanged (Default); R.aspectRatio Cond: E (awaiting-stage).
+Logical resize keywords (resize: block|inline): NOT PERSISTED BY DESIGN — the `resize`
+  property is BC-17.12 (approved); 17.7 only reserves the values (Audit §4, §6).
+
+======================================================================
+2. FLEXBOX AND GRID (Audit §2; QA-04) — stage C (Default), E (states)
+======================================================================
+Flex container N.flowLayout.flex: direction, wrap, justifyContent (start center end
+  space-between space-around space-evenly), alignItems (start center end stretch),
+  alignContent? (… stretch) — unchanged; rowGap/columnGap: X gapValueSchema = legacy
+  px number (finite) | SizeLength ≥0 (independent row/column). Def: Y legacy, P typed
+  gaps. Cond: E (R.flowLayout.flex, partial, never a display mode).
+Flex item N.flexChild: grow, shrink (finite), alignSelf (auto start center end stretch),
+  basis: X flexBasisSchema = legacy number | "auto" | SizeLength ≥0 | keyword (content
+  min-content max-content fit-content); order: int −1000…1000 (S). Def: Y legacy, P
+  typed basis/order. Cond: E (R.flexChild partial). Ctx: parent is Flex (else inactive).
+Grid container N.flowLayout.grid: columns 1–4 / rows auto|1–4 presets (kept, compatible),
+  rowGap/columnGap (as flex), template {columns?, rows?} (X trackListSchema),
+  areas (X gridAreasSchema), autoFlow {direction row|column, dense?: true},
+  autoRows/autoColumns (1–4 TrackSize), justifyItems/alignItems (start center end
+  stretch), justifyContent (… space-evenly), alignContent (… stretch),
+  subgrid {columns?: true, rows?: true}. Cross-field (within ONE group): subgrid axis
+  ⇒ no template for that axis (findGridContainerProblem).
+  Track size: length (SizeLength ≥0) | keyword (auto min-content max-content) | fr
+  (0…1000) | minmax(min = inflexible only, max = inflexible|fr) | fit-content(limit
+  length). Repeat: count 1–12 | auto-fill | auto-fit; 1–12 plain tracks; no nesting.
+  Limits (QA-04): ≤24 list entries, ≤96 expanded tracks, one auto-repeat, auto-repeat
+  ⇒ every track fixed-size, unique entry ids; areas ≤12×12, rectangular names
+  [a-z][a-z0-9-]{0,31}, CSS keywords reserved, "." empty; lines −100…100, never 0.
+  Def: Y presets/gaps, P everything typed. Cond: E (R.flowLayout.grid partial).
+Grid item N.gridChild: columnStart/rowStart (number|auto), columnSpan/rowSpan (legacy
+  finite), columnEnd/rowEnd (line ±1…100), area (name), justifySelf/alignSelf (auto
+  start center end stretch), order (int ±1000). Cross-field within ONE group: end line
+  ⇒ span 1; area ⇒ start auto, spans 1, no end lines (findGridChildProblem).
+  Def: Y legacy, P new. Cond: E (R.gridChild partial). Ctx: parent is Grid.
+place-items / place-content / place-self: NOT STORED AS SHORTHANDS — fully represented
+  by the longhand pairs above (justify-/align-items, -content, -self). Authoring
+  contract (C/E): a "place" control writes both longhands in the same group; the
+  compiler prints longhands; Mixed/reset per longhand. No redundant shorthand field.
+Partial-rule / cascade contract (A-QA-02): documented on findGridChildProblem; each
+  rejected pair is two forms of ONE CSS longhand; across Default + rules the per-
+  property (per-longhand) cascade decides; nothing inactive, deleted or copied.
+
+======================================================================
+3. TYPOGRAPHY (Audit §1; QA-05; OD-3) — stage B; all STATE except direction family
+======================================================================
+All in N.typography / R.typography (projected group: state edits already routed; a
+4.3 field in a state rule is stored, persisted-only until B). Pseudo: refused on every
+target until B extends the lists (O15). Cmp/Insp: B. Tests: extendedStylingSchemas (A),
+typographyDispatch (A1, schema equivalence), conditionalRestrictions (A1).
+  textTransform        enum (none capitalize uppercase lowercase full-width …)
+  wordSpacing          {keyword normal} | length px rem em %, S, |v| ≤ 10,000
+  whiteSpace           normal pre pre-wrap pre-line nowrap break-spaces
+  textWrap             wrap nowrap balance pretty stable
+  textOverflow         clip ellipsis (needs overflow hidden + nowrap: preset writes
+                       them explicitly in B; the compiler never adds them)
+  lineClamp            int 1…20 (prints -webkit- forms only with unset/block display)
+  textShadow           list ≤ 8 {id unique, enabled, offsetX/offsetY S px rem em,
+                       blur ≥0 optional, colour}; ORDER = list order; disabled entries
+                       kept, not printed
+  textDecorationStyle  solid double dotted dashed wavy
+  textDecorationColor  colour string (≤128, no control characters)
+  textDecorationThickness {keyword auto|from-font} | length ≥0
+  textUnderlineOffset  {keyword auto} | length S
+  textUnderlinePosition enum (auto under left right, combinations)
+  fontVariantCaps / fontKerning / fontOpticalSizing  enums
+  fontVariantNumeric   typed flags {figure, spacing, fraction, ordinal, slashedZero}
+  fontVariantLigatures {keyword normal|none} | flags {common, discretionary,
+                       historical, contextual}
+  fontStretch          keyword | {percent 50…200}
+  fontFeatureSettings  ≤16 {tag ∈ allow-list incl. ss01–ss20, value int 0…99},
+                       unique tags (SEPARATE from variations — QA-05)
+  fontVariationSettings ≤16 {axis wght|wdth|ital|slnt|opsz or 4 [A-Z0-9], value S
+                       |v| ≤ 10,000}, unique axes
+  textIndent           length S (px rem em %); hanging/each-line: later (Audit §1)
+  hyphens              none manual auto
+  wordBreak / overflowWrap / lineBreak  enums
+  verticalAlign        keyword (baseline sub super text-top text-bottom middle top
+                       bottom) | length S
+  textEmphasis         {style: {keyword none} | {fill filled|open, shape}, colour,
+                       position} non-empty
+  textAlign            + start | end (logical text alignment; additive enum)
+  direction, unicodeBidi, writingMode, textOrientation — D-ONLY (approved; refused
+                       per state, stored ones context-limitation). sideways-rl/-lr:
+                       added only after the 17.7.B V3 visual check (architecture §1);
+                       if added it is an enum widening that needs its own revision.
+  Container typography inheritance (OD-3 A, excluding font size and weight): NOT A
+                       PERSISTED FIELD — an inheritance bridge in the compiler (B) over
+                       the existing container typography group.
+Signed vs non-negative (QA-07 + A-QA-06 check): signed where CSS allows negatives —
+  wordSpacing, textIndent, textUnderlineOffset, verticalAlign length, shadow offsets,
+  font variation values, letterSpacing (existing CssLength); non-negative where CSS
+  forbids them — shadow blur, decoration thickness, sizes, gaps, radii, column rule
+  width, border-image widths/outsets/slices, scrollbar radii, scroll-padding (A1
+  fix; scroll-margin stays signed). Verified field by field
+  in extendedStylingSchemas.test.ts (A) — no generic non-negative validator is applied
+  to a signed property.
+
+======================================================================
+4. NORMAL FLOW, FLOAT, CLEAR, MULTI-COLUMN (Audit §3; OD-2) — stage F
+======================================================================
+N.flowLayout.display "normal"  Normal Flow mode (Block unchanged). D-ONLY (a display-
+  mode switch changes children's applicability). Cmp/Insp: F.
+N.display.float  + "none" (left right inline-start inline-end were ≤4.2 for drop caps);
+  N.display.clear none left right both inline-start inline-end. Def: P. Cond: STATE
+  in F (projected display group; the store already routes it, values persisted-only).
+  Ctx: parent establishes block flow (Normal Flow) — inactive elsewhere; Free children
+  never. Pseudo: unchanged (FLT float only).
+N.columns / R.columns  count 1–12 | {keyword auto}; width positive length (px rem em vw…
+  not %) | auto; gap SizeLength | normal; rule {width 0…1000 px rem em, style, colour};
+  fill balance|auto; span none|all. Ctx: Normal-Flow block containers and text
+  elements. Cond: F (awaiting-stage).
+
+======================================================================
+5. BORDERS, RADII, BORDER IMAGE (Audit §5) — stage G (D for logical side)
+======================================================================
+N.borderRadius.topLeft/… and radiusLogical.startStart/…: existing CssLength or
+  elliptical {x, y} each ≥0 px rem em %. Physical/logical coexist (physical-then-
+  logical print order, as BC-17.4). Def: Y circular, P elliptical. Cond: STATE.
+N.borderImage / R.borderImage  source: {kind gradient, gradient (existing model)} |
+  {kind image, src (background-image URL rule — A-QA-03)}; slice: four sides each
+  {number 0…10,000} | {percent 0…100}, fill?: true; width: four sides each length ≥0
+  | number | auto; outset: four sides length ≥0 px rem em | number; repeat {x, y} ∈
+  stretch repeat round space (independent axes); boxDecorationBreak slice|clone.
+  Independent side values: always four explicit sides (a "linked" UI writes four).
+  Radius interplay: border-image ignores border-radius for the image (CSS); stored
+  independently, no conversion. Def: P. Cond: G (awaiting-stage). Security: src under
+  the background-image persistence rule; export URL policy + cssValueSafety in G.
+
+======================================================================
+6. SCROLL AND SCROLLBARS (Audit §3; QA-06) — stage G
+======================================================================
+N.scroll / R.scroll: snapType {axis x|y|block|inline|both, strictness} | none;
+  snapAlign {block, inline}; snapStop; padding/margin physical edges + paddingLogical/
+  marginLogical (blockStart blockEnd inlineStart inlineEnd), px rem em %, |v| ≤ 1e6:
+  margin S (CSS allows negative scroll-margin), padding ≥0 (CSS rejects negative
+  scroll-padding — A1 FIX: Stage A accepted signed padding; corrected, test added);
+  behavior auto|smooth — D-ONLY (behavioural); overscroll {x?, y?} auto contain none;
+  scrollbar.color {thumb, track}; scrollbar.width auto|thin|none; scrollbar.webkit
+  {size int 2…32 (D-ONLY: reflows), bar.background, track {background, radius},
+  thumb {background, radius}, thumbHover.background} — fixed part names, fixed
+  property allow-list per part, strict objects: unknown parts/properties and any
+  selector text are rejected (tests A). Ctx: scroll containers (overflow ≠ visible);
+  snapAlign/snapStop/margin on their children. Cond: G except behavior and webkit size
+  (D-ONLY). Browser-specific printing (Chromium ignores ::-webkit parts when the
+  standard properties are set; WebKit ignores the standard ones) = G.
+
+======================================================================
+7. CURSOR (Audit §3) — stage G
+======================================================================
+N.display.cursor: keyword (as ≤4.2) | {image: {kind image, src}, hotspot? {x, y int
+  0…128}, fallback keyword (required)}. Def: P image. Cond: STATE (projected display
+  group; image form persisted-only until G). src policy: A-QA-03.
+
+======================================================================
+8. STATE-SPECIFIC GROUPS (Audit §7; BC-17.5.2 D1) — stage E
+======================================================================
+R.size, R.aspectRatio, R.flowLayout {flex?, grid?} (never display; nested groups must
+be non-empty — A1), R.flexChild, R.gridChild (partial; within-rule cross-field rules
+only) — awaiting-stage E. R.columns F, R.scroll/R.borderImage G. Free contexts keep
+their LIMITs. Requirements carried to Stage E: E-R1 refuse element-property writes in
+a state at the boundary (gap above) instead of applying them to Default; E-R2 extend
+PROJECTED_STYLE_GROUP_KEYS and RULE_GROUPS_OF (size → size, aspectRatio, …) so section
+resets in states also clear the new groups; E-R3 remove the "awaiting-stage" entry of
+each group it activates.
+
+======================================================================
+9. REQUIREMENT RECONCILIATION SUMMARY (A-QA-06)
+======================================================================
+Every Audit row with status MISS/PART in §1–§7 maps to an exact path above, except:
+- logical resize keywords — approved non-persisted (BC-17.12 owns `resize`);
+- place-* shorthands — represented by longhands (contract §2);
+- container typography inheritance — approved compiler behaviour (OD-3), not a field;
+- sideways writing modes — conditional on 17.7.B V3 check (architecture §1);
+- text-indent hanging/each-line — "later" in the Audit (not BC-17.7).
+No requirement was found missing from the persisted model. Validators found incorrect
+and fixed in A1: the A-QA-01 persistence range (node size px / flowOffset), the empty
+nested rule layout groups (A-QA-02), and signed scroll-padding (A-QA-06: now ≥0).
+No Stage A file can hold a negative scroll padding that was previously valid AND
+written by a build (no command writes scroll yet; the frozen 4.3 fixture uses 16px).
+Missing automated tests identified and added in A1: historical value categories,
+forged 4.3 content, partial-group cascade scenarios, image-source policy parity,
+dispatch equivalence, awaiting-stage classification, size invalidation counts.
+Remaining test gaps (by design, functional stages): rendering of every P field (B–G),
+Inspector controls (B–G), CSS clipboard for columns/scroll/borderImage (G/F).
+
+======================================================================
+ADDENDUM — BC-17.7.B status (2026-12-02; matrix text above unchanged)
+======================================================================
+§3 Typography: every field is now authorable (Default and STATE as listed;
+direction family D-ONLY), compiled and printed in Design/Preview/Export
+(category 3 → functional). Pseudo allow-lists extended (BC-17.7.B Report 4 §2).
+writingMode gains sideways-rl/-lr in format 4.4. OD-3 inheritance bridge is
+compiler behaviour (no field). Details: BC-17.7.B Report 2.
+
+======================================================================
+ADDENDUM — BC-17.7.C status (2026-12-07; matrix text above unchanged)
+======================================================================
+Grid and Flexbox (Layout) fields are now authorable in the Default state,
+compiled, and printed in Design, Preview and Export. They are now
+functional (category 3):
+- flex: alignContent, typed row/column gaps;
+- flexChild: basis (length in any unit, or keyword), order;
+- grid: template.columns and template.rows (typed track lists), areas,
+  autoFlow (+ dense), autoRows / autoColumns, justify/alignItems,
+  justify/alignContent, typed gaps, subgrid.columns and subgrid.rows
+  (active only inside a parent Grid);
+- gridChild: area, columnEnd and rowEnd, justify/alignSelf, order.
+QA-04 validation runs before mutation in the store. A1-2 exclusivity is
+enforced by the controls (area vs lines, end line vs span, subgrid vs
+template). Layout inside style rules (flowLayout / flexChild / gridChild in
+conditional groups) stays persisted-only until Stage E. Details: BC-17.7.C
+Report 1.
+
+======================================================================
+ADDENDUM — BC-17.7.C.1 final Stage C coverage (2026-12-07; text above unchanged)
+======================================================================
+No field added or removed; format 4.4 unchanged. Changes to how the
+Stage C fields above are offered:
+- Combined controls (C-QA-06): Place items (grid), Place content (grid;
+  flex only while wrapping) and Place self (grid item). Each writes BOTH
+  longhands (justify-/align-items, -content, -self) in one Undo step. No
+  shorthand field is persisted; the longhand rows stay. Flex has no Place
+  items or Place self (justify-items/-self don't apply to flex items).
+- Multi-selection (C-QA-01/02): Layout / Grid item / Flex item compare
+  EFFECTIVE (computed) values, measured once per element and normalized
+  (16px = 1rem; 1em per font size; % gaps against each content box;
+  normal/legacy and auto self alignment as the alignment they behave as;
+  span 1 = auto). Authored track structure and resolved track geometry are
+  reported separately. When settings differ, compatible per-field bulk
+  controls (gaps, alignment, place-*, flow, dense, presets, columns/rows,
+  area, self alignment, order, grow/shrink) write only their own field on
+  every element; each element keeps its other settings. Explicit whole-
+  record operations: grid preset, "Use … on all", "Reset …".
+- Grammar in the editor (C-QA-03): in a track list with an auto-fill/
+  auto-fit repeat, every other track and every track of a fixed repeat
+  offers only fixed sizes; a minmax keeps one fixed (length) side. The
+  schema grammar itself was already complete (QA-04).
+- Placement (C-QA-05): an end line no longer clamps its start line to the
+  explicit tracks (implicit tracks, as CSS). Direct, bulk and clipboard
+  writes use the same validation and clamp. Paste notices name a missing
+  named area and an inactive subgrid.
+- Guidance (C-QA-04): the track editor states the auto-repeat minimum
+  (e.g. the "Auto-fill cards" preset's 160px) and that a narrower container
+  overflows natively.
+Details: BC-17.7.C.1 Correction-and-Verification report.
+
+======================================================================
+ADDENDUM — BC-17.7.C.1.1 (2026-12-07; text above unchanged)
+======================================================================
+No field added or removed; format 4.4 unchanged.
+- Effective comparison (C1-QA-01): placement compares the canonical
+  computed placement per axis (span 1 = auto only opposite a non-span edge;
+  both-span → the end span is ignored; auto/span N = span N/auto); flex
+  alignment keeps flex-start/flex-end distinct from start/end under
+  row-reverse/column-reverse and wrap-reverse (RTL and vertical writing
+  modes stay equal, as measured); a percentage flex basis in a column
+  container compares by identity only (indefinite heights can't be told
+  from computed styles) → Unknown, never Shared, across different parents;
+  subgrid is "active" per axis only for display grid + parent grid + not
+  absolutely positioned + no layout/paint containment.
+- Bulk coverage (C1-QA-02): every single-selection Flexbox/Grid control now
+  has a bulk form. New: typed column/row track lists, implicit track sizes,
+  named areas, subgrid per axis (container); start line / end line / span
+  per axis (grid item); flex basis Auto / Fixed (any size unit) / content
+  keyword (flex item). Structured values that differ are Mixed and change
+  only through an explicit replace action. An explicitly chosen value
+  reaches every element even when the primary already has it.
+  Bulk gaps remain px (the shared effective value is px).
+- Implicit tracks (C1-QA-03): all 4 auto-row/auto-column sizes can be
+  reordered (move up/down) as well as authored, edited and removed.
+  Auto-repeat grammar asymmetry verified in Inspector and schema:
+  minmax(120px, 1fr), minmax(120px, max-content), minmax(min-content,
+  120px) valid; minmax(1fr, 120px) and minmax(auto, 1fr) not authorable.
+- OD-C1-1 Option B (approved): min() track breadth is a BC-17.7.D
+  requirement (schema + Inspector + compiler); new Auto-fill cards presets
+  then write repeat(auto-fill, minmax(min(160px, 100%), 1fr)); existing
+  tracks are never converted. Not implemented in C.1.1.
+Details: BC-17.7.C.1.1 Correction-and-Verification report.
+
+======================================================================
+ADDENDUM — BC-17.7.C.1.2 (2026-12-08; text above unchanged)
+======================================================================
+No field added or removed; format 4.4 unchanged. Effective comparison
+only (display; nothing written), both corrections probe-backed in
+Chromium, Firefox and WebKit:
+- Flex basis main axis (C11-QA-01): row / row-reverse = the container's
+  INLINE axis, column / column-reverse = its BLOCK axis; width or height
+  follows the container's writing-mode (row in vertical-rl/-lr or
+  sideways-rl = height). The C.1.1 rule (row = width) was wrong in
+  vertical writing modes. Inline-axis % resolves to px but stays tagged a
+  percentage: equal to another resolved % when the px match (Shared),
+  Mixed when the px differ, Unknown beside an equal px length (a measured
+  size doesn't establish definiteness; Chromium sizes shrink-to-fit
+  containers differently for % and px). Block-axis % and calc() with %:
+  identity only (same value, same parent), Unknown otherwise.
+  writing-mode is read in the same single measurement pass.
+- Subgrid (C11-QA-02): an axis is active exactly when its computed
+  grid-template-columns / -rows is a subgrid line-name list ("subgrid []
+  …"). Supersedes the C.1.1 rule, which missed container-type
+  size/inline-size and content-visibility auto/hidden (inactive in every
+  engine) and a display:contents wrapper between the grids (active).
+  Authored subgrid flags stay preserved and displayed as authored.
+Details: BC-17.7.C.1.2 Closure-and-Verification report.

@@ -1,0 +1,758 @@
+{
+ "grid-cols": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "70px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": false
+ },
+ "grid-rows": {
+  "computedColumns": "160px",
+  "computedRows": "subgrid [] [] []",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    160,
+    30
+   ],
+   "i2": [
+    0,
+    30,
+    160,
+    40
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": true
+ },
+ "grid-both": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "subgrid [] [] []",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    30
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    30
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": true
+ },
+ "inline-grid-cols": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "70px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": false
+ },
+ "inline-grid-rows": {
+  "computedColumns": "160px",
+  "computedRows": "subgrid [] [] []",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    160,
+    30
+   ],
+   "i2": [
+    0,
+    30,
+    160,
+    40
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": true
+ },
+ "parent-inline-grid-cols": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "70px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "inline-grid",
+  "gridParentDisplay": "inline-grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": false
+ },
+ "parent-block-cols": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "block",
+  "gridParentDisplay": "block",
+  "items": {
+   "i1": [
+    0,
+    0,
+    300,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    300,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "parent-flex-cols": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "flex",
+  "gridParentDisplay": "flex",
+  "items": {
+   "i1": [
+    0,
+    0,
+    0,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    0,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "child-flex-cols": {
+  "computedColumns": "subgrid",
+  "computedRows": "none",
+  "display": "flex",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    0,
+    70
+   ],
+   "i2": [
+    0,
+    0,
+    0,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "abs-cols": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "absolute",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    0,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    0,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "fixed-cols": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "fixed",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    0,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    0,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "relative-cols": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "70px",
+  "display": "grid",
+  "position": "relative",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": false
+ },
+ "sticky-cols": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "70px",
+  "display": "grid",
+  "position": "sticky",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": false
+ },
+ "float-cols": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "70px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": false
+ },
+ "contain-layout": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "static",
+  "contain": "layout",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    160,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    160,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "contain-paint": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "static",
+  "contain": "paint",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    160,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    160,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "contain-size": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "70px",
+  "display": "grid",
+  "position": "static",
+  "contain": "size",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": false
+ },
+ "contain-inline-size": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "70px",
+  "display": "grid",
+  "position": "static",
+  "contain": "inline-size",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": false
+ },
+ "contain-style": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "70px",
+  "display": "grid",
+  "position": "static",
+  "contain": "style",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": false
+ },
+ "contain-strict": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "static",
+  "contain": "strict",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    160,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    160,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "contain-content": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "static",
+  "contain": "content",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    160,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    160,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "container-size": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "size",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    160,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    160,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "container-inline-size": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "inline-size",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    160,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    160,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "cv-auto": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "auto",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    160,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    160,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "cv-hidden": {
+  "computedColumns": "subgrid",
+  "computedRows": "35px 35px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "hidden",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    160,
+    35
+   ],
+   "i2": [
+    0,
+    35,
+    160,
+    35
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": false
+ },
+ "contents-wrapper-cols": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "70px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "contents",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": false
+ },
+ "nested-subgrid-cols": {
+  "computedColumns": "subgrid [] [] []",
+  "computedRows": "70px",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "i2": [
+    100,
+    0,
+    60,
+    70
+   ]
+  },
+  "columnsActiveByGeometry": true,
+  "rowsActiveByGeometry": false
+ },
+ "rows-only-authored-cols-check": {
+  "computedColumns": "160px",
+  "computedRows": "subgrid [] [] []",
+  "display": "grid",
+  "position": "static",
+  "contain": "none",
+  "containerType": "normal",
+  "contentVisibility": "visible",
+  "domParentDisplay": "grid",
+  "gridParentDisplay": "grid",
+  "items": {
+   "i1": [
+    0,
+    0,
+    160,
+    30
+   ],
+   "i2": [
+    0,
+    30,
+    160,
+    40
+   ]
+  },
+  "columnsActiveByGeometry": false,
+  "rowsActiveByGeometry": true
+ }
+}

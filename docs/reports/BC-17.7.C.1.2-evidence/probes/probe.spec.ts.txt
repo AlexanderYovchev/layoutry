@@ -1,0 +1,178 @@
+import fs from "node:fs";
+import { test } from "@playwright/test";
+
+const OUT = "test-results/bc17-7-c1-2-probe";
+
+/*
+ * C11-QA-01: a 25% flex basis per writing mode × direction × container sizing, each with an
+ * absolute twin (basis = 25% of the measured main content size, px). C11-QA-02: subgrid activity
+ * per axis, measured by GEOMETRY (do the subgrid's children sit on the parent's tracks?).
+ */
+test("C11-QA-01 percentage flex basis", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const modes = ["horizontal-tb", "vertical-rl", "vertical-lr", "sideways-rl"];
+  const dirs = ["row", "row-reverse", "column", "column-reverse"];
+  // Wrapper (horizontal-tb, 700 × 600) + container style per sizing.
+  const sizings: Record<string, { wrap: string; box: string }> = {
+    "definite-400": { wrap: "", box: "width:400px;height:400px" },
+    "definite-800": { wrap: "", box: "width:800px;height:800px" },
+    auto: { wrap: "", box: "" },
+    "inline-flex-auto": { wrap: "", box: "display:inline-flex" },
+    "abs-auto": { wrap: "position:relative", box: "position:absolute;top:0;left:0" },
+    "grid-stretched-400": { wrap: "display:grid;grid-template:400px/400px", box: "" },
+    "percent-of-400": { wrap: "width:400px;height:400px", box: "width:100%;height:100%" },
+  };
+  const cases: { id: string; wm: string; dir: string; sizing: string }[] = [];
+  for (const wm of modes) for (const dir of dirs) for (const sizing of Object.keys(sizings)) cases.push({ id: `${wm}_${dir}_${sizing}`, wm, dir, sizing });
+  const html = cases
+    .map((c) => {
+      const s = sizings[c.sizing];
+      return `<section style="width:900px;height:900px;${s.wrap}"><div class="c" id="${c.id}" style="display:flex;writing-mode:${c.wm};flex-direction:${c.dir};${s.box}"><b class="a" style="flex:0 0 25%"><u></u></b><b class="s"></b></div></section>`;
+    })
+    .join("");
+  await page.setContent(`<!doctype html><style>
+    *{box-sizing:border-box;margin:0}
+    .c b{display:block;min-width:0;min-height:0}
+    .c u{display:block;width:30px;height:30px}
+    .c .s{flex:0 0 200px;width:20px;height:20px}
+  </style>${html}`);
+  const result = await page.evaluate((list) => {
+    const mainOf = (el: Element) => {
+      const cs = getComputedStyle(el);
+      const horizontalInline = cs.writingMode === "horizontal-tb";
+      const row = cs.flexDirection.startsWith("row");
+      return row === horizontalInline ? "width" : "height";
+    };
+    const inner = (el: Element, axis: "width" | "height") => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect()[axis];
+      return axis === "width"
+        ? r - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth)
+        : r - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth);
+    };
+    const out: Record<string, unknown> = {};
+    for (const c of list) {
+      const container = document.getElementById(c.id)!;
+      const item = container.querySelector(".a")!;
+      const axis = mainOf(container);
+      const containerMain = inner(container, axis);
+      const itemMain = item.getBoundingClientRect()[axis];
+      // The absolute twin: same container, basis = 25% of the measured main content size.
+      const twin = container.cloneNode(true) as HTMLElement;
+      twin.id = `${c.id}-twin`;
+      const px = Math.round(containerMain * 0.25 * 100) / 100;
+      (twin.querySelector(".a") as HTMLElement).style.flex = `0 0 ${px}px`;
+      container.parentElement!.appendChild(twin);
+      const twinContainerMain = inner(twin, axis);
+      const twinItemMain = twin.querySelector(".a")!.getBoundingClientRect()[axis];
+      twin.remove();
+      const cs = getComputedStyle(container);
+      out[c.id] = {
+        writingModeComputed: cs.writingMode,
+        mainAxis: axis,
+        computedBasis: getComputedStyle(item).flexBasis,
+        containerMain: Math.round(containerMain * 100) / 100,
+        itemMain: Math.round(itemMain * 100) / 100,
+        behaves: Math.abs(itemMain - containerMain * 0.25) < 0.6 ? "percentage" : Math.abs(itemMain - 30) < 0.6 ? "content" : "other",
+        twinBasisPx: px,
+        twinItemMain: Math.round(twinItemMain * 100) / 100,
+        twinContainerMain: Math.round(twinContainerMain * 100) / 100,
+        equivalentToPx: Math.abs(twinItemMain - itemMain) < 0.6 && Math.abs(twinContainerMain - containerMain) < 0.6,
+      };
+    }
+    return out;
+  }, cases);
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(`${OUT}/${browserName}-basis.json`, JSON.stringify(result, null, 1));
+});
+
+test("C11-QA-02 subgrid applicability", async ({ page, browserName }) => {
+  // [id, parent style, wrapper between parent and subgrid (or ""), subgrid style]
+  const cases: [string, string, string, string][] = [
+    ["grid-cols", "", "", "display:grid;grid-template-columns:subgrid"],
+    ["grid-rows", "", "", "display:grid;grid-template-rows:subgrid"],
+    ["grid-both", "", "", "display:grid;grid-template-columns:subgrid;grid-template-rows:subgrid"],
+    ["inline-grid-cols", "", "", "display:inline-grid;grid-template-columns:subgrid"],
+    ["inline-grid-rows", "", "", "display:inline-grid;grid-template-rows:subgrid"],
+    ["parent-inline-grid-cols", "display:inline-grid", "", "display:grid;grid-template-columns:subgrid"],
+    ["parent-block-cols", "display:block", "", "display:grid;grid-template-columns:subgrid"],
+    ["parent-flex-cols", "display:flex", "", "display:grid;grid-template-columns:subgrid"],
+    ["child-flex-cols", "", "", "display:flex;grid-template-columns:subgrid"],
+    ["abs-cols", "position:relative", "", "display:grid;grid-template-columns:subgrid;position:absolute"],
+    ["fixed-cols", "", "", "display:grid;grid-template-columns:subgrid;position:fixed"],
+    ["relative-cols", "", "", "display:grid;grid-template-columns:subgrid;position:relative"],
+    ["sticky-cols", "", "", "display:grid;grid-template-columns:subgrid;position:sticky;top:0"],
+    ["float-cols", "", "", "display:grid;grid-template-columns:subgrid;float:left"],
+    ["contain-layout", "", "", "display:grid;grid-template-columns:subgrid;contain:layout"],
+    ["contain-paint", "", "", "display:grid;grid-template-columns:subgrid;contain:paint"],
+    ["contain-size", "", "", "display:grid;grid-template-columns:subgrid;contain:size"],
+    ["contain-inline-size", "", "", "display:grid;grid-template-columns:subgrid;contain:inline-size"],
+    ["contain-style", "", "", "display:grid;grid-template-columns:subgrid;contain:style"],
+    ["contain-strict", "", "", "display:grid;grid-template-columns:subgrid;contain:strict"],
+    ["contain-content", "", "", "display:grid;grid-template-columns:subgrid;contain:content"],
+    ["container-size", "", "", "display:grid;grid-template-columns:subgrid;container-type:size"],
+    ["container-inline-size", "", "", "display:grid;grid-template-columns:subgrid;container-type:inline-size"],
+    ["cv-auto", "", "", "display:grid;grid-template-columns:subgrid;content-visibility:auto"],
+    ["cv-hidden", "", "", "display:grid;grid-template-columns:subgrid;content-visibility:hidden"],
+    ["contents-wrapper-cols", "", "display:contents", "display:grid;grid-template-columns:subgrid"],
+    ["nested-subgrid-cols", "", "nested", "display:grid;grid-template-columns:subgrid"],
+    ["rows-only-authored-cols-check", "", "", "display:grid;grid-template-rows:subgrid"],
+  ];
+  const html = cases
+    .map(([id, parent, wrap, sub]) => {
+      const subgrid = `<div class="sg" id="${id}" style="${sub}"><i class="i1"></i><i class="i2"></i></div>`;
+      const inner = wrap === "nested" ? `<div class="sg" style="display:grid;grid-template-columns:subgrid">${subgrid}</div>` : wrap ? `<div style="${wrap}">${subgrid}</div>` : subgrid;
+      return `<section><div class="pg" id="${id}-parent" style="${parent}">${inner}</div></section>`;
+    })
+    .join("");
+  await page.setContent(`<!doctype html><style>
+    *{box-sizing:border-box;margin:0}
+    section{height:120px;position:relative}
+    .pg{display:grid;grid-template-columns:100px 60px;grid-template-rows:30px 40px;width:300px}
+    .sg{grid-column:1/3;grid-row:1/3;width:auto;min-height:70px}
+    .sg i{display:block;min-height:0}
+  </style>${html}`);
+  const result = await page.evaluate((ids) => {
+    const out: Record<string, unknown> = {};
+    for (const id of ids) {
+      const el = document.getElementById(id)!;
+      const pg = document.getElementById(`${id}-parent`)!;
+      const i1 = el.querySelector(".i1")!.getBoundingClientRect();
+      const i2 = el.querySelector(".i2")!.getBoundingClientRect();
+      const g = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      // Columns active: the two auto-placed items take the parent's 100px and 60px columns side by side.
+      const columnsActive = Math.round(i1.width) === 100 && Math.round(i2.left - g.left) === 100;
+      out[id] = {
+        computedColumns: cs.gridTemplateColumns,
+        computedRows: cs.gridTemplateRows,
+        display: cs.display,
+        position: cs.position,
+        contain: cs.contain,
+        containerType: cs.getPropertyValue("container-type"),
+        contentVisibility: cs.getPropertyValue("content-visibility"),
+        domParentDisplay: getComputedStyle(el.parentElement!).display,
+        gridParentDisplay: getComputedStyle(pg).display,
+        items: { i1: [Math.round(i1.left - g.left), Math.round(i1.top - g.top), Math.round(i1.width), Math.round(i1.height)], i2: [Math.round(i2.left - g.left), Math.round(i2.top - g.top), Math.round(i2.width), Math.round(i2.height)] },
+        columnsActiveByGeometry: columnsActive,
+      };
+    }
+    return out;
+  }, cases.map((c) => c[0]));
+  // Rows: a separate pass with column-flow items so the two items take the parent's 30px and 40px rows.
+  await page.addStyleTag({ content: ".sg{grid-auto-flow:column}" });
+  const rows = await page.evaluate((ids) => {
+    const out: Record<string, boolean> = {};
+    for (const id of ids) {
+      const el = document.getElementById(id)!;
+      const i1 = el.querySelector(".i1")!.getBoundingClientRect();
+      const i2 = el.querySelector(".i2")!.getBoundingClientRect();
+      const g = el.getBoundingClientRect();
+      out[id] = Math.round(i1.height) === 30 && Math.round(i2.top - g.top) === 30;
+    }
+    return out;
+  }, cases.map((c) => c[0]));
+  for (const [id, active] of Object.entries(rows)) (result[id] as Record<string, unknown>).rowsActiveByGeometry = active;
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(`${OUT}/${browserName}-subgrid.json`, JSON.stringify(result, null, 1));
+});

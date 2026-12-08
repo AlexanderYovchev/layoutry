@@ -1,0 +1,69 @@
+BC-17.7.C.1.2 — verification matrix (point-in-time, 2026-12-08)
+Engines: Chromium, Firefox, WebKit (Playwright Desktop Chrome / Firefox /
+Safari). Raw data: probes/<engine>-basis.json, probes/<engine>-subgrid.json,
+e2e/<engine>-basis.json, e2e/c1-1-rerun-<engine>-effective.json.
+
+A. C11-QA-01 — 25% flex basis, raw-HTML probe
+   4 writing modes (horizontal-tb, vertical-rl, vertical-lr, sideways-rl)
+   × 4 directions (row, row-reverse, column, column-reverse)
+   × 7 sizings (definite 400, definite 800, auto block, inline-flex auto,
+   absolute auto, stretched grid item 400, 100% of a 400 box)
+   = 112 cases per engine, 336 total, each with a px twin
+   (basis = 25% of the measured main content size).
+
+   Main axis = inline axis for row*, block axis for column*; physical side
+   follows writing-mode. 0 violations in 336 cases (the item resolves 25%
+   of that axis's content size in every inline-axis case).
+
+                         definite  auto-block  inline-flex/abs  grid-400  100%-of-400
+   inline axis (row*)    %         %           %                %         %
+   block axis (column*)  %         content     content          %         %
+   (identical in all three engines and all four writing modes)
+
+   % vs px twin (container AND item main size equal), per engine:
+   - inline axis, Firefox and WebKit: equal in every sizing;
+   - inline axis, Chromium: NOT equal where the inline size is content-
+     based — inline-flex and absolute (all modes) and an auto block in the
+     vertical modes (container 230px for %, larger for the twin);
+   - block axis, all engines: not equal where indefinite (auto, inline-
+     flex, absolute: the % behaves as content; expected);
+   - "grid-stretched-400" twins differ on the wrapper grid's ROW axis
+     (block H, inline V) only because the twin is appended into the
+     wrapper grid's implicit auto row — a probe artifact; the original %
+     resolved against 400px in every engine.
+   → Rule: inline-axis % compares as px but only with other percentages
+     (Shared) / Mixed when px differ / Unknown beside an equal px length;
+     block-axis % and calc() with %: identity only.
+
+B. C11-QA-02 — subgrid applicability, raw-HTML probe
+   28 cases × 2 axes × 3 engines = 168 axis checks; activity measured by
+   GEOMETRY (the subgrid's items land on the parent's 100px/60px columns
+   or 30px/40px rows).
+   Active (all engines): grid or inline-grid subgrid (computes "grid" as a
+   grid item), inline-grid parent, relative, sticky, float, contain:size,
+   contain:inline-size, contain:style, a display:contents wrapper between
+   the grids, nested subgrid; axes independent (cols only, rows only,
+   both).
+   Inactive (all engines): block / flex parent, child display:flex,
+   absolute, fixed, contain layout / paint / strict / content,
+   container-type size / inline-size, content-visibility auto / hidden.
+   Computed value: active axis = "subgrid [] [] []" in every engine;
+   inactive = tracks or "0px" (Chromium, Firefox), bare "subgrid"
+   (WebKit), "none" for non-grid display.
+   "Active ⇔ computed value matches /^subgrid\s*\[/": 0 mismatches / 168.
+   C.1.1 rule mismatches (now fixed): container-size, container-inline-
+   size, cv-auto, cv-hidden (rule said active), contents-wrapper (rule
+   used the DOM parent: said inactive).
+
+C. In-editor (e2e/grid-flex-stage-c1-2.spec.ts), three engines, PASS
+   vertical-rl row 25% (400 high) + horizontal row 25% (400 wide) → Shared 100
+   vertical-rl rows 400 vs 800 high, equal widths → Mixed
+   25% vs 100px, both 100 rendered → Unknown
+   Same spec against the HEAD 08092b7 utilities (Chromium) → FAIL at the
+   Shared assertion (C.1.1 resolved the vertical row against the width).
+   e2e/grid-flex-stage-c1-1.spec.ts test 1 (C.1.1 cases, incl. subgrid
+   active vs Flex parent → Mixed), three engines → PASS.
+
+D. Unit: layoutEffectiveValues.test.ts 16/16 (basis inline/block in
+   horizontal + vertical modes, % vs px, calc(), unreadable writing mode;
+   subgrid computed per axis incl. WebKit bare "subgrid").

@@ -26,3 +26,23 @@ its report.
   target inside a `dialog`). Test that Ctrl+Z inside each dialog leaves the
   document unchanged, and that shortcuts work again after closing it.
 - **Scope:** small; editor feature only.
+
+### Multi-selection "Unknown" note always says the elements "couldn't be read"
+
+- **Found:** BC-17.7.C.1.2, 2026-12-08
+  (`docs/reports/BC-17.7.C.1.2-Closure-and-Verification.txt`, §5).
+- **What happens:** the Shared / Mixed / Unknown comparison also returns
+  Unknown when every element WAS read but the values can't be compared
+  reliably. Examples:
+  - a percentage flex basis beside an equal px length;
+  - a column-container percentage in two different parents.
+  The note under the row still says "Some selected elements couldn't be
+  read…" (`sharedExplanation` in
+  `src/features/inspector/types/sharedValue.ts`).
+- **Impact:** wording only. The state, the controls and every write are
+  correct; the note gives the wrong reason.
+- **Suggested fix:** give `SharedValue`'s unresolved case a reason ("not
+  readable" or "not comparable") and word the note per reason. Update the
+  Inspector tests that assert the current note text.
+- **Scope:** small; inspector feature only. Out of C.1.2's verification-
+  only scope.

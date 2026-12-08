@@ -45,12 +45,11 @@ function aspect(label: string, results: readonly SharedValue<unknown>[]): Layout
 
 /**
  * Per-aspect status lines, or null when the containers aren't all Flow Flex
- * or all Flow Grid. `parents[i]` is nodes[i]'s parent; `measured` must
- * include the containers (useRenderedStyles with LAYOUT_MEASURED_PROPERTIES).
+ * or all Flow Grid. `measured` must include the containers
+ * (useRenderedStyles with LAYOUT_MEASURED_PROPERTIES).
  */
 export function compareContainerLayouts(
   nodes: readonly EditorElementNode[],
-  parents: readonly (EditorElementNode | undefined)[],
   measured: MeasuredStyles | null,
 ): LayoutAspectLine[] | null {
   if (nodes.length < 2 || nodes.some((node) => getLayoutMode(node) === "free")) return null;
@@ -68,7 +67,7 @@ export function compareContainerLayouts(
       aspect("Gaps", [shared("rowGap"), shared("columnGap")]),
       aspect("Auto flow and implicit tracks", [shared("autoFlow"), shared("autoRows"), shared("autoColumns")]),
       aspect("Alignment", [shared("justifyItems"), shared("alignItems"), shared("justifyContent"), shared("alignContent")]),
-      aspect("Subgrid (active axes)", [resolveSharedEffective(nodes.map((node, index) => effectiveSubgrid(node, parents[index]?.id, measured)), (value) => value)]),
+      aspect("Subgrid (active axes)", [resolveSharedEffective(nodes.map((node) => effectiveSubgrid(node, measured)), (value) => value)]),
     ];
   }
   if (displays.every((display) => display === "flex")) {

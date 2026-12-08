@@ -26,7 +26,7 @@ const measured = (rows: Record<string, Record<string, string>>): MeasuredStyles 
 
 describe("effective layout values (C-QA-01)", () => {
   it("reads every layout property in one pass", () => {
-    expect(LAYOUT_MEASURED_PROPERTIES).toEqual(expect.arrayContaining(["grid-template-columns", "row-gap", "justify-self", "flex-basis", "width", "box-sizing"]));
+    expect(LAYOUT_MEASURED_PROPERTIES).toEqual(expect.arrayContaining(["grid-template-columns", "row-gap", "justify-self", "flex-basis", "width", "box-sizing", "writing-mode"]));
   });
 
   it("16px and 1rem gaps are Shared; 1em under different font sizes is Mixed", () => {
@@ -140,7 +140,7 @@ describe("effective layout values (C-QA-01)", () => {
 
   it("a percentage basis in a column container is compared by identity only (C.1.1, probed)", () => {
     // Probed: in a column container with an auto height, 25% behaves as content (30px of a 400px container).
-    const column = { display: "flex", "flex-direction": "column", width: "100px", height: "400px", ...BOX, "border-top-width": "0px", "border-bottom-width": "0px" };
+    const column = { display: "flex", "flex-direction": "column", "writing-mode": "horizontal-tb", width: "100px", height: "400px", ...BOX, "border-top-width": "0px", "border-bottom-width": "0px" };
     const rows = measured({ c1: column, c2: column, a: { "flex-basis": "25%" }, b: { "flex-basis": "25%" }, x: { "flex-basis": "100px" } });
     // Same percentage, same parent: equal whatever the definiteness.
     expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["c1", "c1"])).toEqual({ kind: "same", value: "25%" });
@@ -149,13 +149,56 @@ describe("effective layout values (C-QA-01)", () => {
     expect(sharedLayoutValue(["a", "x"], "flexBasis", rows, ["c1", "c1"]).kind).toBe("unresolved");
   });
 
-  it("a percentage flex basis resolves against the parent's main size", () => {
+  it("a row (inline-axis) percentage basis resolves against the parent's final main size, as a percentage (C.1.2)", () => {
+    const flex = (direction: string, mode: string, width: number, height: number) => ({ display: "flex", "flex-direction": direction, "writing-mode": mode, width: `${width}px`, height: `${height}px`, ...BOX, "border-top-width": "0px", "border-right-width": "0px", "border-bottom-width": "0px", "border-left-width": "0px" });
     const rows = measured({
-      row: { display: "flex", "flex-direction": "row", width: "400px", height: "100px", ...BOX, "border-left-width": "0px", "border-right-width": "0px" },
+      row400: flex("row", "horizontal-tb", 400, 100),
+      row800: flex("row", "horizontal-tb", 800, 100),
+      reverse400: flex("row-reverse", "horizontal-tb", 400, 50),
+      vertical: flex("row", "vertical-rl", 100, 400),
+      verticalWide: flex("row", "vertical-lr", 400, 800),
       a: { "flex-basis": "25%" },
-      b: { "flex-basis": "100px" },
+      b: { "flex-basis": "25%" },
+      half: { "flex-basis": "50%" },
+      px100: { "flex-basis": "100px" },
+      px200: { "flex-basis": "200px" },
     });
-    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["row", "row"])).toEqual({ kind: "same", value: "100px" });
+    // Two percentages resolving to the same px (same or different parents, any writing mode): Shared, shown as px.
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["row400", "reverse400"])).toEqual({ kind: "same", value: "100px" });
+    expect(sharedLayoutValue(["a", "half"], "flexBasis", rows, ["row800", "vertical"])).toEqual({ kind: "same", value: "200px" });
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["row800", "verticalWide"])).toEqual({ kind: "same", value: "200px" });
+    // Probed: in a vertical writing mode the row main axis is the HEIGHT (25% of 400px high = 100px, not 25% of 100px wide).
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["row400", "vertical"])).toEqual({ kind: "same", value: "100px" });
+    // Different resolved sizes: Mixed.
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["row400", "row800"]).kind).toBe("mixed");
+    expect(sharedLayoutValue(["a", "px200"], "flexBasis", rows, ["row400", "row400"]).kind).toBe("mixed");
+    // A percentage beside an equal px length: a measured size doesn't establish definiteness (shrink-to-fit
+    // containers size differently for the two in Chromium) — Unknown, never Shared.
+    expect(sharedLayoutValue(["a", "px100"], "flexBasis", rows, ["row400", "row400"]).kind).toBe("unresolved");
+    // Plain lengths still compare directly.
+    expect(sharedLayoutValue(["px100", "px100"], "flexBasis", rows, ["row400", "vertical"])).toEqual({ kind: "same", value: "100px" });
+  });
+
+  it("a column (block-axis) percentage basis is identity-only in every writing mode; calc() with % too (C.1.2)", () => {
+    const flex = (direction: string, mode: string) => ({ display: "flex", "flex-direction": direction, "writing-mode": mode, width: "400px", height: "400px", ...BOX });
+    const rows = measured({
+      colV1: flex("column", "vertical-rl"),
+      colV2: flex("column-reverse", "vertical-lr"),
+      row1: flex("row", "horizontal-tb"),
+      row2: flex("row", "horizontal-tb"),
+      noMode: { display: "flex", "flex-direction": "row", width: "400px", height: "400px", ...BOX },
+      a: { "flex-basis": "25%" },
+      b: { "flex-basis": "25%" },
+      calc: { "flex-basis": "calc(10% + 4px)" },
+      calc2: { "flex-basis": "calc(10% + 4px)" },
+    });
+    // Probed: column in vertical-rl is the WIDTH (block axis), and an indefinite block size makes 25% behave as content.
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["colV1", "colV1"])).toEqual({ kind: "same", value: "25%" });
+    expect(sharedLayoutValue(["a", "b"], "flexBasis", rows, ["colV1", "colV2"]).kind).toBe("unresolved");
+    expect(sharedLayoutValue(["calc", "calc2"], "flexBasis", rows, ["row1", "row1"])).toEqual({ kind: "same", value: "calc(10% + 4px)" });
+    expect(sharedLayoutValue(["calc", "calc2"], "flexBasis", rows, ["row1", "row2"]).kind).toBe("unresolved");
+    // The parent's writing mode unreadable: the main axis can't be established — Unknown.
+    expect(effectiveLayoutValue("a", "flexBasis", rows, "noMode")).toBeUndefined();
   });
 
   it("Unknown only for an element that can't be read; a known difference still wins", () => {
@@ -184,21 +227,23 @@ describe("authored track structure and active subgrid (C-QA-01)", () => {
     );
   });
 
-  it("a subgrid axis is active only for an in-flow, uncontained grid item of a grid (C.1.1, measured)", () => {
-    const node: EditorElementNode = { id: "n", tag: "div", flowLayout: { display: "grid", grid: settings({ subgrid: { columns: true } }) } };
-    const item = { display: "grid", position: "static", contain: "none" };
-    const at = (row: Record<string, string>, parent: Record<string, string>) => effectiveSubgrid(node, "p", measured({ n: row, p: parent }));
-    expect(at(item, { display: "grid" })).toBe("columns");
-    expect(at(item, { display: "block" })).toBe("none");
-    expect(at(item, { display: "flex" })).toBe("none");
-    // Probed in three engines: out of flow or layout/paint containment drops the subgrid; size containment doesn't.
-    expect(at({ ...item, position: "absolute" }, { display: "grid" })).toBe("none");
-    expect(at({ ...item, contain: "layout" }, { display: "grid" })).toBe("none");
-    expect(at({ ...item, contain: "paint" }, { display: "grid" })).toBe("none");
-    expect(at({ ...item, contain: "size" }, { display: "grid" })).toBe("columns");
-    expect(at({ ...item, display: "flex" }, { display: "grid" })).toBe("none");
+  it("a subgrid axis is active exactly when its computed track list is a subgrid line-name list (C.1.2, probed)", () => {
+    const node: EditorElementNode = { id: "n", tag: "div", flowLayout: { display: "grid", grid: settings({ subgrid: { columns: true, rows: true } }) } };
+    const at = (columns: string, rows: string) => effectiveSubgrid(node, measured({ n: { "grid-template-columns": columns, "grid-template-rows": rows } }));
+    // Active (every engine): "subgrid [] [] []" per active axis, independently.
+    expect(at("subgrid [] [] []", "subgrid [] [] []")).toBe("columns rows");
+    expect(at("subgrid [] [] []", "70px")).toBe("columns");
+    expect(at("160px", "subgrid [a] [] [b]")).toBe("rows");
+    // Inactive while authored (non-grid parent, absolute/fixed, layout/paint/strict/content containment,
+    // container-type size/inline-size, content-visibility auto/hidden): Chromium/Firefox report tracks
+    // or "none", WebKit a bare "subgrid" — never active because the flag exists or the parent is a Grid.
+    expect(at("160px", "35px 35px")).toBe("none");
+    expect(at("0px", "35px 35px")).toBe("none");
+    expect(at("subgrid", "35px 35px")).toBe("none");
+    expect(at("subgrid", "none")).toBe("none");
     // Unreadable: Unknown, not a guess.
-    expect(effectiveSubgrid(node, "p", measured({ n: item }))).toBeUndefined();
+    expect(effectiveSubgrid(node, measured({}))).toBeUndefined();
+    expect(effectiveSubgrid(node, measured({ n: UNMEASURABLE_ROW }))).toBeUndefined();
   });
 
   it("the comparison reports resolved geometry and authored structure separately", () => {
@@ -207,10 +252,10 @@ describe("authored track structure and active subgrid (C-QA-01)", () => {
       { id: "b", tag: "div", flowLayout: { display: "grid", grid: settings({ template: { columns: [{ id: "t", kind: "repeat", count: 2, tracks: [{ kind: "fr", fr: 1 }] }] } }) } },
     ];
     const rows = measured({ a: grid({ "grid-template-columns": "200px 200px", "row-gap": "16px" }), b: grid({ "grid-template-columns": "200px 200px", "row-gap": "16px" }) });
-    const lines = compareContainerLayouts(nodes, [undefined, undefined], rows);
+    const lines = compareContainerLayouts(nodes, rows);
     const status = (label: string) => lines?.find((line) => line.label === label)?.status;
     expect(status("Column tracks (rendered)")).toBe("Shared");
     expect(status("Column track structure (authored)")).toBe("Mixed");
-    expect(compareContainerLayouts(nodes, [undefined, undefined], null)?.find((line) => line.label === "Gaps")?.status).toBe("Unknown");
+    expect(compareContainerLayouts(nodes, null)?.find((line) => line.label === "Gaps")?.status).toBe("Unknown");
   });
 });
