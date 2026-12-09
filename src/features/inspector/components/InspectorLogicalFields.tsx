@@ -65,7 +65,9 @@ import { InspectorPropertyStateDot } from "@/features/inspector/components/Inspe
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { useFanOutIds } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useRenderedStyles } from "@/features/inspector/hooks/useRenderedStyles";
-import { sharedPxField, sharedSizeValue, SIZE_MEASURED_PROPERTIES } from "@/features/inspector/utils/sizeEffectiveValues";
+import { sharedPxField, sharedSizeValue, SIZE_MEASURED_PROPERTIES, unrenderedLimitFallback } from "@/features/inspector/utils/sizeEffectiveValues";
+import { useSizingMeasurement } from "@/features/inspector/hooks/useSizingMeasurement";
+import { documentWritingModeIsDefault } from "@/features/inspector/utils/sizingContext";
 import type { SharedValue } from "@/features/inspector/types/sharedValue";
 import {
   effectiveRowState,
@@ -579,15 +581,6 @@ function physicalSizeValue(
   }
 }
 
-/** BC-10.3 rule 2 for an unrendered element: its authored limit as CSS text (the logical value, else the physical twin it maps to); only an absolute px value is used. */
-function authoredLimit(target: Target | undefined, field: keyof LogicalSizeSettings): string | undefined {
-  if (!target) return undefined;
-  const logical = target.node.logicalSize?.[field];
-  if (logical !== undefined) return "keyword" in logical ? undefined : `${logical.value}${logical.unit}`;
-  const physical = physicalSizeValue(target.node, physicalSizeName(field, inlineAxisIsHorizontal(target.context)), target.parent?.layoutMode === "free");
-  return physical ?? (field.startsWith("max") ? "none" : undefined);
-}
-
 /** A logical size as a typed value for the control: legacy lengths in a size unit read as lengths; undefined for a form it can't show. */
 function typedLogicalSize(value: LogicalSizeSettings[keyof LogicalSizeSettings]): AnySizeValue | undefined {
   if (value === undefined) return undefined;
@@ -638,15 +631,14 @@ export function InspectorLogicalSizeFields({
 }) {
   const targets = useTargets(node, nodes);
   const write = useWriter();
+  const documentModel = useEditorStore((state) => state.document);
   const multi = targets.length > 1;
   const parentIds = targets.map((target) => target.parent?.id);
   // BC-17.7.D.1 (D-QA-01): effective values — the selected elements and their parents, one read each.
-  const ownMeasured = useRenderedStyles(
-    multi && givenMeasured === undefined
-      ? [...new Set([...targets.map((target) => target.node.id), ...parentIds.filter((id): id is string => id !== undefined)])]
-      : [],
+  // BC-17.7.D.1.1: with the ancestors and the sizing context (useSizingMeasurement).
+  const ownMeasured = useSizingMeasurement(
+    multi && givenMeasured === undefined ? targets.map((target) => target.node.id) : [],
     SIZE_MEASURED_PROPERTIES,
-    { observeResize: true },
   );
   const measured = givenMeasured === undefined ? ownMeasured : givenMeasured;
   const applicability = selectionApplicability(targets, "logicalSize");
@@ -696,7 +688,11 @@ export function InspectorLogicalSizeFields({
                   field,
                   measured,
                   parentIds,
-                  (index) => authoredLimit(targets[index], field),
+                  // An unrendered element: only what its compiled CSS prints and nothing overrides (D1-QA-01).
+                  (index) => {
+                    const target = targets[index];
+                    return target ? unrenderedLimitFallback(target.node, target.parent, field, documentWritingModeIsDefault(documentModel, target.node.id)) : undefined;
+                  },
                 ),
               )}
               anyAuthored={targets.some(

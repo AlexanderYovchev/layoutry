@@ -1,0 +1,51 @@
+{
+ "browserName": "webkit",
+ "geometry": {
+  "limA": {
+   "width": 199,
+   "maxWidth": "min(100%, 50%)",
+   "columnGap": "16px",
+   "display": "flex"
+  },
+  "limB": {
+   "width": 447,
+   "maxWidth": "min(100%, 50%)",
+   "columnGap": "16px",
+   "display": "flex"
+  },
+  "defP": {
+   "width": 424,
+   "maxWidth": "100%",
+   "columnGap": "16px",
+   "display": "block"
+  },
+  "stfP": {
+   "width": 920,
+   "maxWidth": "none",
+   "columnGap": "16px",
+   "display": "block"
+  },
+  "gapDef": {
+   "width": 424,
+   "maxWidth": "100%",
+   "columnGap": "10%",
+   "display": "grid"
+  },
+  "gapItem": {
+   "width": 426,
+   "maxWidth": "none",
+   "columnGap": "10%",
+   "display": "grid"
+  }
+ },
+ "percentLimitDefiniteVsShrinkToFit": "Unknown",
+ "blockAutoMinimum": "0px",
+ "flexMainAutoMinimum": "Unknown",
+ "flexCanvasZeroMinimum": "0px",
+ "percentGapDefiniteVsItemSized": "Unknown",
+ "bulkAspectRatio": {
+  "equivalentShared": "Widescreen",
+  "primaryValueWritesOthers": true,
+  "presetOnMixed": "1 / 1 on both, one Undo restores both"
+ }
+}

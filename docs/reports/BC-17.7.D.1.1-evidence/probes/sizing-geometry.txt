@@ -1,0 +1,138 @@
+chromium G1 block flex, width auto, definite parent                         10% vs 40px     SAME  pct={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false} px={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false}
+chromium G2 block grid, width auto, definite parent                         10% vs 40px     SAME  pct={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false} px={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false}
+chromium G3 flex width 300px (fixed) in fit-content parent                  10% vs 30px     SAME  pct={"x":[0,0,300,20],"a":[0,0,50,20],"b":[80,0,50,20],"overflow":false} px={"x":[0,0,300,20],"a":[0,0,50,20],"b":[80,0,50,20],"overflow":false}
+chromium G4 flex width 50% of definite parent                               10% vs 20px     SAME  pct={"x":[0,0,200,20],"a":[0,0,50,20],"b":[70,0,50,20],"overflow":false} px={"x":[0,0,200,20],"a":[0,0,50,20],"b":[70,0,50,20],"overflow":false}
+chromium G5 flex width auto in inline-block parent                          10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+chromium G6 grid width auto in inline-block parent                          10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+chromium G7 flex width auto, parent auto, grandparent fit-content           10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+chromium G8 flex container as flex item (flex none)                         10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+chromium G9 flex container as flex item (flex 1 1 0)                        10% vs 40px     SAME  pct={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false} px={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false}
+chromium G10 floated flex                                                   10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+chromium G11 absolute flex                                                  10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+chromium G12 flex width fit-content                                         10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+chromium G13 inline-grid                                                    10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+chromium G14 vertical-rl flex, height auto, horizontal parent (orthogonal)  10% vs 4px      DIFFERENT  pct={"x":[0,0,50,40],"a":[0,0,50,20],"b":[0,24,50,20],"overflow":true} px={"x":[0,0,50,44],"a":[0,0,50,20],"b":[0,24,50,20],"overflow":false}
+chromium G15 vertical-rl flex, height 200px                                 10% vs 20px     SAME  pct={"x":[0,0,50,200],"a":[0,0,50,20],"b":[0,40,50,20],"overflow":false} px={"x":[0,0,50,200],"a":[0,0,50,20],"b":[0,40,50,20],"overflow":false}
+chromium G16 vertical-rl flex in vertical-rl parent of height 300px         10% vs 30px     SAME  pct={"x":[0,0,50,300],"a":[0,0,50,20],"b":[0,50,50,20],"overflow":false} px={"x":[0,0,50,300],"a":[0,0,50,20],"b":[0,50,50,20],"overflow":false}
+chromium L1 max-width in definite parent                                    50% vs 200px    SAME  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,400,20]]
+chromium L2 max-width in fit-content parent                                 50% vs 200px    SAME  pct=[[0,20,200,20],[0,0,400,40]] px=[[0,20,200,20],[0,0,400,40]]
+chromium L3 max-width in inline-block parent                                50% vs 200px    DIFFERENT  pct=[[0,5,200,20],[0,0,400,25]] px=[[0,5,200,20],[0,0,300,25]]
+chromium L4 max-width, flex item in definite flex row                       50% vs 200px    SAME  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,400,20]]
+chromium L5 max-width, flex item in inline-flex                             50% vs 350px    DIFFERENT  pct=[[300,0,350,20],[0,0,700,20]] px=[[300,0,350,20],[0,0,650,20]]
+chromium L6 max-width under a display:contents parent (reference = grandparent 400) 50% vs 150px    SAME  pct=[[50,0,150,20],[0,0,400,20]] px=[[50,0,150,20],[0,0,400,20]]
+chromium L7 max-width, block inside an inline parent (reference = grandparent) 50% vs 200px    SAME  pct=[[0,16,200,20],[0,0,400,52]] px=[[0,16,200,20],[0,0,400,52]]
+chromium L8 max-width, absolute child of padded relative parent (vs content-box twin) 50% vs 150px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,30]] px=[[0,0,150,20],[0,0,400,30]]
+chromium L2b max-width, sole child of a fit-content parent                  50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+chromium L3b max-width, sole child of an inline-block parent                50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+chromium L5b max-width, sole flex item of an inline-flex                    50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+chromium L10b min-width, sole child of a fit-content parent                 50% vs 60px     SAME  pct=[[0,0,120,5],[0,0,120,5]] px=[[0,0,120,5],[0,0,120,5]]
+chromium L12 max-width, block child of a definite parent inside a fit-content grandparent 50% vs 200px    SAME  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,400,20]]
+chromium L13 max-width, block child of an auto parent inside a fit-content grandparent 50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+chromium L9 max-height, vertical-rl parent height auto (orthogonal)         50% vs 200px    DIFFERENT  pct=[[0,0,20,200],[0,0,20,400]] px=[[0,0,20,200],[0,0,20,200]]
+chromium L10 min-width in fit-content parent                                50% vs 150px    SAME  pct=[[0,5,150,5],[0,0,300,10]] px=[[0,5,150,5],[0,0,300,10]]
+chromium L11 min-width in definite parent                                   50% vs 200px    SAME  pct=[[0,0,200,5],[0,0,400,5]] px=[[0,0,200,5],[0,0,400,5]]
+chromium M1 flex row item, main axis, long content: min-width auto vs 0     auto vs 0   DIFFERENT (content-based)  auto=[0,0,400,20] zero=[0,0,100,20]
+chromium M2 same, item overflow:hidden (scroll container)                   auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+chromium M3 flex row item, cross axis: min-height auto vs 0                 auto vs 0   SAME (auto resolves to 0)  auto=[0,0,10,10] zero=[0,0,10,10]
+chromium M4 grid item in minmax(0,1fr) track: min-width auto vs 0           auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+chromium M4b grid item in a 1fr (auto minimum) track: min-width auto vs 0   auto vs 0   DIFFERENT (content-based)  auto=[0,0,400,20] zero=[0,0,100,20]
+chromium M4c same 1fr track, item overflow:hidden                           auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+chromium M5 same grid item with overflow:hidden                             auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+chromium M5b grid item spanning a fixed 100px track (no auto min track)     auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+chromium M6 block child: min-width auto vs 0                                auto vs 0   SAME (auto resolves to 0)  auto=[0,0,50,20] zero=[0,0,50,20]
+chromium M7 block child with aspect-ratio 1, tall content: min-height auto vs 0 auto vs 0   DIFFERENT (content-based)  auto=[0,0,100,300] zero=[0,0,100,100]
+chromium M8 same aspect-ratio child with overflow:hidden                    auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,100] zero=[0,0,100,100]
+chromium M9 flex column item, main axis: min-height auto vs 0               auto vs 0   DIFFERENT (content-based)  auto=[0,0,400,300] zero=[0,0,400,100]
+chromium M10 absolutely positioned child of a flex container: min-width auto vs 0 auto vs 0   SAME (auto resolves to 0)  auto=[0,0,10,20] zero=[0,0,10,20]
+firefox  G1 block flex, width auto, definite parent                         10% vs 40px     SAME  pct={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false} px={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false}
+firefox  G2 block grid, width auto, definite parent                         10% vs 40px     SAME  pct={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false} px={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false}
+firefox  G3 flex width 300px (fixed) in fit-content parent                  10% vs 30px     SAME  pct={"x":[0,0,300,20],"a":[0,0,50,20],"b":[80,0,50,20],"overflow":false} px={"x":[0,0,300,20],"a":[0,0,50,20],"b":[80,0,50,20],"overflow":false}
+firefox  G4 flex width 50% of definite parent                               10% vs 20px     SAME  pct={"x":[0,0,200,20],"a":[0,0,50,20],"b":[70,0,50,20],"overflow":false} px={"x":[0,0,200,20],"a":[0,0,50,20],"b":[70,0,50,20],"overflow":false}
+firefox  G5 flex width auto in inline-block parent                          10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+firefox  G6 grid width auto in inline-block parent                          10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+firefox  G7 flex width auto, parent auto, grandparent fit-content           10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+firefox  G8 flex container as flex item (flex none)                         10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+firefox  G9 flex container as flex item (flex 1 1 0)                        10% vs 40px     SAME  pct={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false} px={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false}
+firefox  G10 floated flex                                                   10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+firefox  G11 absolute flex                                                  10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+firefox  G12 flex width fit-content                                         10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+firefox  G13 inline-grid                                                    10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+firefox  G14 vertical-rl flex, height auto, horizontal parent (orthogonal)  10% vs 4px      DIFFERENT  pct={"x":[0,0,50,40],"a":[0,0,50,20],"b":[0,24,50,20],"overflow":true} px={"x":[0,0,50,44],"a":[0,0,50,20],"b":[0,24,50,20],"overflow":false}
+firefox  G15 vertical-rl flex, height 200px                                 10% vs 20px     SAME  pct={"x":[0,0,50,200],"a":[0,0,50,20],"b":[0,40,50,20],"overflow":false} px={"x":[0,0,50,200],"a":[0,0,50,20],"b":[0,40,50,20],"overflow":false}
+firefox  G16 vertical-rl flex in vertical-rl parent of height 300px         10% vs 30px     SAME  pct={"x":[0,0,50,300],"a":[0,0,50,20],"b":[0,50,50,20],"overflow":false} px={"x":[0,0,50,300],"a":[0,0,50,20],"b":[0,50,50,20],"overflow":false}
+firefox  L1 max-width in definite parent                                    50% vs 200px    SAME  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,400,20]]
+firefox  L2 max-width in fit-content parent                                 50% vs 200px    SAME  pct=[[0,20,200,20],[0,0,400,40]] px=[[0,20,200,20],[0,0,400,40]]
+firefox  L3 max-width in inline-block parent                                50% vs 200px    DIFFERENT  pct=[[0,5,200,20],[0,0,400,25]] px=[[0,5,200,20],[0,0,300,25]]
+firefox  L4 max-width, flex item in definite flex row                       50% vs 200px    SAME  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,400,20]]
+firefox  L5 max-width, flex item in inline-flex                             50% vs 350px    DIFFERENT  pct=[[300,0,350,20],[0,0,700,20]] px=[[300,0,350,20],[0,0,650,20]]
+firefox  L6 max-width under a display:contents parent (reference = grandparent 400) 50% vs 150px    SAME  pct=[[50,0,150,20],[0,0,400,20]] px=[[50,0,150,20],[0,0,400,20]]
+firefox  L7 max-width, block inside an inline parent (reference = grandparent) 50% vs 200px    SAME  pct=[[0,16,200,20],[0,0,400,52]] px=[[0,16,200,20],[0,0,400,52]]
+firefox  L8 max-width, absolute child of padded relative parent (vs content-box twin) 50% vs 150px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,30]] px=[[0,0,150,20],[0,0,400,30]]
+firefox  L2b max-width, sole child of a fit-content parent                  50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+firefox  L3b max-width, sole child of an inline-block parent                50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+firefox  L5b max-width, sole flex item of an inline-flex                    50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+firefox  L10b min-width, sole child of a fit-content parent                 50% vs 60px     SAME  pct=[[0,0,120,5],[0,0,120,5]] px=[[0,0,120,5],[0,0,120,5]]
+firefox  L12 max-width, block child of a definite parent inside a fit-content grandparent 50% vs 200px    SAME  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,400,20]]
+firefox  L13 max-width, block child of an auto parent inside a fit-content grandparent 50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+firefox  L9 max-height, vertical-rl parent height auto (orthogonal)         50% vs 200px    DIFFERENT  pct=[[0,0,20,200],[0,0,20,400]] px=[[0,0,20,200],[0,0,20,200]]
+firefox  L10 min-width in fit-content parent                                50% vs 150px    SAME  pct=[[0,5,150,5],[0,0,300,10]] px=[[0,5,150,5],[0,0,300,10]]
+firefox  L11 min-width in definite parent                                   50% vs 200px    SAME  pct=[[0,0,200,5],[0,0,400,5]] px=[[0,0,200,5],[0,0,400,5]]
+firefox  M1 flex row item, main axis, long content: min-width auto vs 0     auto vs 0   DIFFERENT (content-based)  auto=[0,0,400,20] zero=[0,0,100,20]
+firefox  M2 same, item overflow:hidden (scroll container)                   auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+firefox  M3 flex row item, cross axis: min-height auto vs 0                 auto vs 0   SAME (auto resolves to 0)  auto=[0,0,10,10] zero=[0,0,10,10]
+firefox  M4 grid item in minmax(0,1fr) track: min-width auto vs 0           auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+firefox  M4b grid item in a 1fr (auto minimum) track: min-width auto vs 0   auto vs 0   DIFFERENT (content-based)  auto=[0,0,400,20] zero=[0,0,100,20]
+firefox  M4c same 1fr track, item overflow:hidden                           auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+firefox  M5 same grid item with overflow:hidden                             auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+firefox  M5b grid item spanning a fixed 100px track (no auto min track)     auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+firefox  M6 block child: min-width auto vs 0                                auto vs 0   SAME (auto resolves to 0)  auto=[0,0,50,20] zero=[0,0,50,20]
+firefox  M7 block child with aspect-ratio 1, tall content: min-height auto vs 0 auto vs 0   DIFFERENT (content-based)  auto=[0,0,100,300] zero=[0,0,100,100]
+firefox  M8 same aspect-ratio child with overflow:hidden                    auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,100] zero=[0,0,100,100]
+firefox  M9 flex column item, main axis: min-height auto vs 0               auto vs 0   DIFFERENT (content-based)  auto=[0,0,400,300] zero=[0,0,400,100]
+firefox  M10 absolutely positioned child of a flex container: min-width auto vs 0 auto vs 0   SAME (auto resolves to 0)  auto=[0,0,10,20] zero=[0,0,10,20]
+webkit   G1 block flex, width auto, definite parent                         10% vs 40px     SAME  pct={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false} px={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false}
+webkit   G2 block grid, width auto, definite parent                         10% vs 40px     SAME  pct={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false} px={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false}
+webkit   G3 flex width 300px (fixed) in fit-content parent                  10% vs 30px     SAME  pct={"x":[0,0,300,20],"a":[0,0,50,20],"b":[80,0,50,20],"overflow":false} px={"x":[0,0,300,20],"a":[0,0,50,20],"b":[80,0,50,20],"overflow":false}
+webkit   G4 flex width 50% of definite parent                               10% vs 20px     SAME  pct={"x":[0,0,200,20],"a":[0,0,50,20],"b":[70,0,50,20],"overflow":false} px={"x":[0,0,200,20],"a":[0,0,50,20],"b":[70,0,50,20],"overflow":false}
+webkit   G5 flex width auto in inline-block parent                          10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+webkit   G6 grid width auto in inline-block parent                          10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+webkit   G7 flex width auto, parent auto, grandparent fit-content           10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+webkit   G8 flex container as flex item (flex none)                         10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+webkit   G9 flex container as flex item (flex 1 1 0)                        10% vs 40px     SAME  pct={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false} px={"x":[0,0,400,20],"a":[0,0,50,20],"b":[90,0,50,20],"overflow":false}
+webkit   G10 floated flex                                                   10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+webkit   G11 absolute flex                                                  10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+webkit   G12 flex width fit-content                                         10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+webkit   G13 inline-grid                                                    10% vs 10px     DIFFERENT  pct={"x":[0,0,100,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":true} px={"x":[0,0,110,20],"a":[0,0,50,20],"b":[60,0,50,20],"overflow":false}
+webkit   G14 vertical-rl flex, height auto, horizontal parent (orthogonal)  10% vs 4px      DIFFERENT  pct={"x":[0,0,50,40],"a":[0,0,50,20],"b":[0,24,50,20],"overflow":true} px={"x":[0,0,50,44],"a":[0,0,50,20],"b":[0,24,50,20],"overflow":false}
+webkit   G15 vertical-rl flex, height 200px                                 10% vs 20px     SAME  pct={"x":[0,0,50,200],"a":[0,0,50,20],"b":[0,40,50,20],"overflow":false} px={"x":[0,0,50,200],"a":[0,0,50,20],"b":[0,40,50,20],"overflow":false}
+webkit   G16 vertical-rl flex in vertical-rl parent of height 300px         10% vs 30px     SAME  pct={"x":[0,0,50,300],"a":[0,0,50,20],"b":[0,50,50,20],"overflow":false} px={"x":[0,0,50,300],"a":[0,0,50,20],"b":[0,50,50,20],"overflow":false}
+webkit   L1 max-width in definite parent                                    50% vs 200px    SAME  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,400,20]]
+webkit   L2 max-width in fit-content parent                                 50% vs 200px    SAME  pct=[[0,20,200,20],[0,0,400,40]] px=[[0,20,200,20],[0,0,400,40]]
+webkit   L3 max-width in inline-block parent                                50% vs 200px    DIFFERENT  pct=[[0,5,200,20],[0,0,400,25]] px=[[0,5,200,20],[0,0,300,25]]
+webkit   L4 max-width, flex item in definite flex row                       50% vs 200px    SAME  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,400,20]]
+webkit   L5 max-width, flex item in inline-flex                             50% vs 350px    DIFFERENT  pct=[[300,0,350,20],[0,0,700,20]] px=[[300,0,350,20],[0,0,650,20]]
+webkit   L6 max-width under a display:contents parent (reference = grandparent 400) 50% vs 150px    SAME  pct=[[50,0,150,20],[0,0,400,20]] px=[[50,0,150,20],[0,0,400,20]]
+webkit   L7 max-width, block inside an inline parent (reference = grandparent) 50% vs 200px    SAME  pct=[[0,16,200,20],[0,0,400,52]] px=[[0,16,200,20],[0,0,400,52]]
+webkit   L8 max-width, absolute child of padded relative parent (vs content-box twin) 50% vs 150px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,30]] px=[[0,0,150,20],[0,0,400,30]]
+webkit   L2b max-width, sole child of a fit-content parent                  50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+webkit   L3b max-width, sole child of an inline-block parent                50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+webkit   L5b max-width, sole flex item of an inline-flex                    50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+webkit   L10b min-width, sole child of a fit-content parent                 50% vs 60px     SAME  pct=[[0,0,120,5],[0,0,120,5]] px=[[0,0,120,5],[0,0,120,5]]
+webkit   L12 max-width, block child of a definite parent inside a fit-content grandparent 50% vs 200px    SAME  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,400,20]]
+webkit   L13 max-width, block child of an auto parent inside a fit-content grandparent 50% vs 200px    DIFFERENT  pct=[[0,0,200,20],[0,0,400,20]] px=[[0,0,200,20],[0,0,200,20]]
+webkit   L9 max-height, vertical-rl parent height auto (orthogonal)         50% vs 200px    DIFFERENT  pct=[[0,0,20,200],[0,0,20,400]] px=[[0,0,20,200],[0,0,20,200]]
+webkit   L10 min-width in fit-content parent                                50% vs 150px    SAME  pct=[[0,5,150,5],[0,0,300,10]] px=[[0,5,150,5],[0,0,300,10]]
+webkit   L11 min-width in definite parent                                   50% vs 200px    SAME  pct=[[0,0,200,5],[0,0,400,5]] px=[[0,0,200,5],[0,0,400,5]]
+webkit   M1 flex row item, main axis, long content: min-width auto vs 0     auto vs 0   DIFFERENT (content-based)  auto=[0,0,400,20] zero=[0,0,100,20]
+webkit   M2 same, item overflow:hidden (scroll container)                   auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+webkit   M3 flex row item, cross axis: min-height auto vs 0                 auto vs 0   SAME (auto resolves to 0)  auto=[0,0,10,10] zero=[0,0,10,10]
+webkit   M4 grid item in minmax(0,1fr) track: min-width auto vs 0           auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+webkit   M4b grid item in a 1fr (auto minimum) track: min-width auto vs 0   auto vs 0   DIFFERENT (content-based)  auto=[0,0,400,20] zero=[0,0,100,20]
+webkit   M4c same 1fr track, item overflow:hidden                           auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+webkit   M5 same grid item with overflow:hidden                             auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+webkit   M5b grid item spanning a fixed 100px track (no auto min track)     auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,20] zero=[0,0,100,20]
+webkit   M6 block child: min-width auto vs 0                                auto vs 0   SAME (auto resolves to 0)  auto=[0,0,50,20] zero=[0,0,50,20]
+webkit   M7 block child with aspect-ratio 1, tall content: min-height auto vs 0 auto vs 0   DIFFERENT (content-based)  auto=[0,0,100,300] zero=[0,0,100,100]
+webkit   M8 same aspect-ratio child with overflow:hidden                    auto vs 0   SAME (auto resolves to 0)  auto=[0,0,100,100] zero=[0,0,100,100]
+webkit   M9 flex column item, main axis: min-height auto vs 0               auto vs 0   DIFFERENT (content-based)  auto=[0,0,400,300] zero=[0,0,400,100]
+webkit   M10 absolutely positioned child of a flex container: min-width auto vs 0 auto vs 0   SAME (auto resolves to 0)  auto=[0,0,10,20] zero=[0,0,10,20]

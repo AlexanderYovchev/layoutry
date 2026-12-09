@@ -3,6 +3,7 @@ import type { GridContainerSettings } from "@/features/editor/types/flowLayout";
 import type { InflexibleBreadth, TrackList, TrackSize } from "@/features/editor/types/gridTracks";
 import { normalizeCssPx, resolveSharedEffective, UNMEASURABLE_ROW, type MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
 import type { SharedValue } from "@/features/inspector/types/sharedValue";
+import { definiteInline } from "@/features/inspector/utils/sizingContext";
 
 /*
  * BC-17.7.C.1 (C-QA-01) — the EFFECTIVE value of every Flexbox/Grid
@@ -250,7 +251,7 @@ export function layoutDisplayValue(value: string): string {
 }
 
 /** The physical side ("width" / "height") of a flex container's main axis, from its writing mode and direction; undefined when unreadable. */
-function flexMainAxis(container: Readonly<Record<string, string>>): { axis: "width" | "height"; inline: boolean } | undefined {
+export function flexMainAxis(container: Readonly<Record<string, string>>): { axis: "width" | "height"; inline: boolean } | undefined {
   const mode = collapse(container["writing-mode"] ?? "").toLowerCase();
   const direction = collapse(container["flex-direction"] ?? "").toLowerCase();
   if (mode === "" || direction === "") return undefined;
@@ -311,6 +312,12 @@ export function effectiveLayoutValue(nodeId: string, field: LayoutField, measure
       // lays out differently from an equal px gap — and a measured px size doesn't establish definiteness.
       // So, like the C.1.2 percentage flex basis: compared as px but tagged as a percentage (equal to a px
       // gap only as Unknown; Mixed when the px differ; Shared with another percentage of equal px).
+      // BC-17.7.D.1.1 (D1-QA-04; three-engine probe G1–G16): two percentage gaps of equal px are only
+      // equivalent when each container's inline size is DEFINITE (sizingContext.ts) — in a shrink-to-fit,
+      // item-sized, floated, absolute, keyword-sized or orthogonal container the percentage contributes
+      // nothing to the container's own size and lays out differently from the same px. There it is
+      // compared by identity with this container only (Unknown beside any other value).
+      if (!definiteInline(row)) return `${text}${IDENTITY_MARK}${nodeId}`;
       const resolved = resolvedLength(text, contentSize(row, mode.startsWith("horizontal") ? "width" : "height"));
       return resolved === undefined ? undefined : `${resolved}${PERCENT_MARK}`;
     }

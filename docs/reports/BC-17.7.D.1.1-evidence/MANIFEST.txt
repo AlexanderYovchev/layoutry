@@ -1,0 +1,123 @@
+BC-17.7.D.1.1 evidence manifest (2026-12-09)
+Paths are repository-relative. No local paths, personal information or
+secrets: machine paths in recovered records are replaced by placeholders
+(<repo>, <projects>, <scratchpad>, <session-temp>). Every file here is
+intended to be tracked; `git check-ignore` reports none of them ignored.
+The narrative reports (docs/reports/*.txt outside this folder) are
+gitignored by policy.
+
+Code under test: the working tree on top of de422fb (BC-17.7.D.1,
+committed by the owner). "D.1" below means de422fb; "D.1.1" means this
+uncommitted working tree.
+
+----------------------------------------------------------------------
+browser/  (Chromium, Firefox, WebKit; Playwright, dev server)
+----------------------------------------------------------------------
+Produced by the final three-engine run (2026-12-09, 15 passed):
+  npx playwright test -c <throwaway three-engine config>
+    e2e/sizing-stage-d11.spec.ts e2e/sizing-stage-d1.spec.ts
+The throwaway config was the committed playwright.config.ts plus
+chromium / firefox / webkit projects (Desktop Chrome / Firefox / Safari);
+deleted afterwards.
+
+browser/<engine>-effective.json      (engine = chromium, firefox, webkit)
+  source: e2e/sizing-stage-d11.spec.ts, test "D1-QA-01/02/04 …".
+  content:
+    geometry: rendered width, computed max-width, column-gap and display
+      of limA / limB (50% max-width under a definite vs a shrink-to-fit
+      parent), defP / stfP (the two parents), gapDef / gapItem (10% column
+      gap in a definite vs an item-sized grid).
+    percentLimitDefiniteVsShrinkToFit: the Inspector's Max width for
+      limA+limB ("Unknown").
+    blockAutoMinimum: Min width for two block children with an authored
+      auto minimum ("0px": established equal).
+    flexMainAutoMinimum: a flex item with an authored auto minimum on its
+      main axis beside one with 0 ("Unknown": content-based).
+    flexCanvasZeroMinimum: two flex items with the Canvas default
+      minimum ("0px").
+    percentGapDefiniteVsItemSized: gapDef+gapItem Column gap ("Unknown").
+    bulkAspectRatio: 16/9 and 32/18 read Shared ("Widescreen"); choosing
+      the primary's own preset writes the other element; a preset on a
+      Mixed pair writes both and one Undo restores both.
+browser/<engine>-resize.json
+  source: e2e/sizing-stage-d11.spec.ts, test "D1-QA-03 …".
+  content: growPct-e / growPct-se: a 50% flex item whose flex grow
+    decides its width is refused at pointer-down (east edge and corner),
+    rendered width unchanged; growPx: the px twin resizes (declared
+    before/after) with the "flex grow or shrink also decides" note.
+browser/<engine>-geometry.json, -logical.json, -refusal.json
+  source: e2e/sizing-stage-d1.spec.ts (D.1 spec, unchanged) rerun on the
+    D.1.1 tree as a regression of the changed resize code. Same content
+    as described in BC-17.7.D.1-evidence/MANIFEST.txt; every committed
+    case still lands within 0.02px of the pointer's target.
+
+----------------------------------------------------------------------
+probes/
+----------------------------------------------------------------------
+probes/sizing-geometry.txt
+  source: throwaway Playwright-library probe (no app; three engines;
+    script kept outside the repository). 46 cases × 3 engines = 138
+    rows; the three engines agree on every case.
+  content: one row per engine and case: description, the two values
+    compared, SAME / DIFFERENT layout, and the measured boxes.
+    G1–G16: % column gap vs the equal px gap, definite vs shrink-to-fit,
+      item-sized, floated, absolute, inline-grid and orthogonal
+      containers (basis for D1-QA-04).
+    L1–L13 (+ b variants): % max-/min-width vs the equal px value under
+      definite, fit-content, inline-block, inline-flex, display:contents,
+      inline and absolute parents (basis for D1-QA-01 definiteness and
+      containing-block rules).
+    M1–M10 (+ b/c variants): automatic minimum (auto vs 0) in flex
+      main/cross axes, grid tracks with and without an auto minimum,
+      scroll containers, block flow, aspect-ratio blocks and
+      out-of-flow boxes (basis for the automatic-minimum rule).
+
+----------------------------------------------------------------------
+perf/  (Chromium, production build via `next start` on port 3000)
+----------------------------------------------------------------------
+Command (each run; the server was stopped by PID between builds):
+  LAYOUTRY_PERF=1 PERF_LABEL=<label> npx playwright test
+    e2e/perf/sizing-selection.spec.ts e2e/perf/sizing-stage-d.spec.ts
+    --workers=1 --reporter=line
+Order: before → after → before2 → after2 (alternating).
+"before" = a production build of de422fb from a temporary detached
+worktree (node_modules junctioned; its next.config.ts was given
+`turbopack: { root }` because Turbopack rejects a junction outside the
+root — throwaway, worktree removed). The specs themselves ran from the
+D.1.1 checkout against that server, so both sides use the same D.1.1
+instrumentation (box-read counters added to sizing-stage-d.spec.ts).
+"after" = a production build of the D.1.1 tree.
+
+perf/selection-before-d1-de422fb-run{1,2}.json,
+perf/selection-after-d11-run{1,2}.json
+  source: e2e/perf/sizing-selection.spec.ts (unchanged since D.1).
+  content: at 2 / 100 / 1,000 selected elements, 5 runs each: selection
+    ms, getComputedStyle calls (total, distinct, max per element), idle
+    calls, bulk Width write ms, its calls and stylesheet rule writes.
+perf/resize-before-d1-de422fb-run{1,2}.json,
+perf/resize-after-d11-run{1,2}.json
+  source: e2e/perf/sizing-stage-d.spec.ts (D.1.1 instrumentation).
+  content: per resize run: pointer-down → first frame ms; probe
+    getComputedStyle and getBoundingClientRect calls; the same during 20
+    pointer moves plus stylesheet writes; the same after release (one
+    frame after pointer-up); commit ms. bulkWidth: bulk Width on 1,000.
+
+----------------------------------------------------------------------
+recovered/  (D1-QA-05)
+----------------------------------------------------------------------
+recovered/d1-execution-records.txt
+  source: the BC-17.7.D.1 session's own execution log (2026-12-08
+    11:34Z → 2026-12-09 06:44Z), extracted mechanically: every tool call
+    whose command mentions playwright, vitest, tsc, eslint, next
+    build/start/dev, npm run, LAYOUTRY_/PERF_, ELECTRON_RUN_AS_NODE or
+    worktree (78 records), with the LAST 40 LINES of each recorded
+    result. Two records that only edited assistant memory files were
+    dropped.
+  status: RECOVERED, verbatim except path placeholders. Output earlier
+    than each record's last 40 lines is NOT included; where a command
+    filtered its own output (grep / head / tail), only the filtered text
+    was ever recorded. Nothing here was re-run or reconstructed.
+  Not recoverable from these records (UNAVAILABLE): full Playwright
+    traces / HTML reports of D.1 runs (test-results is wiped by each
+    run), the per-engine identity of passing tests in filtered output,
+    and any output a command's own grep discarded.

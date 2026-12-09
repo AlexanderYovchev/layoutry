@@ -21,7 +21,8 @@ import {
  */
 
 const BOX = { "box-sizing": "border-box", "padding-top": "0px", "padding-right": "0px", "padding-bottom": "0px", "padding-left": "0px", "border-top-width": "1px", "border-right-width": "1px", "border-bottom-width": "1px", "border-left-width": "1px" };
-const grid = (extra: Record<string, string>) => ({ display: "grid", "writing-mode": "horizontal-tb", width: "402px", height: "202px", ...BOX, ...extra });
+// "@definite-inline": the sizing-context annotation (useSizingMeasurement) — a definite inline size unless a test says otherwise.
+const grid = (extra: Record<string, string>) => ({ display: "grid", "writing-mode": "horizontal-tb", width: "402px", height: "202px", "@definite-inline": "true", ...BOX, ...extra });
 const measured = (rows: Record<string, Record<string, string>>): MeasuredStyles => new Map(Object.entries(rows));
 
 describe("effective layout values (C-QA-01)", () => {
@@ -52,7 +53,7 @@ describe("effective layout values (C-QA-01)", () => {
     // The same 10% in a wider box is a different gap.
     expect(sharedLayoutValue(["a", "c"], "columnGap", rows).kind).toBe("mixed");
     // A percentage whose box can't be read is Unknown, never a guess.
-    expect(effectiveLayoutValue("x", "columnGap", measured({ x: { display: "grid", "writing-mode": "horizontal-tb", "column-gap": "10%", width: "auto" } }))).toBeUndefined();
+    expect(effectiveLayoutValue("x", "columnGap", measured({ x: { display: "grid", "writing-mode": "horizontal-tb", "column-gap": "10%", width: "auto", "@definite-inline": "true" } }))).toBeUndefined();
   });
 
   it("BC-17.7.D: in vertical modes a percentage column gap resolves against the height (the inline size), in Flex and Grid", () => {
@@ -70,6 +71,23 @@ describe("effective layout values (C-QA-01)", () => {
     expect(sharedLayoutValue(["v", "vf"], "columnGap", rows)).toEqual({ kind: "same", value: "20px" });
     // The same 10% in a horizontal and a vertical container of the same box: 40px vs 20px.
     expect(sharedLayoutValue(["v", "h"], "columnGap", rows).kind).toBe("mixed");
+  });
+
+  it("D1-QA-04: two percentage gaps with equal px are Shared only when both containers' inline sizes are definite; an indefinite (shrink-to-fit, item-sized) container compares by identity", () => {
+    const rows = measured({
+      definite: grid({ "column-gap": "10%" }),
+      definite2: grid({ "column-gap": "10%" }),
+      intrinsic: grid({ "column-gap": "10%", "@definite-inline": "false" }),
+      intrinsic2: grid({ "column-gap": "10%", "@definite-inline": "false" }),
+      flexIntrinsic: { ...grid({ "writing-mode": "vertical-rl", "column-gap": "10%", "@definite-inline": "false" }), display: "flex" },
+    });
+    expect(sharedLayoutValue(["definite", "definite2"], "columnGap", rows)).toEqual({ kind: "same", value: "40px" });
+    expect(effectiveLayoutValue("intrinsic", "columnGap", rows)).toBe("10%@intrinsic");
+    expect(sharedLayoutValue(["definite", "intrinsic"], "columnGap", rows)).toEqual({ kind: "unresolved", reason: "not-comparable" });
+    expect(sharedLayoutValue(["intrinsic", "intrinsic2"], "columnGap", rows)).toEqual({ kind: "unresolved", reason: "not-comparable" });
+    expect(effectiveLayoutValue("flexIntrinsic", "columnGap", rows)).toBe("10%@flexIntrinsic");
+    // Identity-only safeguard kept: one element's own value equals itself.
+    expect(sharedLayoutValue(["intrinsic", "intrinsic"], "columnGap", rows)).toEqual({ kind: "same", value: "10%" });
   });
 
   it("BC-17.7.D: a percentage row gap (block axis, possibly indefinite) is compared by identity only — Unknown (not comparable) across containers", () => {

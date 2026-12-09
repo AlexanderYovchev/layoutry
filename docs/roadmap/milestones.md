@@ -136,6 +136,15 @@ within a milestone are scoped and approved when that milestone starts.
   equivalence claim. This sits alongside the existing BC-17.25 items:
   measurement consolidation, small- and large-selection latency, and
   parallel Inspector test contention.
+  - **Also carried (from BC-17.7.D.1.1):** D.1.1 adds one
+    getComputedStyle per selection (the page root, read as an ancestor
+    for definiteness) and, at pointer-down on a flex item, the
+    real-layout re-verification (resize probe 5 → 7 style reads, 30 → 39
+    box reads); release adds 2 box reads. Two alternating before/after
+    pairs at 1,000 elements showed a consistent ~6–10% wall-time increase
+    (selection +~90 ms, bulk write +~100 ms) with read counts essentially
+    flat. Re-measure under BC-17.25 before any optimisation or
+    equivalence claim.
 
 - **BC-17.7.D — Advanced sizing, logical properties and resize
   integration** (awaiting external QA review; format 4.5, owner-approved):
@@ -187,7 +196,26 @@ within a milestone are scoped and approved when that milestone starts.
       were compared with 22bc826 (only the approved B2-OD-2 activation of
       4.3 typed sizes differs).
   Reports: `docs/reports/BC-17.7.D.1-*.txt`; evidence
-  `docs/reports/BC-17.7.D.1-evidence/`.
+  `docs/reports/BC-17.7.D.1-evidence/`. Committed as de422fb.
+  - **BC-17.7.D.1.1 final sizing and resize corrections** (awaiting
+    external QA review; format 4.5 unchanged):
+    - Percentage min/max limits and percentage column gaps compare as px
+      only where the reference size is definite (otherwise Unknown);
+      the automatic minimum follows the formatting context (scroll
+      containers, Flex main/cross axis, Grid, aspect-ratio); an
+      unrendered element never reports an overridden limit.
+    - Multi-selection aspect-ratio editing (BC-10 / O11): effective
+      comparison, Shared / Mixed / Unknown, presets, Custom and Reset,
+      one atomic validated command and one Undo step.
+    - Canvas resize verifies its model up to the farthest reachable
+      size, re-verifies flex items under their real grow/shrink
+      (a relative unit the flex layout overrides is refused at
+      pointer-down), and re-measures every relative-unit commit at
+      release, undoing the whole gesture if it doesn't render. px axes
+      are never refused.
+    - Stage D and D.1 reports corrected from recovered execution records.
+  Reports: `docs/reports/BC-17.7.D.1.1-*.txt`; evidence
+  `docs/reports/BC-17.7.D.1.1-evidence/`.
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).

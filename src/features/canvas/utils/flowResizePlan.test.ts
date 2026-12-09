@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   axisNote,
   axisRefusal,
+  commitRefusal,
   flowResizeWrite,
+  layoutControlledNote,
   pairFromRendered,
   planFlowResize,
   pxToUnit,
@@ -76,6 +78,8 @@ describe("unit preservation", () => {
     expect(flowResizeWrite(plan, "s", result, scales)).toEqual({ height: { field: "height", value: { value: 10, unit: "vh" } }, offset: { x: 0, y: 0 } });
     expect(axisRefusal("height", plan.height, null)).toMatch(/^Can't resize: Height is 10vh, but its reference size here isn't definite or is zero.*Give the parent a definite height, or change Height to another unit in the Inspector/);
     expect(axisRefusal("height", plan.height, null, "nonlinear")).toMatch(/doesn't follow the value predictably/);
+    // D1-QA-03: a flex layout that decides the size has its own guidance.
+    expect(axisRefusal("height", plan.height, null, "layout-controlled")).toMatch(/^Can't resize: Height is 10vh, but the flex layout decides this element's height here/);
     expect(axisRefusal("width", plan.width, { k: 8, c: 0 })).toBeUndefined();
     expect(axisNote(plan.width)).toBeUndefined();
     expect(axisNote(plan.height)).toBeUndefined();
@@ -172,5 +176,13 @@ describe("computeResizeResult — measured limits, lock and anchors (BC-17.7.D)"
     expect(computeResizeResult(session({ direction: "w" }), -20, 0, floor).offsetX).toBe(-20);
     expect(computeResizeResult(session({ direction: "w", anchors: { x: "end", y: "start" } }), -20, 0, floor).offsetX).toBe(0);
     expect(computeResizeResult(session({ direction: "w", anchors: { x: "end", y: "start" } }), -20, 0, floor).preferredWidth).toBe(120);
+  });
+});
+
+describe("D1-QA-03 wording", () => {
+  it("a release refusal names every refused axis and its kept unit; the px layout note never refuses", () => {
+    expect(commitRefusal([{ field: "width", unit: "%" }, { field: "blockSize", unit: "vh" }])).toMatch(/^Resize wasn't applied: at the size you dragged to, Width \(%\) and Block size \(vh\) don't render that size here, so the Canvas can't keep them in their units\. Nothing was changed/);
+    expect(commitRefusal([{ field: "height", unit: "%" }])).toMatch(/Height \(%\) doesn't render that size here, so the Canvas can't keep it in its unit\./);
+    expect(layoutControlledNote("width", { field: "width", authored: undefined })).toMatch(/^Width was set in px, but this element's flex grow or shrink also decides its width/);
   });
 });

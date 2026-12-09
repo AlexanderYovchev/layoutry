@@ -11,6 +11,7 @@ import {
   UNMEASURABLE_ROW,
   type MeasuredStyles,
 } from "@/features/inspector/utils/effectiveCss";
+import { DOM_PARENT_KEY } from "@/features/inspector/utils/sizingContext";
 import { useMeasuredTarget } from "@/features/inspector/hooks/useMeasuredTarget";
 import { useSimulationRevision } from "@/features/inspector/hooks/useSimulationRevision";
 
@@ -50,11 +51,17 @@ function sameMeasurements(a: MeasuredStyles, b: MeasuredStyles): boolean {
  * a parent's resize): resolved grid tracks and percentage gaps depend on
  * it. One ResizeObserver for all the elements; its initial notification
  * (sent for every observed element) is skipped — that read just happened.
+ *
+ * BC-17.7.D.1.1: `domParent` also records, under DOM_PARENT_KEY, the node
+ * id of the element's DOM parent ("" when a wrapper element sits between
+ * it and the nearest node) — an attribute read, no style or layout work —
+ * so the sizing context knows whether the document parent is the
+ * containing block (sizingContext.ts).
  */
 export function useRenderedStyles(
   nodeIds: readonly string[],
   cssProperties: readonly string[],
-  options?: { observeResize?: boolean },
+  options?: { observeResize?: boolean; domParent?: boolean },
 ): MeasuredStyles | null {
   const documentModel = useEditorStore((state) => state.document);
   // BC-17.5.1: measurements belong to the edited state (the Design simulation changes computed values).
@@ -62,7 +69,8 @@ export function useRenderedStyles(
   const conditionKey = condition ? canonicalConditionKey(condition) : "";
   // BC-17.6: and to the edited target (a pseudo-element is read itself).
   const measuredTarget = useMeasuredTarget();
-  const key = `${nodeIds.join("\u0000")}\u0001${cssProperties.join(",")}\u0001${conditionKey}\u0001${measuredTarget.key}`;
+  const domParent = options?.domParent === true;
+  const key = `${nodeIds.join("\u0000")}\u0001${cssProperties.join(",")}\u0001${conditionKey}\u0001${measuredTarget.key}\u0001${domParent ? "parent" : ""}`;
   const [measured, setMeasured] = useState<{
     key: string;
     styles: MeasuredStyles;
@@ -113,6 +121,7 @@ export function useRenderedStyles(
       const row: Record<string, string> = {};
       for (const property of cssProperties)
         row[property] = computed.getPropertyValue(property);
+      if (domParent) row[DOM_PARENT_KEY] = target.parentElement?.getAttribute("data-node-id") ?? "";
       styles.set(nodeId, row);
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a DOM measurement can only happen after the Canvas commits; same reason as useRenderedPaddings

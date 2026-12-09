@@ -1,0 +1,15 @@
+{
+ "browserName": "webkit",
+ "growPct-e": {
+  "refused": true,
+  "renderedWidth": 700
+ },
+ "growPct-se": {
+  "refused": true,
+  "renderedWidth": 700
+ },
+ "growPx": {
+  "before": "100px",
+  "after": "740px"
+ }
+}

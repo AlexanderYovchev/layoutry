@@ -1,0 +1,107 @@
+{
+ "browserName": "firefox",
+ "flexA": {
+  "outcome": "resized",
+  "before": "50%",
+  "after": "60%",
+  "renderedBefore": 200,
+  "renderedAfter": 240,
+  "expected": 240
+ },
+ "gridA": {
+  "outcome": "resized",
+  "before": "50%",
+  "after": "65%",
+  "renderedBefore": 100,
+  "renderedAfter": 129.98333740234375,
+  "expected": 130
+ },
+ "pad": {
+  "outcome": "resized",
+  "before": "10rem",
+  "after": "12.5rem",
+  "renderedBefore": 160,
+  "renderedAfter": 200,
+  "expected": 200
+ },
+ "pctH": {
+  "outcome": "resized",
+  "before": "50%",
+  "after": "60%",
+  "renderedBefore": 150,
+  "renderedAfter": 180,
+  "expected": 180
+ },
+ "vw": {
+  "outcome": "resized",
+  "before": "20vw",
+  "after": "22.5vw",
+  "renderedBefore": 320,
+  "renderedAfter": 360,
+  "expected": 360
+ },
+ "dvh": {
+  "outcome": "resized",
+  "before": "5dvh",
+  "after": "6.43dvh",
+  "renderedBefore": 70,
+  "renderedAfter": 90.01666259765625,
+  "expected": 90
+ },
+ "svh": {
+  "outcome": "resized",
+  "before": "5svh",
+  "after": "6.43svh",
+  "renderedBefore": 69.99993896484375,
+  "renderedAfter": 90.01666259765625,
+  "expected": 89.99993896484375
+ },
+ "lvh": {
+  "outcome": "resized",
+  "before": "5lvh",
+  "after": "6.43lvh",
+  "renderedBefore": 70,
+  "renderedAfter": 90.0167236328125,
+  "expected": 90
+ },
+ "sat": {
+  "outcome": "resized",
+  "before": "50%",
+  "after": "32.5%",
+  "renderedBefore": 300,
+  "renderedAfter": 259.98333740234375,
+  "expected": 260
+ },
+ "ratio": {
+  "outcome": "resized",
+  "before": "25%",
+  "after": "30%",
+  "renderedBefore": 200,
+  "renderedAfter": 240,
+  "expected": 240
+ },
+ "probeRestore": {
+  "beforeProbe": {
+   "style": "",
+   "styleAttribute": null,
+   "animations": 0,
+   "rules": 135,
+   "width": 200
+  },
+  "duringProbe": {
+   "style": "",
+   "styleAttribute": null,
+   "animations": 0,
+   "rules": 135,
+   "width": 200
+  },
+  "afterClick": {
+   "style": "",
+   "styleAttribute": null,
+   "animations": 0,
+   "rules": 135,
+   "width": 200
+  },
+  "transitionDrag": "30%"
+ }
+}

@@ -1,11 +1,24 @@
+import { resolveSizeConstraintsStyle } from "@/features/canvas/utils/resolveSizeConstraintsStyle";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import { getLayoutMode } from "@/features/editor/types/layout";
+import { evaluateContextCapability } from "@/features/editor/rules/stylingContextPredicates";
 import { normalizeCssPx, pxFieldValue, UNMEASURABLE_ROW, type MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
 import {
   contentSize,
+  flexMainAxis,
   foldEffectiveValues,
   IDENTITY_MARK,
   layoutContextOf,
   PERCENT_MARK,
 } from "@/features/inspector/utils/layoutEffectiveValues";
+import {
+  definiteInline,
+  domParentIs,
+  isContainingBlockForChildren,
+  isOutOfFlow,
+  isScrollContainer,
+  SIZING_CONTEXT_PROPERTIES,
+} from "@/features/inspector/utils/sizingContext";
 import type { SharedValue } from "@/features/inspector/types/sharedValue";
 
 /*
@@ -46,6 +59,37 @@ import type { SharedValue } from "@/features/inspector/types/sharedValue";
  *   a physical or a logical declaration set it).
  * Display only: nothing measured is written. Authored values stay what the
  * controls edit, reset and copy (InspectorBulkSizeSection).
+ *
+ * BC-17.7.D.1.1 (D1-QA-01; three-engine geometry probe,
+ * BC-17.7.D.1.1-evidence/probes/): corrections to the limit rules above.
+ * - A percentage limit resolves against its ACTUAL containing block: the
+ *   parent only when the element is in flow, its DOM parent is the parent
+ *   (no wrapper) and the parent lays its children out in block flow or as
+ *   flex items. Under a display: contents or inline parent the reference
+ *   is a further ancestor; out of flow it is a padding box; in a grid it
+ *   is the grid area: identity with this element only (Unknown beside
+ *   any other).
+ * - It resolves to px only when that reference's inline size is DEFINITE
+ *   (sizingContext.ts): in a shrink-to-fit, item-sized or orthogonal
+ *   reference the percentage lays out differently from its px twin even
+ *   at equal measured sizes, so it is compared by identity in the same
+ *   parent (Unknown across parents). The Flow containment's computed
+ *   min(100%, <max>) and 100% resolve the same way.
+ * - An automatic minimum is 0 for a scroll container, out of flow, on a
+ *   flex item's CROSS axis and in block flow without an aspect ratio. It
+ *   is the content-based minimum (its own content: identity with this
+ *   element, Unknown beside any other) on a flex item's main axis, for a
+ *   grid item (whether its track has an auto minimum isn't readable) and
+ *   for a non-replaced box with an aspect ratio. A wrapper or a
+ *   display: contents parent hides the formatting context: identity.
+ * - An intrinsic keyword limit (min-content, max-content, fit-content,
+ *   stretch) resolves from this element's own content or context:
+ *   identity with this element.
+ * - An unrendered element's limit falls back only to what its compiled
+ *   CSS would print (unrenderedLimitFallback): the Flow containment's
+ *   min(100%, …) or 100% is context-dependent (no fallback), and a
+ *   physical limit that a logical limit of the same kind could override
+ *   (the writing mode isn't readable) has no fallback either.
  */
 
 export type PhysicalSizeField = "width" | "height" | "minWidth" | "maxWidth" | "minHeight" | "maxHeight";
@@ -63,7 +107,7 @@ const CSS_PROPERTY: Readonly<Record<PhysicalSizeField, string>> = {
 const BOX = ["box-sizing", "padding-top", "padding-right", "padding-bottom", "padding-left", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width"];
 
 /** What the Size comparison reads off each selected element and each parent (one getComputedStyle each). */
-export const SIZE_MEASURED_PROPERTIES: readonly string[] = [...Object.values(CSS_PROPERTY), "writing-mode", "position", "display", ...BOX];
+export const SIZE_MEASURED_PROPERTIES: readonly string[] = [...new Set([...Object.values(CSS_PROPERTY), ...SIZING_CONTEXT_PROPERTIES, ...BOX])];
 
 const collapse = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
 const isHorizontal = (mode: string) => collapse(mode).startsWith("horizontal");
@@ -77,20 +121,61 @@ export function physicalSizeFieldOf(field: LogicalSizeField, writingMode: string
   return physical;
 }
 
+/** "N%", "Npx" or min()/max() of such terms (the containment's min(100%, 300px)) resolved against `basis` px; undefined for any other form. */
+function resolvePercentTerms(text: string, basis: number): number | undefined {
+  const term = (value: string): number | undefined => {
+    const percent = /^(-?\d*\.?\d+)%$/.exec(value);
+    if (percent) return (Number.parseFloat(percent[1]) / 100) * basis;
+    const px = /^(-?\d*\.?\d+)px$/.exec(value);
+    return px ? Number.parseFloat(px[1]) : undefined;
+  };
+  const single = term(text);
+  if (single !== undefined) return single;
+  const call = /^(min|max)\((.*)\)$/.exec(text);
+  if (!call) return undefined;
+  const values = call[2].split(",").map((part) => term(part.trim()));
+  if (values.length === 0 || values.some((value) => value === undefined)) return undefined;
+  const numbers = values.filter((value): value is number => value !== undefined);
+  return call[1] === "min" ? Math.min(...numbers) : Math.max(...numbers);
+}
+
 function percentageLimit(text: string, axis: "width" | "height", nodeId: string, row: Readonly<Record<string, string>>, parentId: string | undefined, measured: MeasuredStyles): string | undefined {
   const parent = parentId ? measured.get(parentId) : undefined;
   if (!parentId || !parent || parent === UNMEASURABLE_ROW) return undefined;
-  const position = collapse(row.position ?? "");
-  const parentDisplay = collapse(parent.display ?? "");
-  // Not the parent's content box (out of flow, a grid area, a display: contents parent): identity with this element only.
-  if (position === "absolute" || position === "fixed" || layoutContextOf(parent) === "grid" || parentDisplay === "contents") return `${text}${IDENTITY_MARK}${nodeId}`;
+  // The parent isn't the containing block (out of flow: a padding box; a grid area; a display: contents or inline
+  // parent, or a wrapper element: a further ancestor): identity with this element only.
+  if (isOutOfFlow(row) || !domParentIs(row, parentId) || !isContainingBlockForChildren(parent)) return `${text}${IDENTITY_MARK}${nodeId}`;
   const mode = parent["writing-mode"] ?? "";
   if (collapse(mode) === "") return undefined;
   const inlineAxis = isHorizontal(mode) ? "width" : "height";
-  if (axis !== inlineAxis || !/^-?\d*\.?\d+%$/.test(text)) return `${text}${IDENTITY_MARK}${parentId}`;
+  // Block axis (possibly indefinite) or an indefinite inline size (shrink-to-fit, item-sized, orthogonal: the
+  // percentage lays out differently from its px twin): the same value in the same parent only.
+  if (axis !== inlineAxis || !definiteInline(parent)) return `${text}${IDENTITY_MARK}${parentId}`;
   const basis = contentSize(parent, axis);
   if (basis === undefined) return undefined;
-  return `${Math.round((Number.parseFloat(text) / 100) * basis * 100) / 100}px${PERCENT_MARK}`;
+  const resolved = resolvePercentTerms(text, basis);
+  if (resolved === undefined) return `${text}${IDENTITY_MARK}${parentId}`;
+  return `${Math.round(resolved * 100) / 100}px${PERCENT_MARK}`;
+}
+
+const INTRINSIC_LIMITS = new Set(["min-content", "max-content", "fit-content", "-moz-fit-content", "-webkit-fit-content", "stretch", "-webkit-fill-available", "-moz-available"]);
+
+/** An "auto" minimum: 0, or the content-based minimum (identity with this element), per the element's formatting context. */
+function automaticMinimum(axis: "width" | "height", nodeId: string, row: Readonly<Record<string, string>>, parentId: string | undefined, measured: MeasuredStyles): string | undefined {
+  if (isScrollContainer(row) || isOutOfFlow(row)) return "0px";
+  const parent = parentId ? measured.get(parentId) : undefined;
+  if (!parentId || !parent || parent === UNMEASURABLE_ROW) return undefined;
+  const contentBased = `auto${IDENTITY_MARK}${nodeId}`;
+  if (!domParentIs(row, parentId) || collapse(parent.display ?? "") === "contents") return contentBased;
+  const context = layoutContextOf(parent);
+  if (context === "flex") {
+    const main = flexMainAxis(parent);
+    if (!main) return undefined;
+    return main.axis === axis ? contentBased : "0px";
+  }
+  if (context === "grid") return contentBased;
+  const ratio = collapse(row["aspect-ratio"] ?? "");
+  return ratio !== "" && ratio !== "auto" && !ratio.startsWith("auto ") ? contentBased : "0px";
 }
 
 /**
@@ -111,11 +196,8 @@ export function effectiveSizeValue(nodeId: string, field: PhysicalSizeField, mea
   if (field === "width" || field === "height") return normalizeCssPx(text);
   const axis = field === "minWidth" || field === "maxWidth" ? "width" : "height";
   if (text.includes("%")) return percentageLimit(text, axis, nodeId, row, parentId, measured);
-  if (text === "auto" && field.startsWith("min")) {
-    const parent = parentId ? measured.get(parentId) : undefined;
-    if (!parent || parent === UNMEASURABLE_ROW) return undefined;
-    return layoutContextOf(parent) === "other" ? "0px" : "auto";
-  }
+  if (text === "auto" && field.startsWith("min")) return automaticMinimum(axis, nodeId, row, parentId, measured);
+  if (INTRINSIC_LIMITS.has(text)) return `${text}${IDENTITY_MARK}${nodeId}`;
   return normalizeCssPx(text) ?? text;
 }
 
@@ -130,6 +212,60 @@ export function effectiveLogicalSizeValue(nodeId: string, field: LogicalSizeFiel
   const mode = row["writing-mode"] ?? "";
   if (collapse(mode) === "") return undefined;
   return effectiveSizeValue(nodeId, physicalSizeFieldOf(field, mode), measured, parentId);
+}
+
+const PHYSICAL_STYLE_KEY = { minWidth: "minWidth", maxWidth: "maxWidth", minHeight: "minHeight", maxHeight: "maxHeight" } as const;
+const SAME_KIND_LOGICAL = {
+  min: ["minInlineSize", "minBlockSize"],
+  max: ["maxInlineSize", "maxBlockSize"],
+} as const;
+/** In horizontal-tb: the logical limit that maps onto each physical one (and back). */
+const LOGICAL_IN_HORIZONTAL = { minWidth: "minInlineSize", maxWidth: "maxInlineSize", minHeight: "minBlockSize", maxHeight: "maxBlockSize" } as const;
+const PHYSICAL_IN_HORIZONTAL = { minInlineSize: "minWidth", maxInlineSize: "maxWidth", minBlockSize: "minHeight", maxBlockSize: "maxHeight" } as const;
+
+const logicalPrinted = (node: EditorElementNode, parent: EditorElementNode | undefined) =>
+  evaluateContextCapability("logicalSize", node, parent).status === "applicable";
+
+/**
+ * A limit as CSS text an unrendered element would print for a PHYSICAL field, when nothing can override it;
+ * undefined otherwise. `horizontal`: the element's writing mode is known to be horizontal-tb (nothing in its
+ * ancestry authors one — documentWritingModeIsDefault); otherwise any same-kind logical limit may map onto it.
+ */
+function physicalFallback(node: EditorElementNode, parent: EditorElementNode | undefined, field: "minWidth" | "maxWidth" | "minHeight" | "maxHeight", horizontal: boolean): string | undefined {
+  const kind = field.startsWith("min") ? "min" : "max";
+  if (logicalPrinted(node, parent)) {
+    const overriding = horizontal ? [LOGICAL_IN_HORIZONTAL[field]] : SAME_KIND_LOGICAL[kind];
+    if (overriding.some((logical) => node.logicalSize?.[logical] !== undefined)) return undefined;
+  }
+  const printed = resolveSizeConstraintsStyle(node, parent ? getLayoutMode(parent) : "flow")[PHYSICAL_STYLE_KEY[field]];
+  const text = printed === undefined ? (kind === "max" ? "none" : undefined) : String(printed);
+  return absolutePx(text);
+}
+
+/**
+ * BC-10.3 rule 2, corrected in BC-17.7.D.1.1 (D1-QA-01): an UNRENDERED element's limit for comparison — only
+ * an absolute px value or "none" that the compiled CSS would print and that nothing can override:
+ * - a physical limit: the printed value (the Flow containment's 100% / min(100%, …) is context-dependent: no
+ *   fallback), and none at all while a logical limit of the same kind is authored;
+ * - a logical limit: its own value when authored and printed (logical sizes print after physical ones and
+ *   aren't contained; not printed where logical sizing doesn't apply → no fallback), else the physical limit
+ *   it maps onto when the writing mode is known (horizontal-tb), else the physical value only when both
+ *   physical axes would print the same.
+ * `horizontal`: nothing in the element's ancestry authors a writing mode (documentWritingModeIsDefault) —
+ * only then is the physical ↔ logical mapping known without a measurement.
+ * Width and height never fall back.
+ */
+export function unrenderedLimitFallback(node: EditorElementNode, parent: EditorElementNode | undefined, field: PhysicalSizeField | LogicalSizeField, horizontal = false): string | undefined {
+  if (field === "width" || field === "height" || field === "inlineSize" || field === "blockSize") return undefined;
+  if (isPhysicalSizeField(field)) return physicalFallback(node, parent, field, horizontal);
+  if (!logicalPrinted(node, parent)) return undefined;
+  const own = node.logicalSize?.[field];
+  if (own !== undefined) return "keyword" in own ? undefined : absolutePx(`${own.value}${own.unit}`);
+  if (horizontal) return physicalFallback(node, parent, PHYSICAL_IN_HORIZONTAL[field], true);
+  const kind = field.startsWith("min") ? "min" : "max";
+  const width = physicalFallback(node, parent, kind === "min" ? "minWidth" : "maxWidth", false);
+  const height = physicalFallback(node, parent, kind === "min" ? "minHeight" : "maxHeight", false);
+  return width !== undefined && width === height ? width : undefined;
 }
 
 function isPhysicalSizeField(field: PhysicalSizeField | LogicalSizeField): field is PhysicalSizeField {

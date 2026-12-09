@@ -22,6 +22,10 @@ import type { EditorElementNode } from "../../src/features/editor/types/document
  * - Bulk Width on all 1,000 (Structure Shift-click, Size → Width unit rem):
  *   selection wall time, write wall time until the last element renders,
  *   and one Undo step back.
+ * BC-17.7.D.1.1: canvas getBoundingClientRect calls are counted too (the
+ * probe and the release-time check read geometry that way), and the reads
+ * at pointer-up (the release check, before the next frame) are reported
+ * separately from the probe (pointer-down) and the drag (the Inspector).
  * Results: test-results/bc17-7-d-perf/<name>.json.
  */
 
@@ -56,9 +60,15 @@ function fixture(): EditorElementNode {
 
 async function instrument(page: Page) {
   await page.addInitScript(() => {
-    const w = window as unknown as { __gcs: number; __styleWrites: number };
+    const w = window as unknown as { __gcs: number; __styleWrites: number; __rects: number };
     w.__gcs = 0;
     w.__styleWrites = 0;
+    w.__rects = 0;
+    const rect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this instanceof HTMLElement && this.closest("[data-document-surface]")) w.__rects += 1;
+      return rect.call(this);
+    };
     const original = window.getComputedStyle.bind(window);
     window.getComputedStyle = (element: Element, pseudo?: string | null) => {
       if (element instanceof HTMLElement && element.closest("[data-document-surface]")) w.__gcs += 1;
@@ -78,10 +88,11 @@ async function instrument(page: Page) {
   });
 }
 const counters = (page: Page) => page.evaluate(() => {
-  const w = window as unknown as { __gcs: number; __styleWrites: number };
-  const out = { gcs: w.__gcs, styleWrites: w.__styleWrites };
+  const w = window as unknown as { __gcs: number; __styleWrites: number; __rects: number };
+  const out = { gcs: w.__gcs, styleWrites: w.__styleWrites, rects: w.__rects };
   w.__gcs = 0;
   w.__styleWrites = 0;
+  w.__rects = 0;
   return out;
 });
 const frame = (page: Page) => page.evaluate(() => new Promise<number>((resolve) => requestAnimationFrame(() => resolve(performance.now()))));
@@ -124,9 +135,23 @@ test("1,000 Flow elements: resize probe/drag and bulk Width", async ({ page }) =
     const during = await counters(page);
     const upStarted = Date.now();
     await page.mouse.up();
+    // The release (pointer-up handler and its commit render), before the polling below reads anything itself.
+    await frame(page);
+    const release = await counters(page);
     await expect.poll(() => widthOf("s500")).not.toBe(start);
     const commitMs = Date.now() - upStarted;
-    resize.push({ pointerDownToFirstFrameMs: Math.round(firstPaint - down), probeGetComputedStyle: probe.gcs, dragGetComputedStyle: during.gcs, dragStyleWrites: during.styleWrites, commitMs });
+    resize.push({
+      pointerDownToFirstFrameMs: Math.round(firstPaint - down),
+      probeGetComputedStyle: probe.gcs,
+      probeRects: probe.rects,
+      dragGetComputedStyle: during.gcs,
+      dragRects: during.rects,
+      dragStyleWrites: during.styleWrites,
+      releaseGetComputedStyle: release.gcs,
+      releaseRects: release.rects,
+      releaseStyleWrites: release.styleWrites,
+      commitMs,
+    });
     await page.keyboard.press("Control+z");
     await expect.poll(() => widthOf("s500")).toBe(start);
   }

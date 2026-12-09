@@ -1,4 +1,4 @@
-import type { UnitScale } from "@/features/canvas/utils/flowResizePlan";
+import type { FlowResizeUnitIssue, UnitScale } from "@/features/canvas/utils/flowResizePlan";
 import type { FlowSizeField } from "@/features/editor/types/flowResize";
 import type { ResizeAnchor } from "@/features/editor/types/resize";
 import type { SizeUnit } from "@/features/editor/types/sizing";
@@ -30,6 +30,17 @@ import type { SizeUnit } from "@/features/editor/types/sizing";
  *   vertical-rl right, centred …), so the west/north shift is written only
  *   where it compensates.
  *
+ * - BC-17.7.D.1.1 (D1-QA-03): the verified range is the range the gesture
+ *   can actually reach — the upper sample is the reachable size from the
+ *   resize bounds when they are finite (never past the measured max) — and a
+ *   flex item's unit is verified a second time under its REAL flex-grow and
+ *   flex-shrink (as it will render once committed): a size the flex layout
+ *   decides rather than the value ("layout-controlled") refuses the gesture
+ *   too. Sampled points agreeing is still not proof for every point, so the
+ *   session also verifies the ONE value it commits, at release
+ *   (verifyFlowResizeCommit): a relative-unit axis that doesn't render the
+ *   dragged size there refuses the whole gesture.
+ *
  * Temporary writes (D-QA-04): transitions are suppressed for the whole
  * probe (an authored transition would otherwise make every forced layout
  * read the OLD size, and the restore would animate), and the inline style
@@ -43,8 +54,10 @@ import type { SizeUnit } from "@/features/editor/types/sizing";
 export interface AxisProbe {
   /** The authored unit's scale (null: no reliable response — see `unitIssue`). */
   unit: UnitScale | null;
-  /** Why `unit` is null: no definite response, or a response that isn't linear over the gesture range. */
-  unitIssue?: "no-response" | "nonlinear";
+  /** Why `unit` is null: no definite response, a response that isn't linear over the gesture range, or a flex layout that decides the size. */
+  unitIssue?: FlowResizeUnitIssue;
+  /** D1-QA-03: the px scale holds only with flex-grow/shrink off — the flex layout will change a px size too (a note, not a refusal). */
+  pxLayoutControlled?: boolean;
   /** The px scale (k ≈ 1; c = padding + border under content-box, 0 under border-box). */
   px: UnitScale | null;
   /** Effective rendered min/max (border box, px). */
@@ -98,14 +111,30 @@ function verified(scale: UnitScale, targets: readonly number[], render: (value: 
   });
 }
 
+/** Whether the element is laid out as a flex item (its grow/shrink can decide its size). */
+function isFlexItem(element: HTMLElement): boolean {
+  const parent = element.parentElement;
+  if (!parent) return false;
+  const display = getComputedStyle(parent).display;
+  return display === "flex" || display === "inline-flex";
+}
+
+/**
+ * @param reach D1-QA-03: the largest border-box size (px) the gesture can reach on this axis (from the resize
+ *   bounds); Infinity or absent when unbounded — the verified range then ends at a large headroom size and the
+ *   release-time check covers anything beyond it.
+ */
 export function probeFlowResizeAxis(
   element: HTMLElement,
   axis: "width" | "height",
   field: FlowSizeField,
   unit: SizeUnit,
+  reach?: number,
 ): AxisProbe {
   const hadStyle = element.hasAttribute("style");
   const saved = element.style.cssText;
+  const flexItem = isFlexItem(element);
+  const savedFlex = (["flex-grow", "flex-shrink"] as const).map((name) => [name, element.style.getPropertyValue(name), element.style.getPropertyPriority(name)] as const);
   const property = CSS_PROPERTY[field];
   const neutralLimits = axis === "width" ? ["min-width", "max-width"] : ["min-height", "max-height"];
   const set = (value: string) => element.style.setProperty(property, value);
@@ -132,7 +161,8 @@ export function probeFlowResizeAxis(
     const pxB = measure(element, axis);
     const linearPx = scaleFrom(pxA, pxB, 200, 100);
     // The gesture range: the measured min, the start and a large reachable size (never past the max).
-    const upper = Math.min(max >= HUGE_PX - 1 ? Infinity : max, Math.max(start * 2, start + VERIFY_HEADROOM_PX));
+    const reachable = reach !== undefined && Number.isFinite(reach) && reach > 0 ? Math.max(reach, start) : Math.max(start * 2, start + VERIFY_HEADROOM_PX);
+    const upper = Math.min(max >= HUGE_PX - 1 ? Infinity : max, reachable);
     const targets = [Math.max(min, 1), start, upper].filter((target) => Number.isFinite(target) && target > 0);
     const renderIn = (suffix: string) => (value: number) => {
       set(`${Math.round(value * 1000) / 1000}${suffix}`);
@@ -150,6 +180,19 @@ export function probeFlowResizeAxis(
       unitScale = linear && verified(linear, targets, renderIn(unit)) ? linear : null;
       unitIssue = linear === null ? "no-response" : unitScale === null ? "nonlinear" : undefined;
     }
+    // D1-QA-03: a flex item renders with its real grow/shrink once committed — verify the scale under them too.
+    let pxLayoutControlled = false;
+    if (flexItem && (unitScale !== null || px !== null)) {
+      for (const [name, value, priority] of savedFlex) {
+        if (value === "") element.style.removeProperty(name);
+        else element.style.setProperty(name, value, priority);
+      }
+      if (unit !== "px" && unitScale !== null && !verified(unitScale, targets, renderIn(unit))) {
+        unitScale = null;
+        unitIssue = "layout-controlled";
+      }
+      if (px !== null && !verified(px, targets, renderIn("px"))) pxLayoutControlled = true;
+    }
     const anchor: ResizeAnchor =
       Math.abs(pxA.start - pxB.start) < EPSILON && Math.abs(pxA.end - pxB.end) > EPSILON
         ? "start"
@@ -158,9 +201,52 @@ export function probeFlowResizeAxis(
           : px === null
             ? "start"
             : "other";
-    return { unit: unitScale, ...(unitIssue ? { unitIssue } : {}), px, min, max: max >= HUGE_PX - 1 ? Infinity : max, anchor };
+    return {
+      unit: unitScale,
+      ...(unitIssue ? { unitIssue } : {}),
+      ...(pxLayoutControlled ? { pxLayoutControlled } : {}),
+      px,
+      min,
+      max: max >= HUGE_PX - 1 ? Infinity : max,
+      anchor,
+    };
   } finally {
     // Restore under the suppression, settle the style once, then lift it: no transition starts.
+    element.style.cssText = saved;
+    element.style.setProperty("transition", "none", "important");
+    void element.getBoundingClientRect();
+    if (hadStyle) element.style.cssText = saved;
+    else element.removeAttribute("style");
+  }
+}
+
+/** One axis the release-time check verifies: the committed CSS value must render the dragged border-box size. */
+export interface CommitCheck {
+  axis: "width" | "height";
+  field: FlowSizeField;
+  /** The committed value as CSS text ("37.5%") and its unit. */
+  css: string;
+  unit: SizeUnit;
+  /** The border-box size (px) the gesture asked for. */
+  target: number;
+}
+
+/**
+ * BC-17.7.D.1.1 (D1-QA-03): verifies, at release, the ONE value each relative-unit axis is about to commit:
+ * set inline (everything else as the element renders now — its real flex grow/shrink, limits and
+ * containment), measured, and the inline style restored exactly under transition suppression (the same
+ * temporary-write discipline as the probe). Returns the checks whose rendered size lands more than
+ * VERIFY_TOLERANCE px from the target — the caller refuses the whole gesture when any does.
+ */
+export function verifyFlowResizeCommit(element: HTMLElement, checks: readonly CommitCheck[]): CommitCheck[] {
+  if (checks.length === 0) return [];
+  const hadStyle = element.hasAttribute("style");
+  const saved = element.style.cssText;
+  element.style.setProperty("transition", "none", "important");
+  try {
+    for (const check of checks) element.style.setProperty(CSS_PROPERTY[check.field], check.css);
+    return checks.filter((check) => Math.abs(measure(element, check.axis).size - check.target) > VERIFY_TOLERANCE);
+  } finally {
     element.style.cssText = saved;
     element.style.setProperty("transition", "none", "important");
     void element.getBoundingClientRect();

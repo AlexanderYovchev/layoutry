@@ -50,6 +50,9 @@ export interface FlowResizePlan {
   height: AxisPlan;
 }
 
+/** Why a relative unit has no verified scale (probeFlowResize): no definite response, not linear over the reachable range, or the flex layout decides the size. */
+export type FlowResizeUnitIssue = "no-response" | "nonlinear" | "layout-controlled";
+
 /** Rendered border box = k × value + c, for the axis's authored unit (measured); null = no definite response. */
 export interface UnitScale {
   k: number;
@@ -113,16 +116,34 @@ export function axisNote(plan: AxisPlan): string | undefined {
  * isn't definite, is zero, or doesn't respond linearly (the probe's verification) — with what to do instead;
  * undefined when the axis can be resized in its own unit.
  */
-export function axisRefusal(axis: "width" | "height", plan: AxisPlan, unitScale: UnitScale | null, issue?: "no-response" | "nonlinear"): string | undefined {
+export function axisRefusal(axis: "width" | "height", plan: AxisPlan, unitScale: UnitScale | null, issue?: FlowResizeUnitIssue): string | undefined {
   const unit = writeUnitOf(plan);
   if (unit === "px" || unitScale !== null) return undefined;
   const label = FIELD_LABELS[plan.field];
   const value = plan.authored !== undefined && isSizeLength(plan.authored) ? `${plan.authored.value}${unit}` : unit;
+  if (issue === "layout-controlled")
+    return `Can't resize: ${label} is ${value}, but the flex layout decides this element's ${axis} here (flex grow or shrink), so dragging can't set it in ${unit}. Change its Flex item grow/shrink or change ${label} to another unit in the Inspector, then resize.`;
   const why =
     issue === "nonlinear"
       ? "its size here doesn't follow the value predictably (for example a percentage inside a content-sized grid track)"
       : `its reference size here isn't definite or is zero (for example a percentage of an auto ${axis})`;
   return `Can't resize: ${label} is ${value}, but ${why}, so the Canvas can't keep it in ${unit}. Give the parent a definite ${axis}, or change ${label} to another unit in the Inspector, then resize.`;
+}
+
+/**
+ * BC-17.7.D.1.1 (D1-QA-03): why a released gesture was not applied — the relative value it would commit
+ * doesn't render the dragged size (outside the range verified at pointer-down, or a response that isn't
+ * linear between the verified points). The whole gesture is undone (no partial corner); nothing is
+ * converted to px.
+ */
+export function commitRefusal(fields: readonly { field: FlowSizeField; unit: SizeUnit }[]): string {
+  const names = fields.map(({ field, unit }) => `${FIELD_LABELS[field]} (${unit})`).join(" and ");
+  return `Resize wasn't applied: at the size you dragged to, ${names} ${fields.length > 1 ? "don't" : "doesn't"} render that size here, so the Canvas can't keep ${fields.length > 1 ? "them in their units" : "it in its unit"}. Nothing was changed. Try a smaller change, give the parent a definite size, or change the unit in the Inspector.`;
+}
+
+/** D1-QA-03: a px axis whose rendered size the flex layout (grow/shrink) also decides — a note after the commit, never a refusal. */
+export function layoutControlledNote(axis: "width" | "height", plan: AxisPlan): string {
+  return `${FIELD_LABELS[plan.field]} was set in px, but this element's flex grow or shrink also decides its ${axis} here, so it may render at a different size than dragged.`;
 }
 
 const FIELD_LABELS: Record<FlowSizeField, string> = {

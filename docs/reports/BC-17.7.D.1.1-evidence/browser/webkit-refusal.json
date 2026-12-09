@@ -1,0 +1,19 @@
+{
+ "browserName": "webkit",
+ "indef-s": {
+  "refused": true,
+  "width": "50%",
+  "height": "50%"
+ },
+ "indef-se": {
+  "refused": true,
+  "width": "50%",
+  "height": "50%"
+ },
+ "lockedIndef-se": {
+  "refused": true,
+  "width": "40%",
+  "height": "50%"
+ },
+ "autoHeight": "46px"
+}

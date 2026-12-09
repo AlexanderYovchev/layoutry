@@ -3,6 +3,8 @@
 import { InspectorStateLimitNote } from "@/features/inspector/components/InspectorStateLimitNote";
 import { useStateGeometryLimits } from "@/features/inspector/hooks/useStateGeometryLimits";
 
+import { InspectorBulkAspectRatioFields } from "@/features/inspector/components/InspectorBulkAspectRatioFields";
+import { sharedAspectRatio } from "@/features/inspector/utils/aspectRatioEffectiveValues";
 import { InspectorLogicalDisclosure } from "@/features/inspector/components/InspectorLogicalDisclosure";
 import { InspectorLogicalSizeFields } from "@/features/inspector/components/InspectorLogicalFields";
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
@@ -10,7 +12,8 @@ import { InspectorPropertyRow } from "@/features/inspector/components/InspectorP
 import { InspectorSection } from "@/features/inspector/components/InspectorSection";
 import { InspectorSizeValueControl, type SizeKeywordOption } from "@/features/inspector/components/InspectorSizeValueControl";
 import { sharedRowState, type EffectiveStateView } from "@/features/inspector/utils/stateSharedValues";
-import { useRenderedStyles } from "@/features/inspector/hooks/useRenderedStyles";
+import { useSizingMeasurement } from "@/features/inspector/hooks/useSizingMeasurement";
+import { documentWritingModeIsDefault } from "@/features/inspector/utils/sizingContext";
 import { sharedExplanation, sharedPlaceholder, type SharedValue } from "@/features/inspector/types/sharedValue";
 import type { MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
 import {
@@ -18,6 +21,7 @@ import {
   physicalSizeFieldOf,
   sharedSizeValue,
   SIZE_MEASURED_PROPERTIES,
+  unrenderedLimitFallback,
   type LogicalSizeField,
   type PhysicalSizeField,
 } from "@/features/inspector/utils/sizeEffectiveValues";
@@ -36,7 +40,7 @@ import {
 } from "@/features/editor/types/sizing";
 import { getLayoutMode } from "@/features/editor/types/layout";
 import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
-import { canResizeElement } from "@/features/editor/rules/elementCapabilities";
+import { canResizeElement, getElementCapabilities } from "@/features/editor/rules/elementCapabilities";
 import type { EditorElementNode } from "@/features/editor/types/document";
 
 interface InspectorBulkSizeSectionProps {
@@ -105,14 +109,16 @@ interface FieldDisplay {
 function fieldDisplay(
   field: PhysicalSizeField,
   targets: readonly EditorElementNode[],
+  parents: readonly (EditorElementNode | undefined)[],
+  documentModel: EditorElementNode,
   authoredOf: (index: number) => number | AnySizeValue | undefined,
   measured: MeasuredStyles | null,
   parentIds: readonly (string | undefined)[],
   hint: (value: string) => string,
 ): FieldDisplay {
-  // An unrendered element's limit falls back to its authored absolute px (BC-10.3) only when that value wins.
+  // An unrendered element's limit falls back (BC-10.3) only to what its compiled CSS prints and nothing can override (D1-QA-01).
   const effective = sharedSizeValue(targets.map((node) => node.id), field, measured, parentIds, (index) =>
-    targets[index] && !isOverridden(targets[index], field, measured) ? (declared(authoredOf(index)) ?? (field.startsWith("max") ? "none" : undefined)) : undefined,
+    targets[index] ? unrenderedLimitFallback(targets[index], parents[index], field, documentWritingModeIsDefault(documentModel, targets[index].id)) : undefined,
   );
   const texts = targets.map((_, index) => declared(authoredOf(index)));
   const display = bulkSizeDisplay(
@@ -165,15 +171,21 @@ export function InspectorBulkSizeSection({ nodes, effective, measured: givenMeas
   const resizable = nodes.filter((node) => canResizeElement(node.tag));
   const parentIdOf = (node: EditorElementNode) => findParentId(documentModel, node.id) ?? undefined;
   const parentIds = nodes.map(parentIdOf);
+  const parentOf = (node: EditorElementNode) => {
+    const parentId = parentIdOf(node);
+    return parentId ? findNodeById(documentModel, parentId) : undefined;
+  };
   // BC-17.7.D.1 (D-QA-01): one measurement of the selected elements and their parents (one getComputedStyle each),
-  // shared with the logical rows; re-read when a box changes size (percentages, used sizes).
-  const ownMeasured = useRenderedStyles(
-    givenMeasured === undefined ? [...new Set([...ids, ...parentIds.filter((id): id is string => id !== undefined)])] : [],
-    SIZE_MEASURED_PROPERTIES,
-    { observeResize: true },
-  );
+  // shared with the logical rows; re-read when a box changes size (percentages, used sizes). BC-17.7.D.1.1: with the
+  // ancestors and the sizing context (useSizingMeasurement).
+  const ownMeasured = useSizingMeasurement(givenMeasured === undefined ? ids : [], SIZE_MEASURED_PROPERTIES);
   const measured = givenMeasured === undefined ? ownMeasured : givenMeasured;
   const unknown: string[] = [];
+  // BC-17.7.D.1.1 (D1-QA-02): CSS aspect-ratio for a compatible selection (every element supports it), not in states.
+  const aspectRatioEffective =
+    !effective && nodes.length > 0 && nodes.every((node) => getElementCapabilities(node.tag).supportsAspectRatio) ? sharedAspectRatio(nodes, measured) : undefined;
+  const aspectRatioUnknown = aspectRatioEffective?.kind === "unresolved" ? sharedExplanation(aspectRatioEffective) : undefined;
+  if (aspectRatioUnknown !== undefined) unknown.push(aspectRatioUnknown);
 
   function commitConstraint(field: keyof SizeConstraints, next: AnySizeValue | undefined) {
     // A px length is written as the legacy number (it prints exactly as before).
@@ -194,7 +206,7 @@ export function InspectorBulkSizeSection({ nodes, effective, measured: givenMeas
         ) : (
           (["width", "height"] as const).map((axis) => {
             const label = axis === "width" ? "Width" : "Height";
-            const shown = fieldDisplay(axis, resizable, (index) => resizable[index]?.size?.[axis], measured, resizable.map(parentIdOf), (value) => `${value} rendered`);
+            const shown = fieldDisplay(axis, resizable, resizable.map(parentOf), documentModel, (index) => resizable[index]?.size?.[axis], measured, resizable.map(parentIdOf), (value) => `${value} rendered`);
             if (shown.shared.kind === "unresolved" && shown.title) unknown.push(shown.title);
             const authored = resizable.some((node) => node.size?.[axis] !== undefined);
             return (
@@ -222,7 +234,7 @@ export function InspectorBulkSizeSection({ nodes, effective, measured: givenMeas
         const authored = nodes.some((node) => getSizeConstraints(node)[field] !== undefined);
         // In a state, the authored value is each element's effective state styling (BC-17.5.1); the comparison is measured either way.
         const source = effective ? effective.map((view) => view.node) : nodes;
-        const shown = fieldDisplay(field, nodes, (index) => (source[index] ? getSizeConstraints(source[index])[field] : undefined), measured, parentIds, (value) => value);
+        const shown = fieldDisplay(field, nodes, nodes.map(parentOf), documentModel, (index) => (source[index] ? getSizeConstraints(source[index])[field] : undefined), measured, parentIds, (value) => value);
         if (shown.shared.kind === "unresolved" && shown.title) unknown.push(shown.title);
         const isMax = field.startsWith("max");
         const keywords: readonly SizeKeywordOption[] = hasFreeChild ? [] : isMax ? MAX_SIZE_KEYWORDS : MIN_SIZE_KEYWORDS;
@@ -246,6 +258,7 @@ export function InspectorBulkSizeSection({ nodes, effective, measured: givenMeas
           </InspectorPropertyRow>
         );
       })}
+      {aspectRatioEffective && <InspectorBulkAspectRatioFields nodes={nodes} effective={aspectRatioEffective} />}
       {/* BC-17.4.1: logical fields for a non-uniform selection (BC-10/O11): effective Mixed, one field per write. */}
       <InspectorLogicalDisclosure section="size" node={nodes[0]} ids={nodes.map((node) => node.id)} hasLogicalValues={nodes.some((node) => node.logicalSize !== undefined)} subsections={["size"]}>
         <InspectorLogicalSizeFields node={nodes[0]} nodes={nodes} measured={measured} />

@@ -1,5 +1,5 @@
 import { flowGeometryEqual, flowGeometryOf, hasNonPxFlowSize, withFlowGeometry } from "@/features/editor/utils/flowGeometry";
-import { canResizeElement } from "@/features/editor/rules/elementCapabilities";
+import { canResizeElement, getElementCapabilities } from "@/features/editor/rules/elementCapabilities";
 import { getResizeConstraintsForTag } from "@/features/editor/types/layout";
 import { getBackgroundSettings, withBackgroundField, type BackgroundSettings } from "@/features/editor/types/background";
 import {
@@ -28,7 +28,7 @@ import type { SvgPrimitiveKind } from "@/features/editor/types/svg";
 import { getTypographySettings, withTypographyField, type CssLengthValue, type TypographySettings } from "@/features/editor/types/typography";
 import { DEFAULT_TRANSITION_SETTINGS, getTransitionSettings, transitionSettingsEqual, withTransitionField, type TransitionSettings } from "@/features/editor/types/transition";
 import { getTransformSettings, transformSettingsEqual, withTransformField, type TransformSettings } from "@/features/editor/types/transform";
-import type { AspectRatioValue } from "@/features/editor/types/aspectRatio";
+import { isValidAspectRatioValue, type AspectRatioValue } from "@/features/editor/types/aspectRatio";
 import { findParentId } from "@/features/editor/utils/findNodeById";
 
 /**
@@ -487,11 +487,43 @@ export function setElementsSpacingAllSides(
 }
 
 /** Full-value overwrite (Checkpoint 1.15.2) — AspectRatioValue is already an atomic, always-fully-replaced value at the single-node level (see setElementAspectRatio), so there is no per-field merge to preserve here. */
+/**
+ * BC-17.7.D.1.1 (D1-QA-02) — why a bulk CSS aspect-ratio write can't be
+ * applied, or undefined. All-or-nothing (BC-10 / O11): every destination is
+ * validated before anything is written — the value must be a valid
+ * AspectRatioValue (undefined is a reset and always valid), and every id
+ * must exist and support aspect-ratio. This is the CSS `aspect-ratio`
+ * property only; the editor's resize-lock preference (aspectRatioLocked) is
+ * never read or written here.
+ */
+export function bulkAspectRatioRefusal(
+  root: EditorElementNode,
+  ids: ReadonlySet<string>,
+  aspectRatio: AspectRatioValue | undefined,
+): string | undefined {
+  if (ids.size === 0) return BULK_ASPECT_RATIO_REFUSAL;
+  if (aspectRatio !== undefined && !isValidAspectRatioValue(aspectRatio)) return BULK_ASPECT_RATIO_REFUSAL;
+  const remaining = new Set(ids);
+  const pending: EditorElementNode[] = [root];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (node === undefined) break;
+    if (remaining.delete(node.id) && !getElementCapabilities(node.tag).supportsAspectRatio)
+      return BULK_ASPECT_RATIO_REFUSAL;
+    if (node.children) pending.push(...node.children);
+  }
+  return remaining.size > 0 ? BULK_ASPECT_RATIO_REFUSAL : undefined;
+}
+export const BULK_ASPECT_RATIO_REFUSAL =
+  "Aspect ratio wasn't changed: the value isn't a valid ratio, or at least one selected element can't use an aspect ratio. Nothing was changed.";
+
 export function setElementsAspectRatio(
   root: EditorElementNode,
   ids: ReadonlySet<string>,
   aspectRatio: AspectRatioValue | undefined,
 ): EditorElementNode {
+  // D1-QA-02: all or nothing — a direct command call can't partially apply either.
+  if (bulkAspectRatioRefusal(root, ids, aspectRatio)) return root;
   return updateNodesByIds(root, ids, (node) => {
     if (aspectRatioEqual(node.aspectRatio, aspectRatio)) return node;
     return { ...node, aspectRatio };

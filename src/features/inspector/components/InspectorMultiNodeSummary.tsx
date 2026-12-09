@@ -1,7 +1,7 @@
 import { InspectorTextSection } from "@/features/inspector/components/InspectorTextSection";
 import { InspectorBulkLayoutItemSection } from "@/features/inspector/components/InspectorBulkLayoutItemSection";
 import { InspectorBulkLayoutSection } from "@/features/inspector/components/InspectorBulkLayoutSection";
-import { useRenderedStyles } from "@/features/inspector/hooks/useRenderedStyles";
+import { useSizingMeasurement } from "@/features/inspector/hooks/useSizingMeasurement";
 import { statusOf } from "@/features/inspector/utils/layoutComparison";
 import {
   LAYOUT_MEASURED_PROPERTIES,
@@ -345,20 +345,11 @@ export function InspectorMultiNodeSummary({
         : null);
   const parentIds = parents.map((parent) => parent?.id);
   // BC-17.7.D.1 (D-QA-01/08): the Size section's effective comparison reads the same elements and parents, so it
-  // shares this pass (one getComputedStyle per element for Layout and Size together).
-  const layoutMeasuredIds =
-    allContainers || flowChildDisplay || capabilities.supportsAspectRatio
-      ? [
-          ...new Set([
-            ...ids,
-            ...parentIds.filter((id): id is string => id !== undefined),
-          ]),
-        ]
-      : [];
-  const layoutMeasured = useRenderedStyles(
-    layoutMeasuredIds,
+  // shares this pass (one getComputedStyle per element for Layout and Size together). BC-17.7.D.1.1 (D1-QA-01/04):
+  // the pass also reads the ancestors (shared by siblings) and annotates each row's sizing context.
+  const layoutMeasured = useSizingMeasurement(
+    allContainers || flowChildDisplay || capabilities.supportsAspectRatio ? ids : [],
     LAYOUT_AND_SIZE_PROPERTIES,
-    { observeResize: true },
   );
   const containerDisplays = nodes.map(
     (node) => getFlowLayoutSettings(node).display,

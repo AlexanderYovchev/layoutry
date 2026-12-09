@@ -158,6 +158,7 @@ import {
   setElementsBorderRadiusAllCorners as setElementsBorderRadiusAllCornersCommand,
   setElementsDimensions as setElementsDimensionsCommand,
   applyTextEllipsisPreset as applyTextEllipsisPresetCommand,
+  bulkAspectRatioRefusal,
   bulkPxSizeRefusal,
   setElementsDisplayField as setElementsDisplayFieldCommand,
   setElementsFilterField as setElementsFilterFieldCommand,
@@ -5156,11 +5157,14 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       ),
     ),
   setElementsAspectRatio: (ids, aspectRatio) =>
-    set((state) =>
-      guardedBulkStyleMutation(state, ids, (document) =>
+    set((state) => {
+      // BC-17.7.D.1.1 (D1-QA-02): every destination is validated before mutation.
+      const refusal = bulkAspectRatioRefusal(state.document, new Set(ids), aspectRatio);
+      if (refusal) return nextEditorNoticeState(state, refusal);
+      return guardedBulkStyleMutation(state, ids, (document) =>
         setElementsAspectRatioCommand(document, new Set(ids), aspectRatio),
-      ),
-    ),
+      );
+    }),
   setElementsDimensions: (ids, dimensions) =>
     set((state) => {
       // BC-17.7.A.1 (A-QA-04): refuse the whole edit, with a notice, before anything is written.

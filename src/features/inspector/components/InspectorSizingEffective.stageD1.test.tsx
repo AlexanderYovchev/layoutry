@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { Fragment, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import type { EditorElementNode } from "@/features/editor/types/document";
@@ -39,12 +40,29 @@ function Live({ ids }: { ids: string[] }) {
   return nodes.length > 1 ? <InspectorMultiNodeSummary nodes={nodes} /> : null;
 }
 type Styles = Record<string, Record<string, string>>;
+/**
+ * BC-17.7.D.1.1: the stand-in Canvas nests elements as the document does (the DOM parent is part of the
+ * sizing context: a percentage resolves against the rendered containing block), under a block page root.
+ * An element without a style entry renders as a plain wrapper-less pass-through of its children.
+ */
 function Canvas({ styles }: { styles: Styles }) {
+  const documentModel = useEditorStore((state) => state.document);
+  const renderNode = (entry: EditorElementNode): ReactNode => {
+    const children = entry.children?.map(renderNode);
+    const style = styles[entry.id];
+    return style ? (
+      <div key={entry.id} data-node-id={entry.id} style={style}>
+        {children}
+      </div>
+    ) : (
+      <Fragment key={entry.id}>{children}</Fragment>
+    );
+  };
   return (
     <div data-document-surface="">
-      {Object.entries(styles).map(([id, style]) => (
-        <div key={id} data-node-id={id} style={style} />
-      ))}
+      <div data-node-id="page-root" style={{ display: "block", writingMode: "horizontal-tb", position: "static", float: "none", width: "1000px" }}>
+        {documentModel.children?.map(renderNode)}
+      </div>
     </div>
   );
 }
@@ -66,7 +84,7 @@ function commit(label: string, value: string) {
   fireEvent.change(field, { target: { value } });
   fireEvent.keyDown(field, { key: "Enter" });
 }
-const block = { display: "block", writingMode: "horizontal-tb", position: "static", boxSizing: "content-box" };
+const block = { display: "block", writingMode: "horizontal-tb", position: "static", boxSizing: "content-box", float: "none" };
 
 describe("effective bulk Size (D-QA-01)", () => {
   it("identical authored 50% widths in parents of different widths read Mixed; a write replaces both, one Undo restores both", () => {
