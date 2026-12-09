@@ -1,0 +1,26 @@
+{
+ "browserName": "webkit",
+ "growPx": {
+  "refused": true,
+  "declaredWidth": "100px",
+  "renderedWidth": 700
+ },
+ "combined": {
+  "refused": true,
+  "startWidth": 400,
+  "startHeight": 78,
+  "attempted": {
+   "width": 100,
+   "height": 98
+  }
+ },
+ "combinedWidthAlone": "100px",
+ "changedReference": {
+  "refused": true,
+  "declaredWidth": "50%"
+ },
+ "lockedClamp": {
+  "width": 300,
+  "height": 150
+ }
+}

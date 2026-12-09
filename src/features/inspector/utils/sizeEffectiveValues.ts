@@ -17,6 +17,7 @@ import {
   isContainingBlockForChildren,
   isOutOfFlow,
   isScrollContainer,
+  minimumAuthored,
   SIZING_CONTEXT_PROPERTIES,
 } from "@/features/inspector/utils/sizingContext";
 import type { SharedValue } from "@/features/inspector/types/sharedValue";
@@ -160,22 +161,53 @@ function percentageLimit(text: string, axis: "width" | "height", nodeId: string,
 
 const INTRINSIC_LIMITS = new Set(["min-content", "max-content", "fit-content", "-moz-fit-content", "-webkit-fit-content", "stretch", "-webkit-fill-available", "-moz-available"]);
 
-/** An "auto" minimum: 0, or the content-based minimum (identity with this element), per the element's formatting context. */
+/** Whether the box has a preferred aspect ratio (a ratio, or "auto <ratio>" — Canvas elements aren't replaced: media are framed). */
+const hasPreferredRatio = (row: Readonly<Record<string, string>>) => {
+  const ratio = collapse(row["aspect-ratio"] ?? "");
+  return ratio !== "" && ratio !== "auto";
+};
+
+/**
+ * An "auto" minimum: 0, or the content-based minimum (identity with this element), per the element's
+ * formatting context. BC-17.7.D.1.2 (D11-QA-01), three-engine probe connected to this function
+ * (e2e/sizing-automatic-minimum.spec.ts):
+ * - out of flow: 0, except with a preferred aspect ratio — content-based in every engine (WebKit even as a
+ *   scroll container), so content-based regardless of overflow;
+ * - an in-flow scroll container (overflow other than visible / clip on either axis): 0 in every engine;
+ * - a flex item: content-based on the main axis; on the cross axis 0, except with a preferred aspect ratio
+ *   (content-based in every engine);
+ * - a grid item: content-based (a zero-minimum track can't be told from computed tracks — Unknown);
+ * - block flow: 0, except with a preferred aspect ratio (content-based).
+ */
 function automaticMinimum(axis: "width" | "height", nodeId: string, row: Readonly<Record<string, string>>, parentId: string | undefined, measured: MeasuredStyles): string | undefined {
-  if (isScrollContainer(row) || isOutOfFlow(row)) return "0px";
+  const contentBased = `auto${IDENTITY_MARK}${nodeId}`;
+  const ratio = hasPreferredRatio(row);
+  if (isOutOfFlow(row)) return ratio ? contentBased : "0px";
+  if (isScrollContainer(row)) return "0px";
   const parent = parentId ? measured.get(parentId) : undefined;
   if (!parentId || !parent || parent === UNMEASURABLE_ROW) return undefined;
-  const contentBased = `auto${IDENTITY_MARK}${nodeId}`;
   if (!domParentIs(row, parentId) || collapse(parent.display ?? "") === "contents") return contentBased;
   const context = layoutContextOf(parent);
   if (context === "flex") {
     const main = flexMainAxis(parent);
     if (!main) return undefined;
-    return main.axis === axis ? contentBased : "0px";
+    return main.axis === axis || ratio ? contentBased : "0px";
   }
   if (context === "grid") return contentBased;
-  const ratio = collapse(row["aspect-ratio"] ?? "");
-  return ratio !== "" && ratio !== "auto" && !ratio.startsWith("auto ") ? contentBased : "0px";
+  return ratio ? contentBased : "0px";
+}
+
+/**
+ * D11-QA-01: a computed 0 minimum that may be an automatic minimum in disguise — Chromium and WebKit report
+ * "auto" as "0px" on a box that isn't an in-flow flex or grid item. It matters only where the automatic
+ * minimum isn't 0 (a preferred aspect ratio), and it is a real 0 when the document authors it.
+ */
+function maybeAutomaticZero(text: string, axis: "width" | "height", row: Readonly<Record<string, string>>, parentId: string | undefined, measured: MeasuredStyles): boolean {
+  if (normalizeCssPx(text) !== "0px" || !hasPreferredRatio(row) || minimumAuthored(row, axis)) return false;
+  if (isOutOfFlow(row)) return true;
+  const parent = parentId ? measured.get(parentId) : undefined;
+  if (!parent || parent === UNMEASURABLE_ROW || !domParentIs(row, parentId)) return true;
+  return layoutContextOf(parent) === "other";
 }
 
 /**
@@ -196,7 +228,7 @@ export function effectiveSizeValue(nodeId: string, field: PhysicalSizeField, mea
   if (field === "width" || field === "height") return normalizeCssPx(text);
   const axis = field === "minWidth" || field === "maxWidth" ? "width" : "height";
   if (text.includes("%")) return percentageLimit(text, axis, nodeId, row, parentId, measured);
-  if (text === "auto" && field.startsWith("min")) return automaticMinimum(axis, nodeId, row, parentId, measured);
+  if (field.startsWith("min") && (text === "auto" || maybeAutomaticZero(text, axis, row, parentId, measured))) return automaticMinimum(axis, nodeId, row, parentId, measured);
   if (INTRINSIC_LIMITS.has(text)) return `${text}${IDENTITY_MARK}${nodeId}`;
   return normalizeCssPx(text) ?? text;
 }

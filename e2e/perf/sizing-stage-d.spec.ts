@@ -106,17 +106,19 @@ test("1,000 Flow elements: resize probe/drag and bulk Width", async ({ page }) =
   await page.setViewportSize({ width: 1600, height: 1000 });
   await gotoApp(page);
   await importDocument(page, fixture(), "s999");
-  const results: Record<string, unknown> = {};
+  const results: { resize?: unknown; resizePx?: unknown; bulkWidth?: unknown } = {};
 
-  // --- Resize (s500 is 50%: unit preserved; each run is undone so the start is identical).
-  const resize: Record<string, number>[] = [];
+  // --- Resize (s500 is 50%: unit preserved; s503 is 120px — BC-17.7.D.1.2 (D11-OI-1) verifies px at release
+  // too; each run is undone so the start is identical).
   const widthOf = (id: string) => node(page, id).evaluate((element) => window.getComputedStyle(element).width);
+  async function measureResize(target: string) {
+  const resize: Record<string, number>[] = [];
   // The holder is capped by the page sheet (containment), so the start width is measured, not assumed.
-  const start = await widthOf("s500");
+  const start = await widthOf(target);
   for (let run = 0; run < RUNS; run++) {
-    await node(page, "s500").scrollIntoViewIfNeeded();
+    await node(page, target).scrollIntoViewIfNeeded();
     // Inside the box, clear of the corner handles of the (already) selected element.
-    await node(page, "s500").click({ position: { x: 40, y: 6 } });
+    await node(page, target).click({ position: { x: 40, y: 6 } });
     const handle = page.locator('[data-resize-handle="e"]');
     await expect(handle).toBeVisible();
     const rect = await handle.boundingBox();
@@ -134,11 +136,12 @@ test("1,000 Flow elements: resize probe/drag and bulk Width", async ({ page }) =
     await frame(page);
     const during = await counters(page);
     const upStarted = Date.now();
+    const upAt = await page.evaluate(() => performance.now());
     await page.mouse.up();
     // The release (pointer-up handler and its commit render), before the polling below reads anything itself.
-    await frame(page);
+    const releaseFrame = await frame(page);
     const release = await counters(page);
-    await expect.poll(() => widthOf("s500")).not.toBe(start);
+    await expect.poll(() => widthOf(target)).not.toBe(start);
     const commitMs = Date.now() - upStarted;
     resize.push({
       pointerDownToFirstFrameMs: Math.round(firstPaint - down),
@@ -150,13 +153,25 @@ test("1,000 Flow elements: resize probe/drag and bulk Width", async ({ page }) =
       releaseGetComputedStyle: release.gcs,
       releaseRects: release.rects,
       releaseStyleWrites: release.styleWrites,
+      // pointer-up → the next painted frame (the release handler, its verification and the commit render).
+      releaseToFrameMs: Math.round(releaseFrame - upAt),
       commitMs,
     });
     await page.keyboard.press("Control+z");
-    await expect.poll(() => widthOf("s500")).toBe(start);
+    await expect.poll(() => widthOf(target)).toBe(start);
   }
-  results.resize = { runs: resize, medianFirstFrameMs: median(resize.map((entry) => entry.pointerDownToFirstFrameMs)), medianCommitMs: median(resize.map((entry) => entry.commitMs)) };
-  for (const entry of resize) {
+  return {
+    runs: resize,
+    medianFirstFrameMs: median(resize.map((entry) => entry.pointerDownToFirstFrameMs)),
+    medianReleaseToFrameMs: median(resize.map((entry) => entry.releaseToFrameMs)),
+    medianCommitMs: median(resize.map((entry) => entry.commitMs)),
+  };
+  }
+  const relative = await measureResize("s500");
+  const pxRuns = await measureResize("s503");
+  results.resize = relative;
+  results.resizePx = pxRuns;
+  for (const entry of [...relative.runs, ...pxRuns.runs]) {
     // The resize probe never runs per move. The only reads during the drag are the live Inspector's two
     // pre-existing measurements (useRenderedPaddings, useRenderedTypography: one each per painted frame,
     // attributed by a dev-build stack capture); a per-move probe would add ≥ 8 reads per axis.

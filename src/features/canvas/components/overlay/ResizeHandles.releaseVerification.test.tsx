@@ -108,3 +108,128 @@ describe("relative resize release verification (D1-QA-03)", () => {
     expect(target.hasAttribute("style")).toBe(false);
   });
 });
+
+/*
+ * BC-17.7.D.1.2 (D11-OI-1 Option B, D11-QA-03) — px is verified at release too,
+ * on the combined geometry (every written axis applied before any is measured).
+ * Stand-in boxes model real CSS behaviours (jsdom has no layout):
+ * - "grow": a flex item with flex-grow 1 renders 500px wide whatever its width,
+ *   except while the probe turns grow off (as the real probe does);
+ * - "capped": max-width 300px;
+ * - "text": the height can't go below the min-content height of 6000 px² of
+ *   text, which rises as the width narrows.
+ */
+type Model = (el: HTMLElement) => { width: number; height: number };
+const pxOf = (value: string, fallback: number) => (value.endsWith("px") ? Number.parseFloat(value) : fallback);
+const MODELS: Record<string, Model> = {
+  grow: (el) => ({ width: el.style.flexGrow === "0" ? pxOf(el.style.width, 200) : 500, height: pxOf(el.style.height, 100) }),
+  capped: (el) => ({ width: Math.min(pxOf(el.style.width, 200), 300), height: pxOf(el.style.height, 100) }),
+  text: (el) => {
+    const width = pxOf(el.style.width, 400);
+    return { width, height: Math.max(pxOf(el.style.height, 100), 6000 / width) };
+  },
+};
+
+function PxHarness({ start }: { start: { width: number; height: number } }) {
+  const canvasRootRef = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={canvasRootRef} data-testid="canvas-root">
+      <div data-node-id="page-root">
+        <div data-node-id="box" />
+      </div>
+      <ResizeHandles nodeId="box" rect={{ top: 100, left: 100, ...start }} offsetX={0} offsetY={0} canvasRootRef={canvasRootRef} />
+    </div>
+  );
+}
+
+function setupPx(model: Model, start: { width: number; height: number }, extra: { aspectRatioLocked?: boolean } = {}) {
+  store().replaceDocument({ id: "page-root", tag: "page", children: [{ id: "box", tag: "div", size: { width: { value: start.width, unit: "px" }, height: { value: start.height, unit: "px" } }, ...extra }] });
+  useEditorStore.setState({ selection: { ids: ["box"], primaryId: "box" } });
+  const { container } = render(<PxHarness start={start} />);
+  const canvasRoot = container.querySelector<HTMLElement>('[data-testid="canvas-root"]');
+  const pageRoot = container.querySelector<HTMLElement>('[data-node-id="page-root"]');
+  const target = container.querySelector<HTMLElement>('[data-node-id="box"]');
+  if (!canvasRoot || !pageRoot || !target) throw new Error("harness");
+  stubBox(canvasRoot, () => ({ left: 0, top: 0, width: 2000, height: 2000 }));
+  stubBox(pageRoot, () => ({ left: 0, top: 0, width: 2000, height: 2000 }));
+  stubBox(target, () => ({ left: 100, top: 100, ...model(target) }));
+  Object.defineProperty(target, "offsetWidth", { configurable: true, value: start.width });
+  Object.defineProperty(target, "offsetHeight", { configurable: true, value: start.height });
+  const handle = (direction: string) => {
+    const element = container.querySelector(`[data-resize-handle="${direction}"]`);
+    if (!element) throw new Error(direction);
+    return element;
+  };
+  return { handle, target };
+}
+
+function dragBy(handle: Element, from: { x: number; y: number }, dx: number, dy: number) {
+  fireEvent.pointerDown(handle, { clientX: from.x, clientY: from.y, pointerId: 1 });
+  fireEvent.pointerMove(handle, { clientX: from.x + dx, clientY: from.y + dy, pointerId: 1 });
+  fireEvent.pointerUp(handle, { clientX: from.x + dx, clientY: from.y + dy, pointerId: 1 });
+}
+
+const sizeOf = () => findNodeById(store().document, "box")?.size;
+
+describe("px and combined-axis release verification (D11-OI-1 Option B, D11-QA-03)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      callback(0);
+      return 0;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    useEditorStore.setState(initialState, true);
+  });
+
+  function expectUntouched(before: { document: unknown; selection: unknown; past: unknown; future: unknown; dirty: boolean }) {
+    expect(store().document).toBe(before.document);
+    expect(store().selection).toEqual(before.selection);
+    expect(store().past).toBe(before.past);
+    expect(store().future).toBe(before.future);
+    expect(selectHasUnsavedChanges(store())).toBe(before.dirty);
+    expect(store().transactionSnapshot).toBeNull();
+  }
+  const snapshotState = () => ({ document: store().document, selection: store().selection, past: store().past, future: store().future, dirty: selectHasUnsavedChanges(store()) });
+
+  it("a px width the flex layout overrides (grow) is refused at release as a whole — never committed with a note; grow is never changed", () => {
+    const { handle, target } = setupPx(MODELS.grow, { width: 200, height: 100 });
+    const before = snapshotState();
+    dragBy(handle("e"), { x: 300, y: 150 }, -100, 0);
+    expectUntouched(before);
+    expect(store().editorNotice?.message).toBe(commitRefusal([{ field: "width", unit: "px" }]));
+    expect(target.hasAttribute("style")).toBe(false);
+    // The same refusal on a corner: the px height alone would render, but nothing is committed.
+    dragBy(handle("se"), { x: 300, y: 200 }, -100, 40);
+    expectUntouched(before);
+  });
+
+  it("a correctly constrained resize commits: an aspect-locked corner stopped by max-width keeps its ratio, though the pointer went far past the bound", () => {
+    setupPx(MODELS.capped, { width: 200, height: 100 }, { aspectRatioLocked: true });
+    dragBy(setupHandle(), { x: 300, y: 200 }, 600, 300);
+    expect(sizeOf()).toEqual({ width: { value: 300, unit: "px" }, height: { value: 150, unit: "px" } });
+    expect(store().past.length).toBe(1);
+    expect(store().transactionSnapshot).toBeNull();
+  });
+
+  it("a corner whose axes pass on their own but not together (narrower → taller text) is refused as a whole", () => {
+    const { handle, target } = setupPx(MODELS.text, { width: 400, height: 100 });
+    const before = snapshotState();
+    dragBy(handle("se"), { x: 500, y: 200 }, -300, -70);
+    expectUntouched(before);
+    expect(store().editorNotice?.message).toBe(commitRefusal([{ field: "height", unit: "px" }]));
+    expect(target.hasAttribute("style")).toBe(false);
+    // Each axis alone commits.
+    dragBy(handle("e"), { x: 500, y: 200 }, -300, 0);
+    expect(sizeOf()?.width).toEqual({ value: 100, unit: "px" });
+  });
+});
+
+function setupHandle(): Element {
+  const element = document.querySelector('[data-resize-handle="se"]');
+  if (!element) throw new Error("se");
+  return element;
+}

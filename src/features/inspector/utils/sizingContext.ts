@@ -37,6 +37,15 @@ export const DOM_PARENT_KEY = "@dom-parent";
 /** The row key annotateSizingContext writes: "true" when the element's own inline size is definite. */
 export const DEFINITE_INLINE_KEY = "@definite-inline";
 
+/**
+ * BC-17.7.D.1.2 (D11-QA-01): the row key annotateSizingContext writes — the physical axes ("width", "height",
+ * space-separated) on which the element's Default styling authors a minimum other than auto (min-width /
+ * min-height, or min-inline-size / min-block-size where logical sizing applies, mapped by the element's computed
+ * writing mode). Chromium and WebKit report an automatic minimum as "0px" on a box that isn't a flex or grid
+ * item, so a computed 0 there is a real 0 only when it is authored (three-engine probe).
+ */
+export const MIN_AUTHORED_KEY = "@min-authored";
+
 /** The computed properties the sizing context reads (merged into every Size / Layout measurement). */
 export const SIZING_CONTEXT_PROPERTIES: readonly string[] = ["display", "position", "float", "writing-mode", "overflow-x", "overflow-y", "aspect-ratio", "flex-direction"];
 
@@ -187,6 +196,21 @@ export function ancestorIdsOf(documentModel: EditorElementNode, ids: readonly st
   return [...out];
 }
 
+/** The physical axes on which `node` authors a minimum other than auto (see MIN_AUTHORED_KEY). */
+function authoredMinimumAxes(node: EditorElementNode, parent: EditorElementNode | undefined, horizontal: boolean): string {
+  const set = (value: unknown) => value !== undefined && value !== null && !(typeof value === "object" && "keyword" in value && value.keyword === "auto");
+  const constraints = getSizeConstraints(node);
+  const logical = evaluateContextCapability("logicalSize", node, parent).status === "applicable" ? node.logicalSize : undefined;
+  const inline = set(logical?.minInlineSize);
+  const block = set(logical?.minBlockSize);
+  const width = set(constraints.minWidth) || (horizontal ? inline : block);
+  const height = set(constraints.minHeight) || (horizontal ? block : inline);
+  return [width ? "width" : "", height ? "height" : ""].filter(Boolean).join(" ");
+}
+
+/** Whether an annotated row authors a minimum other than auto on `axis` (see MIN_AUTHORED_KEY). */
+export const minimumAuthored = (row: Row | undefined, axis: "width" | "height") => (row?.[MIN_AUTHORED_KEY] ?? "").split(" ").includes(axis);
+
 /** `measured` with DEFINITE_INLINE_KEY on every readable row (a new map; unmeasurable rows kept as they are). */
 export function annotateSizingContext(measured: MeasuredStyles | null, documentModel: EditorElementNode): MeasuredStyles | null {
   if (!measured) return null;
@@ -197,7 +221,11 @@ export function annotateSizingContext(measured: MeasuredStyles | null, documentM
       out.set(id, row);
       continue;
     }
-    out.set(id, { ...row, [DEFINITE_INLINE_KEY]: String(inlineSizeDefinite(id, measured, documentModel, cache)) });
+    const { nodes, parents } = indexOf(documentModel);
+    const node = nodes.get(id);
+    const parentId = parents.get(id);
+    const minimum = node ? authoredMinimumAxes(node, parentId === undefined ? undefined : nodes.get(parentId), isHorizontalMode(word(row, "writing-mode"))) : "";
+    out.set(id, { ...row, [DEFINITE_INLINE_KEY]: String(inlineSizeDefinite(id, measured, documentModel, cache)), [MIN_AUTHORED_KEY]: minimum });
   }
   return out;
 }

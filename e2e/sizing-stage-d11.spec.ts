@@ -25,7 +25,7 @@ test.beforeEach(({ page }) => installDeclaredStyle(page));
  *    the ratio.
  * 3. D1-QA-03: a growing flex item's relative width is refused at
  *    pointer-down (the flex layout decides it; no partial corner); a growing
- *    flex item's px width still resizes, with a note.
+ *    flex item's px width is refused at release (D.1.2, D11-OI-1 Option B).
  * Evidence: test-results/bc17-7-d11/<browser>-<test>.json.
  */
 
@@ -199,7 +199,7 @@ async function drag(page: Page, id: string, direction: string, dx: number, dy: n
   await page.mouse.up();
 }
 
-test("D1-QA-03: a growing flex item's relative size is refused (no partial corner); a px size still resizes, with a note", async ({ page, browserName }) => {
+test("D1-QA-03: a growing flex item's relative size is refused (no partial corner); a px size is refused at release (D11-OI-1)", async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1600, height: 1200 });
   await gotoApp(page);
@@ -223,12 +223,14 @@ test("D1-QA-03: a growing flex item's relative size is refused (no partial corne
     evidence[`growPct-${direction}`] = { refused: true, renderedWidth: before.width };
   }
 
-  // A px width of a growing item: the legacy px write, never refused; a note says the flex layout also sizes it.
+  // A px width of a growing item: since BC-17.7.D.1.2 (D11-OI-1 Option B, supersedes the D.1.1 px note) the
+  // flex layout overrides it, so release-time verification refuses the whole gesture; grow is never changed.
   const pxBefore = await declared(page, "growPx", "width");
   await drag(page, "growPx", "e", 40, 0);
-  await expect.poll(() => declared(page, "growPx", "width")).not.toBe(pxBefore);
-  expect((await declared(page, "growPx", "width")).endsWith("px")).toBe(true);
-  await expect(page.getByRole("status").filter({ hasText: /flex grow or shrink also decides its width here/ })).toBeVisible();
-  evidence.growPx = { before: pxBefore, after: await declared(page, "growPx", "width") };
+  await expect(page.getByRole("status").filter({ hasText: "Width (px) doesn't render that size here, because other layout settings decide it" })).toBeVisible();
+  expect(await declared(page, "growPx", "width")).toBe(pxBefore);
+  expect(await undo.isEnabled()).toBe(undoBefore);
+  expect(await status.textContent()).toBe(statusBefore);
+  evidence.growPx = { refusedAtRelease: true, width: pxBefore };
   save(`${browserName}-resize`, evidence);
 });

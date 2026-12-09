@@ -1,0 +1,15 @@
+{
+ "browserName": "firefox",
+ "growPct-e": {
+  "refused": true,
+  "renderedWidth": 700
+ },
+ "growPct-se": {
+  "refused": true,
+  "renderedWidth": 700
+ },
+ "growPx": {
+  "refusedAtRelease": true,
+  "width": "100px"
+ }
+}

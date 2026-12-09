@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import { UNMEASURABLE_ROW, type MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
-import { ancestorIdsOf, annotateSizingContext, definiteInline, inlineSizeDefinite } from "@/features/inspector/utils/sizingContext";
+import { ancestorIdsOf, annotateSizingContext, definiteInline, inlineSizeDefinite, minimumAuthored } from "@/features/inspector/utils/sizingContext";
 
 /*
  * BC-17.7.D.1.1 (D1-QA-01 / D1-QA-04) — whether an element's inline size is
@@ -64,6 +64,33 @@ describe("annotateSizingContext / ancestorIdsOf", () => {
     expect(definiteInline(annotated?.get("a"))).toBe(true);
     expect(annotated?.get("b")).toBe(UNMEASURABLE_ROW);
     expect(annotateSizingContext(null, documentModel)).toBeNull();
+  });
+
+  it("D11-QA-01: records the axes whose minimum the document authors (physical, or logical mapped by the writing mode; auto doesn't count)", () => {
+    const documentModel: EditorElementNode = {
+      id: "page-root",
+      tag: "page",
+      children: [
+        { id: "phys", tag: "div", sizeConstraints: { minWidth: 0 } },
+        { id: "autoMin", tag: "div", sizeConstraints: { minHeight: { keyword: "auto" } } },
+        { id: "logicalV", tag: "div", logicalSize: { minInlineSize: { value: 0, unit: "px" } } },
+        { id: "none", tag: "div" },
+      ],
+    };
+    const measured: MeasuredStyles = new Map<string, Record<string, string>>([
+      ["page-root", { display: "block", "writing-mode": "horizontal-tb" }],
+      ["phys", row("page-root")],
+      ["autoMin", row("page-root")],
+      ["logicalV", row("page-root", { "writing-mode": "vertical-rl" })],
+      ["none", row("page-root")],
+    ]);
+    const annotated = annotateSizingContext(measured, documentModel);
+    expect(minimumAuthored(annotated?.get("phys"), "width")).toBe(true);
+    expect(minimumAuthored(annotated?.get("phys"), "height")).toBe(false);
+    expect(minimumAuthored(annotated?.get("autoMin"), "height")).toBe(false);
+    expect(minimumAuthored(annotated?.get("logicalV"), "height")).toBe(true);
+    expect(minimumAuthored(annotated?.get("logicalV"), "width")).toBe(false);
+    expect(minimumAuthored(annotated?.get("none"), "width")).toBe(false);
   });
 
   it("lists every ancestor once", () => {

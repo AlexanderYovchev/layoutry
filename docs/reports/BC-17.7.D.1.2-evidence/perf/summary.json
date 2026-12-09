@@ -1,0 +1,58 @@
+{
+ "before.resize": {
+  "n": 15,
+  "downMs": 137,
+  "releaseToFrameMs": 85,
+  "commitMs": 108,
+  "probeGcs": 7,
+  "probeRects": 39,
+  "dragGcsMax": 40,
+  "dragRectsMax": 60,
+  "dragWritesMax": 0,
+  "releaseGcs": 2,
+  "releaseRects": 2,
+  "releaseWrites": 2
+ },
+ "before.resizePx": {
+  "n": 15,
+  "downMs": 135,
+  "releaseToFrameMs": 76,
+  "commitMs": 103,
+  "probeGcs": 7,
+  "probeRects": 31,
+  "dragGcsMax": 40,
+  "dragRectsMax": 60,
+  "dragWritesMax": 0,
+  "releaseGcs": 2,
+  "releaseRects": 0,
+  "releaseWrites": 2
+ },
+ "after.resize": {
+  "n": 15,
+  "downMs": 137,
+  "releaseToFrameMs": 80,
+  "commitMs": 112,
+  "probeGcs": 7,
+  "probeRects": 33,
+  "dragGcsMax": 40,
+  "dragRectsMax": 60,
+  "dragWritesMax": 0,
+  "releaseGcs": 2,
+  "releaseRects": 2,
+  "releaseWrites": 2
+ },
+ "after.resizePx": {
+  "n": 15,
+  "downMs": 134,
+  "releaseToFrameMs": 78,
+  "commitMs": 103,
+  "probeGcs": 7,
+  "probeRects": 25,
+  "dragGcsMax": 40,
+  "dragRectsMax": 60,
+  "dragWritesMax": 0,
+  "releaseGcs": 2,
+  "releaseRects": 2,
+  "releaseWrites": 2
+ }
+}

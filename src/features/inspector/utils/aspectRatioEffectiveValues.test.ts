@@ -13,6 +13,12 @@ describe("effective aspect-ratio", () => {
     expect(sharedAspectRatio([div("a"), div("b")], rows({ a: "16 / 9", b: "32 / 18" }))).toEqual({ kind: "same", value: "ratio:1.777778" });
     expect(sharedAspectRatio([div("a"), div("b")], rows({ a: "2", b: "2 / 1" })).kind).toBe("same");
   });
+  it("D11-QA-02: an approximation is not an equivalent ratio — 1.7778 / 1 normalizes to 1.7778, not 16 / 9's 1.777778 (Mixed)", () => {
+    expect(effectiveAspectRatio(div("a"), rows({ a: "1.7778 / 1" }))).toBe("ratio:1.7778");
+    expect(sharedAspectRatio([div("a"), div("b")], rows({ a: "16 / 9", b: "1.7778 / 1" }))).toEqual({ kind: "mixed" });
+    // Exact equivalents still agree after rounding to 1e-6: 16 / 9 and 1.7777777 / 1 both normalize to 1.777778.
+    expect(sharedAspectRatio([div("a"), div("b")], rows({ a: "16 / 9", b: "1.7777777 / 1" }))).toEqual({ kind: "same", value: "ratio:1.777778" });
+  });
   it("different ratios are Mixed", () => {
     expect(sharedAspectRatio([div("a"), div("b")], rows({ a: "16 / 9", b: "4 / 3" }))).toEqual({ kind: "mixed" });
   });

@@ -145,6 +145,11 @@ within a milestone are scoped and approved when that milestone starts.
     (selection +~90 ms, bulk write +~100 ms) with read counts essentially
     flat. Re-measure under BC-17.25 before any optimisation or
     equivalence claim.
+  - **Also carried (from BC-17.7.D.1.2):** px resizes now verify at
+    release (+2 box reads at release; no read or stylesheet write during
+    moves). Three interleaved runs per version (15 resizes each) against
+    8051bcd showed pointer-down and release latency within noise; this is
+    no equivalence claim for the D.1.1 slowdown above, which stands.
 
 - **BC-17.7.D — Advanced sizing, logical properties and resize
   integration** (awaiting external QA review; format 4.5, owner-approved):
@@ -212,10 +217,28 @@ within a milestone are scoped and approved when that milestone starts.
       (a relative unit the flex layout overrides is refused at
       pointer-down), and re-measures every relative-unit commit at
       release, undoing the whole gesture if it doesn't render. px axes
-      are never refused.
+      are never refused (superseded by D.1.2, owner decision D11-OI-1).
     - Stage D and D.1 reports corrected from recovered execution records.
   Reports: `docs/reports/BC-17.7.D.1.1-*.txt`; evidence
-  `docs/reports/BC-17.7.D.1.1-evidence/`.
+  `docs/reports/BC-17.7.D.1.1-evidence/`. Committed as 8051bcd.
+  - **BC-17.7.D.1.2 final resize integrity and sizing verification**
+    (awaiting external QA review; format 4.5 unchanged):
+    - Owner decision D11-OI-1 (Option B): px resizes in Flow, Flexbox and
+      Grid are verified at release too; one the layout overrides is
+      cancelled as a whole with guidance (grow/shrink/basis never
+      changed; the D.1.1 px note is removed).
+    - Corner and aspect-locked gestures verify width and height applied
+      together (combined geometry); legitimate clamps commit.
+    - The automatic minimum is checked case by case against Chromium,
+      Firefox and WebKit (positioned and flex cross-axis boxes with an
+      aspect ratio are content-based; a computed "0px" may be automatic).
+    - Aspect-ratio comparison documented exactly (1e-6 rounding; the
+      D.1.1 "1.7778/1" claim corrected).
+    - Resize performance unchanged against 8051bcd; the BC-17.25
+      carry-over (including the D.1.1 slowdown note) stands.
+  Reports: `docs/reports/BC-17.7.D.1.2-*.txt`; evidence
+  `docs/reports/BC-17.7.D.1.2-evidence/` (manifest, capability matrix and
+  owner-decision snapshots).
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).

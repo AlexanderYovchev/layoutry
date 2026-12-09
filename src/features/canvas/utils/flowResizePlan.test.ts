@@ -4,7 +4,6 @@ import {
   axisRefusal,
   commitRefusal,
   flowResizeWrite,
-  layoutControlledNote,
   pairFromRendered,
   planFlowResize,
   pxToUnit,
@@ -180,9 +179,18 @@ describe("computeResizeResult — measured limits, lock and anchors (BC-17.7.D)"
 });
 
 describe("D1-QA-03 wording", () => {
-  it("a release refusal names every refused axis and its kept unit; the px layout note never refuses", () => {
+  it("a release refusal names every refused axis and its kept unit", () => {
     expect(commitRefusal([{ field: "width", unit: "%" }, { field: "blockSize", unit: "vh" }])).toMatch(/^Resize wasn't applied: at the size you dragged to, Width \(%\) and Block size \(vh\) don't render that size here, so the Canvas can't keep them in their units\. Nothing was changed/);
     expect(commitRefusal([{ field: "height", unit: "%" }])).toMatch(/Height \(%\) doesn't render that size here, so the Canvas can't keep it in its unit\./);
-    expect(layoutControlledNote("width", { field: "width", authored: undefined })).toMatch(/^Width was set in px, but this element's flex grow or shrink also decides its width/);
+  });
+
+  it("D11-OI-1: a px refusal says other layout settings decide the size, and that resizing never changes them", () => {
+    const px = commitRefusal([{ field: "width", unit: "px" }]);
+    expect(px.startsWith("Resize wasn't applied: at the size you dragged to, Width (px) doesn't render that size here, because other layout settings decide it (for example the flex item's grow or shrink")).toBe(true);
+    expect(px.endsWith("Nothing was changed. Check the Flex item grow and shrink, the minimum sizes or the parent's layout in the Inspector (resizing never changes them), then resize.")).toBe(true);
+    expect(px).not.toContain("definite size");
+    const mixed = commitRefusal([{ field: "width", unit: "%" }, { field: "height", unit: "px" }]);
+    expect(mixed).toContain("Width (%) and Height (px) don't render that size here, because other layout settings decide them");
+    expect(mixed).toContain("Try a smaller change, give the parent a definite size, or change the unit in the Inspector. Check the Flex item grow and shrink");
   });
 });

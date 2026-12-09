@@ -1,0 +1,5 @@
+Output of combined-axis-probe.cjs (2026-12-09), [height at width 400px, height at width 100px]:
+m = min-height:min-content, height 30px; g = height:100% in an auto grid row
+chromium {"m":[60,220],"g":[60,220]}
+firefox {"m":[30,30],"g":[60,220]}
+webkit {"m":[30,30],"g":[60,220]}

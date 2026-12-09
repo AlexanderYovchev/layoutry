@@ -131,19 +131,26 @@ export function axisRefusal(axis: "width" | "height", plan: AxisPlan, unitScale:
 }
 
 /**
- * BC-17.7.D.1.1 (D1-QA-03): why a released gesture was not applied — the relative value it would commit
- * doesn't render the dragged size (outside the range verified at pointer-down, or a response that isn't
- * linear between the verified points). The whole gesture is undone (no partial corner); nothing is
- * converted to px.
+ * BC-17.7.D.1.1 (D1-QA-03): why a released gesture was not applied — the value it would commit doesn't
+ * render the dragged (already constrained) size: a relative unit outside the range verified at pointer-down
+ * or between its verified points, and — BC-17.7.D.1.2 (D11-OI-1 Option B) — a px size another layout setting
+ * overrides (flex grow/shrink, a content-based minimum that depends on the other axis, the parent's layout).
+ * The whole gesture is undone (no partial corner); nothing is converted, and grow / shrink / basis are never
+ * changed for the user.
  */
 export function commitRefusal(fields: readonly { field: FlowSizeField; unit: SizeUnit }[]): string {
   const names = fields.map(({ field, unit }) => `${FIELD_LABELS[field]} (${unit})`).join(" and ");
-  return `Resize wasn't applied: at the size you dragged to, ${names} ${fields.length > 1 ? "don't" : "doesn't"} render that size here, so the Canvas can't keep ${fields.length > 1 ? "them in their units" : "it in its unit"}. Nothing was changed. Try a smaller change, give the parent a definite size, or change the unit in the Inspector.`;
-}
-
-/** D1-QA-03: a px axis whose rendered size the flex layout (grow/shrink) also decides — a note after the commit, never a refusal. */
-export function layoutControlledNote(axis: "width" | "height", plan: AxisPlan): string {
-  return `${FIELD_LABELS[plan.field]} was set in px, but this element's flex grow or shrink also decides its ${axis} here, so it may render at a different size than dragged.`;
+  const plural = fields.length > 1;
+  const anyPx = fields.some(({ unit }) => unit === "px");
+  const anyRelative = fields.some(({ unit }) => unit !== "px");
+  const why = anyPx
+    ? `, because other layout settings decide ${plural ? "them" : "it"} (for example the flex item's grow or shrink, a minimum size that depends on the content, or the parent's layout)`
+    : `, so the Canvas can't keep ${plural ? "them in their units" : "it in its unit"}`;
+  const advice = [
+    ...(anyRelative ? ["Try a smaller change, give the parent a definite size, or change the unit in the Inspector."] : []),
+    ...(anyPx ? ["Check the Flex item grow and shrink, the minimum sizes or the parent's layout in the Inspector (resizing never changes them), then resize."] : []),
+  ].join(" ");
+  return `Resize wasn't applied: at the size you dragged to, ${names} ${plural ? "don't" : "doesn't"} render that size here${why}. Nothing was changed. ${advice}`;
 }
 
 const FIELD_LABELS: Record<FlowSizeField, string> = {

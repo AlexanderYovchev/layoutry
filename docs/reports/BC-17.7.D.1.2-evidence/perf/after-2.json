@@ -1,0 +1,169 @@
+{
+ "resize": {
+  "runs": [
+   {
+    "pointerDownToFirstFrameMs": 163,
+    "probeGetComputedStyle": 7,
+    "probeRects": 33,
+    "dragGetComputedStyle": 40,
+    "dragRects": 60,
+    "dragStyleWrites": 0,
+    "releaseGetComputedStyle": 2,
+    "releaseRects": 2,
+    "releaseStyleWrites": 2,
+    "releaseToFrameMs": 114,
+    "commitMs": 133
+   },
+   {
+    "pointerDownToFirstFrameMs": 138,
+    "probeGetComputedStyle": 7,
+    "probeRects": 33,
+    "dragGetComputedStyle": 40,
+    "dragRects": 60,
+    "dragStyleWrites": 0,
+    "releaseGetComputedStyle": 2,
+    "releaseRects": 2,
+    "releaseStyleWrites": 2,
+    "releaseToFrameMs": 80,
+    "commitMs": 123
+   },
+   {
+    "pointerDownToFirstFrameMs": 147,
+    "probeGetComputedStyle": 7,
+    "probeRects": 33,
+    "dragGetComputedStyle": 40,
+    "dragRects": 60,
+    "dragStyleWrites": 0,
+    "releaseGetComputedStyle": 2,
+    "releaseRects": 2,
+    "releaseStyleWrites": 2,
+    "releaseToFrameMs": 73,
+    "commitMs": 90
+   },
+   {
+    "pointerDownToFirstFrameMs": 121,
+    "probeGetComputedStyle": 7,
+    "probeRects": 33,
+    "dragGetComputedStyle": 40,
+    "dragRects": 60,
+    "dragStyleWrites": 0,
+    "releaseGetComputedStyle": 2,
+    "releaseRects": 2,
+    "releaseStyleWrites": 2,
+    "releaseToFrameMs": 78,
+    "commitMs": 107
+   },
+   {
+    "pointerDownToFirstFrameMs": 126,
+    "probeGetComputedStyle": 7,
+    "probeRects": 33,
+    "dragGetComputedStyle": 40,
+    "dragRects": 60,
+    "dragStyleWrites": 0,
+    "releaseGetComputedStyle": 2,
+    "releaseRects": 2,
+    "releaseStyleWrites": 2,
+    "releaseToFrameMs": 87,
+    "commitMs": 110
+   }
+  ],
+  "medianFirstFrameMs": 138,
+  "medianReleaseToFrameMs": 80,
+  "medianCommitMs": 110
+ },
+ "resizePx": {
+  "runs": [
+   {
+    "pointerDownToFirstFrameMs": 139,
+    "probeGetComputedStyle": 7,
+    "probeRects": 25,
+    "dragGetComputedStyle": 40,
+    "dragRects": 60,
+    "dragStyleWrites": 0,
+    "releaseGetComputedStyle": 2,
+    "releaseRects": 2,
+    "releaseStyleWrites": 2,
+    "releaseToFrameMs": 76,
+    "commitMs": 104
+   },
+   {
+    "pointerDownToFirstFrameMs": 129,
+    "probeGetComputedStyle": 7,
+    "probeRects": 25,
+    "dragGetComputedStyle": 40,
+    "dragRects": 60,
+    "dragStyleWrites": 0,
+    "releaseGetComputedStyle": 2,
+    "releaseRects": 2,
+    "releaseStyleWrites": 2,
+    "releaseToFrameMs": 86,
+    "commitMs": 102
+   },
+   {
+    "pointerDownToFirstFrameMs": 121,
+    "probeGetComputedStyle": 7,
+    "probeRects": 25,
+    "dragGetComputedStyle": 40,
+    "dragRects": 60,
+    "dragStyleWrites": 0,
+    "releaseGetComputedStyle": 2,
+    "releaseRects": 2,
+    "releaseStyleWrites": 2,
+    "releaseToFrameMs": 78,
+    "commitMs": 108
+   },
+   {
+    "pointerDownToFirstFrameMs": 135,
+    "probeGetComputedStyle": 7,
+    "probeRects": 25,
+    "dragGetComputedStyle": 40,
+    "dragRects": 60,
+    "dragStyleWrites": 0,
+    "releaseGetComputedStyle": 2,
+    "releaseRects": 2,
+    "releaseStyleWrites": 2,
+    "releaseToFrameMs": 84,
+    "commitMs": 101
+   },
+   {
+    "pointerDownToFirstFrameMs": 121,
+    "probeGetComputedStyle": 7,
+    "probeRects": 25,
+    "dragGetComputedStyle": 40,
+    "dragRects": 60,
+    "dragStyleWrites": 0,
+    "releaseGetComputedStyle": 2,
+    "releaseRects": 2,
+    "releaseStyleWrites": 2,
+    "releaseToFrameMs": 77,
+    "commitMs": 104
+   }
+  ],
+  "medianFirstFrameMs": 129,
+  "medianReleaseToFrameMs": 78,
+  "medianCommitMs": 104
+ },
+ "bulkWidth": {
+  "runs": [
+   {
+    "selectMs": 1684,
+    "writeMs": 1174,
+    "undoMs": 967,
+    "writeStyleWrites": 1500
+   },
+   {
+    "selectMs": 1536,
+    "writeMs": 957,
+    "undoMs": 904,
+    "writeStyleWrites": 1500
+   },
+   {
+    "selectMs": 1553,
+    "writeMs": 1095,
+    "undoMs": 1036,
+    "writeStyleWrites": 1500
+   }
+  ],
+  "medianWriteMs": 1095
+ }
+}

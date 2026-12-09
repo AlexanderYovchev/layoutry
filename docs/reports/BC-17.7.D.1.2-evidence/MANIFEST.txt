@@ -1,0 +1,106 @@
+BC-17.7.D.1.2 evidence manifest (2026-12-09)
+Paths are repository-relative. No local paths, personal information or
+secrets. Every file here is intended to be tracked; `git check-ignore`
+reports none of them ignored. The narrative reports
+(docs/reports/*.txt outside this folder) are gitignored by policy, which
+is why the two snapshots below exist (D11-QA-04).
+
+Code under test: the working tree on top of 8051bcd (BC-17.7.D.1.1,
+committed by the owner). "D.1.1" below means 8051bcd; "D.1.2" means this
+uncommitted working tree.
+
+----------------------------------------------------------------------
+snapshots/  (D11-QA-04)
+----------------------------------------------------------------------
+Property-Capability-and-Requirement-Matrix.snapshot.txt
+  verbatim copy of docs/reports/BC-17.7.A.1-Property-Capability-and-
+  Requirement-Matrix.txt after the D.1.2 addendum (final Stage D
+  coverage, D11-OI-1) and the bracketed D.1.2 correction notes in the
+  D.1.1 addendum.
+Owner-Decision-Register.snapshot.txt
+  verbatim copy of docs/reports/BC-17.7.1-Owner-Decisions.txt with the
+  BC-17.7.D.1.2 addendum recording D11-OI-1 Option B (approved
+  2026-12-09; supersedes the D.1.1 px-note policy D11-3).
+
+----------------------------------------------------------------------
+browser/  (Chromium, Firefox, WebKit; Playwright, production build)
+----------------------------------------------------------------------
+Produced by the final three-engine run (2026-12-09, 33 passed, workers 1,
+against `next start` of this working tree):
+  npx playwright test -c <throwaway three-engine config>
+    e2e/sizing-automatic-minimum.spec.ts e2e/sizing-stage-d12.spec.ts
+    e2e/sizing-stage-d11.spec.ts e2e/sizing-stage-d1.spec.ts
+    e2e/sizing-stage-d.spec.ts
+The throwaway config was the committed playwright.config.ts plus
+chromium / firefox / webkit projects (Desktop Chrome / Firefox / Safari);
+deleted afterwards.
+
+browser/<engine>-automatic-minimum.json   (D11-QA-01)
+  source: e2e/sizing-automatic-minimum.spec.ts.
+  87 cases per engine, each a plain-HTML twin pair: "a" with the
+  automatic minimum, "b" with min 0 on the tested axis. Fields: id, axis,
+  description, computedMin (the engine's computed min-width/height of
+  "a"), a / b (rendered size, px), geometry (SAME / DIFFERENT), production
+  (production effectiveSizeValue on the engine's real computed rows, with
+  the "@min-authored" annotation the editor adds), verdict:
+    "agree (Unknown, content-based)" — geometry differs, production keeps
+      the automatic minimum distinct (identity);
+    "agree (Shared 0)" — geometry is the same and production reads 0px;
+    "conservative (Unknown, renders the same)" — production is Unknown
+      although the twins render alike here (safe direction).
+  A "DEFECT (false Shared)" verdict fails the test; there are none.
+  Totals: Chromium 83 agree / 4 conservative (G2, G3, B5, P4); Firefox
+  83 / 4 (G2, G3, B5, P4); WebKit 82 / 5 (G2, G3, B3 clip, B3 x-visible
+  y-clip, B5).
+  Case families: F1–F6 flex (main and cross axis, row and column,
+  ratio, 10 overflow variants incl. mixed x/y), G1–G5 grid (auto,
+  minmax(0,1fr), fixed tracks, overflow variants), B1–B7 block (ratio,
+  overflow variants, vertical writing modes), P1–P5 absolute / fixed.
+
+browser/<engine>-release.json   (D11-OI-1, D11-QA-03)
+  source: e2e/sizing-stage-d12.spec.ts (real editor, real geometry).
+  growPx: a 100px flex item with grow 1 (renders 700px): e and se
+    gestures refused at release; declared width unchanged.
+  combined: a <p> with width 400px and height 100% in an auto grid row
+    (start box 400 × 78 in Chromium); a se corner to 100 × 98 is refused
+    (narrowing wraps the text, the row grows, the % height renders
+    taller); width alone (e edge) commits ("combinedWidthAlone").
+  changedReference: a 50% width whose parent is narrowed by an injected
+    style rule after pointer-down (controlled fixture): refused.
+  lockedClamp: an aspect-locked 200 × 100 box with max-width 300px, se
+    corner dragged +600 / +300: committed at 300 × 150.
+  Every refusal also asserted: declared width/height, inline style
+  declarations, Undo/Redo enabled state and saved status unchanged; the
+  selection kept; a later gesture commits as one Undo step.
+
+browser/<engine>-d11-resize.json
+  source: e2e/sizing-stage-d11.spec.ts, test "D1-QA-03" as updated for
+  D11-OI-1 (growPx now refused at release; growPct still refused at
+  pointer-down).
+
+----------------------------------------------------------------------
+perf/  (Chromium, production builds, 1,000 Flow elements)
+----------------------------------------------------------------------
+  LAYOUTRY_PERF=1 npx playwright test e2e/perf/sizing-stage-d.spec.ts
+    --workers=1
+Run against `next start` of 8051bcd (a temporary detached worktree,
+"before-N") and of this working tree ("after-N"), in the order after-1,
+before-1, before-2, after-2, before-3, after-3. Each file: 5 % resizes
+(s500, "resize"), 5 px resizes (s503, "resizePx", added in D.1.2), 3
+bulk Width writes. The perf spec itself is the D.1.2 version for both
+sides (the extra px case and the pointer-up → next frame timing are
+test-side only).
+summary.json: medians over the 15 resizes per side and case, max of the
+  drag counters. Read counts are getComputedStyle / getBoundingClientRect
+  calls on canvas document elements; style writes are CSSStyleSheet
+  insertRule / deleteRule calls.
+
+----------------------------------------------------------------------
+probes/
+----------------------------------------------------------------------
+combined-axis-probe.cjs, combined-axis-probe-output.txt
+  throwaway cross-engine probe used to choose a natural combined-axis
+  mismatch for D11-QA-03: min-height:min-content reacts to width only in
+  Chromium (unusable); a % height in an auto grid row reacts in all
+  three engines (used in e2e/sizing-stage-d12.spec.ts). Run with Node
+  and the repository's @playwright/test.

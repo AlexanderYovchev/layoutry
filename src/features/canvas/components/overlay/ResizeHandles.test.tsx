@@ -11,6 +11,30 @@ import { DEFAULT_RESIZE_CONSTRAINTS } from "@/features/editor/types/resize";
 
 const initialState = useEditorStore.getState();
 
+/*
+ * BC-17.7.D.1.2 (D11-OI-1 Option B): a Flow resize is verified at release in
+ * every unit — the committed size must render. jsdom has no layout (every box
+ * is 0 × 0), so an element nothing else stubs gets the stand-in a real block
+ * box follows: its border box is its inline px width / height (the size the
+ * probe and the release check write inline), 0 otherwise. Elements a test
+ * stubs itself (vi.spyOn on the element) keep their own geometry. A plain
+ * prototype function, not a spy: spying an element whose method is an
+ * inherited spy would reuse — and re-mock — that one spy for every element.
+ */
+const jsdomBoundingClientRect = Element.prototype.getBoundingClientRect;
+beforeEach(() => {
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    const style = this instanceof HTMLElement ? this.style : undefined;
+    const px = (value: string | undefined) => (value?.endsWith("px") ? Number.parseFloat(value) : 0);
+    const width = px(style?.width);
+    const height = px(style?.height);
+    return DOMRect.fromRect({ x: 0, y: 0, width, height });
+  };
+});
+afterEach(() => {
+  Element.prototype.getBoundingClientRect = jsdomBoundingClientRect;
+});
+
 const rect: MeasuredNodeRect = { top: 150, left: 300, width: 200, height: 100 };
 
 // No data-node-id in this harness's DOM means resolveResizeBounds's

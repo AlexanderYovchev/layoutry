@@ -40,6 +40,10 @@ import type { SizeUnit } from "@/features/editor/types/sizing";
  *   session also verifies the ONE value it commits, at release
  *   (verifyFlowResizeCommit): a relative-unit axis that doesn't render the
  *   dragged size there refuses the whole gesture.
+ * - BC-17.7.D.1.2 (D11-OI-1 Option B): px is verified the same way at
+ *   release (no pointer-down flag or post-commit note any more), and every
+ *   written axis is applied TOGETHER before any is measured, so a corner or
+ *   an aspect-locked gesture is verified as the combined geometry it commits.
  *
  * Temporary writes (D-QA-04): transitions are suppressed for the whole
  * probe (an authored transition would otherwise make every forced layout
@@ -56,8 +60,6 @@ export interface AxisProbe {
   unit: UnitScale | null;
   /** Why `unit` is null: no definite response, a response that isn't linear over the gesture range, or a flex layout that decides the size. */
   unitIssue?: FlowResizeUnitIssue;
-  /** D1-QA-03: the px scale holds only with flex-grow/shrink off — the flex layout will change a px size too (a note, not a refusal). */
-  pxLayoutControlled?: boolean;
   /** The px scale (k ≈ 1; c = padding + border under content-box, 0 under border-box). */
   px: UnitScale | null;
   /** Effective rendered min/max (border box, px). */
@@ -180,18 +182,17 @@ export function probeFlowResizeAxis(
       unitScale = linear && verified(linear, targets, renderIn(unit)) ? linear : null;
       unitIssue = linear === null ? "no-response" : unitScale === null ? "nonlinear" : undefined;
     }
-    // D1-QA-03: a flex item renders with its real grow/shrink once committed — verify the scale under them too.
-    let pxLayoutControlled = false;
-    if (flexItem && (unitScale !== null || px !== null)) {
+    // D1-QA-03: a flex item renders with its real grow/shrink once committed — verify the unit's scale under
+    // them too (a px size the flex layout overrides is caught by the release-time verification, D11-OI-1).
+    if (flexItem && unit !== "px" && unitScale !== null) {
       for (const [name, value, priority] of savedFlex) {
         if (value === "") element.style.removeProperty(name);
         else element.style.setProperty(name, value, priority);
       }
-      if (unit !== "px" && unitScale !== null && !verified(unitScale, targets, renderIn(unit))) {
+      if (!verified(unitScale, targets, renderIn(unit))) {
         unitScale = null;
         unitIssue = "layout-controlled";
       }
-      if (px !== null && !verified(px, targets, renderIn("px"))) pxLayoutControlled = true;
     }
     const anchor: ResizeAnchor =
       Math.abs(pxA.start - pxB.start) < EPSILON && Math.abs(pxA.end - pxB.end) > EPSILON
@@ -204,7 +205,6 @@ export function probeFlowResizeAxis(
     return {
       unit: unitScale,
       ...(unitIssue ? { unitIssue } : {}),
-      ...(pxLayoutControlled ? { pxLayoutControlled } : {}),
       px,
       min,
       max: max >= HUGE_PX - 1 ? Infinity : max,
@@ -224,19 +224,25 @@ export function probeFlowResizeAxis(
 export interface CommitCheck {
   axis: "width" | "height";
   field: FlowSizeField;
-  /** The committed value as CSS text ("37.5%") and its unit. */
+  /** The committed value as CSS text ("37.5%", "240px") and its unit. */
   css: string;
   unit: SizeUnit;
-  /** The border-box size (px) the gesture asked for. */
-  target: number;
+  /**
+   * The border-box size (px) the gesture asked for — already constrained by the measured min/max, the
+   * containment bounds and the aspect lock (computeResizeResult), so a legitimate clamp is never a mismatch.
+   * Absent: the axis is written (and applied for the combined geometry) but not moved by this handle.
+   */
+  target?: number;
 }
 
 /**
- * BC-17.7.D.1.1 (D1-QA-03): verifies, at release, the ONE value each relative-unit axis is about to commit:
- * set inline (everything else as the element renders now — its real flex grow/shrink, limits and
- * containment), measured, and the inline style restored exactly under transition suppression (the same
- * temporary-write discipline as the probe). Returns the checks whose rendered size lands more than
- * VERIFY_TOLERANCE px from the target — the caller refuses the whole gesture when any does.
+ * BC-17.7.D.1.1 (D1-QA-03), BC-17.7.D.1.2 (D11-OI-1 Option B, D11-QA-03): verifies, at release, the values
+ * the gesture is about to commit, in any unit: EVERY written axis is set inline first (the combined geometry:
+ * width and height can influence each other through an aspect ratio, a content-based minimum or the flex /
+ * grid layout), then each moved axis is measured — everything else as the element renders now (its real flex
+ * grow/shrink, limits and containment) — and the inline style is restored exactly under transition
+ * suppression (the same temporary-write discipline as the probe). Returns the moved checks whose rendered
+ * size lands more than VERIFY_TOLERANCE px from the target — the caller refuses the whole gesture when any does.
  */
 export function verifyFlowResizeCommit(element: HTMLElement, checks: readonly CommitCheck[]): CommitCheck[] {
   if (checks.length === 0) return [];
@@ -245,7 +251,7 @@ export function verifyFlowResizeCommit(element: HTMLElement, checks: readonly Co
   element.style.setProperty("transition", "none", "important");
   try {
     for (const check of checks) element.style.setProperty(CSS_PROPERTY[check.field], check.css);
-    return checks.filter((check) => Math.abs(measure(element, check.axis).size - check.target) > VERIFY_TOLERANCE);
+    return checks.filter((check) => check.target !== undefined && Math.abs(measure(element, check.axis).size - check.target) > VERIFY_TOLERANCE);
   } finally {
     element.style.cssText = saved;
     element.style.setProperty("transition", "none", "important");

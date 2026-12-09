@@ -135,6 +135,49 @@ describe("limits (BC-17.7.D.1, D1-QA-01 corrections)", () => {
     expect(effectiveSizeValue("ratio", "minHeight", rows, "block")).toBe("auto@ratio");
   });
 
+  it("D11-QA-01: a preferred aspect ratio makes the automatic minimum content-based out of flow and on a flex cross axis; an in-flow scroll container stays 0", () => {
+    const rows = measured({
+      absRatio: child("block", { position: "absolute", "aspect-ratio": "1 / 1" }),
+      absRatioHidden: child("block", { position: "absolute", "aspect-ratio": "1 / 1", "overflow-x": "hidden", "overflow-y": "hidden" }),
+      absPlain: child("block", { position: "absolute" }),
+      crossRatio: child("flex", { "aspect-ratio": "1 / 1" }),
+      crossAutoRatio: child("flex", { "aspect-ratio": "auto 1 / 1" }),
+      blockRatioScroll: child("block", { "aspect-ratio": "1 / 1", "overflow-x": "auto", "overflow-y": "auto" }),
+      blockRatioClip: child("block", { "aspect-ratio": "1 / 1", "overflow-x": "clip", "overflow-y": "visible" }),
+      block: parent("400px"), flex: parent("400px", { display: "flex", "flex-direction": "row" }),
+    });
+    expect(effectiveSizeValue("absRatio", "minHeight", rows, "block")).toBe("auto@absRatio");
+    // WebKit keeps the content-based minimum for an out-of-flow ratio box even as a scroll container.
+    expect(effectiveSizeValue("absRatioHidden", "minHeight", rows, "block")).toBe("auto@absRatioHidden");
+    expect(effectiveSizeValue("absPlain", "minHeight", rows, "block")).toBe("0px");
+    expect(effectiveSizeValue("crossRatio", "minHeight", rows, "flex")).toBe("auto@crossRatio");
+    expect(effectiveSizeValue("crossAutoRatio", "minHeight", rows, "flex")).toBe("auto@crossAutoRatio");
+    expect(effectiveSizeValue("blockRatioScroll", "minHeight", rows, "block")).toBe("0px");
+    // overflow: clip doesn't make a scroll container.
+    expect(effectiveSizeValue("blockRatioClip", "minHeight", rows, "block")).toBe("auto@blockRatioClip");
+  });
+
+  it("D11-QA-01: Chromium / WebKit report an automatic minimum as 0px outside flex and grid — a computed 0 on a ratio box is real only when authored", () => {
+    const rows = measured({
+      disguised: child("block", { "aspect-ratio": "1 / 1", "min-height": "0px" }),
+      authored: child("block", { "aspect-ratio": "1 / 1", "min-height": "0px", "@min-authored": "height" }),
+      authoredOther: child("block", { "aspect-ratio": "1 / 1", "min-height": "0px", "@min-authored": "width" }),
+      absDisguised: child("block", { position: "absolute", "aspect-ratio": "1 / 1", "min-height": "0px" }),
+      flexItem: child("flex", { "aspect-ratio": "1 / 1", "min-height": "0px" }),
+      noRatio: child("block", { "min-height": "0px" }),
+      block: parent("400px"), flex: parent("400px", { display: "flex", "flex-direction": "row" }),
+    });
+    expect(effectiveSizeValue("disguised", "minHeight", rows, "block")).toBe("auto@disguised");
+    expect(effectiveSizeValue("authored", "minHeight", rows, "block")).toBe("0px");
+    expect(effectiveSizeValue("authoredOther", "minHeight", rows, "block")).toBe("auto@authoredOther");
+    expect(effectiveSizeValue("absDisguised", "minHeight", rows, "block")).toBe("auto@absDisguised");
+    // An in-flow flex item reports a real automatic minimum as "auto" in every engine: its 0 is real (the Canvas prints it).
+    expect(effectiveSizeValue("flexItem", "minHeight", rows, "flex")).toBe("0px");
+    // Without a ratio the automatic minimum is 0 anyway.
+    expect(effectiveSizeValue("noRatio", "minHeight", rows, "block")).toBe("0px");
+    expect(sharedSizeValue(["disguised", "authored"], "minHeight", rows, ["block", "block"])).toEqual({ kind: "unresolved", reason: "not-comparable" });
+  });
+
   it("an unrendered element's limit falls back to an absolute authored px (or none) only", () => {
     const rows = measured({ a: el({ "max-width": "300px" }) });
     expect(sharedSizeValue(["a", "gone"], "maxWidth", rows, [], (index) => (index === 1 ? "300px" : undefined))).toEqual({ kind: "same", value: "300px" });

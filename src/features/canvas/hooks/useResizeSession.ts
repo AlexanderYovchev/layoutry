@@ -17,7 +17,6 @@ import {
   axisRefusal,
   commitRefusal,
   flowResizeWrite,
-  layoutControlledNote,
   pairFromRendered,
   planFlowResize,
   writeUnitOf,
@@ -32,7 +31,7 @@ import { evaluateContextCapability } from "@/features/editor/rules/stylingContex
 import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { describeStyleLockNotice, getStyleProtection } from "@/features/editor/rules/styleProtection";
-import { getResizeConstraintsForTag, type ElementResizeConstraints } from "@/features/editor/types/layout";
+import { getLayoutMode, getResizeConstraintsForTag, type ElementResizeConstraints } from "@/features/editor/types/layout";
 import { TRANSFORM_ANCESTOR_BLOCKED_NOTICE, getTransformBlockingAncestor } from "@/features/editor/rules/transformGeometrySafety";
 import {
   RESIZE_HANDLE_CURSORS,
@@ -81,18 +80,33 @@ function reachOf(direction: ResizeDirection, start: ResizeHandleStart, bounds: R
   };
 }
 
+/** Whether the handle moves `axis`. */
+const moves = (direction: ResizeDirection, axis: "width" | "height") => (axis === "width" ? direction.includes("e") || direction.includes("w") : direction.includes("n") || direction.includes("s"));
+
 /**
- * BC-17.7.D.1.1 (D1-QA-03): the relative-unit axes of the final write and the sizes they must render — px
- * axes keep the legacy behaviour (a release-time refusal of px would be a new restriction).
+ * BC-17.7.D.1.1 (D1-QA-03), BC-17.7.D.1.2 (D11-OI-1 Option B, D11-QA-03): every axis the final write sets, in
+ * any unit — applied together at release so the combined geometry is verified — with the constrained size
+ * (computeResizeResult: measured min/max, containment bounds, aspect lock) each MOVED axis must render.
  */
-function commitChecks(write: FlowResizeWrite, result: ResizeResult): CommitCheck[] {
+function axesChecks(write: FlowResizeWrite, result: ResizeResult, direction: ResizeDirection): CommitCheck[] {
   const checks: CommitCheck[] = [];
   for (const [axis, target] of [["width", result.preferredWidth], ["height", result.preferredHeight]] as const) {
     const entry = write[axis];
-    if (entry && isSizeLength(entry.value) && entry.value.unit !== "px")
-      checks.push({ axis, field: entry.field, css: `${entry.value.value}${entry.value.unit}`, unit: entry.value.unit, target });
+    if (entry && isSizeLength(entry.value))
+      checks.push({ axis, field: entry.field, css: `${entry.value.value}${entry.value.unit}`, unit: entry.value.unit, ...(moves(direction, axis) ? { target } : {}) });
   }
   return checks;
+}
+
+/** The legacy px pair (both axes written): checks for the release-time verification, as axesChecks. */
+function pairChecks(pair: ResizeResult, result: ResizeResult, direction: ResizeDirection): CommitCheck[] {
+  return ([["width", pair.preferredWidth, result.preferredWidth], ["height", pair.preferredHeight, result.preferredHeight]] as const).map(([axis, value, target]) => ({
+    axis,
+    field: axis,
+    css: `${value}px`,
+    unit: "px",
+    ...(moves(direction, axis) ? { target } : {}),
+  }));
 }
 /**
  * Owns one resize drag end-to-end, independent of rendering: pointer
@@ -149,12 +163,14 @@ export function useResizeSession(
   const planRef = useRef<{ plan: FlowResizePlan; scales: { width: AxisScales; height: AxisScales }; notes: string[] } | null>(null);
   /** BC-17.7.D.1.1 (D1-QA-03): the resized element, for the one release-time verification of the committed value. */
   const targetElRef = useRef<HTMLElement | null>(null);
+  /** D11-OI-1: whether the release is verified — every Flow, Flexbox and Grid resize; never a Free container's child (Free resizing is unchanged). */
+  const verifyReleaseRef = useRef(false);
 
-  /** Writes the current frame; returns the per-axis write and the sizes it asked for (axes mode only, for the release check). */
-  const commit = useCallback((): { write: FlowResizeWrite; result: ResizeResult } | undefined => {
+  /** Writes the current frame; returns what it wrote as release-time checks (D11-OI-1: both write modes, every unit). */
+  const commit = useCallback((): CommitCheck[] => {
     frameRef.current = null;
     const session = sessionRef.current;
-    if (!session) return undefined;
+    if (!session) return [];
     const result = computeResizeResult(
       session,
       latestPointerRef.current.x,
@@ -193,16 +209,18 @@ export function useResizeSession(
         flowWrite ? { flowWrite } : { dimensions: planned ? pairFromRendered(flooredResult, planned.scales) : flooredResult },
         childGeometries,
       );
-      return flowWrite ? { write: flowWrite, result: flooredResult } : undefined;
+      if (flowWrite) return axesChecks(flowWrite, flooredResult, session.direction);
+      return planned ? pairChecks(pairFromRendered(flooredResult, planned.scales), flooredResult, session.direction) : [];
     }
 
     if (planned && planned.plan.mode === "axes") {
       const write = flowResizeWrite(planned.plan, session.direction, result, planned.scales);
       resizeElementAxes(session.nodeId, write);
-      return { write, result };
+      return axesChecks(write, result, session.direction);
     }
-    resizeElement(session.nodeId, planned ? pairFromRendered(result, planned.scales) : result);
-    return undefined;
+    const pair = planned ? pairFromRendered(result, planned.scales) : result;
+    resizeElement(session.nodeId, pair);
+    return planned ? pairChecks(pair, result, session.direction) : [];
   }, [resizeElement, resizeElementAxes, applyFreeContainerChildGeometriesLive]);
 
   const scheduleCommit = useCallback(() => {
@@ -287,11 +305,9 @@ export function useResizeSession(
               return;
             }
           }
-          const notes = [
-            ...(plan.mode === "axes" ? moved.flatMap((axis) => axisNote(plan[axis]) ?? []) : []),
-            // D1-QA-03: a px axis the flex layout also sizes — said once committed, never refused.
-            ...moved.flatMap((axis) => (probes?.[axis].pxLayoutControlled && writeUnitOf(plan[axis]) === "px" ? [layoutControlledNote(axis, plan[axis])] : [])),
-          ];
+          // D11-OI-1 Option B: a px size another layout setting overrides is no longer committed with a note —
+          // the release-time verification refuses it (the D.1.1 note is superseded).
+          const notes = plan.mode === "axes" ? moved.flatMap((axis) => axisNote(plan[axis]) ?? []) : [];
           planned = { plan, scales, notes };
         }
 
@@ -300,6 +316,7 @@ export function useResizeSession(
         didMoveRef.current = false;
         planRef.current = planned;
         targetElRef.current = targetEl ?? null;
+        verifyReleaseRef.current = !(parent && getLayoutMode(parent) === "free");
 
         constraintsRef.current = getResizeConstraintsForTag();
         containerScalingRef.current = resolveContainerScalingSnapshot(
@@ -376,11 +393,12 @@ export function useResizeSession(
       // tick as a still-pending frame — otherwise the last few pixels of
       // a fast drag could be dropped.
       if (didMoveRef.current) {
-        const final = commit();
-        // BC-17.7.D.1.1 (D1-QA-03): the one relative value this gesture commits must render the dragged size
-        // (sampled points agreeing isn't proof). Otherwise the whole gesture is undone, exactly like Escape.
-        const checks = final ? commitChecks(final.write, final.result) : [];
-        const failed = targetElRef.current ? verifyFlowResizeCommit(targetElRef.current, checks) : checks;
+        const written = commit();
+        // BC-17.7.D.1.1 (D1-QA-03) / D.1.2 (D11-OI-1 Option B, D11-QA-03): what this gesture commits — every
+        // written axis together, in any unit — must render the dragged, constrained size (sampled points
+        // agreeing isn't proof). Otherwise the whole gesture is undone, exactly like Escape.
+        const checks = verifyReleaseRef.current ? written : [];
+        const failed = targetElRef.current ? verifyFlowResizeCommit(targetElRef.current, checks) : checks.filter((check) => check.target !== undefined);
         if (failed.length > 0) {
           const store = useEditorStore.getState();
           const snapshot = store.transactionSnapshot;
@@ -401,6 +419,7 @@ export function useResizeSession(
       sessionRef.current = null;
       planRef.current = null;
       targetElRef.current = null;
+      verifyReleaseRef.current = false;
       containerScalingRef.current = null;
       setActiveDirection(null);
       document.body.style.cursor = "";
