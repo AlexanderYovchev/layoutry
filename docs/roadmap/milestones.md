@@ -148,8 +148,8 @@ within a milestone are scoped and approved when that milestone starts.
     would change.
   - Canvas resize (OD-4 Option A): each moved axis writes its winning
     field (the logical size where it applies) in the authored unit, using
-    one measurement pass at pointer-down. A keyword or an undefined
-    reference becomes px, with a note. Measured min/max limits apply, a
+    one measurement pass at pointer-down. A keyword or Auto becomes px,
+    with a note. Measured min/max limits apply, a
     corner keeps the aspect lock, and an end-anchored axis (RTL, centred)
     writes no shift. Cancel and Undo are exact; Free layout is unchanged.
   - OD-C1-1 Option B implemented: the `min()` grid breadth (schema, track
@@ -164,6 +164,30 @@ within a milestone are scoped and approved when that milestone starts.
   - OD-C12-1 Option A recorded (documentation only).
   Reports: `docs/reports/BC-17.7.D-*.txt`; evidence
   `docs/reports/BC-17.7.D-evidence/`.
+  - **BC-17.7.D.1 corrections** (awaiting external QA review; format 4.5
+    unchanged). These supersede Stage D decisions D3 and D10 and its
+    unapproved relative-unit px fallback:
+    - Multi-selection Width/Height, min/max limits and logical sizes
+      compare effective values. Identical percentages in different
+      parents read Mixed; equal renders in different units read Shared;
+      an unreadable or incomparable value reads Unknown, with its reason.
+      Authored values stay editable and are never converted.
+    - Any Unknown, whether unreadable or not comparable, blocks the
+      identical-records shared editor (Layout, Flex item, Grid item and
+      Size).
+    - Canvas resize refuses a relative unit whose reference isn't
+      definite, is zero or doesn't respond linearly. The refusal happens
+      at pointer-down with guidance, and nothing is written, including
+      on corners. The probe verifies its linear model across the gesture
+      range, suppresses transitions and restores inline styles exactly.
+    - A percentage column gap beside an equal px gap reads Unknown;
+      shrink-to-fit containers lay them out differently in all three
+      engines.
+    - Electron format 4.5 cases were run, and the frozen-fixture exports
+      were compared with 22bc826 (only the approved B2-OD-2 activation of
+      4.3 typed sizes differs).
+  Reports: `docs/reports/BC-17.7.D.1-*.txt`; evidence
+  `docs/reports/BC-17.7.D.1-evidence/`.
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).

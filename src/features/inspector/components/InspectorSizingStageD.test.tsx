@@ -9,7 +9,8 @@ import { useInspectorPreferencesStore } from "@/features/inspector/stores/useIns
 
 /*
  * BC-17.7.D — the Inspector side of advanced sizing: bulk Width/Height per
- * axis (BC-10/O11: declared-value Shared/Mixed, one write per axis on every
+ * axis (BC-10/O11 — BC-17.7.D.1: EFFECTIVE Shared/Mixed read off a
+ * stand-in Canvas, superseding D3's declared values; one write per axis on every
  * element, other axis kept, one Undo step), the Free-child refusal, typed
  * logical sizes and the logical insets.
  */
@@ -33,9 +34,24 @@ function Live({ ids }: { ids: string[] }) {
   const nodes = ids.map((id) => findNodeById(documentModel, id)).filter((entry): entry is EditorElementNode => entry !== undefined);
   return nodes.length > 1 ? <InspectorMultiNodeSummary nodes={nodes} /> : null;
 }
-function show(ids: string[]) {
+/** A stand-in Canvas: each element's "rendered" computed styles (jsdom reports inline styles as computed values). */
+function Canvas({ styles }: { styles: Record<string, Record<string, string>> }) {
+  return (
+    <div data-document-surface="">
+      {Object.entries(styles).map(([id, style]) => (
+        <div key={id} data-node-id={id} style={style} />
+      ))}
+    </div>
+  );
+}
+function show(ids: string[], styles: Record<string, Record<string, string>> = {}) {
   useEditorStore.setState({ selection: { ids, primaryId: ids[ids.length - 1] } });
-  return render(<Live ids={ids} />);
+  return render(
+    <>
+      <Canvas styles={styles} />
+      <Live ids={ids} />
+    </>,
+  );
 }
 function commit(label: string, value: string) {
   const field = screen.getByLabelText(label);
@@ -48,12 +64,12 @@ function openSize() {
 }
 
 describe("bulk Width and Height (BC-17.7.D)", () => {
-  it("different declared widths read Mixed; one write sets Width on every element, keeps each Height, one Undo step", () => {
+  it("different rendered widths read Mixed; one write sets Width on every element, keeps each Height, one Undo step", () => {
     load([
       { id: "a", tag: "div", size: { width: { value: 50, unit: "%" }, height: { value: 40, unit: "px" } } },
       { id: "b", tag: "div", size: { width: { keyword: "fit-content" } } },
     ]);
-    show(["a", "b"]);
+    show(["a", "b"], { a: { width: "200px", height: "40px" }, b: { width: "96px", height: "20px" } });
     openSize();
     expect(screen.getByLabelText("Width")).toHaveAttribute("placeholder", "Mixed");
     const before = store().past.length;
@@ -67,12 +83,12 @@ describe("bulk Width and Height (BC-17.7.D)", () => {
     expect(node("b")?.size?.width).toEqual({ keyword: "fit-content" });
   });
 
-  it("the same declared value reads Shared, and typing writes it to both", () => {
+  it("the same authored value rendering the same reads Shared (author's unit), and typing writes it to both", () => {
     load([
       { id: "a", tag: "div", size: { height: { value: 3, unit: "rem" } } },
       { id: "b", tag: "div", size: { height: { value: 3, unit: "rem" } } },
     ]);
-    show(["a", "b"]);
+    show(["a", "b"], { a: { width: "300px", height: "48px" }, b: { width: "300px", height: "48px" } });
     openSize();
     expect(screen.getByLabelText("Height")).toHaveValue(3);
     expect(screen.getByLabelText("Height unit")).toHaveValue("rem");

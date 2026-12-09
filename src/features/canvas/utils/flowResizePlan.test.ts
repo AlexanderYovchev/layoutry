@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   axisNote,
+  axisRefusal,
   flowResizeWrite,
   pairFromRendered,
   planFlowResize,
@@ -66,20 +67,27 @@ describe("unit preservation", () => {
     expect(pxToUnit(250, { k: 0, c: 0 })).toBeUndefined();
   });
 
-  it("writes only the moved axes, in the authored unit; an undefined reference falls back to px", () => {
+  it("writes only the moved axes, in the authored unit; an undefined reference is refused, never written in px (D-QA-03)", () => {
     const plan = planFlowResize(div({ size: { width: { value: 50, unit: "%" }, height: { value: 10, unit: "vh" } } }), LTR);
     const result = { preferredWidth: 480, preferredHeight: 300, offsetX: 0, offsetY: 0 };
     const scales = { width: { unit: { k: 8, c: 0 }, px: { k: 1, c: 0 } }, height: { unit: null, px: { k: 1, c: 0 } } };
     expect(flowResizeWrite(plan, "e", result, scales)).toEqual({ width: { field: "width", value: { value: 60, unit: "%" } }, offset: { x: 0, y: 0 } });
-    expect(flowResizeWrite(plan, "s", result, scales)).toEqual({ height: { field: "height", value: { value: 300, unit: "px" } }, offset: { x: 0, y: 0 } });
-    expect(axisNote("height", plan.height, null)).toMatch(/isn't definite.*px/);
-    expect(axisNote("width", plan.width, { k: 8, c: 0 })).toBeUndefined();
+    // BC-17.7.D.1: no px fallback — the session refuses at pointer-down; the pure write keeps the authored value.
+    expect(flowResizeWrite(plan, "s", result, scales)).toEqual({ height: { field: "height", value: { value: 10, unit: "vh" } }, offset: { x: 0, y: 0 } });
+    expect(axisRefusal("height", plan.height, null)).toMatch(/^Can't resize: Height is 10vh, but its reference size here isn't definite or is zero.*Give the parent a definite height, or change Height to another unit in the Inspector/);
+    expect(axisRefusal("height", plan.height, null, "nonlinear")).toMatch(/doesn't follow the value predictably/);
+    expect(axisRefusal("width", plan.width, { k: 8, c: 0 })).toBeUndefined();
+    expect(axisNote(plan.width)).toBeUndefined();
+    expect(axisNote(plan.height)).toBeUndefined();
   });
 
   it("a keyword becomes an explicit px size with a note", () => {
     const plan = planFlowResize(div({ size: { width: { keyword: "fit-content" } } }), LTR);
     expect(flowResizeWrite(plan, "e", { preferredWidth: 210.456, preferredHeight: 0, offsetX: 0, offsetY: 0 }, { width: pxScale, height: pxScale }).width).toEqual({ field: "width", value: { value: 210.46, unit: "px" } });
-    expect(axisNote("width", plan.width, null)).toMatch(/Fit content.*explicit px/);
+    expect(axisNote(plan.width)).toMatch(/Fit content.*explicit px/);
+    expect(axisRefusal("width", plan.width, null)).toBeUndefined();
+    // An unset axis is Auto: explicit px, with a note (OD-4).
+    expect(axisNote(plan.height)).toMatch(/^Height was Auto; resizing set it to an explicit px size.$/);
   });
 
   it("the legacy pair is unchanged under border-box (c = 0) and subtracts c under content-box", () => {
@@ -131,6 +139,33 @@ describe("computeResizeResult — measured limits, lock and anchors (BC-17.7.D)"
     expect(locked.preferredWidth).toBe(200);
     const side = computeResizeResult(session({ direction: "e", aspectRatioLocked: true }), 100, 0, floor);
     expect(side.preferredHeight).toBe(50);
+  });
+
+  it("D-QA-05: a locked corner stops both axes together when EITHER reaches a limit (ratio and every limit kept when possible)", () => {
+    // Height reaches its max first (2:1, max height 60 → width stops at 120).
+    const byHeight = computeResizeResult(session({ direction: "se", aspectRatioLocked: true, limits: { minWidth: 0, maxWidth: Infinity, minHeight: 0, maxHeight: 60 } }), 300, 0, floor);
+    expect([byHeight.preferredWidth, byHeight.preferredHeight]).toEqual([120, 60]);
+    // Width reaches its max first.
+    const byWidth = computeResizeResult(session({ direction: "se", aspectRatioLocked: true, limits: { minWidth: 0, maxWidth: 150, minHeight: 0, maxHeight: Infinity } }), 300, 0, floor);
+    expect([byWidth.preferredWidth, byWidth.preferredHeight]).toEqual([150, 75]);
+    // Shrinking into a min height: the width stops where the height does.
+    const byMinHeight = computeResizeResult(session({ direction: "nw", aspectRatioLocked: true, limits: { minWidth: 0, maxWidth: Infinity, minHeight: 40, maxHeight: Infinity } }), 90, 0, floor);
+    expect([byMinHeight.preferredWidth, byMinHeight.preferredHeight]).toEqual([80, 40]);
+    expect(byMinHeight.offsetX).toBe(20);
+    expect(byMinHeight.offsetY).toBe(10);
+    // No size keeps 2:1 within every limit (min width 100 needs height 50 > max height 40): the ratio can't hold;
+    // the width keeps its min and CSS clamps the height (rendered 100×40 — the limits win, as everywhere else).
+    const infeasible = computeResizeResult(session({ direction: "se", aspectRatioLocked: true, limits: { minWidth: 100, maxWidth: Infinity, minHeight: 0, maxHeight: 40 } }), 50, 0, floor);
+    expect(infeasible.preferredWidth).toBe(100);
+  });
+
+  it("D-QA-05: centred and end-anchored boxes never get a compensating shift", () => {
+    for (const anchors of [{ x: "other", y: "other" }, { x: "end", y: "end" }] as const) {
+      const result = computeResizeResult(session({ direction: "nw", anchors }), -20, -10, floor);
+      expect([result.preferredWidth, result.preferredHeight, result.offsetX, result.offsetY]).toEqual([120, 60, 0, 0]);
+    }
+    const start = computeResizeResult(session({ direction: "nw" }), -20, -10, floor);
+    expect([start.offsetX, start.offsetY]).toEqual([-20, -10]);
   });
 
   it("writes the west shift only on a start-anchored axis (an end-anchored RTL box needs none)", () => {

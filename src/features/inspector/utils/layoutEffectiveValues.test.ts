@@ -43,8 +43,12 @@ describe("effective layout values (C-QA-01)", () => {
       b: grid({ "column-gap": "40px", "row-gap": "20px" }),
       c: grid({ "column-gap": "10%", width: "802px" }),
     });
-    expect(effectiveLayoutValue("a", "columnGap", rows)).toBe("40px");
-    expect(sharedLayoutValue(["a", "b"], "columnGap", rows).kind).toBe("same");
+    expect(effectiveLayoutValue("a", "columnGap", rows)).toBe("40px~%");
+    // BC-17.7.D.1 (D-QA-06): a percentage beside an equal px gap isn't established equivalence (a shrink-to-fit
+    // container lays them out differently; a measured px size doesn't prove definiteness) — Unknown, not Shared.
+    expect(sharedLayoutValue(["a", "b"], "columnGap", rows)).toEqual({ kind: "unresolved", reason: "not-comparable" });
+    // Two percentages resolving to the same px: Shared.
+    expect(sharedLayoutValue(["a", "a2"], "columnGap", measured({ a: grid({ "column-gap": "10%" }), a2: grid({ "column-gap": "10%" }) }))).toEqual({ kind: "same", value: "40px" });
     // The same 10% in a wider box is a different gap.
     expect(sharedLayoutValue(["a", "c"], "columnGap", rows).kind).toBe("mixed");
     // A percentage whose box can't be read is Unknown, never a guess.
@@ -59,9 +63,11 @@ describe("effective layout values (C-QA-01)", () => {
       px20: grid({ "writing-mode": "vertical-rl", "column-gap": "20px" }),
       h: grid({ "column-gap": "10%" }),
     });
-    expect(effectiveLayoutValue("v", "columnGap", rows)).toBe("20px");
-    expect(effectiveLayoutValue("vf", "columnGap", rows)).toBe("20px");
-    expect(sharedLayoutValue(["v", "px20"], "columnGap", rows).kind).toBe("same");
+    expect(effectiveLayoutValue("v", "columnGap", rows)).toBe("20px~%");
+    expect(effectiveLayoutValue("vf", "columnGap", rows)).toBe("20px~%");
+    // D-QA-06: equal px beside a percentage is Unknown; resolved against the width (40px) it would read Mixed.
+    expect(sharedLayoutValue(["v", "px20"], "columnGap", rows)).toEqual({ kind: "unresolved", reason: "not-comparable" });
+    expect(sharedLayoutValue(["v", "vf"], "columnGap", rows)).toEqual({ kind: "same", value: "20px" });
     // The same 10% in a horizontal and a vertical container of the same box: 40px vs 20px.
     expect(sharedLayoutValue(["v", "h"], "columnGap", rows).kind).toBe("mixed");
   });
@@ -228,7 +234,10 @@ describe("effective layout values (C-QA-01)", () => {
     expect(sharedLayoutValue(["a", "missing"], "rowGap", rows)).toEqual({ kind: "unresolved", reason: "unreadable" });
     expect(sharedLayoutValue(["a", "locked"], "rowGap", rows).kind).toBe("unresolved");
     expect(sharedLayoutValue(["a", "b", "missing"], "rowGap", rows).kind).toBe("mixed");
-    expect(noKnownDifference(["a", "missing"], ["rowGap"], rows)).toBe(true);
+    // BC-17.7.D.1 (D-QA-02): an unreadable element blocks the shared editor too (Unknown, not Shared).
+    expect(noKnownDifference(["a", "missing"], ["rowGap"], rows)).toBe(false);
+    expect(noKnownDifference(["a", "locked"], ["rowGap"], rows)).toBe(false);
+    expect(noKnownDifference(["a", "a"], ["rowGap"], rows)).toBe(true);
     expect(noKnownDifference(["a", "b"], ["rowGap"], rows)).toBe(false);
   });
 });

@@ -23,7 +23,7 @@ test.beforeEach(({ page }) => installDeclaredStyle(page));
  * 3. OD-C1-1 Option B: repeat(auto-fill, minmax(min(160px, 100%), 1fr)) at
  *    120 / 160 / 400px — never overflows — Design, Preview and Export alike.
  * 4. §6: a percentage column gap in vertical-rl resolves against the HEIGHT
- *    (Shared with an equal px gap); identical percentage row gaps are Unknown
+ *    (BC-17.7.D.1: Unknown beside an equal px gap, Mixed beside the width's px); identical percentage row gaps are Unknown
  *    "not comparable" in the field-level section (no shared editor).
  * Evidence: test-results/bc17-7-d/<browser>-<test>.json.
  */
@@ -287,6 +287,7 @@ test("§6: vertical percentage column gaps resolve against the height; identical
     children: [
       gapGrid("vPct", { columnGap: { value: 10, unit: "%" } }),
       gapGrid("vPx", { columnGap: 20 }),
+      gapGrid("vPx40", { columnGap: 40 }),
       gapGrid("rowA", { rowGap: { value: 10, unit: "%" } }),
       gapGrid("rowB", { rowGap: { value: 10, unit: "%" } }),
     ],
@@ -309,10 +310,13 @@ test("§6: vertical percentage column gaps resolve against the height; identical
     await openSection(page, "Content Layout");
   };
 
-  // 10% of the 200px HEIGHT (the inline size in vertical-rl) = 20px = a 20px gap: Shared.
+  // 10% resolves against the 200px HEIGHT (the inline size in vertical-rl) = 20px. BC-17.7.D.1 (D-QA-06): beside an
+  // equal 20px gap that is Unknown (not established equivalence); beside 40px (what the WIDTH would give) it is Mixed.
   await select("vPct", "vPx");
-  await expect(inspector(page).getByRole("spinbutton", { name: "Column gap (px)" })).toHaveValue("20");
-  evidence.verticalColumnGap = "Shared 20";
+  await expect(inspector(page).getByRole("spinbutton", { name: "Column gap (px)" })).toHaveAttribute("placeholder", "Unknown");
+  await select("vPct", "vPx40");
+  await expect(inspector(page).getByRole("spinbutton", { name: "Column gap (px)" })).toHaveAttribute("placeholder", "Mixed");
+  evidence.verticalColumnGap = "20px resolved (Unknown beside 20px, Mixed beside 40px)";
 
   // Identical records, a percentage row gap each: read, but not comparable — the field-level section, Unknown, with its reason.
   await select("rowA", "rowB");

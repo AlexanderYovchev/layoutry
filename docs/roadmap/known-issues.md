@@ -36,7 +36,9 @@ its report.
   read") clicks the Structure row `treeitem` named exactly "Hidden A". The
   row's accessible name now includes its drag handle's label ("Hidden A
   Drag Hidden A"), so the locator never matches and the test times out.
-  Not caused by BC-17.7.D (no Structure code changed); not bisected.
+  Not caused by BC-17.7.D: BC-17.7.D.1 reproduced the same failure (same
+  accessible name) on committed baseline 22bc826 under equivalent
+  conditions (`docs/reports/BC-17.7.D.1-evidence/baseline/`).
 - **Impact:** test only. The product behaviour (hidden elements are read)
   is not exercised by this test until it is fixed.
 - **Suggested fix:** address the row by `data-structure-row-id` (as the perf

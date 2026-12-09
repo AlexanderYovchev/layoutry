@@ -9,7 +9,6 @@ import {
   type AnySizeValue,
 } from "@/features/editor/types/sizing";
 import { InspectorSizeValueControl, type SizeKeywordOption } from "@/features/inspector/components/InspectorSizeValueControl";
-import { legacyLength } from "@/features/editor/types/legacyLength";
 import { circularRadius } from "@/features/editor/types/borderRadius";
 import { InspectorSavedValueNote } from "@/features/inspector/components/InspectorSavedValueNote";
 import { useMemo } from "react";
@@ -66,6 +65,7 @@ import { InspectorPropertyStateDot } from "@/features/inspector/components/Inspe
 import { InspectorResetButton } from "@/features/inspector/components/InspectorResetButton";
 import { useFanOutIds } from "@/features/inspector/components/InspectorSectionFanOut";
 import { useRenderedStyles } from "@/features/inspector/hooks/useRenderedStyles";
+import { sharedPxField, sharedSizeValue, SIZE_MEASURED_PROPERTIES } from "@/features/inspector/utils/sizeEffectiveValues";
 import type { SharedValue } from "@/features/inspector/types/sharedValue";
 import {
   effectiveRowState,
@@ -579,46 +579,14 @@ function physicalSizeValue(
   }
 }
 
-/**
- * One element's effective DECLARED size: the logical value, else the
- * physical twin it maps to, else the default (auto / none). For min/max the
- * computed logical longhand (a declared value) is preferred when readable;
- * inline/block size computes to the used size, so those come from the model.
- */
-function effectiveSize(
-  target: Target,
-  field: keyof LogicalSizeSettings,
-  css: string,
-  measured: MeasuredStyles | null,
-): string | undefined {
-  const fromModel = () => {
-    const logical = legacyLength(target.node.logicalSize?.[field]);
-    if (logical) return length(logical);
-    const isFreeChild = target.parent?.layoutMode === "free";
-    const physical = physicalSizeValue(
-      target.node,
-      physicalSizeName(field, inlineAxisIsHorizontal(target.context)),
-      isFreeChild,
-    );
-    if (physical) return physical;
-    return field.startsWith("max")
-      ? "none"
-      : field.startsWith("min")
-        ? "0px"
-        : "auto";
-  };
-  if (field === "inlineSize" || field === "blockSize") return fromModel();
-  return effectiveValueOf(
-    target.node.id,
-    { cssProperties: [css], kind: "length" },
-    measured,
-    () => [fromModel()],
-  );
+/** BC-10.3 rule 2 for an unrendered element: its authored limit as CSS text (the logical value, else the physical twin it maps to); only an absolute px value is used. */
+function authoredLimit(target: Target | undefined, field: keyof LogicalSizeSettings): string | undefined {
+  if (!target) return undefined;
+  const logical = target.node.logicalSize?.[field];
+  if (logical !== undefined) return "keyword" in logical ? undefined : `${logical.value}${logical.unit}`;
+  const physical = physicalSizeValue(target.node, physicalSizeName(field, inlineAxisIsHorizontal(target.context)), target.parent?.layoutMode === "free");
+  return physical ?? (field.startsWith("max") ? "none" : undefined);
 }
-
-const SIZE_MEASURED = SIZE_FIELDS.filter(
-  ({ field }) => field !== "inlineSize" && field !== "blockSize",
-).map(({ css }) => css);
 
 /** A logical size as a typed value for the control: legacy lengths in a size unit read as lengths; undefined for a form it can't show. */
 function typedLogicalSize(value: LogicalSizeSettings[keyof LogicalSizeSettings]): AnySizeValue | undefined {
@@ -661,17 +629,26 @@ function TypedSizeRow({
 export function InspectorLogicalSizeFields({
   node,
   nodes,
+  measured: givenMeasured,
 }: {
   node: EditorElementNode;
   nodes?: readonly EditorElementNode[];
+  /** BC-17.7.D.1: the Size section's own measurement (the selected elements and their parents, SIZE_MEASURED_PROPERTIES), so nothing is read twice. */
+  measured?: MeasuredStyles | null;
 }) {
   const targets = useTargets(node, nodes);
   const write = useWriter();
   const multi = targets.length > 1;
-  const measured = useRenderedStyles(
-    multi ? targets.map((target) => target.node.id) : [],
-    SIZE_MEASURED,
+  const parentIds = targets.map((target) => target.parent?.id);
+  // BC-17.7.D.1 (D-QA-01): effective values — the selected elements and their parents, one read each.
+  const ownMeasured = useRenderedStyles(
+    multi && givenMeasured === undefined
+      ? [...new Set([...targets.map((target) => target.node.id), ...parentIds.filter((id): id is string => id !== undefined)])]
+      : [],
+    SIZE_MEASURED_PROPERTIES,
+    { observeResize: true },
   );
+  const measured = givenMeasured === undefined ? ownMeasured : givenMeasured;
   const applicability = selectionApplicability(targets, "logicalSize");
   if (applicability.status !== "applicable")
     return <LimitationNote reason={applicability.reason} />;
@@ -699,7 +676,7 @@ export function InspectorLogicalSizeFields({
 
   return (
     <div className="flex flex-col gap-1.5">
-      {SIZE_FIELDS.map(({ field, label, css }) => {
+      {SIZE_FIELDS.map(({ field, label }) => {
         const commit = (next: number) =>
           write(targets, "logicalSizeField", {
             field,
@@ -713,11 +690,14 @@ export function InspectorLogicalSizeFields({
               key={field}
               label={label}
               ariaLabel={ARIA_SIZE_LABELS[field]}
-              shared={resolveSharedEffective(
-                targets.map((target) =>
-                  effectiveSize(target, field, css, measured),
+              shared={sharedPxField(
+                sharedSizeValue(
+                  targets.map((target) => target.node.id),
+                  field,
+                  measured,
+                  parentIds,
+                  (index) => authoredLimit(targets[index], field),
                 ),
-                pxFieldValue,
               )}
               anyAuthored={targets.some(
                 (target) => target.node.logicalSize?.[field] !== undefined,

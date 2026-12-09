@@ -43,6 +43,11 @@ interface InspectorBulkLayoutItemSectionProps {
   actions: readonly MixedSectionAction[];
 }
 
+const ITEM_FIELDS: Readonly<Record<"grid" | "flex", readonly LayoutField[]>> = {
+  flex: ["flexGrow", "flexShrink", "flexBasis", "alignSelf", "order"],
+  grid: ["columnStart", "columnEnd", "rowStart", "rowEnd", "justifySelf", "alignSelf", "order"],
+};
+
 /**
  * BC-17.7.C.1 (C-QA-01/02) — Grid item / Flex item settings for a
  * multi-selection whose placements differ. Each row shows the EFFECTIVE
@@ -59,11 +64,25 @@ export function InspectorBulkLayoutItemSection({ kind, nodes, parents, measured,
   const parentIds = parents.map((parent) => parent?.id);
   const shared = (field: LayoutField) => sharedLayoutValue(ids, field, measured, parentIds);
   const setPatch = useEditorStore((state) => state.setElementsLayoutPatch);
+  // BC-17.7.D.1 (D-QA-02): identical records with an unreadable or not-comparable value land here too — the headline
+  // says Mixed only when a difference is known, otherwise Unknown (never a claim the elements differ).
+  const results = ITEM_FIELDS[kind].map(shared);
+  const unknownOnly = !results.some((result) => result.kind === "mixed") && results.some((result) => result.kind === "unresolved");
+  const label = kind === "grid" ? "Grid" : "Flex";
   return (
     <InspectorSection label={kind === "grid" ? "Grid item" : "Flex item"} cssGroup={kind === "grid" ? "gridChild" : "flexChild"}>
       <p className="px-0.5 text-[11px] text-fg-secondary">
-        <span className="font-medium text-fg-primary">Mixed.</span> The selected elements have different {kind === "grid" ? "Grid" : "Flex"} item settings. Each
-        setting below changes only itself, on every element.
+        {unknownOnly ? (
+          <>
+            <span className="font-medium text-fg-primary">Unknown.</span> It can&apos;t be established that the selected elements&apos; {label} item settings render
+            the same: some couldn&apos;t be read, or their values can&apos;t be compared reliably. Each setting below changes only itself, on every element.
+          </>
+        ) : (
+          <>
+            <span className="font-medium text-fg-primary">Mixed.</span> The selected elements have different {label} item settings. Each setting below changes
+            only itself, on every element.
+          </>
+        )}
       </p>
       {kind === "grid" ? (
         <GridItemRows nodes={nodes} parents={parents} measured={measured} shared={shared} write={(patch) => setPatch(ids, { kind: "gridChild", patch })} />

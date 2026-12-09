@@ -1,0 +1,143 @@
+{
+ "browserName": "firefox",
+ "r37": {
+  "rl": "150px",
+  "lr": "80px"
+ },
+ "anchors": {
+  "centre": [
+   {
+    "x": 481,
+    "y": 1027,
+    "width": 100,
+    "height": 40
+   },
+   {
+    "x": 461,
+    "y": 1027,
+    "width": 140,
+    "height": 40
+   }
+  ],
+  "end": [
+   {
+    "x": 631,
+    "y": 1111,
+    "width": 100,
+    "height": 40
+   },
+   {
+    "x": 591,
+    "y": 1111,
+    "width": 140,
+    "height": 40
+   }
+  ]
+ },
+ "lockedCorner": {
+  "x": 331,
+  "y": 1195,
+  "width": 240,
+  "height": 120
+ },
+ "mm": {
+  "before": {
+   "x": 1,
+   "y": 1,
+   "width": 120,
+   "height": 30
+  },
+  "logical": {
+   "x": 1,
+   "y": 1,
+   "width": 120,
+   "height": 30
+  },
+  "physical": {
+   "x": 1,
+   "y": 1,
+   "width": 120,
+   "height": 30
+  }
+ },
+ "mmV": {
+  "before": {
+   "x": 371,
+   "y": 1,
+   "width": 30,
+   "height": 90
+  },
+  "logical": {
+   "x": 371,
+   "y": 1,
+   "width": 30,
+   "height": 90
+  },
+  "physical": {
+   "x": 371,
+   "y": 1,
+   "width": 30,
+   "height": 90
+  }
+ },
+ "insA": {
+  "before": {
+   "x": 329,
+   "y": 7,
+   "width": 60,
+   "height": 30
+  },
+  "logical": {
+   "x": 329,
+   "y": 7,
+   "width": 60,
+   "height": 30
+  },
+  "physical": {
+   "x": 329,
+   "y": 7,
+   "width": 60,
+   "height": 30
+  }
+ },
+ "insB": {
+  "before": {
+   "x": 365,
+   "y": 13,
+   "width": 30,
+   "height": 60
+  },
+  "logical": {
+   "x": 365,
+   "y": 13,
+   "width": 30,
+   "height": 60
+  },
+  "physical": {
+   "x": 365,
+   "y": 13,
+   "width": 30,
+   "height": 60
+  }
+ },
+ "insC": {
+  "before": {
+   "x": 7,
+   "y": 13,
+   "width": 30,
+   "height": 60
+  },
+  "logical": {
+   "x": 7,
+   "y": 13,
+   "width": 30,
+   "height": 60
+  },
+  "physical": {
+   "x": 7,
+   "y": 13,
+   "width": 30,
+   "height": 60
+  }
+ }
+}

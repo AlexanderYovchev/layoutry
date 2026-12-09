@@ -110,6 +110,10 @@ import {
 } from "@/features/editor/rules/styleProtection";
 import { getElementDisplayName } from "@/features/editor/utils/elementDisplayName";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import { SIZE_MEASURED_PROPERTIES } from "@/features/inspector/utils/sizeEffectiveValues";
+
+/** BC-17.7.D.1: one measurement pass for the Layout and Size comparisons. */
+const LAYOUT_AND_SIZE_PROPERTIES: readonly string[] = [...new Set([...LAYOUT_MEASURED_PROPERTIES, ...SIZE_MEASURED_PROPERTIES])];
 
 interface InspectorMultiNodeSummaryProps {
   nodes: readonly EditorElementNode[];
@@ -340,8 +344,10 @@ export function InspectorMultiNodeSummary({
         ? "grid"
         : null);
   const parentIds = parents.map((parent) => parent?.id);
+  // BC-17.7.D.1 (D-QA-01/08): the Size section's effective comparison reads the same elements and parents, so it
+  // shares this pass (one getComputedStyle per element for Layout and Size together).
   const layoutMeasuredIds =
-    allContainers || flowChildDisplay
+    allContainers || flowChildDisplay || capabilities.supportsAspectRatio
       ? [
           ...new Set([
             ...ids,
@@ -351,7 +357,7 @@ export function InspectorMultiNodeSummary({
       : [];
   const layoutMeasured = useRenderedStyles(
     layoutMeasuredIds,
-    LAYOUT_MEASURED_PROPERTIES,
+    LAYOUT_AND_SIZE_PROPERTIES,
     { observeResize: true },
   );
   const containerDisplays = nodes.map(
@@ -480,6 +486,7 @@ export function InspectorMultiNodeSummary({
       <InspectorBulkSizeSection
         effective={effectiveViews}
         key="size"
+        measured={layoutMeasured}
         nodes={nodes}
       />
     ),

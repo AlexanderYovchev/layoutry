@@ -31,6 +31,13 @@ interface InspectorSizeValueControlProps<K extends SizeKeywordOption> {
   unsetPlaceholder?: string;
   /** Shown over the empty field when the selection differs (multi-selection Mixed). */
   mixed?: boolean;
+  /**
+   * BC-17.7.D.1: a multi-selection hint shown over the empty field instead of a value ("Unknown", or an
+   * effective value the elements share but author differently, e.g. "160px rendered"). Wins over `mixed`.
+   */
+  placeholder?: string;
+  /** BC-17.7.D.1: why the field shows `placeholder` (the field group's title). */
+  title?: string;
   /** The element's rendered px size on this axis: the starting number when switching to px from a keyword or unset. */
   seedPx?: number;
   disabled?: boolean;
@@ -71,13 +78,15 @@ export function InspectorSizeValueControl<K extends SizeKeywordOption>({
   onCommit,
   unsetPlaceholder = "Auto",
   mixed = false,
+  placeholder: hint,
+  title,
   seedPx,
   disabled = false,
 }: InspectorSizeValueControlProps<K>) {
   const length = value !== undefined && isSizeLength(value) ? value : undefined;
   const keyword = value !== undefined && !isSizeLength(value) ? keywords.find((option) => option === value.keyword) : undefined;
   const numberValue: NumericOrAuto = length ? length.value : "auto";
-  const placeholder = mixed ? "Mixed" : value !== undefined && !isSizeLength(value) ? SIZE_KEYWORD_LABELS[value.keyword] : unsetPlaceholder;
+  const placeholder = hint !== undefined ? hint : mixed ? "Mixed" : value !== undefined && !isSizeLength(value) ? SIZE_KEYWORD_LABELS[value.keyword] : unsetPlaceholder;
   const selectValue = length ? length.unit : keyword ? `${KEYWORD_PREFIX}${keyword}` : "";
 
   function commitNumber(next: NumericOrAuto) {
@@ -100,7 +109,7 @@ export function InspectorSizeValueControl<K extends SizeKeywordOption>({
   }
 
   return (
-    <div className="flex min-w-0 items-center gap-1">
+    <div className="flex min-w-0 items-center gap-1" title={title}>
       <InspectorNumericValueControl
         ariaLabel={ariaLabel}
         value={numberValue}
@@ -121,7 +130,7 @@ export function InspectorSizeValueControl<K extends SizeKeywordOption>({
       >
         {selectValue === "" && (
           <option value="" disabled>
-            {mixed ? "Mixed" : "—"}
+            {hint !== undefined ? hint : mixed ? "Mixed" : "—"}
           </option>
         )}
         {units.map((unit) => (

@@ -110,10 +110,11 @@ test("C-QA-01/02: effective multi-selection Content Layout and per-field bulk ed
   await expect(gap("Row gap (px)")).toHaveAttribute("placeholder", "Mixed");
   evidence.emUnderDifferentFonts = await gap("Row gap (px)").getAttribute("placeholder");
 
-  // 10% of a 400px content box = 40px = a 40px gap (Shared); 10% of 800px differs (Mixed).
+  // 10% of a 400px content box = 40px beside a 40px gap: BC-17.7.D.1 (D-QA-06) — equal px isn't established
+  // equivalence for a percentage (shrink-to-fit containers lay them out differently): Unknown. 10% of 800px differs (Mixed).
   await selectPair(page, "gp400", "gpx40");
   await openSection(page, "Content Layout");
-  await expect(gap("Column gap (px)")).toHaveValue("40");
+  await expect(gap("Column gap (px)")).toHaveAttribute("placeholder", "Unknown");
   await selectPair(page, "gp400", "gp800");
   await openSection(page, "Content Layout");
   await expect(gap("Column gap (px)")).toHaveAttribute("placeholder", "Mixed");

@@ -1,0 +1,72 @@
+BC-17.7.D.1 evidence manifest (2026-12-08)
+Paths are repository-relative. No local paths, personal information or
+secrets (OD-C12-1: new evidence leaves them out). Every file here is
+intended to be tracked; `git check-ignore` reports none of them ignored.
+The narrative reports (docs/reports/*.txt outside this folder) are
+gitignored by policy.
+
+browser/<engine>-refusal.json      (engine = chromium, firefox, webkit)
+  source: e2e/sizing-stage-d1.spec.ts, test "D-QA-03 …"
+  content: declared width/height after a refused south-edge, corner and
+    aspect-locked-corner resize of 50% / 40% sizes whose block-axis
+    reference is an auto height (all refused, values unchanged), and the
+    px height an Auto axis received (with its note).
+browser/<engine>-geometry.json
+  source: e2e/sizing-stage-d1.spec.ts, test "D-QA-04 …"
+  content: per case, the declared value before/after a Canvas resize, the
+    rendered size before/after and the size the pointer asked for:
+    flexA (flex item shrinking beside a competing sibling), gridA (grid
+    item), pad (content-box padding + border, rem), pctH (% of a definite
+    height), vw, dvh / svh / lvh, sat (a max-width saturating), ratio
+    (aspect-ratio). probeRestore: inline style text, style attribute,
+    running animations, stylesheet rule count and width before, during
+    (after pointer-down) and after a click on a transition-bearing
+    element; transitionDrag: its declared width after a drag.
+browser/<engine>-logical.json
+  source: e2e/sizing-stage-d1.spec.ts, test "D-QA-05 …"
+  content: R-37 vertical bounds (vertical-rl / vertical-lr), centred and
+    end-anchored boxes before/after an east drag, an aspect-locked corner
+    that reaches a limit, and parent-relative boxes before / after
+    Convert to logical / after Convert to physical for min/max limits
+    (horizontal: mm, vertical-rl: mmV) and logical insets (RTL: insA,
+    vertical-rl: insB, vertical-lr: insC).
+browser/stage-d-<engine>-gaps.json (engine = firefox, webkit)
+  source: e2e/sizing-stage-d.spec.ts test 4 (changed in D.1: vertical %
+    gap vs equal px → Unknown, vs different px → Mixed), rerun in
+    Firefox and WebKit. Chromium ran the same spec earlier in D.1 and
+    passed; that output wasn't retained.
+perf/selection-before-2bd26ec.json, perf/selection-after-d1.json
+  source: e2e/perf/sizing-selection.spec.ts (new; LAYOUTRY_PERF=1,
+    PERF_LABEL=before|after, Chromium, production build via next start,
+    --workers=1). "before" = the working tree before any D.1 change
+    (identical to HEAD 2bd26ec); "after" = D.1.
+  content: at 2, 100 and 1,000 selected elements, 5 runs each:
+    selection time and getComputedStyle calls (total, distinct elements,
+    max per element), idle calls, bulk Width write time, its calls and
+    stylesheet rule writes; median / min / max / sd.
+perf/resize-after-d1.json
+  source: e2e/perf/sizing-stage-d.spec.ts (unchanged from Stage D) on the
+    D.1 production build. Repeated because the probe changed (D-QA-04).
+  content: per run, pointer-down → first frame, probe getComputedStyle,
+    getComputedStyle and stylesheet writes during 20 pointer moves,
+    commit time; bulk Width on 1,000.
+probes/percentage-column-gaps.txt
+  source: throwaway three-engine probe (Playwright library, no app;
+    deleted): Flex and Grid, horizontal-tb and vertical-rl, a definite
+    inline size vs fit-content vs inline-flex/inline-grid, column-gap 10%
+    vs 20px.
+  content: container inline size, second item position and overflow per
+    engine; SAME / DIFFERENT layout.
+baseline/hidden-element-baseline-22bc826.txt
+  source: e2e/multi-selection-effective-values.spec.ts at commit 22bc826
+    (temporary detached worktree, since removed).
+  content: the command shape, result and the failing row's accessible
+    name.
+exports/frozen-fixture-exports-22bc826-vs-d1.txt
+  source: throwaway Vitest dump (deleted) of every frozen fixture in
+    test/fixtures/persistence through the export engine (single and
+    separate files) at 22bc826 and at D.1, then a line diff.
+  content: per output identical / DIFFERENT with the differing lines.
+snapshots/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.snapshot-2026-12-08-D1.txt
+  content: the capability matrix with the BC-17.7.D.1 addendum (the
+    matrix itself is a gitignored report).

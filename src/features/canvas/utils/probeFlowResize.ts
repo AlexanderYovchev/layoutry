@@ -13,8 +13,16 @@ import type { SizeUnit } from "@/features/editor/types/sizing";
  *   (min/max neutralized, flex grow/shrink off) and the rendered border box
  *   measured: rendered = k × value + c. k carries the containing block or
  *   percentage reference, the font size (em/rem) or the viewport; c carries
- *   box-sizing, padding and borders. No response (a percentage of an auto
- *   height, a zero reference) → null: the caller writes px with a note.
+ *   box-sizing, padding and borders.
+ * - BC-17.7.D.1 (D-QA-04): the linear model isn't assumed. It is VERIFIED
+ *   across the gesture range: the values the model predicts for the
+ *   smallest, the starting and a large reachable size (within the measured
+ *   limits) are set and measured, and every reading must land within
+ *   VERIFY_TOLERANCE px of the prediction. A clamped, saturating or
+ *   otherwise nonlinear response (a percentage of a content-sized grid
+ *   track, a cyclic percentage) — or no response at all (a percentage of an
+ *   auto height, a zero reference) — gives null with the reason: the caller
+ *   refuses the gesture (OD-4 Option A, D-QA-03), it never falls back to px.
  * - Limits: the field set to 0 and to a huge px size WITH every authored
  *   min/max (physical or logical, any writing mode — R-37) and the Flow
  *   containment active: the effective rendered min and max.
@@ -22,13 +30,21 @@ import type { SizeUnit } from "@/features/editor/types/sizing";
  *   vertical-rl right, centred …), so the west/north shift is written only
  *   where it compensates.
  *
- * The inline style is restored verbatim afterwards (nothing is painted in
- * between: the measurements are synchronous reads of forced layouts).
+ * Temporary writes (D-QA-04): transitions are suppressed for the whole
+ * probe (an authored transition would otherwise make every forced layout
+ * read the OLD size, and the restore would animate), and the inline style
+ * is restored exactly — the same cssText, or no style attribute when there
+ * was none — under the suppression, after one more forced style pass, so
+ * the restore itself starts no transition. Nothing is painted in between
+ * (synchronous reads of forced layouts); nothing touches the document or a
+ * stylesheet.
  */
 
 export interface AxisProbe {
-  /** The authored unit's scale (null: no definite response). */
+  /** The authored unit's scale (null: no reliable response — see `unitIssue`). */
   unit: UnitScale | null;
+  /** Why `unit` is null: no definite response, or a response that isn't linear over the gesture range. */
+  unitIssue?: "no-response" | "nonlinear";
   /** The px scale (k ≈ 1; c = padding + border under content-box, 0 under border-box). */
   px: UnitScale | null;
   /** Effective rendered min/max (border box, px). */
@@ -46,6 +62,10 @@ const CSS_PROPERTY: Record<FlowSizeField, string> = {
 
 const HUGE_PX = 1_000_000;
 const EPSILON = 0.05;
+/** How far (px) a verification reading may land from the linear prediction (layout rounds to 1/64 px; the commit rounds the value to 2 decimals). */
+const VERIFY_TOLERANCE = 0.5;
+/** The largest size verified when the max is unbounded: twice the start, at least this many px beyond it. */
+const VERIFY_HEADROOM_PX = 400;
 
 interface Box {
   size: number;
@@ -66,16 +86,32 @@ function scaleFrom(a: Box, b: Box, valueA: number, valueB: number): UnitScale | 
   return { k, c: a.size - valueA * k };
 }
 
+/**
+ * Whether the scale holds over the gesture range: for each rendered size (border box, px) the model's
+ * value is set and must render within VERIFY_TOLERANCE of it.
+ */
+function verified(scale: UnitScale, targets: readonly number[], render: (value: number) => number): boolean {
+  return targets.every((target) => {
+    const value = (target - scale.c) / scale.k;
+    if (!Number.isFinite(value) || value < 0) return true; // below the unit's reach: the drag clamps there
+    return Math.abs(render(value) - target) <= VERIFY_TOLERANCE;
+  });
+}
+
 export function probeFlowResizeAxis(
   element: HTMLElement,
   axis: "width" | "height",
   field: FlowSizeField,
   unit: SizeUnit,
 ): AxisProbe {
+  const hadStyle = element.hasAttribute("style");
   const saved = element.style.cssText;
   const property = CSS_PROPERTY[field];
   const neutralLimits = axis === "width" ? ["min-width", "max-width"] : ["min-height", "max-height"];
   const set = (value: string) => element.style.setProperty(property, value);
+  const start = measure(element, axis).size;
+  // Suppressed before the first write and kept until after the restore (see the module comment).
+  element.style.setProperty("transition", "none", "important");
   try {
     // A flex item's grow/shrink would distort every reading (a resized length gets flex-shrink 0 anyway).
     element.style.setProperty("flex-grow", "0");
@@ -94,14 +130,25 @@ export function probeFlowResizeAxis(
     const pxA = measure(element, axis);
     set("100px");
     const pxB = measure(element, axis);
-    const px = scaleFrom(pxA, pxB, 200, 100);
+    const linearPx = scaleFrom(pxA, pxB, 200, 100);
+    // The gesture range: the measured min, the start and a large reachable size (never past the max).
+    const upper = Math.min(max >= HUGE_PX - 1 ? Infinity : max, Math.max(start * 2, start + VERIFY_HEADROOM_PX));
+    const targets = [Math.max(min, 1), start, upper].filter((target) => Number.isFinite(target) && target > 0);
+    const renderIn = (suffix: string) => (value: number) => {
+      set(`${Math.round(value * 1000) / 1000}${suffix}`);
+      return measure(element, axis).size;
+    };
+    const px = linearPx && verified(linearPx, targets, renderIn("px")) ? linearPx : null;
     let unitScale = px;
+    let unitIssue: AxisProbe["unitIssue"];
     if (unit !== "px") {
       set(`100${unit}`);
       const a = measure(element, axis);
       set(`50${unit}`);
       const b = measure(element, axis);
-      unitScale = scaleFrom(a, b, 100, 50);
+      const linear = scaleFrom(a, b, 100, 50);
+      unitScale = linear && verified(linear, targets, renderIn(unit)) ? linear : null;
+      unitIssue = linear === null ? "no-response" : unitScale === null ? "nonlinear" : undefined;
     }
     const anchor: ResizeAnchor =
       Math.abs(pxA.start - pxB.start) < EPSILON && Math.abs(pxA.end - pxB.end) > EPSILON
@@ -111,8 +158,13 @@ export function probeFlowResizeAxis(
           : px === null
             ? "start"
             : "other";
-    return { unit: unitScale, px, min, max: max >= HUGE_PX - 1 ? Infinity : max, anchor };
+    return { unit: unitScale, ...(unitIssue ? { unitIssue } : {}), px, min, max: max >= HUGE_PX - 1 ? Infinity : max, anchor };
   } finally {
+    // Restore under the suppression, settle the style once, then lift it: no transition starts.
     element.style.cssText = saved;
+    element.style.setProperty("transition", "none", "important");
+    void element.getBoundingClientRect();
+    if (hadStyle) element.style.cssText = saved;
+    else element.removeAttribute("style");
   }
 }

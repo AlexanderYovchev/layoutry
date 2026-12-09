@@ -25,12 +25,15 @@ import {
  * The new size keeps the authored UNIT: the DOM probe at pointer-down
  * (probeFlowResize) measured how the rendered border box responds to that
  * unit (rendered = k × value + c, which carries the percentage reference,
- * em/rem/viewport sizes, box-sizing, padding and borders). When the unit
- * gets no definite response (a percentage of an auto height, a zero
- * reference) the axis is written in px and a note says so — never a silent
- * conversion. A keyword (Auto, Fit content, …) becomes an explicit px size,
- * also with a note. An element with no authored size, or the px pair, keeps
- * the legacy px-pair write (byte-identical documents).
+ * em/rem/viewport sizes, box-sizing, padding and borders), verified across
+ * the gesture range. BC-17.7.D.1 (D-QA-03, OD-4 Option A; supersedes the
+ * Stage D px fallback): when the unit gets no definite or no linear
+ * response (a percentage of an auto height, a zero reference, a content-
+ * sized grid track) the gesture is REFUSED at pointer-down with guidance
+ * (axisRefusal) — nothing is written, no history entry, no partial corner.
+ * A keyword or an unset (Auto) axis becomes an explicit px size, with a
+ * note. An element with no authored size, or the px pair, keeps the legacy
+ * px-pair write (byte-identical documents).
  */
 
 export interface AxisPlan {
@@ -97,15 +100,29 @@ export function pxToUnit(px: number, scale: UnitScale | null): number | undefine
   return Math.max(0, Math.round(value * 100) / 100);
 }
 
-/** Why an axis can't keep its authored form (shown once the gesture is committed), or undefined. */
-export function axisNote(axis: "width" | "height", plan: AxisPlan, unitScale: UnitScale | null): string | undefined {
+/** Why an axis can't keep its authored form — an intrinsic keyword or Auto becomes explicit px (approved, OD-4) — shown once the gesture is committed, or undefined. */
+export function axisNote(plan: AxisPlan): string | undefined {
   const label = FIELD_LABELS[plan.field];
-  if (plan.authored !== undefined && !isSizeLength(plan.authored))
-    return `${label} was ${SIZE_KEYWORD_LABELS[plan.authored.keyword]}; resizing set it to an explicit px size.`;
-  const unit = writeUnitOf(plan);
-  if (unit !== "px" && unitScale === null)
-    return `${label} is in ${unit}, but its reference size here isn't definite (for example a percentage of an auto ${axis}), so resizing set it in px.`;
+  if (plan.authored === undefined) return `${label} was Auto; resizing set it to an explicit px size.`;
+  if (!isSizeLength(plan.authored)) return `${label} was ${SIZE_KEYWORD_LABELS[plan.authored.keyword]}; resizing set it to an explicit px size.`;
   return undefined;
+}
+
+/**
+ * BC-17.7.D.1 (D-QA-03): why the gesture is refused — the axis keeps a relative unit whose reference here
+ * isn't definite, is zero, or doesn't respond linearly (the probe's verification) — with what to do instead;
+ * undefined when the axis can be resized in its own unit.
+ */
+export function axisRefusal(axis: "width" | "height", plan: AxisPlan, unitScale: UnitScale | null, issue?: "no-response" | "nonlinear"): string | undefined {
+  const unit = writeUnitOf(plan);
+  if (unit === "px" || unitScale !== null) return undefined;
+  const label = FIELD_LABELS[plan.field];
+  const value = plan.authored !== undefined && isSizeLength(plan.authored) ? `${plan.authored.value}${unit}` : unit;
+  const why =
+    issue === "nonlinear"
+      ? "its size here doesn't follow the value predictably (for example a percentage inside a content-sized grid track)"
+      : `its reference size here isn't definite or is zero (for example a percentage of an auto ${axis})`;
+  return `Can't resize: ${label} is ${value}, but ${why}, so the Canvas can't keep it in ${unit}. Give the parent a definite ${axis}, or change ${label} to another unit in the Inspector, then resize.`;
 }
 
 const FIELD_LABELS: Record<FlowSizeField, string> = {
@@ -122,11 +139,18 @@ export interface AxisScales {
   px: UnitScale | null;
 }
 
-/** One axis's write for a rendered px size: the authored unit when it resolves, else px. */
+/**
+ * One axis's write for a rendered px size, in the authored unit. A relative unit without a verified scale
+ * never reaches here (the session refuses it at pointer-down); should it, the authored value is kept as is
+ * — never converted to px (D-QA-03).
+ */
 function axisWrite(plan: AxisPlan, renderedPx: number, scales: AxisScales): FlowAxisWrite {
   const unit = writeUnitOf(plan);
-  const inUnit = unit === "px" ? undefined : pxToUnit(renderedPx, scales.unit);
-  if (inUnit !== undefined) return { field: plan.field, value: { value: inUnit, unit } };
+  if (unit !== "px") {
+    const inUnit = pxToUnit(renderedPx, scales.unit);
+    if (inUnit !== undefined) return { field: plan.field, value: { value: inUnit, unit } };
+    if (plan.authored !== undefined && isSizeLength(plan.authored)) return { field: plan.field, value: plan.authored };
+  }
   const inPx = pxToUnit(renderedPx, scales.px) ?? Math.round(renderedPx * 100) / 100;
   return { field: plan.field, value: { value: inPx, unit: "px" } satisfies SizeLength };
 }

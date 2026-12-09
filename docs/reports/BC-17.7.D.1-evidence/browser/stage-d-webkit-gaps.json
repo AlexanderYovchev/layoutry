@@ -1,0 +1,22 @@
+{
+ "browserName": "webkit",
+ "computed": {
+  "vPct": {
+   "columnGap": "10%",
+   "rowGap": "0px",
+   "writingMode": "vertical-rl"
+  },
+  "vPx": {
+   "columnGap": "20px",
+   "rowGap": "0px",
+   "writingMode": "vertical-rl"
+  },
+  "rowA": {
+   "columnGap": "0px",
+   "rowGap": "10%",
+   "writingMode": "vertical-rl"
+  }
+ },
+ "verticalColumnGap": "20px resolved (Unknown beside 20px, Mixed beside 40px)",
+ "identicalPercentRowGaps": "Unknown (not comparable)"
+}

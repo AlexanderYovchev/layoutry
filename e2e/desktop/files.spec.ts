@@ -288,6 +288,13 @@ test("invalid, newer-version and wrong-type files are refused and change nothing
       /newer version of Layoutry/,
     ],
     ["notes.txt", "hello", /isn't a valid Layoutry project file location/],
+    // BC-17.7.D.1 (D-QA-07): a file claiming an OLDER revision (4.4) that already contains min() grid tracks is forged:
+    // refused like any file that can't be upgraded, never silently "migrated".
+    [
+      "ForgedOlderMin.layoutry",
+      (await readFile(path.join(REPO_ROOT, "test", "fixtures", "persistence", "project-4.5-grid-min.layoutry"), "utf8")).replace(/"formatRevision": \d+,/, '"formatRevision": 4,'),
+      /older format \(4\) that Layoutry couldn't upgrade/,
+    ],
   ];
   for (const [name, text] of cases)
     await writeFile(path.join(folder, name), text);

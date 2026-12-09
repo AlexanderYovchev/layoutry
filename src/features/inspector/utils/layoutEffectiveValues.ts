@@ -153,7 +153,7 @@ function px(value: string | undefined): number | undefined {
 }
 
 /** The content-box width or height of a measured element, px; undefined when its box can't be read. */
-function contentSize(row: Readonly<Record<string, string>>, axis: "width" | "height"): number | undefined {
+export function contentSize(row: Readonly<Record<string, string>>, axis: "width" | "height"): number | undefined {
   const size = px(row[axis]);
   if (size === undefined) return undefined;
   const sides = axis === "width" ? (["left", "right"] as const) : (["top", "bottom"] as const);
@@ -180,7 +180,7 @@ function resolvedLength(value: string, basis: number | undefined): string | unde
 
 type LayoutContext = "flex" | "grid" | "other";
 
-function layoutContextOf(row: Readonly<Record<string, string>> | undefined): LayoutContext {
+export function layoutContextOf(row: Readonly<Record<string, string>> | undefined): LayoutContext {
   const display = row?.display?.trim();
   if (display === "flex" || display === "inline-flex") return "flex";
   if (display === "grid" || display === "inline-grid") return "grid";
@@ -237,10 +237,10 @@ const PLACEMENT_AXIS: Readonly<Record<"columnStart" | "columnEnd" | "rowStart" |
 };
 
 /** Marks a value comparable only by identity (a percentage of a possibly indefinite size): "25%@parent". */
-const IDENTITY_MARK = "@";
+export const IDENTITY_MARK = "@";
 
 /** Marks a px size resolved from a percentage (C.1.2): equal only to another resolved percentage, never Shared with a px length. */
-const PERCENT_MARK = "~%";
+export const PERCENT_MARK = "~%";
 
 /** The value as shown to the user (an identity-compared value without its parent mark; a resolved percentage as its px). */
 export function layoutDisplayValue(value: string): string {
@@ -306,7 +306,13 @@ export function effectiveLayoutValue(nodeId: string, field: LayoutField, measure
       const mode = collapse(row["writing-mode"] ?? "").toLowerCase();
       if (mode === "") return undefined;
       if (field === "rowGap" || !/^-?\d*\.?\d+%$/.test(text)) return `${text}${IDENTITY_MARK}${nodeId}`;
-      return resolvedLength(text, contentSize(row, mode.startsWith("horizontal") ? "width" : "height"));
+      // BC-17.7.D.1 (D-QA-06; three-engine probe): in a shrink-to-fit container (fit-content, inline-flex /
+      // inline-grid, ...) a percentage column gap is cyclic — it contributes nothing to the intrinsic size and
+      // lays out differently from an equal px gap — and a measured px size doesn't establish definiteness.
+      // So, like the C.1.2 percentage flex basis: compared as px but tagged as a percentage (equal to a px
+      // gap only as Unknown; Mixed when the px differ; Shared with another percentage of equal px).
+      const resolved = resolvedLength(text, contentSize(row, mode.startsWith("horizontal") ? "width" : "height"));
+      return resolved === undefined ? undefined : `${resolved}${PERCENT_MARK}`;
     }
     case "columnTracks":
     case "rowTracks":
@@ -365,7 +371,15 @@ export function effectiveLayoutValue(nodeId: string, field: LayoutField, measure
 
 /** Every element's effective value folded into Shared / Mixed / Unknown (BC-10.3 rule: any two known different values → Mixed). */
 export function sharedLayoutValue(ids: readonly string[], field: LayoutField, measured: MeasuredStyles | null, parentIds?: readonly (string | undefined)[]): SharedValue<string> {
-  const values = ids.map((id, index) => effectiveLayoutValue(id, field, measured, parentIds?.[index]));
+  return foldEffectiveValues(ids.map((id, index) => effectiveLayoutValue(id, field, measured, parentIds?.[index])));
+}
+
+/**
+ * Effective values (undefined = unreadable; IDENTITY_MARK / PERCENT_MARK tagged) folded into Shared /
+ * Mixed / Unknown with the reason. BC-17.7.D.1: shared by the Flexbox/Grid fields and the Size fields
+ * (sizeEffectiveValues).
+ */
+export function foldEffectiveValues(values: readonly (string | undefined)[]): SharedValue<string> {
   // BC-17.7.D: Unknown says why — an element couldn't be read, or every value was read but can't be compared.
   const reason = values.some((value) => value === undefined) ? "unreadable" : "not-comparable";
   // An identity-compared value equals only itself; among different values it can't be compared (Unknown), never Shared.
@@ -384,16 +398,14 @@ export function sharedLayoutValue(ids: readonly string[], field: LayoutField, me
 }
 
 /**
- * Whether one shared editor can stand for every element on `fields`: no two READABLE elements differ
- * (unreadable ones don't count as a difference) and — BC-17.7.D — no field is read on every element
- * yet not comparable (identical records whose values depend on different containers, e.g. a block-axis
- * percentage basis or gap): those go to the field-level section, which shows Unknown with its reason.
+ * Whether one shared editor can stand for every element on `fields`: every field must be EFFECTIVELY
+ * Shared. BC-17.7.D.1 (D-QA-02, supersedes Stage D decision D10): identical authored records don't
+ * establish effective equivalence, so an element that can't be read ("unreadable") blocks the shared
+ * editor exactly like values read on every element but not comparable ("not-comparable"); both go to
+ * the field-level section, which shows Unknown with its reason. A known difference is Mixed there.
  */
 export function noKnownDifference(ids: readonly string[], fields: readonly LayoutField[], measured: MeasuredStyles | null, parentIds?: readonly (string | undefined)[]): boolean {
-  return fields.every((field) => {
-    const shared = sharedLayoutValue(ids, field, measured, parentIds);
-    return shared.kind !== "mixed" && !(shared.kind === "unresolved" && shared.reason === "not-comparable");
-  });
+  return fields.every((field) => sharedLayoutValue(ids, field, measured, parentIds).kind === "same");
 }
 
 // --- Authored track structure (ids ignored) ---------------------------------

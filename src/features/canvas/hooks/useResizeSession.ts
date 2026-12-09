@@ -14,6 +14,7 @@ import { resolveContainerScalingSnapshot, type ContainerScalingSnapshot } from "
 import { resolveResizeBounds } from "@/features/canvas/utils/resolveResizeBounds";
 import {
   axisNote,
+  axisRefusal,
   flowResizeWrite,
   pairFromRendered,
   planFlowResize,
@@ -116,6 +117,8 @@ export function useResizeSession(
   // pointermove events in between). See endSession's own comment for the
   // fix.
   const didMoveRef = useRef(false);
+  /** BC-17.7.D.1 (D-QA-03): a refused gesture still owns its pointer until release, so the release can't land on the Canvas (and clear the selection). */
+  const refusedPointerRef = useRef<number | null>(null);
   // BC-17.7.D (OD-4): the winning field per axis, the measured unit scales, and the notes to show once committed.
   const planRef = useRef<{ plan: FlowResizePlan; scales: { width: AxisScales; height: AxisScales }; notes: string[] } | null>(null);
 
@@ -209,29 +212,20 @@ export function useResizeSession(
           return;
         }
 
-        event.currentTarget.setPointerCapture(event.pointerId);
-        useEditorStore.getState().beginResizeTransaction();
-        didMoveRef.current = false;
-
         const canvasRoot = canvasRootRef.current;
         const targetEl = canvasRoot?.querySelector<HTMLElement>(
           `[data-node-id="${CSS.escape(nodeId)}"]`,
         );
-        constraintsRef.current = getResizeConstraintsForTag();
-        const bounds =
-          canvasRoot && targetEl ? resolveResizeBounds(canvasRoot, targetEl) : UNBOUNDED;
-        containerScalingRef.current = resolveContainerScalingSnapshot(
-          targetEl ?? null,
-          start.startWidth,
-          start.startHeight,
-        );
 
-        // BC-17.7.D (OD-4): who owns each axis, and one measurement pass (see probeFlowResize).
+        // BC-17.7.D (OD-4): who owns each axis, and one measurement pass (see probeFlowResize). BC-17.7.D.1
+        // (D-QA-03): it runs BEFORE the gesture begins, so an axis whose relative unit can't be kept (no
+        // definite or no linear response) refuses the whole gesture — no pointer capture, no transaction, no
+        // write on either axis of a corner; document, selection, history, redo stack and dirty state untouched.
         const node = findNodeById(store.document, nodeId);
         const parentId = findParentId(store.document, nodeId);
         const parent = parentId ? findNodeById(store.document, parentId) : undefined;
         let probes: { width: AxisProbe; height: AxisProbe } | null = null;
-        planRef.current = null;
+        let planned: { plan: FlowResizePlan; scales: { width: AxisScales; height: AxisScales }; notes: string[] } | null = null;
         if (node && targetEl) {
           const writingMode = getComputedStyle(targetEl).writingMode;
           const plan = planFlowResize(node, {
@@ -250,11 +244,32 @@ export function useResizeSession(
             ...(direction.includes("e") || direction.includes("w") ? (["width"] as const) : []),
             ...(direction.includes("n") || direction.includes("s") ? (["height"] as const) : []),
           ];
-          const notes = plan.mode === "axes"
-            ? moved.flatMap((axis) => axisNote(axis, plan[axis], scales[axis].unit) ?? [])
-            : [];
-          planRef.current = { plan, scales, notes };
+          if (plan.mode === "axes") {
+            const refusals = moved.flatMap((axis) => axisRefusal(axis, plan[axis], scales[axis].unit, probes?.[axis].unitIssue) ?? []);
+            if (refusals.length > 0) {
+              store.showEditorNotice(refusals.join(" "));
+              event.currentTarget.setPointerCapture(event.pointerId);
+              refusedPointerRef.current = event.pointerId;
+              return;
+            }
+          }
+          const notes = plan.mode === "axes" ? moved.flatMap((axis) => axisNote(plan[axis]) ?? []) : [];
+          planned = { plan, scales, notes };
         }
+
+        event.currentTarget.setPointerCapture(event.pointerId);
+        useEditorStore.getState().beginResizeTransaction();
+        didMoveRef.current = false;
+        planRef.current = planned;
+
+        constraintsRef.current = getResizeConstraintsForTag();
+        const bounds =
+          canvasRoot && targetEl ? resolveResizeBounds(canvasRoot, targetEl) : UNBOUNDED;
+        containerScalingRef.current = resolveContainerScalingSnapshot(
+          targetEl ?? null,
+          start.startWidth,
+          start.startHeight,
+        );
 
         sessionRef.current = {
           nodeId,
@@ -302,6 +317,12 @@ export function useResizeSession(
 
   const endSession = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (refusedPointerRef.current === event.pointerId) {
+        // The refused gesture ends here: nothing to commit or cancel (no transaction was begun).
+        refusedPointerRef.current = null;
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        return;
+      }
       if (!sessionRef.current) return;
 
       if (frameRef.current !== null) {

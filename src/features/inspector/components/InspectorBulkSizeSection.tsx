@@ -9,7 +9,18 @@ import { InspectorResetButton } from "@/features/inspector/components/InspectorR
 import { InspectorPropertyRow } from "@/features/inspector/components/InspectorPropertyRow";
 import { InspectorSection } from "@/features/inspector/components/InspectorSection";
 import { InspectorSizeValueControl, type SizeKeywordOption } from "@/features/inspector/components/InspectorSizeValueControl";
-import { sharedRowState, stateShared, type EffectiveStateView } from "@/features/inspector/utils/stateSharedValues";
+import { sharedRowState, type EffectiveStateView } from "@/features/inspector/utils/stateSharedValues";
+import { useRenderedStyles } from "@/features/inspector/hooks/useRenderedStyles";
+import { sharedExplanation, sharedPlaceholder, type SharedValue } from "@/features/inspector/types/sharedValue";
+import type { MeasuredStyles } from "@/features/inspector/utils/effectiveCss";
+import {
+  bulkSizeDisplay,
+  physicalSizeFieldOf,
+  sharedSizeValue,
+  SIZE_MEASURED_PROPERTIES,
+  type LogicalSizeField,
+  type PhysicalSizeField,
+} from "@/features/inspector/utils/sizeEffectiveValues";
 import { useEditorStore } from "@/features/editor/stores/useEditorStore";
 import { getSizeConstraints, type SizeConstraints } from "@/features/editor/types/sizeConstraints";
 import {
@@ -32,6 +43,11 @@ interface InspectorBulkSizeSectionProps {
   nodes: readonly EditorElementNode[];
   /** BC-17.5.1: in a state, each element's effective styling (values compare effective, dots stay authored). */
   effective?: readonly EffectiveStateView[];
+  /**
+   * BC-17.7.D.1: the caller's measurement of the selected elements and their parents including
+   * SIZE_MEASURED_PROPERTIES (InspectorMultiNodeSummary shares its Layout pass); measured here when absent.
+   */
+  measured?: MeasuredStyles | null;
 }
 
 type SizeText = string | undefined;
@@ -55,6 +71,59 @@ const CONSTRAINTS = [
 
 const PX_ONLY: readonly SizeUnit[] = ["px"];
 
+/** The logical fields that can override each physical one (logical wins inside one element). */
+const OVERRIDING: Readonly<Record<PhysicalSizeField, readonly LogicalSizeField[]>> = {
+  width: ["inlineSize", "blockSize"],
+  height: ["inlineSize", "blockSize"],
+  minWidth: ["minInlineSize", "minBlockSize"],
+  maxWidth: ["maxInlineSize", "maxBlockSize"],
+  minHeight: ["minInlineSize", "minBlockSize"],
+  maxHeight: ["maxInlineSize", "maxBlockSize"],
+};
+
+/** Whether a logical size wins over `field` on this element (by its computed writing mode; unreadable → any mapped logical value counts). */
+function isOverridden(node: EditorElementNode, field: PhysicalSizeField, measured: MeasuredStyles | null): boolean {
+  const mode = measured?.get(node.id)?.["writing-mode"];
+  return OVERRIDING[field].some(
+    (logical) => node.logicalSize?.[logical] !== undefined && (mode === undefined || mode.trim() === "" || physicalSizeFieldOf(logical, mode) === field),
+  );
+}
+
+interface FieldDisplay {
+  value: AnySizeValue | undefined;
+  placeholder: string | undefined;
+  title: string | undefined;
+  shared: SharedValue<unknown>;
+}
+
+/**
+ * BC-17.7.D.1 (D-QA-01): what one bulk Size field shows. Compared by EFFECTIVE value (sizeEffectiveValues);
+ * the author's own value is shown only when it is effectively Shared, identical on every element and not
+ * overridden — otherwise the effective result (Mixed, Unknown with its reason, or the shared effective value
+ * as a hint). Nothing is converted: typing or choosing a unit writes that value to every element.
+ */
+function fieldDisplay(
+  field: PhysicalSizeField,
+  targets: readonly EditorElementNode[],
+  authoredOf: (index: number) => number | AnySizeValue | undefined,
+  measured: MeasuredStyles | null,
+  parentIds: readonly (string | undefined)[],
+  hint: (value: string) => string,
+): FieldDisplay {
+  // An unrendered element's limit falls back to its authored absolute px (BC-10.3) only when that value wins.
+  const effective = sharedSizeValue(targets.map((node) => node.id), field, measured, parentIds, (index) =>
+    targets[index] && !isOverridden(targets[index], field, measured) ? (declared(authoredOf(index)) ?? (field.startsWith("max") ? "none" : undefined)) : undefined,
+  );
+  const texts = targets.map((_, index) => declared(authoredOf(index)));
+  const display = bulkSizeDisplay(
+    effective,
+    { same: texts.every((text) => text === texts[0]), value: asControlValue(authoredOf(0)), overridden: targets.some((node) => isOverridden(node, field, measured)) },
+    hint,
+  );
+  if (display.kind === "authored") return { value: display.value, placeholder: undefined, title: undefined, shared: { kind: "same", value: display.value } };
+  return { value: undefined, placeholder: sharedPlaceholder(display.shared), title: sharedExplanation(display.shared), shared: display.shared };
+}
+
 function narrowMax(value: AnySizeValue): MaxSizeValue | undefined {
   if (isSizeLength(value)) return value;
   const keyword = MAX_SIZE_KEYWORDS.find((option) => option === value.keyword);
@@ -71,14 +140,17 @@ function narrowMin(value: AnySizeValue): MinSizeValue | undefined {
  * independent typed fields (any size unit or keyword), so a bulk write
  * sets ONE axis on every element and keeps each element's other axis,
  * resize shift and every other field (one Undo step, validated before
- * mutation — the store's setElementsSizeAxis). Values compare by the
- * DECLARED size (sizes are declarations; a 50% width is Shared even when
- * the parents differ, and the Canvas shows each used size). A selection
+ * mutation — the store's setElementsSizeAxis). BC-17.7.D.1 (D-QA-01,
+ * supersedes Stage D decision D3): values compare by EFFECTIVE value
+ * (BC-10 / O11; sizeEffectiveValues) — 50% in parents of different widths
+ * is Mixed, 10rem beside 160px is Shared (shown as "160px rendered", no
+ * unit converted), unreadable or not reliably comparable is Unknown with
+ * its reason. Authored values stay what is edited, reset and copied. A selection
  * with a Free-layout child doesn't offer Width/Height (its box is X/Y/W/H;
  * the store refuses such a write) and keeps its limits px (Free resizing
  * reads px only). Elements that can't be resized aren't size targets.
  */
-export function InspectorBulkSizeSection({ nodes, effective }: InspectorBulkSizeSectionProps) {
+export function InspectorBulkSizeSection({ nodes, effective, measured: givenMeasured }: InspectorBulkSizeSectionProps) {
   const setElementsSizeAxis = useEditorStore((state) => state.setElementsSizeAxis);
   const setElementsTypedSizeConstraint = useEditorStore((state) => state.setElementsTypedSizeConstraint);
   const documentModel = useEditorStore((state) => state.document);
@@ -91,6 +163,17 @@ export function InspectorBulkSizeSection({ nodes, effective }: InspectorBulkSize
     return parent !== undefined && getLayoutMode(parent) === "free";
   });
   const resizable = nodes.filter((node) => canResizeElement(node.tag));
+  const parentIdOf = (node: EditorElementNode) => findParentId(documentModel, node.id) ?? undefined;
+  const parentIds = nodes.map(parentIdOf);
+  // BC-17.7.D.1 (D-QA-01): one measurement of the selected elements and their parents (one getComputedStyle each),
+  // shared with the logical rows; re-read when a box changes size (percentages, used sizes).
+  const ownMeasured = useRenderedStyles(
+    givenMeasured === undefined ? [...new Set([...ids, ...parentIds.filter((id): id is string => id !== undefined)])] : [],
+    SIZE_MEASURED_PROPERTIES,
+    { observeResize: true },
+  );
+  const measured = givenMeasured === undefined ? ownMeasured : givenMeasured;
+  const unknown: string[] = [];
 
   function commitConstraint(field: keyof SizeConstraints, next: AnySizeValue | undefined) {
     // A px length is written as the legacy number (it prints exactly as before).
@@ -111,20 +194,21 @@ export function InspectorBulkSizeSection({ nodes, effective }: InspectorBulkSize
         ) : (
           (["width", "height"] as const).map((axis) => {
             const label = axis === "width" ? "Width" : "Height";
-            const shared = stateShared(resizable, undefined, "size", (node) => declared(node.size?.[axis]));
+            const shown = fieldDisplay(axis, resizable, (index) => resizable[index]?.size?.[axis], measured, resizable.map(parentIdOf), (value) => `${value} rendered`);
+            if (shown.shared.kind === "unresolved" && shown.title) unknown.push(shown.title);
             const authored = resizable.some((node) => node.size?.[axis] !== undefined);
-            const first = resizable[0]?.size?.[axis];
             return (
               <InspectorPropertyRow
                 key={axis}
                 label={label}
-                state={sharedRowState(shared, authored)}
+                state={sharedRowState(shown.shared, authored)}
                 reset={<InspectorResetButton onReset={() => setElementsSizeAxis(ids, axis, undefined)} disabled={!authored} label={`Reset ${axis} on all selected elements`} />}
               >
                 <InspectorSizeValueControl
                   ariaLabel={label}
-                  value={shared.kind === "same" ? first : undefined}
-                  mixed={shared.kind !== "same"}
+                  value={shown.value}
+                  placeholder={shown.placeholder}
+                  title={shown.title}
                   keywords={WIDTH_KEYWORDS}
                   onCommit={(next) => setElementsSizeAxis(ids, axis, next)}
                 />
@@ -135,23 +219,25 @@ export function InspectorBulkSizeSection({ nodes, effective }: InspectorBulkSize
       )}
       {stateLimits.sizeLimits ? <InspectorStateLimitNote label="Size limits" reason={stateLimits.sizeLimits} /> : (<>
       {CONSTRAINTS.map(({ field, label }) => {
-        const shared = stateShared(nodes, effective, "sizeConstraints", (node) => declared(getSizeConstraints(node)[field]));
         const authored = nodes.some((node) => getSizeConstraints(node)[field] !== undefined);
+        // In a state, the authored value is each element's effective state styling (BC-17.5.1); the comparison is measured either way.
         const source = effective ? effective.map((view) => view.node) : nodes;
-        const first = source[0] ? getSizeConstraints(source[0])[field] : undefined;
+        const shown = fieldDisplay(field, nodes, (index) => (source[index] ? getSizeConstraints(source[index])[field] : undefined), measured, parentIds, (value) => value);
+        if (shown.shared.kind === "unresolved" && shown.title) unknown.push(shown.title);
         const isMax = field.startsWith("max");
         const keywords: readonly SizeKeywordOption[] = hasFreeChild ? [] : isMax ? MAX_SIZE_KEYWORDS : MIN_SIZE_KEYWORDS;
         return (
           <InspectorPropertyRow
             key={field}
             label={label}
-            state={sharedRowState(shared, authored)}
+            state={sharedRowState(shown.shared, authored)}
             reset={<InspectorResetButton onReset={() => commitConstraint(field, undefined)} disabled={!authored} label={`Reset ${label.toLowerCase()} on all selected elements`} />}
           >
             <InspectorSizeValueControl
               ariaLabel={label}
-              value={shared.kind === "same" ? asControlValue(first) : undefined}
-              mixed={shared.kind !== "same"}
+              value={shown.value}
+              placeholder={shown.placeholder}
+              title={shown.title}
               keywords={keywords}
               units={hasFreeChild ? PX_ONLY : undefined}
               unsetPlaceholder={isMax ? "None" : "Auto"}
@@ -162,9 +248,15 @@ export function InspectorBulkSizeSection({ nodes, effective }: InspectorBulkSize
       })}
       {/* BC-17.4.1: logical fields for a non-uniform selection (BC-10/O11): effective Mixed, one field per write. */}
       <InspectorLogicalDisclosure section="size" node={nodes[0]} ids={nodes.map((node) => node.id)} hasLogicalValues={nodes.some((node) => node.logicalSize !== undefined)} subsections={["size"]}>
-        <InspectorLogicalSizeFields node={nodes[0]} nodes={nodes} />
+        <InspectorLogicalSizeFields node={nodes[0]} nodes={nodes} measured={measured} />
       </InspectorLogicalDisclosure>
       </>)}
+      {/* Evaluated after every row above: one plain-language note per Unknown reason. */}
+      {[...new Set(unknown)].map((text) => (
+        <p key={text} role="note" className="text-[11px] text-fg-secondary">
+          Unknown: {text}
+        </p>
+      ))}
     </InspectorSection>
   );
 }

@@ -27,11 +27,22 @@ const section = (name: string) => {
 /** Segmented options are toggle buttons (aria-pressed). */
 const option = (name: string) => screen.getAllByRole("button", { name }).find((button) => button.hasAttribute("aria-pressed"))!;
 
-function show(children: EditorElementNode[], ids: string[]) {
+function show(children: EditorElementNode[], ids: string[], rendered: Record<string, Record<string, string>> = {}) {
   useEditorStore.setState(initialState, true);
   store().replaceDocument({ id: "page-root", tag: "page", children });
   useEditorStore.setState({ selection: createSelection(ids, ids[ids.length - 1]) });
-  return render(<InspectorContent />);
+  // BC-17.7.D.1 (D-QA-02): a stand-in Canvas for sections whose shared editor needs every element READ
+  // (jsdom reports inline styles as computed values).
+  return render(
+    <>
+      <div data-document-surface="">
+        {Object.entries(rendered).map(([id, style]) => (
+          <div key={id} data-node-id={id} style={style} />
+        ))}
+      </div>
+      <InspectorContent />
+    </>,
+  );
 }
 
 function openSection(name: string) {
@@ -39,6 +50,7 @@ function openSection(name: string) {
   if (header.getAttribute("aria-expanded") !== "true") fireEvent.click(header);
 }
 
+const FLEX_RENDERED = { display: "flex", writingMode: "horizontal-tb", boxSizing: "content-box", flexDirection: "row", flexWrap: "nowrap", justifyContent: "start", alignItems: "start", alignContent: "normal", rowGap: "0px", columnGap: "0px", width: "300px", height: "100px" };
 const flex = { direction: "row", wrap: "nowrap", justifyContent: "start", alignItems: "start", rowGap: 0, columnGap: 0 } as const;
 
 describe("shared CSS controls (BC-10.4)", () => {
@@ -124,6 +136,8 @@ describe("shared CSS controls (BC-10.4)", () => {
         { id: "c2", tag: "div", flowLayout: { display: "flex", flex } },
       ],
       ["c1", "c2"],
+      // Both containers read and equal (D-QA-02: an unreadable one would get the field-level section instead).
+      { c1: FLEX_RENDERED, c2: FLEX_RENDERED },
     );
     openSection("Content Layout");
     expect(screen.getByText("Switch between Flow and Free one container at a time.")).toBeInTheDocument();

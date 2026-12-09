@@ -1,0 +1,8 @@
+BC-17.7.D.1 D-QA-08 — baseline reproduction of the hidden-element e2e failure
+Baseline: commit 22bc826 (detached worktree), Chromium, the committed playwright.config.ts with only baseURL/webServer moved to port 3001 (a throwaway config), dev server 'next dev --webpack' (Turbopack refuses a junctioned node_modules in a worktree).
+Command: npx playwright test -c <throwaway config> e2e/multi-selection-effective-values.spec.ts --reporter=line
+Result: 1 failed, 4 passed.
+Failing test: an element scrolled far out of view and elements hidden by CSS are still read
+Error: locator.click: Test timeout of 30000ms exceeded — waiting for getByRole('tree', { name: 'Page structure' }).getByRole('treeitem', { name: 'Hidden A', exact: true })
+Accessible name of the row in the failure snapshot (error-context.md):
+treeitem "Hidden A Drag Hidden A"

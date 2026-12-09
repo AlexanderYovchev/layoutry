@@ -102,8 +102,18 @@ export function InspectorBulkLayoutSection({ nodes, parents, measured, actions }
     <InspectorSection label="Content Layout" cssGroup="layout">
       <div className="flex flex-col gap-1.5">
         <p className="px-0.5 text-[11px] text-fg-secondary">
-          <span className="font-medium text-fg-primary">Mixed.</span> The selected containers lay out their content differently. Each setting below changes only
-          itself, on every container; the rest of each layout stays as it is.
+          {/* BC-17.7.D.1 (D-QA-02): identical records with an Unknown aspect land here too — Mixed only for a known difference. */}
+          {lines && !lines.some((line) => line.status === "Mixed") && lines.some((line) => line.status === "Unknown") ? (
+            <>
+              <span className="font-medium text-fg-primary">Unknown.</span> It can&apos;t be established that the selected containers lay out their content the
+              same way. Each setting below changes only itself, on every container; the rest of each layout stays as it is.
+            </>
+          ) : (
+            <>
+              <span className="font-medium text-fg-primary">Mixed.</span> The selected containers lay out their content differently. Each setting below changes
+              only itself, on every container; the rest of each layout stays as it is.
+            </>
+          )}
         </p>
         {lines && (
           <ul aria-label="Layout comparison" className="px-0.5 text-[11px] text-fg-secondary">

@@ -1,0 +1,83 @@
+native-site-original-1.3.layoutry separate/index.html: identical
+native-site-original-1.3.layoutry separate/styles.css: identical
+native-site-original-1.3.layoutry single/index.html: identical
+native-site-original-1.3.layoutry single/styles.css: identical
+project-1.1-every-element.layoutry separate/index.html: identical
+project-1.1-every-element.layoutry separate/script.js: identical
+project-1.1-every-element.layoutry separate/styles.css: identical
+project-1.1-every-element.layoutry single/index.html: identical
+project-1.1-every-element.layoutry single/script.js: identical
+project-1.1-every-element.layoutry single/styles.css: identical
+project-2-legacy-pagination.layoutry separate/index.html: identical
+project-2-legacy-pagination.layoutry separate/script.js: identical
+project-2-legacy-pagination.layoutry separate/styles.css: identical
+project-2-legacy-pagination.layoutry single/index.html: identical
+project-2-legacy-pagination.layoutry single/script.js: identical
+project-2-legacy-pagination.layoutry single/styles.css: identical
+project-2-spacing-zero.layoutry separate/index.html: identical
+project-2-spacing-zero.layoutry separate/styles.css: identical
+project-2-spacing-zero.layoutry single/index.html: identical
+project-2-spacing-zero.layoutry single/styles.css: identical
+project-3-pagination.layoutry separate/index.html: identical
+project-3-pagination.layoutry separate/styles.css: identical
+project-3-pagination.layoutry single/index.html: identical
+project-3-pagination.layoutry single/styles.css: identical
+project-4.0-styling-foundation.layoutry separate/index.html: identical
+project-4.0-styling-foundation.layoutry separate/styles.css: identical
+project-4.0-styling-foundation.layoutry single/index.html: identical
+project-4.0-styling-foundation.layoutry single/styles.css: identical
+project-4.1-component-identity.layoutry separate/index.html: identical
+project-4.1-component-identity.layoutry separate/styles.css: identical
+project-4.1-component-identity.layoutry single/index.html: identical
+project-4.1-component-identity.layoutry single/styles.css: identical
+project-4.2-flow-sizes.layoutry separate/index.html: identical
+project-4.2-flow-sizes.layoutry separate/styles.css: identical
+project-4.2-flow-sizes.layoutry single/index.html: identical
+project-4.2-flow-sizes.layoutry single/styles.css: identical
+project-4.2-pseudo-corrections.layoutry separate/index.html: identical
+project-4.2-pseudo-corrections.layoutry separate/styles.css: identical
+project-4.2-pseudo-corrections.layoutry single/index.html: identical
+project-4.2-pseudo-corrections.layoutry single/styles.css: identical
+project-4.2-pseudo-elements.layoutry separate/index.html: identical
+project-4.2-pseudo-elements.layoutry separate/script.js: identical
+project-4.2-pseudo-elements.layoutry separate/styles.css: identical
+project-4.2-pseudo-elements.layoutry single/index.html: identical
+project-4.2-pseudo-elements.layoutry single/script.js: identical
+project-4.2-pseudo-elements.layoutry single/styles.css: identical
+project-4.3-styling-model.layoutry separate/index.html: DIFFERENT (-3 +3)
+   - <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding"></div>
+   - <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding"></div>
+   - <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding"></div>
+   + <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding ly-node-3"></div>
+   + <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding ly-node-4"></div>
+   + <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding ly-node-5"></div>
+project-4.3-styling-model.layoutry separate/styles.css: DIFFERENT (-0 +11)
+   + .ly-node-3 {
+   + width: 50%;
+   + height: 40dvh;
+   + .ly-node-4 {
+   + width: fit-content;
+   + .ly-node-5 {
+   + width: 24rem;
+   + max-width: 90vw;
+project-4.3-styling-model.layoutry single/index.html: DIFFERENT (-3 +3)
+   - <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding"></div>
+   - <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding"></div>
+   - <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding"></div>
+   + <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding ly-node-3"></div>
+   + <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding ly-node-4"></div>
+   + <div class="ly-container-radius ly-container-border ly-container-flow ly-container-padding ly-node-5"></div>
+project-4.3-styling-model.layoutry single/styles.css: DIFFERENT (-0 +11)
+   + .ly-node-3 {
+   + width: 50%;
+   + height: 40dvh;
+   + .ly-node-4 {
+   + width: fit-content;
+   + .ly-node-5 {
+   + width: 24rem;
+   + max-width: 90vw;
+project-4.4-typography.layoutry separate/index.html: identical
+project-4.4-typography.layoutry separate/styles.css: identical
+project-4.4-typography.layoutry single/index.html: identical
+project-4.4-typography.layoutry single/styles.css: identical
+project-4.5-grid-min.layoutry: only in current
