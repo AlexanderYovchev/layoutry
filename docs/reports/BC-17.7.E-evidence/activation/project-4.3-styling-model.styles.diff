@@ -1,0 +1,19 @@
+366a367,384
+> 
+> .ly-node-21:where(.ly-node-20:hover *) {
+>   width: auto;
+>   max-width: 100%;
+>   justify-self: center;
+> }
+> 
+> .ly-node-18:where(:hover) {
+>   width: 60%;
+>   max-width: 100%;
+>   aspect-ratio: 16 / 9;
+>   flex-shrink: 0;
+> }
+> 
+> .ly-node-20:where(:hover) {
+>   row-gap: 12px;
+>   grid-auto-flow: column;
+> }

@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { useStateLayoutOverrides } from "@/features/inspector/hooks/useStateLayoutOverrides";
 import { inspectorFieldClassName } from "@/features/inspector/components/inspectorFieldClassName";
 import { InspectorBooleanToggle } from "@/features/inspector/components/InspectorBooleanToggle";
 import { InspectorGridAreasEditor } from "@/features/inspector/components/InspectorGridAreasEditor";
@@ -118,13 +119,21 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
   const grid = getGridContainerSettings(node);
   const parentIsGrid = parent !== undefined && getLayoutMode(parent) !== "free" && getFlowLayoutSettings(parent).display === "grid";
 
+  // BC-17.7.E: in a state, "set" means the state sets it and a reset returns the field to Default (useStateLayoutOverrides).
+  const overrides = useStateLayoutOverrides(node.id, "grid");
+  const setIf = (authored: boolean, ...fields: (keyof GridContainerSettings)[]) =>
+    (overrides ? overrides.has(...fields) : authored) ? "set" : "unset";
   type PresetField = "columns" | "rows" | "rowGap" | "columnGap";
-  const fieldState = (field: PresetField) => (grid[field] !== DEFAULT_GRID_SETTINGS[field] ? "set" : "unset");
+  const fieldState = (field: PresetField) => setIf(grid[field] !== DEFAULT_GRID_SETTINGS[field], field);
   const fieldReset = (label: string, field: PresetField) => (
-    <InspectorResetButton onReset={() => onChange({ ...grid, [field]: DEFAULT_GRID_SETTINGS[field] }, [field])} disabled={fieldState(field) === "unset"} label={`Reset ${label}`} />
+    <InspectorResetButton onReset={() => (overrides ? overrides.reset(field) : onChange({ ...grid, [field]: DEFAULT_GRID_SETTINGS[field] }, [field]))} disabled={fieldState(field) === "unset"} label={`Reset ${label}`} />
   );
   const optionalReset = (label: string, ...fields: (keyof GridContainerSettings)[]) => (
-    <InspectorResetButton onReset={() => onChange(without(grid, ...fields), fields)} disabled={fields.every((field) => grid[field] === undefined)} label={`Reset ${label}`} />
+    <InspectorResetButton
+      onReset={() => (overrides ? overrides.reset(...fields) : onChange(without(grid, ...fields), fields))}
+      disabled={setIf(fields.some((field) => grid[field] !== undefined), ...fields) === "unset"}
+      label={`Reset ${label}`}
+    />
   );
 
   const columnCount = knownTrackCount(grid.template?.columns, grid.columns);
@@ -148,8 +157,8 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
         <InspectorPropertyRow
           label={`${singular} tracks`}
           variant="stack"
-          state="set"
-          reset={<InspectorResetButton onReset={() => onChange(withTemplateAxis(grid, axis, undefined), [`template.${axis}`])} label={`Reset ${singular.toLowerCase()} tracks`} />}
+          state={!overrides || overrides.has(`template.${axis}`) ? "set" : "unset"}
+          reset={<InspectorResetButton onReset={() => (overrides ? overrides.reset(`template.${axis}`) : onChange(withTemplateAxis(grid, axis, undefined), [`template.${axis}`]))} label={`Reset ${singular.toLowerCase()} tracks`} />}
           help={`Typed ${singular.toLowerCase()} tracks: lengths, fr, auto / min-content / max-content, minmax(), fit-content() and repeat() groups (including auto-fill and auto-fit). Reset returns to the simple ${label.toLowerCase()} choice.`}
         >
           <InspectorGridTrackListEditor key={`${node.id}-${axis}`} axis={singular} list={list} onCommit={(next) => onChange(withTemplateAxis(grid, axis, next), [`template.${axis}`])} />
@@ -209,7 +218,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
       <InspectorPropertyRow
         label="Named areas"
         variant="stack"
-        state={grid.areas ? "set" : "unset"}
+        state={setIf(grid.areas !== undefined, "areas")}
         help="Name rectangular regions of the grid, then place items into them by name (Grid item → Area). Blank cells stay empty."
       >
         <InspectorGridAreasEditor
@@ -229,7 +238,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
       <InspectorSegmentedRow
         label="Auto flow"
         help="Where items without a position go: filling rows (default) or columns. Dense backfills earlier gaps, which can change the visual order."
-        state={grid.autoFlow ? "set" : "unset"}
+        state={setIf(grid.autoFlow !== undefined, "autoFlow")}
         reset={optionalReset("auto flow", "autoFlow")}
         options={["Row", "Column"]}
         activeOption={grid.autoFlow?.direction === "column" ? "Column" : "Row"}
@@ -250,7 +259,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
       <InspectorSegmentedRow
         label="Place items"
         help="Sets Justify items and Align items together (CSS place-items). Shows a value only while both agree; edit them separately below."
-        state={grid.justifyItems || grid.alignItems ? "set" : "unset"}
+        state={setIf(grid.justifyItems !== undefined || grid.alignItems !== undefined, "justifyItems", "alignItems")}
         reset={optionalReset("place items", "justifyItems", "alignItems")}
         options={[...PLACE_ITEMS_OPTIONS]}
         activeOption={placeItemsOption(grid.justifyItems, grid.alignItems)}
@@ -263,7 +272,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
       <InspectorSegmentedRow
         label="Justify items"
         help="Aligns every item inside its cell horizontally. Default stretches items to fill the cell."
-        state={grid.justifyItems ? "set" : "unset"}
+        state={setIf(grid.justifyItems !== undefined, "justifyItems")}
         reset={optionalReset("justify items", "justifyItems")}
         options={ITEM_ALIGN_OPTIONS}
         activeOption={grid.justifyItems ? ITEM_ALIGN_LABEL[grid.justifyItems] : "Default"}
@@ -275,7 +284,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
       <InspectorSegmentedRow
         label="Align items"
         help="Aligns every item inside its cell vertically. Default stretches items to fill the cell."
-        state={grid.alignItems ? "set" : "unset"}
+        state={setIf(grid.alignItems !== undefined, "alignItems")}
         reset={optionalReset("align items", "alignItems")}
         options={ITEM_ALIGN_OPTIONS}
         activeOption={grid.alignItems ? ITEM_ALIGN_LABEL[grid.alignItems] : "Default"}
@@ -287,7 +296,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
       <InspectorSegmentedRow
         label="Place content"
         help="Sets Justify content and Align content together (CSS place-content), with the values both accept. Shows a value only while both agree."
-        state={grid.justifyContent || grid.alignContent ? "set" : "unset"}
+        state={setIf(grid.justifyContent !== undefined || grid.alignContent !== undefined, "justifyContent", "alignContent")}
         reset={optionalReset("place content", "justifyContent", "alignContent")}
         options={[...GRID_PLACE_CONTENT_OPTIONS]}
         activeOption={placeContentOption(grid.justifyContent, grid.alignContent)}
@@ -300,7 +309,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
       <InspectorSegmentedRow
         label="Justify content"
         help="Distributes the columns when they are narrower than the grid."
-        state={grid.justifyContent ? "set" : "unset"}
+        state={setIf(grid.justifyContent !== undefined, "justifyContent")}
         reset={optionalReset("justify content", "justifyContent")}
         options={JUSTIFY_CONTENT_OPTIONS}
         activeOption={labelOf(JUSTIFY_CONTENT_BY_LABEL, grid.justifyContent)}
@@ -312,7 +321,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
       <InspectorSegmentedRow
         label="Align content"
         help="Distributes the rows when they are shorter than the grid."
-        state={grid.alignContent ? "set" : "unset"}
+        state={setIf(grid.alignContent !== undefined, "alignContent")}
         reset={optionalReset("align content", "alignContent")}
         options={ALIGN_CONTENT_OPTIONS}
         activeOption={labelOf(ALIGN_CONTENT_BY_LABEL, grid.alignContent)}
@@ -329,7 +338,7 @@ export function InspectorGridContainerControls({ node, parent, onChange }: Inspe
         <InspectorPropertyRow
           label="Subgrid"
           variant="stack"
-          state={grid.subgrid ? "set" : "unset"}
+          state={setIf(grid.subgrid !== undefined, "subgrid")}
           reset={optionalReset("subgrid", "subgrid")}
           help="Use the parent grid's own column or row tracks, so nested items line up with the outer grid. A subgrid axis replaces this grid's own tracks for that axis."
         >

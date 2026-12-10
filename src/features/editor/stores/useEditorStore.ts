@@ -1,5 +1,12 @@
 import { create } from "zustand";
 import { applyFlowResizeWrite } from "@/features/editor/commands/flowResizeCommands";
+import { getStylingCapabilities } from "@/features/editor/rules/stylingRegistry";
+import {
+  layoutTouchedOf,
+  touchedOfRuleGroups,
+  withRuleLayoutGroups,
+  type LayoutTouched,
+} from "@/features/editor/commands/ruleLayoutRecords";
 import type { FlowResizeWrite } from "@/features/editor/types/flowResize";
 import {
   setElementsSizeAxis as setElementsSizeAxisCommand,
@@ -8,7 +15,6 @@ import {
   sizeConstraintRefusal,
   type SizeAxis,
 } from "@/features/editor/commands/sizeCommands";
-import { legacyLength } from "@/features/editor/types/legacyLength";
 import type { SizeValue } from "@/features/editor/types/sizing";
 import { evaluateContextCapability } from "@/features/editor/rules/stylingContextPredicates";
 import { canActivateInteractions } from "@/features/editor/rules/accessibilityAttributes";
@@ -207,6 +213,9 @@ import {
   conditionAuthorability,
   describeCondition,
   projectNodeForCondition,
+  resetRuleLayoutFields,
+  stateResizeHint,
+  type RuleLayoutKind,
   TARGET_LABELS,
   snapshotOfRuleGroups,
   STATE_CLIPBOARD_GROUPS,
@@ -709,9 +718,17 @@ interface EditorState {
 
   /** Block/Flex/Grid — retains previously-set flex/grid sub-settings across switches (Checkpoint 3.5). */
   setFlowDisplayMode: (containerId: string, display: FlowDisplayMode) => void;
+  /** BC-17.7.E: a field-level reset of the edited state's own Flex / Grid container or item fields (they follow Default again). One Undo step; nothing in Default. */
+  resetStateLayoutFields: (
+    ids: readonly string[],
+    kind: RuleLayoutKind,
+    fields: readonly string[],
+  ) => void;
   setFlexContainerSettings: (
     containerId: string,
     settings: FlexContainerSettings,
+    /** BC-17.7.E: the fields the control wrote (kept by a state even when unchanged). */
+    touched?: readonly string[],
   ) => void;
   /** Live (no-history) counterpart of setFlexContainerSettings — Checkpoint 1.15.6.1.1's Gap slider wraps a whole drag in beginTransaction()/commitTransaction() and calls this on every tick in between, matching setElementBoxShadowLive's exact shape. */
   setFlexContainerSettingsLive: (
@@ -721,6 +738,7 @@ interface EditorState {
   setGridContainerSettings: (
     containerId: string,
     settings: GridContainerSettings,
+    touched?: readonly string[],
   ) => void;
   /** Live (no-history) counterpart of setGridContainerSettings — same reasoning as setFlexContainerSettingsLive. */
   setGridContainerSettingsLive: (
@@ -735,11 +753,13 @@ interface EditorState {
   setFlexChildSettings: (
     nodeId: string,
     settings: FlexChildSettings | undefined,
+    touched?: readonly string[],
   ) => void;
   /** Column/row start+span are clamped to the parent's current Grid track counts before being applied — see the implementation for why that happens here rather than in the pure command. */
   setGridChildSettings: (
     nodeId: string,
     settings: GridChildSettings | undefined,
+    touched?: readonly string[],
   ) => void;
   /** A node's own object-fit/object-position for intrinsic media (Checkpoint 3.5.1, restructured in Checkpoint 5.6 — see types/mediaFit.ts's own doc comment). `undefined` clears it entirely (see withMediaFitField/withMediaFitPosition/clearMediaFitPosition). */
   setMediaFitSettings: (
@@ -1637,6 +1657,7 @@ function guardedStyleMutation(
   state: EditorState,
   nodeId: string,
   mutate: (document: EditorElementNode) => EditorElementNode,
+  options?: { touched?: LayoutTouched },
 ): Partial<EditorState> {
   const protection = getStyleProtection(state.document, nodeId);
   if (protection.protected) {
@@ -1653,6 +1674,7 @@ function guardedStyleMutation(
     activeStylingCondition(state, [nodeId]),
     mutate,
     activeStylingTarget(state, [nodeId]),
+    options,
   );
   if (routed.status === "refused")
     return nextEditorNoticeState(state, routed.message);
@@ -1670,20 +1692,40 @@ function guardedStyleMutation(
  * ancestor or, if the blocked targets are protected by different
  * ancestors, shows one generic message (never one notice per target).
  */
-/** BC-17.7.D: typed sizes are Default-styling only until conditional sizing (BC-17.7.E). */
-const CONDITIONAL_SIZE_NOTICE =
-  "Nothing changed: sizes in units other than px, and sizing keywords, can't be set for a state yet. Switch to Default to set them.";
+/**
+ * BC-17.7.E — OD-1 Option C: the hint a resize write is refused with while
+ * the Inspector edits a state or a pseudo-element of any of `ids`
+ * (undefined in Default). Every resize entry point checks it, so a stale
+ * pointer callback, a keyboard path or a direct store call can't resize
+ * Default (or the state) from a state.
+ */
+export function stateResizeRefusal(
+  state: Pick<EditorState, "stylingCondition" | "selection">,
+  ids: readonly string[],
+): string | undefined {
+  const condition = activeStylingCondition(state, ids);
+  const target = activeStylingTarget(state, ids);
+  if (!condition && target === "element") return undefined;
+  return stateResizeHint(condition, target);
+}
 
-/** A logical size write whose value is a typed form (not a legacy CssLength length). */
-function isTypedOnlyLogicalSize(value: unknown): boolean {
-  if (typeof value !== "object" || value === null || !("value" in value)) return false;
-  return value.value !== undefined && legacyLength(value.value) === undefined;
+/** OD-1 for a Free child's geometry write: a size change is a resize (refused in a state); a move isn't. */
+function freeResizeRefusal(
+  state: EditorState,
+  nodeId: string,
+  geometry: FreeLayoutGeometry,
+): string | undefined {
+  const current = findNodeById(state.document, nodeId)?.freeLayout;
+  if (current && current.width === geometry.width && current.height === geometry.height)
+    return undefined;
+  return stateResizeRefusal(state, [nodeId]);
 }
 
 function guardedBulkStyleMutation(
   state: EditorState,
   ids: readonly string[],
   mutate: (document: EditorElementNode) => EditorElementNode,
+  options?: { touched?: LayoutTouched },
 ): Partial<EditorState> {
   const protections: StyleProtectionResult[] = ids.map((id) =>
     getStyleProtection(state.document, id),
@@ -1701,6 +1743,7 @@ function guardedBulkStyleMutation(
     activeStylingCondition(state, ids),
     mutate,
     activeStylingTarget(state, ids),
+    options,
   );
   if (routed.status === "refused")
     return nextEditorNoticeState(state, routed.message);
@@ -1762,6 +1805,7 @@ function routedLiveWrite(
   state: EditorState,
   ids: readonly string[],
   mutate: (document: EditorElementNode) => EditorElementNode,
+  options?: { touched?: LayoutTouched },
 ): Partial<EditorState> | EditorElementNode {
   const condition = activeStylingCondition(state, ids);
   const target = activeStylingTarget(state, ids);
@@ -1777,6 +1821,7 @@ function routedLiveWrite(
     condition,
     mutate,
     target,
+    options,
   );
   if (routed.status === "refused")
     return nextEditorNoticeState(state, routed.message);
@@ -2273,6 +2318,52 @@ function pasteStyleIntoSelection(
         document = routed.document;
         any = true;
       }
+      // BC-17.7.E (E-R2): the rule's partial layout records, laid over each destination's own (every copied field kept).
+      const layoutGroups = {
+        flowLayout: rule.groups.flowLayout,
+        flexChild: rule.groups.flexChild,
+        gridChild: rule.groups.gridChild,
+      };
+      if (
+        rule.target === "element" &&
+        (layoutGroups.flowLayout || layoutGroups.flexChild || layoutGroups.gridChild)
+      ) {
+        const layoutTargets = compatible.filter((id) => {
+          const node = findNodeById(document, id);
+          return (
+            node !== undefined &&
+            (!layoutGroups.flowLayout || getStylingCapabilities(node)?.targets.get("element")?.groups.has("flowLayout") === true)
+          );
+        });
+        const pasted = applyInCondition(
+          document,
+          layoutTargets,
+          rule.condition,
+          (current) => {
+            let next = current;
+            for (const id of layoutTargets) {
+              const node = findNodeById(next, id);
+              if (node) {
+                const laid = withRuleLayoutGroups(node, layoutGroups);
+                next = replaceNodeFields(next, id, {
+                  flowLayout: laid.flowLayout,
+                  flexChild: laid.flexChild,
+                  gridChild: laid.gridChild,
+                });
+              }
+            }
+            return next;
+          },
+          rule.target,
+          { touched: touchedOfRuleGroups(layoutGroups) },
+        );
+        if (pasted.status === "refused")
+          return nextEditorNoticeState(state, pasted.message);
+        if (pasted.status === "applied") {
+          document = pasted.document;
+          any = true;
+        }
+      }
       if (rule.content !== undefined) {
         const content = applyPseudoContent(
           document,
@@ -2360,8 +2451,14 @@ function captureInStylingCondition(
     groups,
     { onlyOffered: target === "element" },
   );
+  const parentId = findParentId(state.document, source.id);
+  const parent = parentId ? findNodeById(state.document, parentId) : undefined;
   const snapshot =
-    target === "element" ? stateSnapshotOf(projected) : projected;
+    target === "element"
+      ? stateSnapshotOf(projected, {
+          freeChildSource: parent !== undefined && parent.layoutMode === "free",
+        })
+      : projected;
   return {
     groups: snapshot,
     ...(condition ? { condition } : {}),
@@ -3011,6 +3108,9 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   resizeElement: (nodeId, dimensions) =>
     set((state) => {
       if (getStyleProtection(state.document, nodeId).protected) return {};
+      // BC-17.7.E (OD-1 Option C): canvas resize is Default-only.
+      const stateRefusal = stateResizeRefusal(state, [nodeId]);
+      if (stateRefusal) return nextEditorNoticeState(state, stateRefusal);
       return {
         document: resizeNode(state.document, nodeId, dimensions),
         ...recordLiveGesture(state, [[nodeId, "flow-size"]]),
@@ -3020,6 +3120,8 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   resizeElementAxes: (nodeId, write) =>
     set((state) => {
       if (getStyleProtection(state.document, nodeId).protected) return {};
+      const stateRefusal = stateResizeRefusal(state, [nodeId]);
+      if (stateRefusal) return nextEditorNoticeState(state, stateRefusal);
       return {
         document: applyFlowResizeWrite(state.document, nodeId, write),
         ...recordLiveGesture(state, [[nodeId, "flow-size"]]),
@@ -3058,14 +3160,19 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // Free-layout movement authors CSS position (section 30) — guarded the
   // same way every other one-shot style command is.
   setFreeChildGeometry: (nodeId, geometry) =>
-    set((state) =>
-      guardedStyleMutation(state, nodeId, (document) =>
+    set((state) => {
+      // BC-17.7.E (OD-1): moving a Free child stays allowed in a state; resizing it doesn't.
+      const stateRefusal = freeResizeRefusal(state, nodeId, geometry);
+      if (stateRefusal) return nextEditorNoticeState(state, stateRefusal);
+      return guardedStyleMutation(state, nodeId, (document) =>
         setFreeChildGeometryCommand(document, nodeId, geometry),
-      ),
-    ),
+      );
+    }),
 
   setFreeChildGeometryLive: (nodeId, geometry) =>
     set((state) => {
+      const stateRefusal = freeResizeRefusal(state, nodeId, geometry);
+      if (stateRefusal) return nextEditorNoticeState(state, stateRefusal);
       const protection = getStyleProtection(state.document, nodeId);
       if (protection.protected)
         return nextEditorNoticeState(
@@ -3256,6 +3363,9 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     childGeometries,
   ) =>
     set((state) => {
+      // BC-17.7.E (OD-1): a container resize is a resize of the container.
+      const stateRefusal = stateResizeRefusal(state, [containerId]);
+      if (stateRefusal) return nextEditorNoticeState(state, stateRefusal);
       const protection = getStyleProtection(state.document, containerId);
       if (protection.protected)
         return nextEditorNoticeState(
@@ -3331,12 +3441,27 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     ),
 
   // BC-17.7.C (QA-04): every layout write is validated before mutation.
-  setFlexContainerSettings: (containerId, settings) =>
+  resetStateLayoutFields: (ids, kind, fields) =>
+    set((state) => {
+      const condition = activeStylingCondition(state, ids);
+      if (!condition || activeStylingTarget(state, ids) !== "element") return {};
+      const protections = ids.map((id) => getStyleProtection(state.document, id));
+      if (protections.some((result) => result.protected))
+        return nextEditorNoticeState(state, describeStyleLockNotice(protections, ids.length > 1));
+      const document = resetRuleLayoutFields(state.document, ids, condition, kind, fields);
+      return document === state.document ? {} : { ...pushHistory(state), document };
+    }),
+
+  setFlexContainerSettings: (containerId, settings, touched) =>
     set((state) => {
       const refusal = layoutSettingsRefusal("flexContainer", settings);
       if (refusal) return nextEditorNoticeState(state, refusal);
-      return guardedStyleMutation(state, containerId, (document) =>
-        setFlexContainerSettingsCommand(document, containerId, settings),
+      return guardedStyleMutation(
+        state,
+        containerId,
+        (document) =>
+          setFlexContainerSettingsCommand(document, containerId, settings),
+        { touched: touched ? { flex: touched } : undefined },
       );
     }),
 
@@ -3350,21 +3475,29 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
           state,
           describeStyleLockNotice([protection], false),
         );
-      return {
-        document: setFlexContainerSettingsCommand(
-          state.document,
-          containerId,
-          settings,
-        ),
-      };
+      // BC-17.7.E: routed like the committed write (a state's live gap drag goes to its rule).
+      const document = routedLiveWrite(state, [containerId], (current) =>
+        setFlexContainerSettingsCommand(current, containerId, settings),
+      );
+      if (!isDocumentNode(document)) return document;
+      return document === state.document
+        ? {}
+        : {
+            document,
+            ...recordLiveGesture(state, liveStyleEntries(state, [containerId])),
+          };
     }),
 
-  setGridContainerSettings: (containerId, settings) =>
+  setGridContainerSettings: (containerId, settings, touched) =>
     set((state) => {
       const refusal = layoutSettingsRefusal("gridContainer", settings);
       if (refusal) return nextEditorNoticeState(state, refusal);
-      return guardedStyleMutation(state, containerId, (document) =>
-        setGridContainerSettingsCommand(document, containerId, settings),
+      return guardedStyleMutation(
+        state,
+        containerId,
+        (document) =>
+          setGridContainerSettingsCommand(document, containerId, settings),
+        { touched: touched ? { grid: touched } : undefined },
       );
     }),
 
@@ -3378,13 +3511,17 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
           state,
           describeStyleLockNotice([protection], false),
         );
-      return {
-        document: setGridContainerSettingsCommand(
-          state.document,
-          containerId,
-          settings,
-        ),
-      };
+      // BC-17.7.E: routed like the committed write (a state's live gap drag goes to its rule).
+      const document = routedLiveWrite(state, [containerId], (current) =>
+        setGridContainerSettingsCommand(current, containerId, settings),
+      );
+      if (!isDocumentNode(document)) return document;
+      return document === state.document
+        ? {}
+        : {
+            document,
+            ...recordLiveGesture(state, liveStyleEntries(state, [containerId])),
+          };
     }),
 
   setElementMargin: (nodeId, margin) =>
@@ -3401,12 +3538,15 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       ),
     ),
 
-  setFlexChildSettings: (nodeId, settings) =>
+  setFlexChildSettings: (nodeId, settings, touched) =>
     set((state) => {
       const refusal = layoutSettingsRefusal("flexChild", settings);
       if (refusal) return nextEditorNoticeState(state, refusal);
-      return guardedStyleMutation(state, nodeId, (document) =>
-        setFlexChildSettingsCommand(document, nodeId, settings),
+      return guardedStyleMutation(
+        state,
+        nodeId,
+        (document) => setFlexChildSettingsCommand(document, nodeId, settings),
+        { touched: touched ? { flexChild: touched } : undefined },
       );
     }),
 
@@ -3415,7 +3555,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   // boundary rather than inside the pure recursive command, which stays
   // a plain "set this field" — see setGridChildSettings on the store
   // interface.
-  setGridChildSettings: (nodeId, settings) =>
+  setGridChildSettings: (nodeId, settings, touched) =>
     set((state) => {
       const parentId = findParentId(state.document, nodeId);
       const parent = parentId
@@ -3428,8 +3568,11 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       const refusal = layoutSettingsRefusal("gridChild", clamped);
       if (refusal) return nextEditorNoticeState(state, refusal);
 
-      return guardedStyleMutation(state, nodeId, (document) =>
-        setGridChildSettingsCommand(document, nodeId, clamped),
+      return guardedStyleMutation(
+        state,
+        nodeId,
+        (document) => setGridChildSettingsCommand(document, nodeId, clamped),
+        { touched: touched ? { gridChild: touched } : undefined },
       );
     }),
 
@@ -4932,8 +5075,6 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
       // BC-17.7.D (QA-07): a single field's value is validated for its own property first.
       const valueRefusal = sectionSettingsValueRefusal(key, value);
       if (valueRefusal) return nextEditorNoticeState(state, valueRefusal);
-      if (key === "logicalSizeField" && isTypedOnlyLogicalSize(value) && activeStylingCondition(state, ids) !== null)
-        return nextEditorNoticeState(state, CONDITIONAL_SIZE_NOTICE);
       // BC-17.4.1: a logical write must be offered on EVERY target (Free layout stays physical): otherwise nothing changes (no partial edit).
       const capability = logicalWriteCapability(key, value);
       if (capability) {
@@ -4982,9 +5123,14 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     set((state) => {
       const refusal = layoutPatchRefusal(state.document, ids, write);
       if (refusal) return nextEditorNoticeState(state, refusal);
+      // BC-17.7.E: in a state, every field the patch sets is the state's own (C.1.1 "touched").
+      const touched = layoutTouchedOf(write);
       if (!options?.live)
-        return guardedBulkStyleMutation(state, ids, (document) =>
-          applyLayoutPatch(document, ids, write),
+        return guardedBulkStyleMutation(
+          state,
+          ids,
+          (document) => applyLayoutPatch(document, ids, write),
+          { touched },
         );
       const protections = ids.map((id) =>
         getStyleProtection(state.document, id),
@@ -4994,8 +5140,11 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
           state,
           describeStyleLockNotice(protections, true),
         );
-      const document = routedLiveWrite(state, ids, (current) =>
-        applyLayoutPatch(current, ids, write),
+      const document = routedLiveWrite(
+        state,
+        ids,
+        (current) => applyLayoutPatch(current, ids, write),
+        { touched },
       );
       if (!isDocumentNode(document)) return document;
       return document === state.document
@@ -5177,8 +5326,6 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
 
   setElementsSizeAxis: (ids, axis, value) =>
     set((state) => {
-      if (activeStylingCondition(state, ids) !== null)
-        return nextEditorNoticeState(state, CONDITIONAL_SIZE_NOTICE);
       const refusal = sizeAxisRefusal(state.document, ids, axis, value);
       if (refusal) return nextEditorNoticeState(state, refusal);
       return guardedBulkStyleMutation(state, ids, (document) =>
@@ -5187,8 +5334,6 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
     }),
   setElementsTypedSizeConstraint: (ids, field, value) =>
     set((state) => {
-      if (typeof value === "object" && activeStylingCondition(state, ids) !== null)
-        return nextEditorNoticeState(state, CONDITIONAL_SIZE_NOTICE);
       const refusal = sizeConstraintRefusal(state.document, ids, field, value);
       if (refusal) return nextEditorNoticeState(state, refusal);
       return guardedBulkStyleMutation(state, ids, (document) =>

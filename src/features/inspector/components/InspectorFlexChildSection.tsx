@@ -1,6 +1,7 @@
 "use client";
 
 import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
+import { useStateLayoutOverrides } from "@/features/inspector/hooks/useStateLayoutOverrides";
 import { cn } from "@/lib/utils";
 import { inspectorFieldClassName } from "@/features/inspector/components/inspectorFieldClassName";
 import { InspectorLengthFieldRow } from "@/features/inspector/components/InspectorLengthFieldRow";
@@ -62,6 +63,7 @@ function lengthBasis(length: SizeLength): FlexBasis {
 }
 
 const DEFAULTED_FIELDS = ["grow", "shrink", "basis", "alignSelf"] as const;
+const ALL_FLEX_CHILD_FIELDS = [...DEFAULTED_FIELDS, "order"] as const;
 
 /** Every field at its default and no order: the record is removed (BC-05.2). */
 function isAtDefault(settings: FlexChildSettings): boolean {
@@ -96,10 +98,14 @@ export function InspectorFlexChildSection({ node }: InspectorFlexChildSectionPro
   // every field is at its default the record is removed, because an absent
   // record is what the element had before any edit (a resized element only
   // stops shrinking without one — see resolveFlexOrGridChildStyle).
-  const isAuthored = (field: keyof FlexChildSettings) => node.flexChild !== undefined && node.flexChild[field] !== (field === "order" ? undefined : DEFAULT_FLEX_CHILD_SETTINGS[field]);
+  // BC-17.7.E: in a state, authored = the state sets it; a field reset returns it to Default (useStateLayoutOverrides).
+  const overrides = useStateLayoutOverrides(node.id, "flexChild");
+  const isAuthored = (field: keyof FlexChildSettings) =>
+    overrides ? overrides.has(field) : node.flexChild !== undefined && node.flexChild[field] !== (field === "order" ? undefined : DEFAULT_FLEX_CHILD_SETTINGS[field]);
   const stateOf = (field: keyof FlexChildSettings) => (isAuthored(field) ? "set" : "unset");
 
   function resetField(field: keyof FlexChildSettings) {
+    if (overrides) return overrides.reset(field);
     const next: FlexChildSettings = { ...flexChild };
     if (field === "order") delete next.order;
     else Object.assign(next, { [field]: DEFAULT_FLEX_CHILD_SETTINGS[field] });
@@ -119,7 +125,7 @@ export function InspectorFlexChildSection({ node }: InspectorFlexChildSectionPro
     <InspectorSection cssGroup="flexChild"
       label="Flex item"
       defaultOpen
-      actions={<InspectorResetButton onReset={resetAll} disabled={node.flexChild === undefined} label="Reset flex item" />}
+      actions={<InspectorResetButton onReset={resetAll} disabled={overrides ? !overrides.has(...ALL_FLEX_CHILD_FIELDS) : node.flexChild === undefined} label="Reset flex item" />}
     >
       <InspectorNumberFieldRow
         live

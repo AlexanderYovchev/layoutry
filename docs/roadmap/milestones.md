@@ -240,6 +240,35 @@ within a milestone are scoped and approved when that milestone starts.
   `docs/reports/BC-17.7.D.1.2-evidence/` (manifest, capability matrix and
   owner-decision snapshots).
 
+- **BC-17.7.E — Conditional sizing and layout** (awaiting external QA
+  review; format 4.5 unchanged):
+  - States (individual, compound, ancestor) author width/height, aspect
+    ratio, size limits, logical sizes, Flex/Grid container settings and
+    Flex/Grid item settings with the Default controls. They are stored as
+    partial records and completed from Default. Display, layout mode,
+    direction, writing mode, counters and scroll stay Default-only.
+    ::before/::after take their own width/height/aspect ratio.
+  - E-R1: element-property writes in a state (flow offset, aspect lock,
+    layout mode, …) are refused instead of reaching Default. E-R2: section
+    and field resets in a state clear only the state's own fields. E-R3:
+    the activated groups are no longer "awaiting-stage".
+  - OD-1 Option C: no canvas resize in a non-default condition (handles
+    hidden, hint shown, every entry point guarded); moves stay allowed;
+    Default resize is unchanged.
+  - Inapplicable state data (Flex item under a Block parent, Free
+    children/hosts) is kept, explained and reactivates. B2-OD-2: stored
+    typed rule limits and logical sizes now render.
+  - Design (forced) = Preview (real) = Export verified on rendered
+    geometry in Chromium, Firefox and WebKit.
+  - BC-17.25 carry-over: at a 1,000-element selection, switching to a
+    state is 17% faster than f9a3a6c but switching back to Default is 23%
+    slower (round trip about equal; single element unchanged). Two O(n²)
+    selection selectors were fixed in E. Pre-existing costs were observed
+    and left alone: Outline's per-id array lookup, and a canvas hover
+    change re-rendering the whole document tree.
+  Reports: `docs/reports/BC-17.7.E-*.txt`; evidence
+  `docs/reports/BC-17.7.E-evidence/`.
+
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).
 

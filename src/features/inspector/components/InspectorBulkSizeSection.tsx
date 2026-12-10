@@ -25,7 +25,8 @@ import {
   type LogicalSizeField,
   type PhysicalSizeField,
 } from "@/features/inspector/utils/sizeEffectiveValues";
-import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import { selectStylingTarget, useEditorStore } from "@/features/editor/stores/useEditorStore";
+import { getStylingCapabilities } from "@/features/editor/rules/stylingRegistry";
 import { getSizeConstraints, type SizeConstraints } from "@/features/editor/types/sizeConstraints";
 import {
   isSizeLength,
@@ -155,6 +156,9 @@ function narrowMin(value: AnySizeValue): MinSizeValue | undefined {
  * with a Free-layout child doesn't offer Width/Height (its box is X/Y/W/H;
  * the store refuses such a write) and keeps its limits px (Free resizing
  * reads px only). Elements that can't be resized aren't size targets.
+ * BC-17.7.E: in a state the same rows edit each element's state rule
+ * (values compare by the effective state styling and the measurement of
+ * the simulated state; Free layout keeps its limits).
  */
 export function InspectorBulkSizeSection({ nodes, effective, measured: givenMeasured }: InspectorBulkSizeSectionProps) {
   const setElementsSizeAxis = useEditorStore((state) => state.setElementsSizeAxis);
@@ -181,9 +185,20 @@ export function InspectorBulkSizeSection({ nodes, effective, measured: givenMeas
   const ownMeasured = useSizingMeasurement(givenMeasured === undefined ? ids : [], SIZE_MEASURED_PROPERTIES);
   const measured = givenMeasured === undefined ? ownMeasured : givenMeasured;
   const unknown: string[] = [];
-  // BC-17.7.D.1.1 (D1-QA-02): CSS aspect-ratio for a compatible selection (every element supports it), not in states.
+  // BC-17.7.E: in a state, Width / Height / aspect ratio are the state's own (Free layout excepted, stateGeometryLimits).
+  const target = useEditorStore(selectStylingTarget);
+  // A structural target (first/last item…) takes size limits but not its own width/height (registry).
+  const targetTakes = (group: "size" | "aspectRatio") =>
+    target === "element" || nodes.every((node) => getStylingCapabilities(node)?.targets.get(target)?.groups.has(group) === true);
+  const sizeLimit =
+    stateLimits.size ??
+    stateLimits.freeContainerSize ??
+    (targetTakes("size") ? undefined : "This part of the element takes size limits only; its width and height follow the element.");
+  // Each element's effective state styling (BC-17.5.1) by id; the measurement already reads the simulated state.
+  const effectiveById = new Map(effective?.map((view) => [view.node.id, view.node]));
+  // BC-17.7.D.1.1 (D1-QA-02): CSS aspect-ratio for a compatible selection (every element supports it).
   const aspectRatioEffective =
-    !effective && nodes.length > 0 && nodes.every((node) => getElementCapabilities(node.tag).supportsAspectRatio) ? sharedAspectRatio(nodes, measured) : undefined;
+    sizeLimit === undefined && targetTakes("aspectRatio") && nodes.length > 0 && nodes.every((node) => getElementCapabilities(node.tag).supportsAspectRatio) ? sharedAspectRatio(nodes, measured) : undefined;
   const aspectRatioUnknown = aspectRatioEffective?.kind === "unresolved" ? sharedExplanation(aspectRatioEffective) : undefined;
   if (aspectRatioUnknown !== undefined) unknown.push(aspectRatioUnknown);
 
@@ -197,8 +212,8 @@ export function InspectorBulkSizeSection({ nodes, effective, measured: givenMeas
 
   return (
     <InspectorSection cssGroup="size" label="Size">
-      {stateLimits.size && <InspectorStateLimitNote label="Width and height" reason={stateLimits.size} />}
-      {!stateLimits.size && !effective && resizable.length > 0 && (
+      {sizeLimit && <InspectorStateLimitNote label="Width and height" reason={sizeLimit} />}
+      {!sizeLimit && resizable.length > 0 && (
         hasFreeChild ? (
           <p role="note" className="text-[11px] text-fg-secondary">
             Width and height aren&apos;t offered: a selected element is placed in a Free layout, where its box is set by X, Y, W and H.
@@ -206,7 +221,7 @@ export function InspectorBulkSizeSection({ nodes, effective, measured: givenMeas
         ) : (
           (["width", "height"] as const).map((axis) => {
             const label = axis === "width" ? "Width" : "Height";
-            const shown = fieldDisplay(axis, resizable, resizable.map(parentOf), documentModel, (index) => resizable[index]?.size?.[axis], measured, resizable.map(parentIdOf), (value) => `${value} rendered`);
+            const shown = fieldDisplay(axis, resizable, resizable.map(parentOf), documentModel, (index) => (effectiveById.get(resizable[index]?.id ?? "") ?? resizable[index])?.size?.[axis], measured, resizable.map(parentIdOf), (value) => `${value} rendered`);
             if (shown.shared.kind === "unresolved" && shown.title) unknown.push(shown.title);
             const authored = resizable.some((node) => node.size?.[axis] !== undefined);
             return (

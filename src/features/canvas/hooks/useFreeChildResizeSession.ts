@@ -20,7 +20,7 @@ import { measureFreeContainerFrame } from "@/features/canvas/utils/freeLayoutFra
 import { renderedFreeSize, resolveFreeResizeSnap } from "@/features/canvas/utils/resolveFreeResizeSnap";
 import { NO_SNAP_LOCK, SNAP_EPSILON, type SnapAxis, type SnapLock } from "@/features/canvas/utils/snapEngine";
 import { resolveContainerScalingSnapshot } from "@/features/canvas/utils/resolveContainerScalingSnapshot";
-import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import { useEditorStore, stateResizeRefusal } from "@/features/editor/stores/useEditorStore";
 import { getEffectiveAspectRatioLocked } from "@/features/editor/rules/elementCapabilities";
 import { describeStyleLockNotice, getStyleProtection } from "@/features/editor/rules/styleProtection";
 import { findNodeById } from "@/features/editor/utils/findNodeById";
@@ -105,6 +105,12 @@ export function useFreeChildResizeSession(nodeId: string): UseFreeChildResizeSes
         const protection = getStyleProtection(store.document, nodeId);
         if (protection.protected) {
           store.showEditorNotice(describeStyleLockNotice([protection], false));
+          return;
+        }
+        // BC-17.7.E (OD-1 Option C): canvas resize is Default-only — no gesture (and no history step) starts in a state.
+        const stateRefusal = stateResizeRefusal(store, [nodeId]);
+        if (stateRefusal) {
+          store.showEditorNotice(stateRefusal);
           return;
         }
 

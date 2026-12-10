@@ -15,9 +15,10 @@ import type { StyleRule } from "../src/features/editor/types/styleRules";
  *   commits one Undo step, and Escape restores it exactly; computed
  *   backgrounds before / during / after commit / after Undo / during a
  *   second gesture / after Escape are recorded.
- * - QA-04: Free resize, multi-selection and ancestor simulation, deletion,
+ * - QA-04: Free move, multi-selection and ancestor simulation, deletion,
  *   project replacement and Preview never leave forced geometry in a
- *   measurement.
+ *   measurement (BC-17.7.E OD-1 Option C: no canvas resize in a state —
+ *   handles hidden there; resize and its Escape cancel run in Default).
  * - QA-06: Design (forced) = Preview (real) = standalone Export (real) for
  *   focus, focus-visible, focus-within, active, invalid, curated compounds,
  *   parent / component / profile ancestors and every outline field.
@@ -344,35 +345,44 @@ test("QA-01: the live override never beats a state that really applies (Disabled
 
 test("QA-04: resize, multi-selection and ancestor simulation measure static geometry; deletion, project replacement and Preview leave nothing forced", async ({ page, browserName }) => {
   const log: Record<string, unknown> = {};
-  // Free resize with Hover scale ×2.
+  // BC-17.7.E OD-1 Option C: in a state the canvas offers no resize (handles hidden, hint shown); the gesture
+  // isolation is checked on a Free MOVE instead — the simulation is cleared at pointer down, before any measurement.
   await select(page, "fc");
   const staticBox = await node(page, "fc").boundingBox();
   if (!staticBox) throw new Error("no box");
   await chooseState(page, "Hover");
   await page.mouse.move(2, 2);
   await expect.poll(async () => (await node(page, "fc").boundingBox())?.width ?? 0).toBeGreaterThan(staticBox.width * 1.5);
+  await expect(page.locator("[data-resize-handle]")).toHaveCount(0);
+  await expect(page.locator("[data-state-resize-hint]")).toBeVisible();
+  const moveStart = { x: staticBox.x + staticBox.width / 2, y: staticBox.y + staticBox.height / 2 };
+  await page.mouse.move(moveStart.x, moveStart.y);
+  await page.mouse.down();
+  expect(await forcedCount(page)).toBe(0);
+  const atDown = await node(page, "fc").boundingBox();
+  expect(Math.round(atDown?.width ?? 0)).toBe(Math.round(staticBox.width));
+  await page.mouse.move(moveStart.x + 20, moveStart.y, { steps: 4 });
+  await page.mouse.move(moveStart.x + 40, moveStart.y, { steps: 4 });
+  const mid = await node(page, "fc").boundingBox();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await chooseState(page, "Default");
+  expect(Math.round((await node(page, "fc").boundingBox())?.x ?? 0)).toBe(Math.round(staticBox.x));
+
+  // Default: the resize handles are back; a resize commits, and one abandoned with Escape leaves it unchanged.
   const handle = await page.locator('[data-resize-handle="e"]').boundingBox();
   if (!handle) throw new Error("no handle");
   const hx = handle.x + handle.width / 2;
   const hy = handle.y + handle.height / 2;
   await page.mouse.move(hx, hy);
   await page.mouse.down();
-  expect(await forcedCount(page)).toBe(0);
-  const atDown = await node(page, "fc").boundingBox();
-  expect(Math.round(atDown?.width ?? 0)).toBe(Math.round(staticBox.width));
   await page.mouse.move(hx + 20, hy, { steps: 4 });
   await page.mouse.move(hx + 40, hy, { steps: 4 });
-  const mid = await node(page, "fc").boundingBox();
   await page.mouse.up();
-  await chooseState(page, "Default");
   const resized = await node(page, "fc").boundingBox();
-  log.resize = { staticWidth: staticBox.width, atPointerDown: atDown?.width, midGesture: mid?.width, committed: resized?.width };
+  log.resize = { staticWidth: staticBox.width, moveAtPointerDown: atDown?.width, moveMidGesture: mid?.width, stateHandles: 0, committedInDefault: resized?.width };
   expect(Math.abs((resized?.width ?? 0) - staticBox.width - 40)).toBeLessThanOrEqual(8);
   expect(Math.round(resized?.x ?? 0)).toBe(Math.round(staticBox.x));
-
-  // Resize abandoned with Escape: unchanged.
-  await chooseState(page, "Hover");
-  await page.mouse.move(2, 2);
   const handle2 = await page.locator('[data-resize-handle="e"]').boundingBox();
   if (!handle2) throw new Error("no handle");
   await page.mouse.move(handle2.x + 4, handle2.y + 4);
@@ -380,7 +390,6 @@ test("QA-04: resize, multi-selection and ancestor simulation measure static geom
   await page.mouse.move(handle2.x + 60, handle2.y + 4, { steps: 5 });
   await page.keyboard.press("Escape");
   await page.mouse.up();
-  await chooseState(page, "Default");
   expect(Math.round((await node(page, "fc").boundingBox())?.width ?? 0)).toBe(Math.round(resized?.width ?? 0));
 
   // Multi-selection: both forced; a pointer down clears both before any measurement.

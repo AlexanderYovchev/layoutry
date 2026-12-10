@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EditorElementNode } from "@/features/editor/types/document";
-import { findAncestorChain, findNodeById, findParentId } from "./findNodeById";
+import { findAncestorChain, findNodeById, findNodesWithParents, findParentId } from "./findNodeById";
 
 const tree: EditorElementNode = {
   id: "root",
@@ -64,5 +64,24 @@ describe("findAncestorChain", () => {
 
   it("returns an empty array for an unknown id", () => {
     expect(findAncestorChain(tree, "missing")).toEqual([]);
+  });
+});
+
+describe("findNodesWithParents (BC-17.7.E)", () => {
+  const nested: EditorElementNode = {
+    id: "root",
+    tag: "page",
+    children: [
+      { id: "a", tag: "div", children: [{ id: "a1", tag: "p" }, { id: "a2", tag: "p" }] },
+      { id: "b", tag: "div" },
+    ],
+  };
+  it("returns each requested node with its parent from one walk; missing ids are absent", () => {
+    const found = findNodesWithParents(nested, new Set(["a2", "b", "root", "missing"]));
+    expect([...found.keys()].sort()).toEqual(["a2", "b", "root"]);
+    expect(found.get("a2")?.parent?.id).toBe("a");
+    expect(found.get("b")?.parent?.id).toBe("root");
+    expect(found.get("root")?.parent).toBeUndefined();
+    expect(found.get("a2")?.node).toBe(nested.children?.[0]?.children?.[1]);
   });
 });

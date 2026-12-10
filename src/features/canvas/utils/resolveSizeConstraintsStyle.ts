@@ -90,7 +90,7 @@ export function maxStyle(value: number | MaxSizeValue | undefined, contained: bo
 export function resolveSizeConstraintsStyle(
   node: EditorElementNode,
   parentLayoutMode: ContainerLayoutMode,
-  /** BC-17.7.D: typed constraints print in the element's Default styling; conditional rules keep only legacy px until BC-17.7.E. */
+  /** Typed constraints print by default (BC-17.7.D) and in conditional rules too since BC-17.7.E (B2-OD-2); `typedForms: false` keeps only legacy px numbers. */
   options: { typedForms?: boolean } = {},
 ): CSSProperties {
   const all = getSizeConstraints(node);

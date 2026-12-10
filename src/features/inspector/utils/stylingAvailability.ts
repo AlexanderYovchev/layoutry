@@ -369,13 +369,8 @@ export function fieldAvailability(
  * state edit can never write Default by accident; the store refuses them
  * too. Everything else follows the registry's groups for the element.
  */
+// BC-17.7.E: Content layout (Flex / Grid container), Flex item and Grid item are authorable per state (display stays Default-only).
 const STATE_HIDDEN: Partial<Record<InspectorSubsectionId, string>> = {
-  layout:
-    "Content layout can’t be saved per state yet: the project format stores Flex/Grid container settings for Default only. Switch to Default to change it.",
-  flexChild:
-    "Flex item settings can’t be saved per state yet: the project format stores them for Default only. Switch to Default to change them.",
-  gridChild:
-    "Grid item placement can’t be saved per state yet: the project format stores it for Default only. Switch to Default to change it.",
   transition:
     "Transitions per state arrive with motion authoring (BC-17.11); set the transition in Default.",
   counters:
@@ -399,18 +394,20 @@ export function stateSubsectionReason(
  * store boundary refuses with (stateGeometryLimits), so search, the
  * sections and the store agree.
  */
-function fieldStateLimit(fieldId: string): StateGeometryLimit | undefined {
-  if (["width", "height", "aspectRatio", "resizeProportions"].includes(fieldId))
-    return "size";
+function fieldStateLimits(fieldId: string): readonly StateGeometryLimit[] {
+  // BC-17.7.E: Width/Height/aspect ratio are authorable in a state except under Free layout; the lock belongs to canvas resize (OD-1).
+  if (fieldId === "resizeProportions") return ["canvasResize"];
+  if (["width", "height", "aspectRatio"].includes(fieldId))
+    return ["size", "freeContainerSize"];
   if (
     /^(min|max)(Width|Height)$/.test(fieldId) ||
     /^(min|max)?(inline|block|Inline|Block)Size$/.test(fieldId)
   )
-    return "sizeLimits";
-  if (fieldId === "margin" || fieldId.startsWith("margin-")) return "margin";
-  if (fieldId === "padding" || fieldId.startsWith("padding-")) return "padding";
-  if (fieldId === "borderWidth") return "borderWidth";
-  return undefined;
+    return ["sizeLimits"];
+  if (fieldId === "margin" || fieldId.startsWith("margin-")) return ["margin"];
+  if (fieldId === "padding" || fieldId.startsWith("padding-")) return ["padding"];
+  if (fieldId === "borderWidth") return ["borderWidth"];
+  return [];
 }
 
 export function stateFieldLimitReason(
@@ -419,11 +416,11 @@ export function stateFieldLimitReason(
   condition: StyleCondition | null,
   target: StyleTargetId = "element",
 ): string | undefined {
-  const limit = fieldStateLimit(fieldId);
-  if (!limit || (!condition && target === "element")) return undefined;
+  const limits = fieldStateLimits(fieldId);
+  if (limits.length === 0 || (!condition && target === "element")) return undefined;
   for (const { node, parent } of entries) {
-    const reason = stateGeometryLimits(node, parent, condition, target)[limit];
-    if (reason) return reason;
+    const found = stateGeometryLimits(node, parent, condition, target);
+    for (const limit of limits) if (found[limit]) return found[limit];
   }
   return undefined;
 }

@@ -107,12 +107,15 @@ describe("state geometry limits in the Inspector (QA-02)", () => {
     expect(unavailable).toHaveTextContent("position and size are owned by its geometry");
   });
 
-  it("a Flow element in Hover: Width/Height read the format limitation; its size limits stay editable", () => {
+  // BC-17.7.E: a Flow element's Width/Height are per-state (the format limitation is gone); only canvas resize stays Default-only.
+  it("a Flow element in Hover: Width/Height and its size limits are editable; the resize lock reads the OD-1 hint", () => {
     load([{ id: "p", tag: "p", text: "Flow" }], ["p"]);
     render(<Single id="p" parentLayoutMode="flow" />);
     search("width");
-    const unavailable = screen.getByRole("list", { name: "Matching properties not available here" });
-    expect(unavailable).toHaveTextContent("can't be saved per state yet");
+    expect(screen.getByLabelText("Width")).toBeInTheDocument();
     expect(screen.getByLabelText("Min Width")).toBeInTheDocument();
+    search("lock resize proportions");
+    const unavailable = screen.getByRole("list", { name: "Matching properties not available here" });
+    expect(unavailable).toHaveTextContent("Resize in Default, or set this state's size in the Inspector");
   });
 });

@@ -29,7 +29,7 @@ import { isSizeLength } from "@/features/editor/types/sizing";
 import { getEffectiveAspectRatioLocked } from "@/features/editor/rules/elementCapabilities";
 import { evaluateContextCapability } from "@/features/editor/rules/stylingContextPredicates";
 import { findNodeById, findParentId } from "@/features/editor/utils/findNodeById";
-import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import { useEditorStore, stateResizeRefusal } from "@/features/editor/stores/useEditorStore";
 import { describeStyleLockNotice, getStyleProtection } from "@/features/editor/rules/styleProtection";
 import { getLayoutMode, getResizeConstraintsForTag, type ElementResizeConstraints } from "@/features/editor/types/layout";
 import { TRANSFORM_ANCESTOR_BLOCKED_NOTICE, getTransformBlockingAncestor } from "@/features/editor/rules/transformGeometrySafety";
@@ -245,6 +245,12 @@ export function useResizeSession(
         const protection = getStyleProtection(store.document, nodeId);
         if (protection.protected) {
           store.showEditorNotice(describeStyleLockNotice([protection], false));
+          return;
+        }
+        // BC-17.7.E (OD-1 Option C): canvas resize is Default-only — no gesture (and no history step) starts in a state.
+        const stateRefusal = stateResizeRefusal(store, [nodeId]);
+        if (stateRefusal) {
+          store.showEditorNotice(stateRefusal);
           return;
         }
 

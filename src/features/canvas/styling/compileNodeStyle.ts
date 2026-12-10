@@ -1,4 +1,6 @@
 import type { CSSProperties } from "react";
+import type { ElementStyleContext } from "@/features/canvas/types/elementStyleRecipe";
+import { conditionalGeometryStyle, hasConditionalGeometry } from "@/features/canvas/styling/conditionalGeometryDeclarations";
 import { STRETCH_DECLARATION_VALUES, STRETCH_SIZING_PROPERTIES } from "@/features/editor/types/sizing";
 import { keyframeRefsOf } from "@/features/canvas/styling/keyframes";
 import { escapeCssString } from "@/features/canvas/styling/cssEscape";
@@ -499,10 +501,15 @@ function combinationDeclarations(
 function compileRules(
   input: CompileNodeStyleInput,
   groupContext: GroupDeclarationContext,
+  recipeContext: ElementStyleContext,
   inactive: InactiveStyling | undefined,
   report: (diagnostic: StyleDiagnostic) => void,
 ): StyleIrRule[] {
   const { node } = input;
+  // BC-17.7.E: the Default recipe a conditional sizing/layout rule is compared with (once per node, only when needed).
+  let defaultRecipeStyle: CSSProperties | undefined;
+  const defaultStyle = () =>
+    (defaultRecipeStyle ??= resolveNodeStyleRecipe(node, recipeContext).style);
   const rules: StyleIrRule[] = [];
   const inactiveRules = new Set(inactive?.rules.map((entry) => entry.ruleId));
   // BC-17.7.B (OD-3, QA-02): the Default container typography bridge. Emitted in
@@ -635,7 +642,11 @@ function compileRules(
     const combinations = clampPlan.filter(
       (combination) => combination.after?.id === rule.id,
     );
-    const declarations = [
+    // BC-17.7.E: conditional sizing and layout go through the Default recipe (conditionalGeometryDeclarations);
+    // the size limits then print there, so they aren't printed a second time by their own resolver.
+    const geometry = hasConditionalGeometry(groups);
+    const { sizeConstraints, ...otherBoxGroups } = boxGroups;
+    const declarations = expandStretchFallbacks([
       // BC-17.7.B: the format 4.3 typography.
       ...validatedFoundation(
         node.id,
@@ -644,19 +655,28 @@ function compileRules(
       ),
       ...validatedDeclarations(
         node.id,
-        physicalGroupStyle(node, boxGroups, groupContext),
+        physicalGroupStyle(node, geometry ? otherBoxGroups : { ...otherBoxGroups, ...(sizeConstraints ? { sizeConstraints } : {}) }, groupContext),
         report,
         input.resolveUrl,
       ),
+      ...(geometry
+        ? validatedDeclarations(
+            node.id,
+            conditionalGeometryStyle(node, groups, rule.target, recipeContext, rule.target === "element" ? defaultStyle() : {}),
+            report,
+          )
+        : []),
       ...validatedFoundation(
         node.id,
         foundationDeclarations(boxGroups, groupContext, {
           logicalInsets: true,
           logicalSize: true,
+          // BC-17.7.E: typed logical sizes are conditional sizing too (B2-OD-2: stored typed values now print).
+          typedSizes: true,
         }),
         report,
       ),
-    ];
+    ]);
     // The clamp is printed last (after this rule's own block display).
     for (const combination of combinations)
       if (combination.inline)
@@ -943,7 +963,7 @@ export function compileNodeStyle(input: CompileNodeStyleInput): NodeStyleIR {
 
   if (input.only !== "base")
     try {
-      rules.push(...compileRules(input, groupContext, inactive, report));
+      rules.push(...compileRules(input, groupContext, context, inactive, report));
     } catch (error) {
       report({
         nodeId: node.id,

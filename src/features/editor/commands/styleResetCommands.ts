@@ -164,7 +164,7 @@ export type StylingResetScope =
   /** Everything: every base group, the outline group, and every style rule (active and inactive). */
   | { kind: "all" };
 
-/** The StyleRule groups each CSS-clipboard group holds (non-rule groups — content layout, Flex/Grid item, SVG paint — have none). */
+/** The StyleRule groups each CSS-clipboard group holds (BC-17.7.E: Size, content layout and Flex/Grid item included; SVG paint has none). */
 export const RULE_GROUPS_OF: Partial<
   Record<StyleGroupKey, readonly StyleRuleGroupKey[]>
 > = {
@@ -180,7 +180,10 @@ export const RULE_GROUPS_OF: Partial<
   display: ["display"],
   position: ["position"],
   spacing: ["spacing"],
-  size: ["sizeConstraints", "logicalSize"],
+  size: ["size", "aspectRatio", "sizeConstraints", "logicalSize"],
+  layout: ["flowLayout"],
+  flexChild: ["flexChild"],
+  gridChild: ["gridChild"],
   mediaFit: ["mediaFit"],
   counters: ["counters"],
   outline: ["outline"],

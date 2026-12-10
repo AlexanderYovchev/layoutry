@@ -234,7 +234,12 @@ and that 100,000-level nested JSON is rejected without a stack overflow.
   borderImage. Until their BC-17.7 stage these are persisted-only: kept,
   validated and round-tripped, but not rendered or offered (a stored rule
   holding them is inactive with the reason "awaiting-stage"; the Inspector
-  shows a "saved value" note instead of overwriting one). Scroll padding
+  shows a "saved value" note instead of overwriting one). BC-17.7.E
+  activated the rule groups size, aspectRatio, flowLayout, flexChild and
+  gridChild (rendered, authored in the Inspector; format unchanged). Under
+  B2-OD-2 the typed size limits and typed logical sizes a rule already
+  stored now print too; columns, scroll and borderImage stay persisted-only
+  until BC-17.7.F / G. Scroll padding
   is non-negative, scroll margin signed (A.1). Frozen fixtures:
   `project-4.2-flow-sizes.layoutry` (a 4.2 original with its 6b9a041
   export files) and `project-4.3-styling-model.layoutry`.
@@ -314,8 +319,9 @@ automatically** (B2-OD-2, Option A, approved in BC-17.7.B.2.1):
   author them through their controls, but they preserved them when opening
   and saving externally authored projects.
 
-Precedent and evidence: BC-17.7.B (persisted-only typography activated) and
-BC-17.7.B.2 (pseudo-element allow-lists widened). The historical 4.4
+Precedent and evidence: BC-17.7.B (persisted-only typography activated),
+BC-17.7.B.2 (pseudo-element allow-lists widened) and BC-17.7.E (state-rule
+sizing and layout groups, typed rule size limits and logical sizes). The historical 4.4
 fixture comparison is in
 `docs/reports/BC-17.7.B.2.1-evidence/activation/`.
 

@@ -11,6 +11,11 @@ import {
   describeCondition,
 } from "@/features/editor/commands/stateStylingCommands";
 import { resolveAncestorScope } from "@/features/editor/rules/inactiveStyling";
+import {
+  completeRuleFlexChild,
+  completeRuleFlowLayout,
+  completeRuleGridChild,
+} from "@/features/editor/commands/ruleLayoutRecords";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import { isProgressIndeterminate } from "@/features/editor/types/progress";
 import {
@@ -55,6 +60,8 @@ const WHOLE_GROUPS: ReadonlySet<StyleRuleGroupKey> = new Set([
   "boxShadow",
   "transition",
   "counters",
+  // BC-17.7.E: aspect-ratio is one property.
+  "aspectRatio",
 ]);
 
 /** Groups whose record fields (per side / per corner) are separate properties. */
@@ -64,6 +71,21 @@ const PER_SIDE_GROUPS: ReadonlySet<StyleRuleGroupKey> = new Set([
   "borderRadius",
   "position",
   "logicalSize",
+  // BC-17.7.E: the container layout's flex / grid records (their fields are separate properties).
+  "flowLayout",
+]);
+
+/** BC-17.7.E: a grid's template / subgrid hold one CSS property per axis. */
+const AXIS_RECORD_FIELDS: ReadonlySet<string> = new Set(["template", "subgrid"]);
+/** BC-17.7.E: a grid item's lines and area are one placement (grid-area / grid-column / grid-row overlap). */
+const GRID_PLACEMENT_FIELDS: ReadonlySet<string> = new Set([
+  "columnStart",
+  "columnSpan",
+  "columnEnd",
+  "rowStart",
+  "rowSpan",
+  "rowEnd",
+  "area",
 ]);
 
 function unitOf(group: StyleRuleGroupKey, field: string): string {
@@ -76,6 +98,8 @@ function unitOf(group: StyleRuleGroupKey, field: string): string {
     return "background-image";
   if (group === "background" && ["size", "customSize"].includes(field))
     return "background-size";
+  if (group === "gridChild" && GRID_PLACEMENT_FIELDS.has(field))
+    return "gridChild.placement";
   return `${group}.${field}`;
 }
 
@@ -108,14 +132,27 @@ function leavesOf(groups: StyleRuleGroups): Leaf[] {
     for (const [field, fieldValue] of Object.entries(value)) {
       if (fieldValue === undefined) continue;
       if (PER_SIDE_GROUPS.has(group) && isRecord(fieldValue)) {
-        for (const [side, sideValue] of Object.entries(fieldValue))
-          if (sideValue !== undefined)
-            leaves.push({
-              group,
-              path: [field, side],
-              unit: `${group}.${field}.${side}`,
-              value: sideValue,
-            });
+        for (const [side, sideValue] of Object.entries(fieldValue)) {
+          if (sideValue === undefined) continue;
+          // BC-17.7.E: flowLayout.grid.template.columns — one property per axis.
+          if (group === "flowLayout" && AXIS_RECORD_FIELDS.has(side) && isRecord(sideValue)) {
+            for (const [axis, axisValue] of Object.entries(sideValue))
+              if (axisValue !== undefined)
+                leaves.push({
+                  group,
+                  path: [field, side, axis],
+                  unit: `${group}.${field}.${side}.${axis}`,
+                  value: axisValue,
+                });
+            continue;
+          }
+          leaves.push({
+            group,
+            path: [field, side],
+            unit: `${group}.${field}.${side}`,
+            value: sideValue,
+          });
+        }
         continue;
       }
       leaves.push({
@@ -201,15 +238,15 @@ function assign(target: Record<string, unknown>, leaf: Leaf) {
     target[leaf.group] = structuredClone(leaf.value);
     return;
   }
-  const record = recordAt(target[leaf.group]);
-  if (leaf.path.length === 1)
-    record[leaf.path[0]] = structuredClone(leaf.value);
-  else {
-    const inner = recordAt(record[leaf.path[0]]);
-    inner[leaf.path[1]] = structuredClone(leaf.value);
-    record[leaf.path[0]] = inner;
-  }
-  target[leaf.group] = record;
+  target[leaf.group] = assignedAt(target[leaf.group], leaf.path, leaf.value);
+}
+
+/** `value` with `leaf` set at `path` (records copied, never mutated). */
+function assignedAt(container: unknown, path: readonly string[], leaf: unknown): Record<string, unknown> {
+  const record = recordAt(container);
+  const [head, ...rest] = path;
+  record[head] = rest.length === 0 ? structuredClone(leaf) : assignedAt(record[head], rest, leaf);
+  return record;
 }
 
 /**
@@ -332,12 +369,29 @@ export function effectiveStateStyling(
   return { units, groups: effective, unknownGroups };
 }
 
-/** The element with its effective groups in place of its authored ones (for value comparison only). */
+/**
+ * The element with its effective groups in place of its authored ones (for
+ * value comparison only). BC-17.7.E: the effective layout records are
+ * completed like a projected state (ruleLayoutRecords): the display mode
+ * stays the element's own (Default-only).
+ */
 export function effectiveStateNode(
   node: EditorElementNode,
   effective: EffectiveStateStyling,
 ): EditorElementNode {
   const result: EditorElementNode = { ...node };
   for (const key of PROJECTED_STYLE_GROUP_KEYS) delete result[key];
-  return { ...result, ...projectedGroupsOf(effective.groups) };
+  delete result.flowOffset;
+  Object.assign(result, projectedGroupsOf(effective.groups));
+  // Default already sits under every leaf of the effective groups, so they complete against an element without records.
+  const bare: EditorElementNode = { ...node };
+  delete bare.flexChild;
+  delete bare.gridChild;
+  const flowLayout = completeRuleFlowLayout(node, effective.groups.flowLayout);
+  if (flowLayout) result.flowLayout = flowLayout;
+  const flexChild = completeRuleFlexChild(bare, effective.groups.flexChild);
+  if (flexChild) result.flexChild = flexChild;
+  const gridChild = completeRuleGridChild(bare, effective.groups.gridChild);
+  if (gridChild) result.gridChild = gridChild;
+  return result;
 }

@@ -150,6 +150,13 @@ function elementGroups(
     [capabilities.supportsMediaFit, "mediaFit"],
     [capabilities.resizableX || capabilities.resizableY, "sizeConstraints"],
     [capabilities.resizableX || capabilities.resizableY, "logicalSize"],
+    // BC-17.7.E — conditional sizing and layout (Report: Implementation-and-Capability-Coverage §2).
+    [capabilities.resizableX || capabilities.resizableY, "size"],
+    [capabilities.supportsAspectRatio, "aspectRatio"],
+    // Only containers lay out children (the same rule as the Inspector's Content Layout subsection).
+    [capabilities.supportsChildLayout && capabilities.canContainChildren, "flowLayout"],
+    [capabilities.selectable && profile !== "option", "flexChild"],
+    [capabilities.selectable && profile !== "option", "gridChild"],
   ];
   for (const [supported, group] of flags) if (supported) groups.add(group);
   if (profile !== "option") {
@@ -355,8 +362,9 @@ function withMultilinePlaceholderFields(
 const NON_ELEMENT_TARGET_GROUPS: Readonly<
   Record<Exclude<StyleTargetId, "element">, TargetGroups>
 > = {
-  before: { groups: BOX_GROUPS, fields: BEFORE_AFTER_FIELDS },
-  after: { groups: BOX_GROUPS, fields: BEFORE_AFTER_FIELDS },
+  // BC-17.7.E: ::before/::after are box-generating, so their own width, height and aspect ratio apply (not the structural/role targets).
+  before: { groups: [...BOX_GROUPS, "size", "aspectRatio"], fields: BEFORE_AFTER_FIELDS },
+  after: { groups: [...BOX_GROUPS, "size", "aspectRatio"], fields: BEFORE_AFTER_FIELDS },
   placeholder: {
     groups: ["typography", "filters"],
     fields: {

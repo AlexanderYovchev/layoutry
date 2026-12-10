@@ -1,0 +1,5 @@
+223a224,227
+> 
+> .ly-node-2:where(:hover) {
+>   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+> }

@@ -591,8 +591,8 @@ const transformSchema = z.strictObject({
 // --- Project format 4, revision 0 (BC-17.2): the styling foundation -------
 // Local structure here; document-wide rules in rules/stylingIntegrity.ts.
 
-/** A rule's groups: the same schemas as the base groups above. */
-const styleRuleGroupsSchema = z.strictObject({
+/** A rule's groups: the same schemas as the base groups above. BC-17.7.E: exported so a state write is validated with the saved-file contract before mutation. */
+export const styleRuleGroupsSchema = z.strictObject({
   typography: typographySchema.optional(),
   background: backgroundSchema.optional(),
   border: borderSchema.optional(),

@@ -55,3 +55,32 @@ export function findAncestorChain(
   }
   return chain;
 }
+
+/** A node found by findNodesWithParents, with its immediate parent (undefined for the root). */
+export interface NodeWithParent {
+  node: EditorElementNode;
+  parent: EditorElementNode | undefined;
+}
+
+/**
+ * BC-17.7.E — every node whose id is in `ids`, with its parent, from ONE
+ * depth-first walk (stopping once all are found). Replaces a findNodeById +
+ * findParentId pair per id, which is O(n²) for a large multi-selection and
+ * ran in store selectors on every update. Ids not in the document are absent.
+ */
+export function findNodesWithParents(
+  root: EditorElementNode,
+  ids: ReadonlySet<string>,
+): Map<string, NodeWithParent> {
+  const found = new Map<string, NodeWithParent>();
+  const stack: NodeWithParent[] = [{ node: root, parent: undefined }];
+  while (stack.length > 0 && found.size < ids.size) {
+    const entry = stack.pop();
+    if (!entry) break;
+    if (ids.has(entry.node.id)) found.set(entry.node.id, entry);
+    const children = entry.node.children ?? [];
+    for (let index = children.length - 1; index >= 0; index -= 1)
+      stack.push({ node: children[index], parent: entry.node });
+  }
+  return found;
+}

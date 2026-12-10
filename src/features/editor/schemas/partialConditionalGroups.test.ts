@@ -400,18 +400,25 @@ describe("A-QA-02: authored partial data is never silently deleted or completed"
     expect(after.groups).toEqual({ ...kept, typography: { color: "#ff0000" } });
   });
 
-  it("a section reset in the state keeps them; resetting the whole state removes the rule (explicit reset ≠ omitted field)", () => {
+  it("a section reset in the state keeps the other sections' groups; resetting the whole state removes the rule (explicit reset ≠ omitted field)", () => {
     const document = withRules([
       rule("r1", { ...kept, typography: { color: "#00ff00" } }),
     ]);
     const sectionReset = resetStyling(document, ["item"], {
       kind: "groups",
-      groups: ["typography", "size", "gridChild"],
+      groups: ["typography"],
       condition: hover,
     });
     expect(sectionReset.children![0].children![0].styleRules).toEqual([
       rule("r1", kept),
     ]);
+    // BC-17.7.E (E-R2): Size and Grid item are state sections now — their own reset removes their groups.
+    const sizeAndItemReset = resetStyling(sectionReset, ["item"], {
+      kind: "groups",
+      groups: ["size", "gridChild"],
+      condition: hover,
+    });
+    expect(sizeAndItemReset.children![0].children![0].styleRules).toBeUndefined();
     const stateReset = resetStyling(document, ["item"], {
       kind: "state",
       condition: hover,

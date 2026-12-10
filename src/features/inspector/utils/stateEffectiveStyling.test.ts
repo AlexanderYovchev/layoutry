@@ -150,3 +150,49 @@ describe("component ancestor scope (QA-05)", () => {
     expect(view(input, COMPONENT_FOCUS_WITHIN, [page, card, row]).node.transform).toBeUndefined();
   });
 });
+
+describe("BC-17.7.E: conditional sizing and layout in the effective cascade", () => {
+  const FOCUS: StyleCondition = { self: ["focus-visible"] };
+  const grid = {
+    display: "grid" as const,
+    grid: { columns: 2 as const, rows: "auto" as const, rowGap: 0, columnGap: 0 },
+  };
+  const box = (extra: Partial<EditorElementNode> = {}): EditorElementNode => ({ id: "g", tag: "div", children: [], flowLayout: grid, ...extra });
+
+  it("D3 per property: Hover's width and Focus's height both apply when both are forced; Default fills the rest", () => {
+    const node = box({
+      size: { width: { value: 100, unit: "px" }, height: { value: 50, unit: "px" } },
+      styleRules: [rule("h", HOVER, { size: { width: { value: 200, unit: "px" } } }), rule("f", FOCUS, { size: { height: { value: 80, unit: "px" } } })],
+    });
+    const result = effectiveStateStyling(node, [], null, "element", new Map([["g", ["hover", "focus-visible"]]]));
+    expect(effectiveStateNode(node, result).size).toEqual({ width: { value: 200, unit: "px" }, height: { value: 80, unit: "px" } });
+  });
+
+  it("a grid field and one template axis cascade per property; the display stays Default's", () => {
+    const node = box({
+      flowLayout: { display: "grid", grid: { ...grid.grid, template: { rows: [{ id: "r", kind: "track", size: { kind: "fr", fr: 1 } }] } } },
+      styleRules: [rule("h", HOVER, { flowLayout: { grid: { justifyItems: "center", template: { columns: [{ id: "c", kind: "track", size: { kind: "fr", fr: 2 } }] } } } })],
+    });
+    const effective = effectiveStateNode(node, effectiveStateStyling(node, [], HOVER));
+    expect(effective.flowLayout?.display).toBe("grid");
+    expect(effective.flowLayout?.grid?.justifyItems).toBe("center");
+    expect(effective.flowLayout?.grid?.template?.rows).toHaveLength(1);
+    expect(effective.flowLayout?.grid?.template?.columns).toHaveLength(1);
+  });
+
+  it("a grid item's lines and area are one placement unit (a later state's area replaces an earlier state's lines)", () => {
+    const node = el("i", {
+      styleRules: [rule("h", HOVER, { gridChild: { columnStart: 2 } }), rule("f", FOCUS, { gridChild: { area: "main" } })],
+    });
+    const result = effectiveStateStyling(node, [], null, "element", new Map([["i", ["hover", "focus-visible"]]]));
+    expect(effectiveStateNode(node, result).gridChild).toEqual({ columnStart: "auto", columnSpan: 1, rowStart: "auto", rowSpan: 1, area: "main" });
+  });
+
+  it("aspect ratio is one property: the winning source supplies it whole", () => {
+    const node = el("a", {
+      aspectRatio: { mode: "ratio", width: 16, height: 9 },
+      styleRules: [rule("h", HOVER, { aspectRatio: { mode: "auto" } })],
+    });
+    expect(effectiveStateNode(node, effectiveStateStyling(node, [], HOVER)).aspectRatio).toEqual({ mode: "auto" });
+  });
+});

@@ -1,0 +1,91 @@
+BC-17.7.E evidence manifest (2026-12-09)
+Paths are repository-relative. No local paths, personal information or
+secrets (scanned). Every file here is intended to be tracked; `git
+check-ignore` reports none of them ignored. The narrative reports
+(docs/reports/*.txt outside this folder) are gitignored by policy, which is
+why snapshots/ exists.
+
+Code under test: the working tree on top of f9a3a6c (BC-17.7.D.1.2,
+committed). "baseline" = f9a3a6c, built in a throwaway git worktree (its
+own next.config.ts carried turbopack.root for the build only; removed with
+the worktree). "Stage E" / "current" = this uncommitted working tree.
+
+----------------------------------------------------------------------
+snapshots/
+----------------------------------------------------------------------
+Property-Capability-and-Requirement-Matrix.snapshot.txt
+  verbatim copy of docs/reports/BC-17.7.A.1-Property-Capability-and-
+  Requirement-Matrix.txt with the BC-17.7.E addendum (§8 groups
+  functional; E-R1/E-R2/E-R3 closed; OD-1 Option C).
+Owner-Decision-Register.snapshot.txt
+  verbatim copy of docs/reports/BC-17.7.1-Owner-Decisions.txt with the
+  BC-17.7.E addendum (OD-1 implemented; decisions E-D1…E-D8 taken without
+  the owner; no decision pending).
+
+----------------------------------------------------------------------
+browser/  (Chromium, Firefox, WebKit; production build; final run)
+----------------------------------------------------------------------
+source: e2e/conditional-sizing-layout.spec.ts, run against `next start`
+of the final tree with a throwaway config (the committed
+playwright.config.ts plus chromium / firefox / webkit projects; deleted).
+<engine>-parity.json
+  design / preview / export: rendered hover geometry (card width/height,
+  aspect-ratio height, Flex direction stack offset, Grid item width, Flex
+  item width), equal within 1 px across the three surfaces; d3: the
+  curated Hover + Checked compound (24 px, equal to Default) beats Hover
+  (48 px) in Design and on the exported page.
+<engine>-multi-inactive.json
+  multi: Hover Width 250 on two elements, one Undo → 100 / 140;
+  inactive: Flex-item grow under a Block parent stays 60 px (notice
+  shown), and renders after the parent becomes Flex in Default.
+<engine>-od1.json
+  freeMoveInState: a Free child moved 40 px in Hover (no handles);
+  defaultResize: a 40 px drag in Default commits 240 px; Hover keeps 320.
+
+----------------------------------------------------------------------
+regression/
+----------------------------------------------------------------------
+three-engine-final-run-counts.txt
+  per spec × engine pass counts of the final run (84 passed, 0 failed):
+  conditional-sizing-layout, state-styling-corrections, state-styling,
+  sizing-stage-d, -d1, -d11, -d12, free-snap-resizing.
+three-engine-regression-run1-counts.txt
+  the first regression run (72 passed, 3 failed: QA-04 in each engine,
+  which resized inside Hover — forbidden by OD-1 Option C; the test was
+  updated, see the Test-and-Verification report §2).
+<engine>-gesture-isolation.json
+  source: e2e/state-styling-corrections.spec.ts QA-04 (final run):
+  static width at move pointer-down and mid-gesture in Hover, 0 handles
+  in the state, committed width of the Default resize.
+
+----------------------------------------------------------------------
+activation/  (B2-OD-2: newly active stored data)
+----------------------------------------------------------------------
+For the two frozen fixtures that hold rule data Stage E activates
+(test/fixtures/persistence/project-4.3-styling-model.layoutry and
+project-4.5-grid-min.layoutry): the separate-mode export stylesheet from
+the baseline (*.baseline-f9a3a6c.styles.css) and Stage E
+(*.stage-e.styles.css), their diff (*.styles.diff: only new :hover rules),
+and html-identity.txt (index.html byte-identical in both). Produced by a
+temporary Vitest script calling parseProjectFile + exportHtmlCss in each
+tree (deleted).
+
+----------------------------------------------------------------------
+perf/  (Chromium, production builds, --workers=1, interleaved)
+----------------------------------------------------------------------
+source: e2e/perf/conditional-sizing-layout.spec.ts (LAYOUTRY_PERF=1),
+identical file in both trees.
+baseline-1..3.json, current-1..3.json — the final runs; summary.json —
+  aggregated (30 samples per switch direction per tree; 9 Width writes).
+  Fields: switchOne / switchThousand {latencyMs, canvasGetComputedStyle
+  PerSwitch, stylesheetWritesPerSwitch, raw (alternating Hover, Default)},
+  selectThousandMs, widthOne / widthThousand {runs: writeMs, undoMs,
+  write/undoStylesheetWrites} ("skipped" at baseline: no control).
+superseded-hover-artifact/ — run set 1, DISCARDED: the pointer rested on
+  a resize handle that OD-1 hides in a state, so every switch also changed
+  the canvas hover (whole-tree re-render); one current run overlapped a
+  debug run; the Width write was timed from Enter instead of from typing.
+  current-0-uncommitted-write-timing.json is the first exploratory run.
+superseded-pre-fix/ — run set 2, before the O(n²) selector fix (E-F2);
+  its summary.json shows the +27% / +18% regression that the fix removed
+  for → Hover.

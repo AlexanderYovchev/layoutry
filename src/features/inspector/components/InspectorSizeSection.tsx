@@ -12,7 +12,8 @@ import { InspectorResizeLockToggle } from "@/features/inspector/components/Inspe
 import { InspectorSection } from "@/features/inspector/components/InspectorSection";
 import { InspectorStateLimitNote } from "@/features/inspector/components/InspectorStateLimitNote";
 import { useStateGeometryLimits } from "@/features/inspector/hooks/useStateGeometryLimits";
-import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import { selectStylingTarget, useEditorStore } from "@/features/editor/stores/useEditorStore";
+import { getStylingCapabilities } from "@/features/editor/rules/stylingRegistry";
 import { useRenderedNodeSize } from "@/features/editor/hooks/useRenderedNodeSize";
 import { getEffectiveAspectRatioLocked } from "@/features/editor/rules/elementCapabilities";
 import { constraintPx, getSizeConstraints, isValidSizeConstraintValue, withSizeConstraintField, type SizeConstraints } from "@/features/editor/types/sizeConstraints";
@@ -114,6 +115,12 @@ const CONSTRAINT_TOLERANCE_PX = 1;
  * Resize Proportions: BC-17.7.D's Canvas resize honours the lock on Flow
  * corner handles as well as Free ones (useResizeSession), so the toggle
  * shows for every element outside a state.
+ *
+ * BC-17.7.E: in a state (or on ::before / ::after) Width, Height and the
+ * aspect ratio show and write the state's own values (stateMode, the
+ * projected node), except where Free layout owns the geometry
+ * (stateGeometryLimits). Canvas resize and its lock stay Default-only
+ * (OD-1 Option C), with the hint in their place.
  */
 export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: InspectorSizeSectionProps) {
   const fanOutIds = useFanOutIds();
@@ -125,6 +132,7 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
   const setFreeChildGeometry = useEditorStore((state) => state.setFreeChildGeometry);
   const setSizeConstraints = useEditorStore((state) => state.setSizeConstraints);
   const setAspectRatioLocked = useEditorStore((state) => state.setAspectRatioLocked);
+  const target = useEditorStore(selectStylingTarget);
 
   const freeGeometry = isFreeChild ? node.freeLayout : undefined;
   const renderedSize = useRenderedNodeSize(!isFreeChild ? node.id : null);
@@ -211,10 +219,17 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
 
   if (isFreeChild && !freeGeometry) return null;
 
+  // BC-17.7.E: a state shows (and writes) its own width, height and aspect ratio, except where Free layout owns the geometry.
+  const sizeLimit = stateMode ? (stateLimits.size ?? stateLimits.freeContainerSize) : undefined;
+  // A structural target (first/last item…) takes size limits but not its own width/height (registry).
+  const targetGroups = getStylingCapabilities(node)?.targets.get(target)?.groups;
+  const showSize = !stateMode || (sizeLimit === undefined && targetGroups?.has("size") === true);
+  const showAspect = !stateMode || (sizeLimit === undefined && targetGroups?.has("aspectRatio") === true);
+
   return (
     <InspectorSection cssGroup="size" label="Size" defaultOpen>
       {/* One reset scope for the pair: "Reset size" covers both fields (an open edit in either is discarded, and a keyboard reset lands on Width). */}
-      {!stateMode && (<>
+      {showSize && (<>
       <div {...resetScopeProps} className="flex flex-col gap-1.5">
       {!isFreeChild && (
         <div className="flex items-center justify-between gap-2">
@@ -267,7 +282,7 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
         </p>
       )}
       </>)}
-      {stateMode && stateLimits.size && <InspectorStateLimitNote label="Width and height" reason={stateLimits.size} />}
+      {sizeLimit && <InspectorStateLimitNote label="Width and height" reason={sizeLimit} />}
       {stateLimits.sizeLimits && <InspectorStateLimitNote label="Size limits" reason={stateLimits.sizeLimits} />}
 
       {!stateLimits.sizeLimits && (<>
@@ -308,8 +323,9 @@ export function InspectorSizeSection({ node, isFreeChild, stateMode = false }: I
         })}
       </div>
 
-      {!stateMode && <InspectorAspectRatioFields node={node} />}
+      {showAspect && <InspectorAspectRatioFields node={node} />}
 
+      {stateMode && stateLimits.canvasResize && <InspectorStateLimitNote label="Canvas resize" reason={stateLimits.canvasResize} />}
       {!stateMode && (
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="text-zinc-500 dark:text-zinc-400">Lock resize proportions</span>

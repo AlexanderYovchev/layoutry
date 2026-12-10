@@ -1,8 +1,13 @@
 import {
+  getFlowLayoutSettings,
+} from "@/features/editor/types/flowLayout";
+import { getLayoutMode } from "@/features/editor/types/layout";
+import {
   COUNTER_STATE_LIMITATION,
   DEFAULT_STATE_ONLY_TYPOGRAPHY_FIELDS,
   DIRECTION_STATE_LIMITATION,
   evaluateContextCapability,
+  parentLayoutOf,
   type StylingApplicability,
 } from "@/features/editor/rules/stylingContextPredicates";
 import {
@@ -131,6 +136,9 @@ export function computeInactiveStyling(
     );
     if (!isDefaultCondition(rule.condition))
       result.fields.push(...defaultStateOnlyInactivity(rule));
+    // BC-17.7.E: conditional sizing and layout that the element's current context doesn't use (kept, explained).
+    if (rule.target === "element")
+      result.fields.push(...conditionalLayoutInactivity(rule, node, parent));
     // BC-17.7.B.2: and the ::before / ::after generated boxes.
     if (
       rule.target === "element" ||
@@ -440,5 +448,62 @@ function defaultStateOnlyInactivity(rule: StyleRule): InactiveField[] {
       reason: "context-limitation",
       message: COUNTER_STATE_LIMITATION,
     });
+  return fields;
+}
+
+/** BC-17.7.E — why kept conditional layout data doesn't apply in the element's current context. */
+export const CONDITIONAL_LAYOUT_REASONS = {
+  flexDisplay:
+    "Flex container settings apply while this element's Display (set in Default) is Flex. They are kept and apply again when it is.",
+  gridDisplay:
+    "Grid container settings apply while this element's Display (set in Default) is Grid. They are kept and apply again when it is.",
+  freeContainer:
+    "A Free-layout container places its children by their own geometry, so Flex and Grid settings don't apply. They are kept and apply again in Flow layout.",
+  flexItem:
+    "Flex item settings apply while the parent is a Flex container. They are kept and apply again when it is.",
+  gridItem:
+    "Grid item settings apply while the parent is a Grid container. They are kept and apply again when it is.",
+  freeChildSize:
+    "A Free-layout child's position and size are owned by its geometry, so a state's width, height and aspect ratio don't apply. They are kept and apply again outside Free layout.",
+  freeContainerSize:
+    "A Free-layout container keeps its children inside it with its Default size, so a state's width, height and aspect ratio don't apply. They are kept and apply again in Flow layout.",
+} as const;
+
+function conditionalLayoutInactivity(
+  rule: StyleRule,
+  node: EditorElementNode,
+  parent: EditorElementNode | undefined,
+): InactiveField[] {
+  const source: StylingSource = { kind: "rule", ruleId: rule.id };
+  const fields: InactiveField[] = [];
+  const push = (group: StyleRuleGroupKey, message: string, field?: string) =>
+    fields.push({ source, group, ...(field ? { field } : {}), reason: "context-inapplicable", message });
+  const groups = rule.groups;
+  const freeContainer = getLayoutMode(node) === "free";
+  const parentLayout = parentLayoutOf(parent);
+  if (groups.flowLayout) {
+    const display = getFlowLayoutSettings(node).display;
+    if (freeContainer) push("flowLayout", CONDITIONAL_LAYOUT_REASONS.freeContainer);
+    else {
+      if (groups.flowLayout.flex && display !== "flex")
+        push("flowLayout", CONDITIONAL_LAYOUT_REASONS.flexDisplay, "flex");
+      if (groups.flowLayout.grid && display !== "grid")
+        push("flowLayout", CONDITIONAL_LAYOUT_REASONS.gridDisplay, "grid");
+    }
+  }
+  if (groups.flexChild && parentLayout !== "flex")
+    push("flexChild", CONDITIONAL_LAYOUT_REASONS.flexItem);
+  if (groups.gridChild && parentLayout !== "grid")
+    push("gridChild", CONDITIONAL_LAYOUT_REASONS.gridItem);
+  const sizeReason =
+    parentLayout === "free"
+      ? CONDITIONAL_LAYOUT_REASONS.freeChildSize
+      : freeContainer
+        ? CONDITIONAL_LAYOUT_REASONS.freeContainerSize
+        : undefined;
+  if (sizeReason) {
+    if (groups.size) push("size", sizeReason);
+    if (groups.aspectRatio) push("aspectRatio", sizeReason);
+  }
   return fields;
 }

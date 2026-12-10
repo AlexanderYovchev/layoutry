@@ -181,16 +181,19 @@ describe("state geometry limits (QA-02)", () => {
     ],
   });
 
-  it("Width/Height and aspect ratio are limited in every state; Free limits only in Free contexts; nothing in Default", () => {
+  // BC-17.7.E: Width/Height and aspect ratio are authorable per state outside Free layout; canvas resize stays Default-only (OD-1).
+  it("canvas resize is limited in every state; Width/Height only in Free contexts; Free limits only there; nothing in Default", () => {
     const document = freeDocument();
     const free = findNodeById(document, "free");
     const child = findNodeById(document, "child");
     const flow = findNodeById(document, "flow");
     if (!free || !child || !flow) throw new Error("fixture");
     expect(stateGeometryLimits(flow, document, null)).toEqual({});
-    expect(Object.keys(stateGeometryLimits(flow, document, HOVER))).toEqual(["size"]);
-    expect(Object.keys(stateGeometryLimits(child, free, HOVER)).sort()).toEqual(["margin", "size", "sizeLimits"]);
-    expect(Object.keys(stateGeometryLimits(free, document, HOVER)).sort()).toEqual(["borderWidth", "padding", "size"]);
+    expect(Object.keys(stateGeometryLimits(flow, document, HOVER))).toEqual(["canvasResize"]);
+    expect(Object.keys(stateGeometryLimits(child, free, HOVER)).sort()).toEqual(["canvasResize", "margin", "size", "sizeLimits"]);
+    expect(Object.keys(stateGeometryLimits(free, document, HOVER)).sort()).toEqual(["borderWidth", "canvasResize", "freeContainerSize", "padding"]);
+    // A pseudo-element's own size is a registry capability (::before / ::after boxes), not a Free limit.
+    expect(Object.keys(stateGeometryLimits(flow, document, null, "before"))).toEqual(["canvasResize"]);
   });
 
   it("the store refuses exactly what the table limits, with the same text; a Flow element's limits are allowed", () => {

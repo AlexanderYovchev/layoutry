@@ -1,0 +1,72 @@
+{
+  "before": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)",
+  "during": [
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 95%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 91%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 86%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 82%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 77%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 73%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 68%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 64%)"
+  ],
+  "afterCommit": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 64%)",
+  "defaultBackground": "linear-gradient(90deg, rgb(0, 0, 0) 0%, rgb(255, 255, 255) 100%)",
+  "focusBackground": "linear-gradient(90deg, rgb(0, 255, 0) 0%, rgb(0, 255, 0) 100%)",
+  "afterUndo": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)",
+  "secondGesture": [
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 95%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 91%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 86%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 82%)",
+    "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 77%)"
+  ],
+  "afterEscape": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)",
+  "markersDuring": [
+    {
+      "inline": "",
+      "override": "style-rule",
+      "forced": "hover"
+    },
+    {
+      "inline": "",
+      "override": "style-rule",
+      "forced": "hover"
+    },
+    {
+      "inline": "",
+      "override": "style-rule",
+      "forced": "hover"
+    },
+    {
+      "inline": "",
+      "override": "style-rule",
+      "forced": "hover"
+    },
+    {
+      "inline": "",
+      "override": "style-rule",
+      "forced": "hover"
+    },
+    {
+      "inline": "",
+      "override": "style-rule",
+      "forced": "hover"
+    },
+    {
+      "inline": "",
+      "override": "style-rule",
+      "forced": "hover"
+    },
+    {
+      "inline": "",
+      "override": "style-rule",
+      "forced": "hover"
+    }
+  ],
+  "sheet": {
+    "rulesInSheet": 43,
+    "cssomMutationsDuringDragAndCommit": 16,
+    "liveSteps": 8
+  }
+}

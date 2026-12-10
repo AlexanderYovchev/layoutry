@@ -18,6 +18,7 @@ import {
   canonicalConditionKey,
   generateStyleRuleId,
   isDefaultCondition,
+  isLayoutRuleGroup,
   MAX_STYLE_RULES_PER_NODE,
   PROJECTED_STYLE_GROUP_KEYS,
   projectedGroupsOf,
@@ -37,6 +38,16 @@ import {
   findNodeById,
 } from "@/features/editor/utils/findNodeById";
 import { isStructurallyEqual } from "@/features/editor/utils/isStructurallyEqual";
+import { styleRuleGroupsSchema } from "@/features/editor/schemas/editorDocumentSchema";
+import {
+  completeRuleFlexChild,
+  completeRuleFlowLayout,
+  completeRuleGridChild,
+  ruleFlexChildFrom,
+  ruleFlowLayoutFrom,
+  ruleGridChildFrom,
+  type LayoutTouched,
+} from "@/features/editor/commands/ruleLayoutRecords";
 import type {
   StyleGroupKey,
   StyleSnapshot,
@@ -328,10 +339,17 @@ export function conditionGroups(
   targetId: StyleTargetId = "element",
 ): StyleRuleGroups {
   if (isDefaultCondition(condition) && targetId === "element") {
-    // BC-17.7.A: the projected groups only (state editing unchanged until BC-17.7.E).
+    // BC-17.7.A: the projected groups only. BC-17.7.E: the container layout in a rule's shape (no display mode).
     const groups: StyleRuleGroups = {};
-    for (const key of PROJECTED_STYLE_GROUP_KEYS)
+    for (const key of PROJECTED_STYLE_GROUP_KEYS) {
+      if (key === "flowLayout") continue;
       if (node[key] !== undefined) Object.assign(groups, { [key]: node[key] });
+    }
+    if (node.flowLayout) {
+      const { flex, grid } = node.flowLayout;
+      if (flex || grid)
+        groups.flowLayout = { ...(flex ? { flex } : {}), ...(grid ? { grid } : {}) };
+    }
     return groups;
   }
   return findConditionRule(node, condition, targetId)?.groups ?? {};
@@ -349,7 +367,14 @@ export function findConditionRule(
   );
 }
 
-/** The node as the condition's sections see it: its top-level groups are the rule's groups; everything else is the node. */
+/**
+ * The node as the condition's sections see it: its top-level groups are the
+ * rule's groups; everything else is the node. BC-17.7.E: the partial layout
+ * records (Flex / Grid container, Flex / Grid item) are completed with the
+ * element's Default values (ruleLayoutRecords), so the existing editors show
+ * what the state renders; the Default-only resize shift (flowOffset) is not
+ * part of a state's view (E-R1: a state write can't reach it).
+ */
 export function projectNodeForCondition(
   node: EditorElementNode,
   condition: StyleCondition,
@@ -358,17 +383,81 @@ export function projectNodeForCondition(
   if (isDefaultCondition(condition) && targetId === "element") return node;
   const projected: EditorElementNode = { ...node };
   for (const key of PROJECTED_STYLE_GROUP_KEYS) delete projected[key];
-  return Object.assign(
-    projected,
-    projectedGroupsOf(
-      findConditionRule(node, condition, targetId)?.groups ?? {},
-    ),
-  );
+  delete projected.flowOffset;
+  const groups = findConditionRule(node, condition, targetId)?.groups ?? {};
+  Object.assign(projected, projectedGroupsOf(groups));
+  // A pseudo-element has no container or item layout of its own.
+  if (targetId === "element") {
+    const flowLayout = completeRuleFlowLayout(node, groups.flowLayout);
+    if (flowLayout) projected.flowLayout = flowLayout;
+    const flexChild = completeRuleFlexChild(node, groups.flexChild);
+    if (flexChild) projected.flexChild = flexChild;
+    const gridChild = completeRuleGridChild(node, groups.gridChild);
+    if (gridChild) projected.gridChild = gridChild;
+  }
+  return projected;
 }
 
+/**
+ * BC-17.7.E (E-R1) — element properties a state can never hold. A write that
+ * changes one of them while a state or pseudo-element is edited is refused
+ * at the boundary (before BC-17.7.E it was applied to Default). Free-layout
+ * movement (freeLayout) and content stay element writes, as before.
+ */
+const STATE_REFUSED_ELEMENT_FIELDS = [
+  "flowOffset",
+  "aspectRatioLocked",
+  "layoutMode",
+  "childResizePolicy",
+  "columns",
+  "scroll",
+  "borderImage",
+] as const satisfies readonly (keyof EditorElementNode)[];
+
+/**
+ * BC-17.7.E — OD-1 Option C: canvas resize is Default-only. While a state
+ * (or a pseudo-element) is edited the handles are hidden and every resize
+ * entry point refuses with this hint; the state's size is set in the
+ * Inspector.
+ */
+export function stateResizeHint(
+  condition: StyleCondition | null,
+  targetId: StyleTargetId = "element",
+): string {
+  const what =
+    targetId !== "element"
+      ? (TARGET_LABELS[targetId] ?? targetId)
+      : describeCondition(condition ?? {});
+  return `Resize in Default, or set ${what} size in the Inspector.`;
+}
+
+export const STATE_ELEMENT_PROPERTY_REFUSAL =
+  "That setting can't be set per state; switch to Default to change it.";
+
+/** Whether a write changed a state-refused element property of any of `ids`. */
+function changesElementProperty(
+  before: EditorElementNode,
+  after: EditorElementNode,
+  ids: readonly string[],
+): boolean {
+  return ids.some((id) => {
+    const a = findNodeById(before, id);
+    const b = findNodeById(after, id);
+    return (
+      a !== undefined &&
+      b !== undefined &&
+      STATE_REFUSED_ELEMENT_FIELDS.some(
+        (field) => !isStructurallyEqual(a[field], b[field]),
+      )
+    );
+  });
+}
+
+/** The node's projected groups with the node field's own shape (the partial layout records are written back separately). */
 function definedGroups(node: EditorElementNode): StyleRuleGroups {
   const groups: StyleRuleGroups = {};
   for (const key of PROJECTED_STYLE_GROUP_KEYS) {
+    if (isLayoutRuleGroup(key)) continue;
     const value = node[key];
     if (value === undefined) continue;
     // An emptied settings object is "nothing authored" (the rule must not keep {}).
@@ -477,15 +566,21 @@ function nonGroupFieldsEqual(
  * BC-17.5.1 — the geometry a state rule can't hold, with the precise
  * reason. One table for the store boundary (freeLayoutGeometryChange
  * below), the Inspector sections and property search, so they agree.
- * - size: Width/Height and aspect ratio. Not a product rule: the persisted
- *   rule groups (StyleRuleGroups, project format 4) have no dimensions or
- *   aspect-ratio group, so a state can't store them. Enabling them needs a
- *   format revision and a resize policy (owner decision, BC-17.5.1 QA-02).
+ * - size: Width/Height and aspect ratio. BC-17.7.E: a state can hold them
+ *   (format 4.3 size / aspectRatio groups), except where Free layout owns
+ *   the geometry: a Free-layout child (its geometry places and sizes it) and
+ *   a Free-layout container (its Default size keeps its children inside it,
+ *   BC-13 containment). Canvas resize stays Default-only (OD-1 Option C).
  * - Free layout (BC-13 containment): a Free child's size limits, logical
  *   size and margins; a Free container's padding and border widths.
  */
 export const STATE_GEOMETRY_REASONS = {
-  size: "Width, height and aspect ratio can't be saved per state yet: the project format stores them for Default only. Change them in Default; in a state you can change the size limits.",
+  size: "A Free-layout child's position and size are owned by its geometry, so its width, height and aspect ratio can't change per state.",
+  // OD-1 Option C: canvas resize (and its proportion lock) is Default-only.
+  canvasResize:
+    "Canvas resize and its proportion lock work in Default only. Resize in Default, or set this state's size in the Inspector.",
+  freeContainerSize:
+    "A Free-layout container keeps its children inside it with its Default size, so its width, height and aspect ratio can't change per state.",
   sizeLimits:
     "A Free-layout child's position and size are owned by its geometry, so they can't change per state.",
   margin:
@@ -505,17 +600,21 @@ export function stateGeometryLimits(
   condition: StyleCondition | null,
   targetId: StyleTargetId = "element",
 ): Partial<Record<StateGeometryLimit, string>> {
-  // BC-17.6: a pseudo-element has no element geometry: only the format limit (no Width/Height in a rule) applies.
-  if (targetId !== "element") return { size: STATE_GEOMETRY_REASONS.size };
+  // BC-17.6: a pseudo-element has no element geometry. BC-17.7.E: its own
+  // size (Before/After boxes) is a registry capability, not a Free limit.
+  if (targetId !== "element")
+    return { canvasResize: STATE_GEOMETRY_REASONS.canvasResize };
   if (!condition || isDefaultCondition(condition)) return {};
   const limits: Partial<Record<StateGeometryLimit, string>> = {
-    size: STATE_GEOMETRY_REASONS.size,
+    canvasResize: STATE_GEOMETRY_REASONS.canvasResize,
   };
   if (parent && parentLayoutOf(parent) === "free") {
+    limits.size = STATE_GEOMETRY_REASONS.size;
     limits.sizeLimits = STATE_GEOMETRY_REASONS.sizeLimits;
     limits.margin = STATE_GEOMETRY_REASONS.margin;
   }
   if (getLayoutMode(node) === "free") {
+    limits.freeContainerSize = STATE_GEOMETRY_REASONS.freeContainerSize;
     limits.padding = STATE_GEOMETRY_REASONS.padding;
     limits.borderWidth = STATE_GEOMETRY_REASONS.borderWidth;
   }
@@ -529,7 +628,11 @@ function freeLayoutGeometryChange(
   before: StyleRuleGroups,
   after: StyleRuleGroups,
 ): string | undefined {
+  const sizeChanged =
+    !isStructurallyEqual(before.size, after.size) ||
+    !isStructurallyEqual(before.aspectRatio, after.aspectRatio);
   if (parent && parentLayoutOf(parent) === "free") {
+    if (sizeChanged) return STATE_GEOMETRY_REASONS.size;
     for (const key of ["position", "sizeConstraints", "logicalSize"] as const)
       if (!isStructurallyEqual(before[key], after[key]))
         return STATE_GEOMETRY_REASONS.sizeLimits;
@@ -543,6 +646,7 @@ function freeLayoutGeometryChange(
       return STATE_GEOMETRY_REASONS.margin;
   }
   if (getLayoutMode(node) === "free") {
+    if (sizeChanged) return STATE_GEOMETRY_REASONS.freeContainerSize;
     if (
       !isStructurallyEqual(before.spacing?.padding, after.spacing?.padding) ||
       !isStructurallyEqual(
@@ -583,6 +687,47 @@ function changedFields(
   );
 }
 
+function hasTouched(touched: LayoutTouched | undefined): boolean {
+  return (
+    touched !== undefined &&
+    Object.values(touched).some((fields) => fields !== undefined && fields.length > 0)
+  );
+}
+
+/** The layout groups an explicit write touched. */
+function touchedLayoutGroups(touched: LayoutTouched | undefined): ("flowLayout" | "flexChild" | "gridChild")[] {
+  if (!touched) return [];
+  const out: ("flowLayout" | "flexChild" | "gridChild")[] = [];
+  if ((touched.flex?.length ?? 0) > 0 || (touched.grid?.length ?? 0) > 0) out.push("flowLayout");
+  if ((touched.flexChild?.length ?? 0) > 0) out.push("flexChild");
+  if ((touched.gridChild?.length ?? 0) > 0) out.push("gridChild");
+  return out;
+}
+
+type LayoutWriteBack =
+  | { ok: true; groups: Pick<StyleRuleGroups, "flowLayout" | "flexChild" | "gridChild"> }
+  | { ok: false; reason: string };
+
+/** BC-17.7.E — the completed layout records a state write saw and produced, back as the rule's partial records. */
+function layoutWriteBack(
+  original: EditorElementNode,
+  before: EditorElementNode,
+  after: EditorElementNode,
+  existing: StyleRuleGroups,
+  touched: LayoutTouched | undefined,
+): LayoutWriteBack {
+  const flowLayout = ruleFlowLayoutFrom(original, before.flowLayout, after.flowLayout, existing.flowLayout, touched);
+  if (!flowLayout.ok) return flowLayout;
+  return {
+    ok: true,
+    groups: {
+      flowLayout: flowLayout.value,
+      flexChild: ruleFlexChildFrom(before.flexChild, after.flexChild, existing.flexChild, touched?.flexChild),
+      gridChild: ruleGridChildFrom(before.gridChild, after.gridChild, existing.gridChild, touched?.gridChild),
+    },
+  };
+}
+
 export type ConditionWriteResult =
   | { status: "applied"; document: EditorElementNode }
   | { status: "unchanged" }
@@ -602,6 +747,8 @@ export function applyInCondition(
   conditionOrNull: StyleCondition | null,
   mutate: (document: EditorElementNode) => EditorElementNode,
   targetId: StyleTargetId = "element",
+  /** BC-17.7.E: the layout fields a control explicitly wrote (kept in the state even when the value is unchanged). */
+  options?: { touched?: LayoutTouched },
 ): ConditionWriteResult {
   const condition: StyleCondition = conditionOrNull ?? {};
   if (isDefaultCondition(condition) && targetId === "element") {
@@ -631,9 +778,13 @@ export function applyInCondition(
       (id) =>
         groupsChanged(findNodeById(probe, id), findNodeById(probed, id))
           .length > 0,
-    )
+    ) &&
+    !hasTouched(options?.touched)
   ) {
     const direct = mutate(document);
+    // E-R1: an element property never lands on Default from a state.
+    if (changesElementProperty(document, direct, targets))
+      return { status: "refused", message: STATE_ELEMENT_PROPERTY_REFUSAL };
     return direct === document
       ? { status: "unchanged" }
       : { status: "applied", document: direct };
@@ -675,9 +826,28 @@ export function applyInCondition(
         message:
           "That setting can't be set per state; switch to Default to change it.",
       };
-    const beforeGroups = definedGroups(before);
+    // BC-17.7.E: the layout records back to the rule's partial records.
+    const existing = findConditionRule(original, condition, targetId)?.groups ?? {};
+    const beforeGroups: StyleRuleGroups = {
+      ...definedGroups(before),
+      ...(existing.flowLayout ? { flowLayout: existing.flowLayout } : {}),
+      ...(existing.flexChild ? { flexChild: existing.flexChild } : {}),
+      ...(existing.gridChild ? { gridChild: existing.gridChild } : {}),
+    };
     const afterGroups = definedGroups(after);
-    for (const group of groupsChanged(before, after)) {
+    const layout = layoutWriteBack(original, before, after, existing, options?.touched);
+    if (!layout.ok) return { status: "refused", message: layout.reason };
+    const touchedGroups = touchedLayoutGroups(options?.touched);
+    for (const key of ["flowLayout", "flexChild", "gridChild"] as const) {
+      if (targetId !== "element") continue;
+      const value = layout.groups[key];
+      if (value !== undefined) Object.assign(afterGroups, { [key]: value });
+    }
+    const changedGroups = new Set([
+      ...groupsChanged(before, after),
+      ...touchedGroups.filter((group) => targetId === "element" && !isStructurallyEqual(existing[group], afterGroups[group])),
+    ]);
+    for (const group of changedGroups) {
       const allowed = groupAuthorability(original, condition, group, targetId);
       if (!allowed.ok) return { status: "refused", message: allowed.reason };
       // BC-17.6: a pseudo target takes only its allow-listed fields (Report 1 §10.3).
@@ -719,6 +889,14 @@ export function applyInCondition(
       taken,
       targetId,
     );
+    // BC-17.7.E: the rule is validated with the saved-file contract before anything is written.
+    const rule = findConditionRule(updated, condition, targetId);
+    if (rule && !styleRuleGroupsSchema.safeParse(rule.groups).success)
+      return {
+        status: "refused",
+        message:
+          "That value can't be saved for this state (it isn't valid there). Nothing changed.",
+      };
     if ((updated.styleRules?.length ?? 0) > MAX_STYLE_RULES_PER_NODE)
       return {
         status: "refused",
@@ -843,21 +1021,38 @@ export const STATE_CLIPBOARD_GROUPS = [
   "spacing",
   "size",
   "mediaFit",
+  // BC-17.7.E (E-R2): conditional layout.
+  "layout",
+  "flexChild",
+  "gridChild",
 ] as const satisfies readonly StyleGroupKey[];
 
-/** A state's snapshot: only per-state groups, and Size without the element's own Width/Height or aspect ratio. */
-export function stateSnapshotOf(snapshot: StyleSnapshot): StyleSnapshot {
+/**
+ * A state's snapshot: only per-state groups. BC-17.7.E: Size keeps Width,
+ * Height and the aspect ratio — a px box travels as a Flow size (a state
+ * never writes a Free child's box: Free geometry is the element's, and a
+ * Free-layout source's box is its Default geometry, so it is dropped);
+ * a Free layout (child resize policy) stays Default-only.
+ */
+export function stateSnapshotOf(
+  snapshot: StyleSnapshot,
+  options?: { freeChildSource?: boolean },
+): StyleSnapshot {
   const result: StyleSnapshot = {};
   for (const key of STATE_CLIPBOARD_GROUPS) {
     const value = snapshot[key];
     if (value === undefined) continue;
     if (key === "size" && snapshot.size) {
-      const size = { ...snapshot.size };
-      delete size.box;
-      delete size.aspectRatio;
+      const { box, ...size } = snapshot.size;
+      if (box && !options?.freeChildSource && size.flowSize === undefined)
+        size.flowSize = {
+          width: { value: box.width, unit: "px" },
+          height: { value: box.height, unit: "px" },
+        };
       if (Object.keys(size).length > 0) result.size = size;
       continue;
     }
+    if (key === "layout" && snapshot.layout?.mode !== "flow") continue;
     Object.assign(result, { [key]: value });
   }
   return result;
@@ -868,18 +1063,108 @@ export function snapshotOfRuleGroups(groups: StyleRuleGroups): StyleSnapshot {
   const snapshot: StyleSnapshot = {};
   for (const key of STATE_CLIPBOARD_GROUPS) {
     if (key === "size") {
-      if (groups.sizeConstraints || groups.logicalSize)
+      if (groups.sizeConstraints || groups.logicalSize || groups.size || groups.aspectRatio)
         snapshot.size = {
+          // BC-17.7.E: a state's own width / height and aspect ratio.
+          ...(groups.size ? { flowSize: structuredClone(groups.size) } : {}),
           ...(groups.sizeConstraints
             ? { constraints: groups.sizeConstraints }
             : {}),
+          ...(groups.aspectRatio ? { aspectRatio: structuredClone(groups.aspectRatio) } : {}),
           ...(groups.logicalSize ? { logical: groups.logicalSize } : {}),
         };
       continue;
     }
+    // BC-17.7.E: a rule's partial layout records aren't snapshot-shaped; a pasted rule lays them over the destination's own (withRuleLayoutGroups).
+    if (key === "layout" || key === "flexChild" || key === "gridChild") continue;
     const value = groups[key];
     if (value !== undefined)
       Object.assign(snapshot, { [key]: structuredClone(value) });
   }
   return snapshot;
+}
+
+/** BC-17.7.E — the partial layout records a state can reset field by field. */
+export type RuleLayoutKind = "flex" | "grid" | "flexChild" | "gridChild";
+
+/** The fields of a state's own partial layout record ("field", or "template.columns" for an axis part). */
+export function ruleLayoutFields(
+  node: EditorElementNode,
+  condition: StyleCondition,
+  kind: RuleLayoutKind,
+): string[] {
+  const groups = findConditionRule(node, condition)?.groups;
+  const record: object | undefined =
+    kind === "flex"
+      ? groups?.flowLayout?.flex
+      : kind === "grid"
+        ? groups?.flowLayout?.grid
+        : kind === "flexChild"
+          ? groups?.flexChild
+          : groups?.gridChild;
+  if (!record) return [];
+  const out: string[] = [];
+  for (const [key, value] of Object.entries(record)) {
+    if (value === undefined) continue;
+    out.push(key);
+    if ((key === "template" || key === "subgrid") && typeof value === "object" && value !== null)
+      for (const axis of Object.keys(value)) out.push(`${key}.${axis}`);
+  }
+  return out;
+}
+
+function withoutFields(record: object | undefined, fields: readonly string[]): Record<string, unknown> | undefined {
+  if (!record) return undefined;
+  const out: Record<string, unknown> = { ...record };
+  for (const field of fields) {
+    const [head, part] = field.split(".");
+    if (part === undefined) {
+      delete out[head];
+      continue;
+    }
+    const nested = out[head];
+    if (typeof nested !== "object" || nested === null) continue;
+    const copy: Record<string, unknown> = { ...nested };
+    delete copy[part];
+    if (Object.keys(copy).length > 0) out[head] = copy;
+    else delete out[head];
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * BC-17.7.E — a field-level reset of a state's layout: the fields leave the
+ * state's own partial record, so they follow Default again (never a copy of
+ * the model default). Rules without the fields are unchanged; an emptied
+ * rule is removed as for any group (withConditionGroups).
+ */
+export function resetRuleLayoutFields(
+  document: EditorElementNode,
+  ids: readonly string[],
+  condition: StyleCondition,
+  kind: RuleLayoutKind,
+  fields: readonly string[],
+): EditorElementNode {
+  let next = document;
+  for (const id of new Set(ids)) {
+    const node = findNodeById(next, id);
+    const rule = node ? findConditionRule(node, condition) : undefined;
+    if (!node || !rule) continue;
+    const groups: StyleRuleGroups = { ...rule.groups };
+    if (kind === "flex" || kind === "grid") {
+      const flowLayout: Record<string, unknown> = { ...groups.flowLayout };
+      const record = withoutFields(groups.flowLayout?.[kind], fields);
+      if (record) flowLayout[kind] = record;
+      else delete flowLayout[kind];
+      if (Object.keys(flowLayout).length > 0) Object.assign(groups, { flowLayout });
+      else delete groups.flowLayout;
+    } else {
+      const record = withoutFields(groups[kind], fields);
+      if (record) Object.assign(groups, { [kind]: record });
+      else delete groups[kind];
+    }
+    if (isStructurallyEqual(groups, rule.groups)) continue;
+    next = replaceNode(next, withConditionGroups(node, condition, groups));
+  }
+  return next;
 }

@@ -121,21 +121,24 @@ describe("state selector", () => {
     expect(screen.getByText(/Editing/)).toHaveTextContent("Editing Checked");
   });
 
-  it("hides what isn't per-state CSS (content layout, transition, counters) while a state is edited", () => {
+  it("hides what isn't per-state CSS (transition, counters) while a state is edited; offers conditional sizing and layout (BC-17.7.E)", () => {
     load([{ id: "box", tag: "div", children: [] }], ["box"]);
     render(<Single id="box" />);
     expect(
       document.querySelector('[data-inspector-category="motion"]'),
     ).not.toBeNull();
     chooseState("Hover");
-    expect(screen.queryByRole("button", { name: "Content Layout" })).toBeNull();
+    // BC-17.7.E: Content Layout and Width/Height are per-state; the layout mode, Display and the resize lock stay Default-only.
+    expect(screen.getByRole("button", { name: "Content Layout" })).toBeInTheDocument();
+    expect(screen.getByRole("note", { name: "Layout mode and Display not available in this state" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Width")).toBeInTheDocument();
+    expect(screen.getByRole("note", { name: "Canvas resize not available in this state" })).toBeInTheDocument();
     expect(
       document.querySelector('[data-inspector-category="motion"]'),
     ).toBeNull();
     expect(
       document.querySelector('[data-inspector-category="counters"]'),
     ).toBeNull();
-    expect(screen.queryByLabelText("Width")).toBeNull();
   });
 });
 
@@ -234,7 +237,7 @@ describe("state-specific editing", () => {
     expect(store().past).toHaveLength(2);
   });
 
-  it("search respects the state: outline is found in Focus visible; content layout is explained, not shown", () => {
+  it("search respects the state: outline is found in Focus visible; transitions are explained, not shown", () => {
     load([{ id: "box", tag: "div", children: [] }], ["box"]);
     render(<Single id="box" />);
     chooseState("Hover");
@@ -245,13 +248,13 @@ describe("state-specific editing", () => {
     expect(screen.getByLabelText("Outline width")).toBeInTheDocument();
     fireEvent.change(
       screen.getByRole("searchbox", { name: "Search properties" }),
-      { target: { value: "justify content" } },
+      { target: { value: "transition duration" } },
     );
     expect(
       screen.getByRole("list", {
         name: "Matching properties not available here",
       }),
-    ).toHaveTextContent(/can’t be saved per state yet/);
+    ).toHaveTextContent(/BC-17.11/);
   });
 
   it("a category reset in a state clears that state's category only", () => {
@@ -388,5 +391,52 @@ describe("multi-selection in a state", () => {
     });
     expect(node("a")?.background).toBeUndefined();
     expect(store().past).toHaveLength(1);
+  });
+});
+
+describe("BC-17.7.E: conditional sizing and layout in the Inspector", () => {
+  const flex = { direction: "row" as const, wrap: "nowrap" as const, justifyContent: "start" as const, alignItems: "stretch" as const, rowGap: 0, columnGap: 0 };
+
+  it("Hover Width writes the Hover rule only; the Default size stays", () => {
+    load([{ id: "box", tag: "div", children: [], size: { width: { value: 100, unit: "px" } } }], ["box"]);
+    render(<Single id="box" />);
+    chooseState("Hover");
+    const width = screen.getByLabelText("Width");
+    fireEvent.change(width, { target: { value: "240" } });
+    fireEvent.blur(width);
+    expect(node("box")?.size).toEqual({ width: { value: 100, unit: "px" } });
+    expect(node("box")?.styleRules?.[0]).toMatchObject({ condition: HOVER, groups: { size: { width: { value: 240, unit: "px" } } } });
+  });
+
+  it("Hover Flex Direction writes the state; its modified dot and reset are the state's own (reset follows Default again)", () => {
+    load([{ id: "row", tag: "div", children: [], flowLayout: { display: "flex", flex } }], ["row"]);
+    render(<Single id="row" />);
+    chooseState("Hover");
+    expect(screen.queryByRole("button", { name: "Reset direction" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Column" }));
+    expect(node("row")?.flowLayout?.flex?.direction).toBe("row");
+    expect(node("row")?.styleRules?.[0]?.groups).toEqual({ flowLayout: { flex: { direction: "column" } } });
+    fireEvent.click(screen.getByRole("button", { name: "Reset direction" }));
+    expect(node("row")?.styleRules).toBeUndefined();
+  });
+
+  it("multi-selection in Hover: Width writes every element's own Hover rule in one Undo step", () => {
+    load(
+      [
+        { id: "a", tag: "div", children: [], size: { width: { value: 10, unit: "px" } } },
+        { id: "b", tag: "div", children: [] },
+      ],
+      ["a", "b"],
+    );
+    render(<Multi ids={["a", "b"]} />);
+    chooseState("Hover");
+    const past = store().past.length;
+    const width = screen.getByLabelText("Width");
+    fireEvent.change(width, { target: { value: "50" } });
+    fireEvent.blur(width);
+    for (const id of ["a", "b"])
+      expect(node(id)?.styleRules?.[0]?.groups).toEqual({ size: { width: { value: 50, unit: "px" } } });
+    expect(node("a")?.size).toEqual({ width: { value: 10, unit: "px" } });
+    expect(store().past).toHaveLength(past + 1);
   });
 });

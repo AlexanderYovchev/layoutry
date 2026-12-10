@@ -137,7 +137,8 @@ export function physicalGroupStyle(
     ...resolvePositionStyle(synthetic),
     ...spacing,
     ...(groups.sizeConstraints
-      ? resolveSizeConstraintsStyle(synthetic, context.parentLayoutMode, { typedForms: false })
+      ? // BC-17.7.E (B2-OD-2): typed limits (any size unit, keywords) print in rules too.
+        resolveSizeConstraintsStyle(synthetic, context.parentLayoutMode, { typedForms: true })
       : undefined),
     ...resolveTypographyStyle(synthetic),
     ...resolveBackgroundStyle(synthetic),

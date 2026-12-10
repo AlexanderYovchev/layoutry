@@ -1,0 +1,204 @@
+{
+ "baseline": {
+  "runs": 3,
+  "switchOne": {
+   "toHover": {
+    "samples": 30,
+    "median": 22.5,
+    "min": 18.8,
+    "max": 34.1,
+    "perRunMedian": [
+     22.3,
+     23.5,
+     21.5
+    ]
+   },
+   "toDefault": {
+    "samples": 30,
+    "median": 26.1,
+    "min": 24,
+    "max": 42,
+    "perRunMedian": [
+     26.6,
+     26.1,
+     25.5
+    ]
+   },
+   "gcsPerSwitch": [
+    2
+   ],
+   "sheetWritesPerSwitch": [
+    0
+   ]
+  },
+  "switchThousand": {
+   "toHover": {
+    "samples": 30,
+    "median": 1638.6,
+    "min": 1516.4,
+    "max": 1908.8,
+    "perRunMedian": [
+     1638.8,
+     1667.1,
+     1577.6
+    ]
+   },
+   "toDefault": {
+    "samples": 30,
+    "median": 959.1,
+    "min": 909.6,
+    "max": 1086.3,
+    "perRunMedian": [
+     966.6,
+     947.1,
+     950.4
+    ]
+   },
+   "gcsPerSwitch": [
+    4006
+   ],
+   "sheetWritesPerSwitch": [
+    0
+   ]
+  },
+  "selectThousandMs": [
+   1444,
+   1495,
+   1449
+  ],
+  "widthOne": "no Width control in a state (pre-Stage-E)",
+  "widthThousand": "no Width control in a state (pre-Stage-E)"
+ },
+ "current": {
+  "runs": 3,
+  "switchOne": {
+   "toHover": {
+    "samples": 30,
+    "median": 24.3,
+    "min": 21.5,
+    "max": 43.6,
+    "perRunMedian": [
+     23.5,
+     25.9,
+     25.3
+    ]
+   },
+   "toDefault": {
+    "samples": 30,
+    "median": 25.1,
+    "min": 22.4,
+    "max": 40,
+    "perRunMedian": [
+     25.1,
+     26.7,
+     25.3
+    ]
+   },
+   "gcsPerSwitch": [
+    2
+   ],
+   "sheetWritesPerSwitch": [
+    0
+   ]
+  },
+  "switchThousand": {
+   "toHover": {
+    "samples": 30,
+    "median": 2077,
+    "min": 2028.9,
+    "max": 2243.5,
+    "perRunMedian": [
+     2094.8,
+     2080.2,
+     2046.3
+    ]
+   },
+   "toDefault": {
+    "samples": 30,
+    "median": 1131.6,
+    "min": 1112.7,
+    "max": 1344.6,
+    "perRunMedian": [
+     1154.2,
+     1130.3,
+     1123.6
+    ]
+   },
+   "gcsPerSwitch": [
+    4006
+   ],
+   "sheetWritesPerSwitch": [
+    0
+   ]
+  },
+  "selectThousandMs": [
+   1552,
+   1583,
+   1551
+  ],
+  "widthOne": {
+   "writeMs": [
+    153,
+    136,
+    127,
+    133,
+    135,
+    130,
+    132,
+    136,
+    128
+   ],
+   "undoMs": [
+    88,
+    77,
+    86,
+    85,
+    76,
+    83,
+    83,
+    72,
+    82
+   ],
+   "writeSheetWrites": [
+    2
+   ],
+   "undoSheetWrites": [
+    2
+   ],
+   "writeMedian": 133,
+   "undoMedian": 83
+  },
+  "widthThousand": {
+   "writeMs": [
+    3061,
+    3102,
+    3103,
+    3006,
+    3011,
+    3035,
+    2978,
+    2969,
+    2964
+   ],
+   "undoMs": [
+    2277,
+    2237,
+    2247,
+    2161,
+    2203,
+    2137,
+    2160,
+    2166,
+    2140
+   ],
+   "writeSheetWrites": [
+    2000
+   ],
+   "undoSheetWrites": [
+    2000
+   ],
+   "writeMedian": 3011,
+   "undoMedian": 2166
+  }
+ }
+}

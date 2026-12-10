@@ -1,0 +1,169 @@
+{
+ "label": "current-2",
+ "elements": 1000,
+ "switches": 20,
+ "writeRuns": 3,
+ "switchOne": {
+  "latencyMs": {
+   "samples": 20,
+   "median": 56.1,
+   "p95": 75.4,
+   "min": 48.3,
+   "max": 75.4
+  },
+  "canvasGetComputedStylePerSwitch": {
+   "samples": 20,
+   "median": 2,
+   "p95": 2,
+   "min": 2,
+   "max": 2
+  },
+  "stylesheetWritesPerSwitch": {
+   "samples": 20,
+   "median": 0,
+   "p95": 0,
+   "min": 0,
+   "max": 0
+  },
+  "raw": [
+   75.4,
+   57.2,
+   64.8,
+   55.2,
+   50.8,
+   50.8,
+   51,
+   55.2,
+   52.6,
+   60.7,
+   59.9,
+   48.3,
+   60.9,
+   60.6,
+   55.6,
+   66.3,
+   49.5,
+   56.1,
+   57.5,
+   52.8
+  ]
+ },
+ "widthOne": {
+  "runs": [
+   {
+    "writeMs": 56,
+    "undoMs": 68,
+    "writeStylesheetWrites": 0,
+    "undoStylesheetWrites": 2
+   },
+   {
+    "writeMs": 46,
+    "undoMs": 85,
+    "writeStylesheetWrites": 0,
+    "undoStylesheetWrites": 2
+   },
+   {
+    "writeMs": 48,
+    "undoMs": 77,
+    "writeStylesheetWrites": 0,
+    "undoStylesheetWrites": 2
+   }
+  ],
+  "writeMs": {
+   "samples": 3,
+   "median": 48,
+   "p95": 56,
+   "min": 46,
+   "max": 56
+  },
+  "undoMs": {
+   "samples": 3,
+   "median": 77,
+   "p95": 85,
+   "min": 68,
+   "max": 85
+  }
+ },
+ "selectThousandMs": 1561,
+ "switchThousand": {
+  "latencyMs": {
+   "samples": 20,
+   "median": 2070.3,
+   "p95": 2315.1,
+   "min": 1128.2,
+   "max": 2315.1
+  },
+  "canvasGetComputedStylePerSwitch": {
+   "samples": 20,
+   "median": 4006,
+   "p95": 4006,
+   "min": 4006,
+   "max": 4006
+  },
+  "stylesheetWritesPerSwitch": {
+   "samples": 20,
+   "median": 0,
+   "p95": 0,
+   "min": 0,
+   "max": 0
+  },
+  "raw": [
+   2315.1,
+   1251.3,
+   2177.1,
+   1154.7,
+   2078.7,
+   1151.1,
+   2070.3,
+   1150.7,
+   2127.2,
+   1247.9,
+   2259.6,
+   1227.5,
+   2180.2,
+   1128.2,
+   2131,
+   1139.6,
+   2157.1,
+   1130.2,
+   2088.2,
+   1133.5
+  ]
+ },
+ "widthThousand": {
+  "runs": [
+   {
+    "writeMs": 371,
+    "undoMs": 2417,
+    "writeStylesheetWrites": 0,
+    "undoStylesheetWrites": 2000
+   },
+   {
+    "writeMs": 276,
+    "undoMs": 2368,
+    "writeStylesheetWrites": 0,
+    "undoStylesheetWrites": 2000
+   },
+   {
+    "writeMs": 267,
+    "undoMs": 2304,
+    "writeStylesheetWrites": 0,
+    "undoStylesheetWrites": 2000
+   }
+  ],
+  "writeMs": {
+   "samples": 3,
+   "median": 276,
+   "p95": 371,
+   "min": 267,
+   "max": 371
+  },
+  "undoMs": {
+   "samples": 3,
+   "median": 2368,
+   "p95": 2417,
+   "min": 2304,
+   "max": 2417
+  }
+ }
+}

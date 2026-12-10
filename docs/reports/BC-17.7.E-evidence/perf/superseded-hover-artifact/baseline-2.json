@@ -1,0 +1,103 @@
+{
+ "label": "baseline-2",
+ "elements": 1000,
+ "switches": 20,
+ "writeRuns": 3,
+ "switchOne": {
+  "latencyMs": {
+   "samples": 20,
+   "median": 25.1,
+   "p95": 45.6,
+   "min": 19.4,
+   "max": 45.6
+  },
+  "canvasGetComputedStylePerSwitch": {
+   "samples": 20,
+   "median": 2,
+   "p95": 2,
+   "min": 2,
+   "max": 2
+  },
+  "stylesheetWritesPerSwitch": {
+   "samples": 20,
+   "median": 0,
+   "p95": 0,
+   "min": 0,
+   "max": 0
+  },
+  "raw": [
+   33.5,
+   45.6,
+   29,
+   27.3,
+   24.5,
+   26.3,
+   22.6,
+   25.1,
+   20.6,
+   27.4,
+   22.9,
+   28.6,
+   19.4,
+   23.6,
+   20,
+   24.7,
+   19.7,
+   25.5,
+   20.7,
+   26.5
+  ]
+ },
+ "widthOne": {
+  "skipped": "no Width control in a state (pre-Stage-E)"
+ },
+ "selectThousandMs": 1489,
+ "switchThousand": {
+  "latencyMs": {
+   "samples": 20,
+   "median": 1670.9,
+   "p95": 1832.1,
+   "min": 943,
+   "max": 1832.1
+  },
+  "canvasGetComputedStylePerSwitch": {
+   "samples": 20,
+   "median": 4006,
+   "p95": 4006,
+   "min": 4006,
+   "max": 4006
+  },
+  "stylesheetWritesPerSwitch": {
+   "samples": 20,
+   "median": 0,
+   "p95": 0,
+   "min": 0,
+   "max": 0
+  },
+  "raw": [
+   1832.1,
+   986.7,
+   1689.6,
+   978.4,
+   1677,
+   943,
+   1673.8,
+   948.2,
+   1685.7,
+   967.5,
+   1735.8,
+   1124.7,
+   1746.8,
+   1018,
+   1760.7,
+   975.1,
+   1670.9,
+   951.9,
+   1677.8,
+   981.3
+  ]
+ },
+ "widthThousand": {
+  "skipped": "no Width control in a state (pre-Stage-E)"
+ }
+}

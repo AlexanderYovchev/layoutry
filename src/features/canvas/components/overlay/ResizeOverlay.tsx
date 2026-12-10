@@ -4,6 +4,12 @@ import type { RefObject } from "react";
 import { FreeChildResizeHandles } from "@/features/canvas/components/overlay/FreeChildResizeHandles";
 import { ResizeHandles } from "@/features/canvas/components/overlay/ResizeHandles";
 import { canResizeElement } from "@/features/editor/rules/elementCapabilities";
+import { stateResizeHint } from "@/features/editor/commands/stateStylingCommands";
+import {
+  selectStylingCondition,
+  selectStylingTarget,
+  useEditorStore,
+} from "@/features/editor/stores/useEditorStore";
 import type { MeasuredNodeRect } from "@/features/canvas/hooks/useMeasuredNodeRect";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { ContainerLayoutMode } from "@/features/editor/types/layout";
@@ -37,7 +43,27 @@ interface ResizeOverlayProps {
  * handles rather than rendering nothing.
  */
 export function ResizeOverlay({ node, rect, canvasRootRef, parentLayoutMode = "flow" }: ResizeOverlayProps) {
+  // BC-17.7.E (OD-1 Option C): canvas resize is Default-only. While the
+  // Inspector edits a state (or a pseudo-element) of this selection the
+  // handles are hidden (not merely disabled) and the hint takes their place;
+  // back in Default they return. The store refuses every resize write in a
+  // state as well, so a stale pointer callback can't resize either.
+  const condition = useEditorStore(selectStylingCondition);
+  const target = useEditorStore(selectStylingTarget);
   if (!canResizeElement(node.tag)) return null;
+
+  if (condition !== null || target !== "element") {
+    return (
+      <div className="absolute inset-0">
+        <span
+          data-state-resize-hint=""
+          className="absolute -top-5 left-0 max-w-[min(20rem,100vw)] truncate rounded-sm bg-zinc-800/90 px-1 py-px text-[10px] leading-none font-medium text-white"
+        >
+          {stateResizeHint(condition, target)}
+        </span>
+      </div>
+    );
+  }
 
   if (parentLayoutMode === "free" && node.freeLayout) {
     return (

@@ -233,3 +233,16 @@ describe("authoring availability", () => {
     ]);
   });
 });
+
+describe("BC-17.7.E: conditional sizing and layout groups", () => {
+  it("elements take size / aspect ratio / container layout / item groups by capability; ::before/::after take their own size; structural targets don't", () => {
+    const div = getStylingCapabilities({ tag: "div" })?.targets;
+    for (const group of ["size", "aspectRatio", "flowLayout", "flexChild", "gridChild"] as const)
+      expect(div?.get("element")?.groups.has(group), group).toBe(true);
+    expect(div?.get("before")?.groups.has("size")).toBe(true);
+    expect(div?.get("after")?.groups.has("aspectRatio")).toBe(true);
+    expect(getStylingCapabilities({ tag: "p" })?.targets.get("element")?.groups.has("flowLayout")).toBe(false);
+    const list = getStylingCapabilities({ tag: "ul" })?.targets;
+    expect(list?.get("list.first")?.groups.has("size") ?? false).toBe(false);
+  });
+});

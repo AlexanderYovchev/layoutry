@@ -119,3 +119,22 @@ describe("ResizeOverlay — Free layout (Checkpoint 3.4.4)", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe("ResizeOverlay in a state (BC-17.7.E, OD-1 Option C)", () => {
+  it("hides the handles and shows the hint while a state of this selection is edited; Default restores them", async () => {
+    const { useEditorStore } = await import("@/features/editor/stores/useEditorStore");
+    const { act } = await import("@testing-library/react");
+    const initial = useEditorStore.getState();
+    useEditorStore.getState().replaceDocument({ id: "page-root", tag: "page", children: [{ id: "p-1", tag: "p", text: "x" }] });
+    useEditorStore.setState({ selection: { ids: ["p-1"], primaryId: "p-1" } });
+    act(() => useEditorStore.getState().setStylingCondition({ self: ["hover"] }));
+    const view = render(<ResizeOverlay node={{ id: "p-1", tag: "p" }} rect={rect} canvasRootRef={canvasRootRef} />);
+    expect(document.querySelectorAll("[data-resize-handle]")).toHaveLength(0);
+    expect(document.querySelector("[data-state-resize-hint]")).toHaveTextContent("Resize in Default, or set Hover size in the Inspector.");
+    act(() => useEditorStore.getState().setStylingCondition({}));
+    view.rerender(<ResizeOverlay node={{ id: "p-1", tag: "p" }} rect={rect} canvasRootRef={canvasRootRef} />);
+    expect(document.querySelectorAll("[data-resize-handle]")).toHaveLength(8);
+    expect(document.querySelector("[data-state-resize-hint]")).toBeNull();
+    useEditorStore.setState(initial, true);
+  });
+});

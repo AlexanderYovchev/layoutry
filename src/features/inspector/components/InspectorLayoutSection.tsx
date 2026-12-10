@@ -16,7 +16,12 @@ import { InspectorSliderField } from "@/features/inspector/components/InspectorS
 import { InspectorSection } from "@/features/inspector/components/InspectorSection";
 import { InspectorSegmentedRow } from "@/features/inspector/components/InspectorSegmentedRow";
 import { useConvertContainerToFreeLayout } from "@/features/editor/hooks/useConvertContainerToFreeLayout";
-import { useEditorStore } from "@/features/editor/stores/useEditorStore";
+import {
+  selectStylingCondition,
+  useEditorStore,
+} from "@/features/editor/stores/useEditorStore";
+import { InspectorStateLimitNote } from "@/features/inspector/components/InspectorStateLimitNote";
+import { useStateLayoutOverrides } from "@/features/inspector/hooks/useStateLayoutOverrides";
 import { getLayoutMode, resolveChildResizePolicy } from "@/features/editor/types/layout";
 import {
   DEFAULT_FLEX_SETTINGS,
@@ -107,6 +112,8 @@ export function InspectorLayoutSection({ node, parent, note }: InspectorLayoutSe
   const setGridContainerSettings = useFanOutSetter("gridContainer", useEditorStore((state) => state.setGridContainerSettings));
 
   const isFree = getLayoutMode(node) === "free";
+  // BC-17.7.E: in a state the Flex / Grid settings are the state's own; the layout mode and Display stay Default-only.
+  const inState = useEditorStore(selectStylingCondition) !== null;
   // BC-10.4: converting Flow → Free measures each container's own children,
   // one container at a time, so a multi-selection can't switch the mode
   // together (multi-resize/free geometry are deferred). Everything else in
@@ -132,6 +139,19 @@ export function InspectorLayoutSection({ node, parent, note }: InspectorLayoutSe
   return (
     <InspectorSection cssGroup="layout" label="Content Layout" defaultOpen>
       {note}
+      {inState && (
+        <InspectorStateLimitNote
+          label="Layout mode and Display"
+          reason={
+            isFree
+              ? "A Free-layout container places its children by their own geometry; switch to Default to change its layout."
+              : display === "flex" || display === "grid"
+                ? `Switching Flow/Free or Block/Flex/Grid stays in Default. This state can change the ${DISPLAY_VALUE_TO_LABEL[display]} settings below.`
+                : "Switching Flow/Free or Block/Flex/Grid stays in Default. A Block container has no Flex or Grid settings to change in a state."
+          }
+        />
+      )}
+      {!inState && (
       <InspectorSegmentedRow
         label="Layout mode"
         help="Flow keeps elements in reading order and respects this checkpoint's own child-containment rules. Free lets you position elements freely, like on a canvas — overlap becomes possible here, deliberately."
@@ -140,10 +160,12 @@ export function InspectorLayoutSection({ node, parent, note }: InspectorLayoutSe
         onSelect={handleLayoutModeSelect}
         disabled={isFanOut}
       />
-      {isFanOut && (
+      )}
+      {!inState && isFanOut && (
         <p className="px-0.5 text-[11px] text-fg-secondary">Switch between Flow and Free one container at a time.</p>
       )}
       {isFree ? (
+        !inState && (
         <>
           <InspectorSegmentedRow
             label="Resize contents"
@@ -152,15 +174,18 @@ export function InspectorLayoutSection({ node, parent, note }: InspectorLayoutSe
             onSelect={handlePolicySelect}
           />
         </>
+        )
       ) : (
         <>
+          {!inState && (
           <InspectorSegmentedRow
             label="Display"
             options={DISPLAY_OPTIONS}
             activeOption={DISPLAY_VALUE_TO_LABEL[display]}
             onSelect={handleDisplaySelect}
           />
-          {display === "block" && (
+          )}
+          {display === "block" && !inState && (
             <p className="px-0.5 text-[11px] text-fg-secondary">
               Block keeps children stacked in reading order. Switch Display to Flex for horizontal
               layout and alignment/distribution controls.
@@ -212,12 +237,16 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
   // stored, and always written to CSS), so "authored" means "differs from the
   // model default" and reset writes that default back — the same values a
   // container gets before its Flex settings are ever edited.
+  // BC-17.7.E: in a state, "set" means the state sets it and a reset returns the field to Default (useStateLayoutOverrides).
+  const overrides = useStateLayoutOverrides(node.id, "flex");
   type FlexField = keyof typeof DEFAULT_FLEX_SETTINGS;
-  const flexState = (...fields: FlexField[]) => (fields.some((field) => flex[field] !== DEFAULT_FLEX_SETTINGS[field]) ? "set" : "unset");
+  const flexState = (...fields: FlexField[]) =>
+    (overrides ? overrides.has(...fields) : fields.some((field) => flex[field] !== DEFAULT_FLEX_SETTINGS[field])) ? "set" : "unset";
   const flexReset = (label: string, ...fields: FlexField[]) => {
     const patch = Object.fromEntries(fields.map((field) => [field, DEFAULT_FLEX_SETTINGS[field]]));
-    return <InspectorResetButton onReset={() => onChange({ ...flex, ...patch }, Object.keys(patch))} disabled={flexState(...fields) === "unset"} label={`Reset ${label}`} />;
+    return <InspectorResetButton onReset={() => (overrides ? overrides.reset(...fields) : onChange({ ...flex, ...patch }, Object.keys(patch)))} disabled={flexState(...fields) === "unset"} label={`Reset ${label}`} />;
   };
+  const alignContentSet = overrides ? overrides.has("alignContent") : flex.alignContent !== undefined;
 
   return (
     <>
@@ -241,11 +270,15 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
       {flex.wrap === "wrap" && (
         <InspectorSegmentedRow
           label="Place content"
-          state={flexState("justifyContent") === "set" || flex.alignContent !== undefined ? "set" : "unset"}
+          state={flexState("justifyContent") === "set" || alignContentSet ? "set" : "unset"}
           reset={
             <InspectorResetButton
-              onReset={() => onChange(withoutAlignContent({ ...flex, justifyContent: DEFAULT_FLEX_SETTINGS.justifyContent }), ["justifyContent", "alignContent"])}
-              disabled={flexState("justifyContent") === "unset" && flex.alignContent === undefined}
+              onReset={() =>
+                overrides
+                  ? overrides.reset("justifyContent", "alignContent")
+                  : onChange(withoutAlignContent({ ...flex, justifyContent: DEFAULT_FLEX_SETTINGS.justifyContent }), ["justifyContent", "alignContent"])
+              }
+              disabled={flexState("justifyContent") === "unset" && !alignContentSet}
               label="Reset place content"
             />
           }
@@ -278,11 +311,11 @@ function FlexContainerControls({ node, onChange }: FlexContainerControlsProps) {
       />
       <InspectorSegmentedRow
         label="Align content"
-        state={flex.alignContent ? "set" : "unset"}
+        state={alignContentSet ? "set" : "unset"}
         reset={
           <InspectorResetButton
-            onReset={() => onChange(withoutAlignContent(flex), ["alignContent"])}
-            disabled={flex.alignContent === undefined}
+            onReset={() => (overrides ? overrides.reset("alignContent") : onChange(withoutAlignContent(flex), ["alignContent"]))}
+            disabled={!alignContentSet}
             label="Reset align content"
           />
         }

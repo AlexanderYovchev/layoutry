@@ -1,0 +1,11 @@
+{
+  "before": "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)",
+  "during": [
+    "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)",
+    "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)",
+    "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)",
+    "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)",
+    "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)",
+    "linear-gradient(90deg, rgb(128, 128, 128) 0%, rgb(128, 128, 128) 100%)"
+  ]
+}

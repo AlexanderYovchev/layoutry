@@ -18,12 +18,16 @@ import {
  * - Default-only operations stay refused: layout mode (Free/Flow), the
  *   content-layout display mode, direction / unicode-bidi / writing mode /
  *   text orientation, counter operations, transitions (BC-17.11);
- * - every format 4.3 element field and rule group (size, flowLayout, Flex
- *   and Grid item, columns, scroll incl. scroll-behavior, border image) is
- *   refused: no condition can author it before its stage (E/F/G) — a
- *   partial group existing in the model does not make it authorable;
- * - pseudo-element allow-lists stay authoritative (a 4.3 typography field
- *   is refused on ::placeholder);
+ * - every format 4.3 element field and rule group not yet at its stage
+ *   (columns, scroll incl. scroll-behavior, border image) is refused: no
+ *   condition can author it before its stage (F/G) — a partial group
+ *   existing in the model does not make it authorable;
+ * - BC-17.7.E: Width/Height, the Flex/Grid container settings and the
+ *   Flex/Grid item ARE authorable per state, stored as the rule's partial
+ *   records (only what the state changes); an element property written
+ *   from a state is refused (E-R1), never applied to Default;
+ * - pseudo-element allow-lists stay authoritative (a typography field
+ *   outside ::placeholder's allow-list is refused);
  * - Free-layout geometry stays Default-only.
  * Stored 4.3 groups in rules are kept and reported "awaiting-stage"
  * (category 3), distinct from contextually inactive data (category 2).
@@ -136,48 +140,8 @@ describe("A-QA-05: element properties (Default-only, and every 4.3 capability be
       "the content-layout display mode (including Normal Flow)",
       (node) => ({ ...node, flowLayout: { display: "normal" } }),
     ],
-    [
-      "Width/Height (size, BC-17.7.E)",
-      (node) => ({ ...node, size: { width: { value: 50, unit: "%" } } }),
-    ],
     ["Flow offset", (node) => ({ ...node, flowOffset: { x: 4, y: 0 } })],
-    [
-      "Flex container settings (BC-17.7.E)",
-      (node) => ({
-        ...node,
-        flowLayout: {
-          display: "flex",
-          flex: {
-            direction: "column",
-            wrap: "nowrap",
-            justifyContent: "start",
-            alignItems: "stretch",
-            rowGap: 0,
-            columnGap: 0,
-          },
-        },
-      }),
-    ],
-    [
-      "Flex item (BC-17.7.E)",
-      (node) => ({
-        ...node,
-        flexChild: { grow: 1, shrink: 1, basis: "auto", alignSelf: "auto" },
-      }),
-    ],
-    [
-      "Grid item (BC-17.7.E)",
-      (node) => ({
-        ...node,
-        gridChild: {
-          columnStart: 1,
-          columnSpan: 1,
-          rowStart: 1,
-          rowSpan: 1,
-          columnEnd: 3,
-        },
-      }),
-    ],
+    ["resize proportion lock", (node) => ({ ...node, aspectRatioLocked: true })],
     [
       "multi-column (BC-17.7.F)",
       (node) => ({ ...node, columns: { count: 2 } }),
@@ -204,17 +168,9 @@ describe("A-QA-05: element properties (Default-only, and every 4.3 capability be
   for (const [label, change] of cases)
     it(label, () => {
       const result = attempt(document, "box", change);
-      // Never stored in a state rule. NOTE (registered, pre-existing since
-      // BC-17.5, unchanged by A.1): an element-property write made while a
-      // state is selected is applied to the element itself (Default), as the
-      // boundary does for every non-group change; the Inspector hides these
-      // controls in states, and OD-1 (state-mode resize) closes the Canvas
-      // path in BC-17.7.E.
-      const rules =
-        result.status === "applied"
-          ? (result.document.children?.[0].styleRules ?? [])
-          : [];
-      expect(rules).toEqual([]);
+      // BC-17.7.E (E-R1): never stored in a state rule AND never applied to
+      // Default from a state — the write is refused with a reason.
+      expect(result.status).toBe("refused");
     });
 
   it("a projected group's 4.3 field on the Element target is stored per state (conditionally authorable, persisted-only until BC-17.7.B)", () => {
@@ -226,11 +182,13 @@ describe("A-QA-05: element properties (Default-only, and every 4.3 capability be
     expect(result.status).toBe("applied");
   });
 
-  it("pseudo-element allow-lists stay authoritative: a 4.3 typography field is refused on ::placeholder", () => {
+  // Baseline discrepancy (BC-17.7.E): textWrap joined ::placeholder's allow-list in BC-17.7.B, so this
+  // case failed at f9a3a6c; white-space is offered on a text area's placeholder only, never an input's.
+  it("pseudo-element allow-lists stay authoritative: a typography field outside the allow-list is refused on ::placeholder", () => {
     const result = attempt(
       page({ id: "in", tag: "input" }),
       "in",
-      (node) => ({ ...node, typography: { textWrap: "balance" } }),
+      (node) => ({ ...node, typography: { whiteSpace: "nowrap" } }),
       null,
       "placeholder",
     );
@@ -257,6 +215,62 @@ describe("A-QA-05: element properties (Default-only, and every 4.3 capability be
         sizeConstraints: { maxWidth: 40 },
       })),
     ).not.toMatch(/^not refused/);
+  });
+});
+
+describe("BC-17.7.E: conditional sizing and layout are stored per state as partial records", () => {
+  const flexParent = (child: EditorElementNode): EditorElementNode => ({
+    ...box,
+    id: "parent",
+    children: [child],
+  });
+  const stateGroups = (result: ReturnType<typeof attempt>, id: string) => {
+    if (result.status !== "applied") throw new Error(`not applied: ${result.status}`);
+    const find = (node: EditorElementNode): EditorElementNode | undefined =>
+      node.id === id ? node : node.children?.map(find).find(Boolean);
+    return find(result.document)?.styleRules?.[0]?.groups;
+  };
+
+  it("Width/Height: only the edited axis, in its own unit", () => {
+    const result = attempt(page(box), "box", (node) => ({ ...node, size: { width: { value: 50, unit: "%" } } }));
+    expect(stateGroups(result, "box")).toEqual({ size: { width: { value: 50, unit: "%" } } });
+  });
+
+  it("Flex container: only the changed field, never the display mode or Default copies", () => {
+    const result = attempt(page(box), "box", (node) => ({
+      ...node,
+      flowLayout: { display: "flex", flex: { direction: "column", wrap: "nowrap", justifyContent: "start", alignItems: "stretch", rowGap: 0, columnGap: 0 } },
+    }));
+    expect(stateGroups(result, "box")).toEqual({ flowLayout: { flex: { direction: "column" } } });
+  });
+
+  it("Flex item and Grid item: only the changed fields", () => {
+    const flexItem = attempt(page(flexParent({ id: "kid", tag: "div" })), "kid", (node) => ({
+      ...node,
+      flexChild: { grow: 1, shrink: 1, basis: "auto", alignSelf: "auto" },
+    }));
+    expect(stateGroups(flexItem, "kid")).toEqual({ flexChild: { grow: 1 } });
+    const gridItem = attempt(page({ id: "kid", tag: "div" }), "kid", (node) => ({
+      ...node,
+      gridChild: { columnStart: "auto", columnSpan: 1, rowStart: "auto", rowSpan: 1, columnEnd: 3 },
+    }));
+    expect(stateGroups(gridItem, "kid")).toEqual({ gridChild: { columnEnd: 3 } });
+  });
+
+  it("switching Block/Flex/Grid (or Normal Flow) is refused in a state", () => {
+    expect(refusedIn(page(box), "box", (node) => ({ ...node, flowLayout: { display: "grid" } }))).toMatch(/Default/);
+  });
+
+  it("a Free child's and a Free container's Width/Height stay Default-only (BC-13 containment)", () => {
+    const free: EditorElementNode = {
+      id: "free",
+      tag: "div",
+      layoutMode: "free",
+      children: [{ id: "kid", tag: "div", children: [], freeLayout: { x: 0, y: 0, width: 50, height: 50 } }],
+    };
+    const width = (node: EditorElementNode): EditorElementNode => ({ ...node, size: { width: { value: 20, unit: "px" } } });
+    expect(refusedIn(page(free), "kid", width)).not.toMatch(/^not refused/);
+    expect(refusedIn(page(free), "free", width)).not.toMatch(/^not refused/);
   });
 });
 

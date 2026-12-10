@@ -1,0 +1,80 @@
+{
+  "focus": {
+    "design": "rgb(224, 242, 254)",
+    "preview": "rgb(224, 242, 254)",
+    "exported": "rgb(224, 242, 254)",
+    "defaultDesign": "rgb(255, 255, 255)"
+  },
+  "focus-visible outline width": {
+    "design": "3px",
+    "preview": "3px",
+    "exported": "3px",
+    "defaultDesign": "3px"
+  },
+  "focus-visible outline style": {
+    "design": "dashed",
+    "preview": "dashed",
+    "exported": "dashed",
+    "defaultDesign": "none"
+  },
+  "focus-visible outline color": {
+    "design": "rgb(147, 197, 253)",
+    "preview": "rgb(147, 197, 253)",
+    "exported": "rgb(147, 197, 253)",
+    "defaultDesign": "rgb(255, 255, 255)"
+  },
+  "focus-visible outline offset": {
+    "design": "4px",
+    "preview": "4px",
+    "exported": "4px",
+    "defaultDesign": "0px"
+  },
+  "focus-within": {
+    "design": "rgb(254, 243, 199)",
+    "preview": "rgb(254, 243, 199)",
+    "exported": "rgb(254, 243, 199)",
+    "defaultDesign": "rgba(0, 0, 0, 0)"
+  },
+  "active": {
+    "design": "matrix(0.9, 0, 0, 0.9, 0, 0)",
+    "preview": "matrix(0.9, 0, 0, 0.9, 0, 0)",
+    "exported": "matrix(0.9, 0, 0, 0.9, 0, 0)",
+    "defaultDesign": "none"
+  },
+  "invalid": {
+    "design": "rgb(249, 115, 22)",
+    "preview": "rgb(249, 115, 22)",
+    "exported": "rgb(249, 115, 22)",
+    "defaultDesign": "oklch(0.21 0.006 285.88501)"
+  },
+  "compound focus + invalid": {
+    "design": "rgb(220, 38, 38)",
+    "preview": "rgb(220, 38, 38)",
+    "exported": "rgb(220, 38, 38)",
+    "defaultDesign": "oklch(0.21 0.006 285.88501)"
+  },
+  "compound hover + checked": {
+    "design": "rgb(20, 83, 45)",
+    "preview": "rgb(20, 83, 45)",
+    "exported": "rgb(20, 83, 45)",
+    "defaultDesign": "lab(2.51107 0.242703 -0.886115)"
+  },
+  "parent hover": {
+    "design": "rgb(124, 58, 237)",
+    "preview": "rgb(124, 58, 237)",
+    "exported": "rgb(124, 58, 237)",
+    "defaultDesign": "oklch(0.442 0.017 285.786011)"
+  },
+  "component focus within": {
+    "design": "rgb(220, 252, 231)",
+    "preview": "rgb(220, 252, 231)",
+    "exported": "rgb(220, 252, 231)",
+    "defaultDesign": "rgb(255, 255, 255)"
+  },
+  "profile (table) hover": {
+    "design": "rgb(8, 145, 178)",
+    "preview": "rgb(8, 145, 178)",
+    "exported": "rgb(8, 145, 178)",
+    "defaultDesign": "oklch(0.442 0.017 285.786011)"
+  }
+}

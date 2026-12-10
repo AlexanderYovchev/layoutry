@@ -11,10 +11,7 @@ import {
   selectStylingTarget,
   useEditorStore,
 } from "@/features/editor/stores/useEditorStore";
-import {
-  findNodeById,
-  findParentId,
-} from "@/features/editor/utils/findNodeById";
+import { findNodesWithParents } from "@/features/editor/utils/findNodeById";
 
 export type StateGeometryLimits = Partial<Record<StateGeometryLimit, string>>;
 
@@ -38,16 +35,10 @@ export function useStateGeometryLimits(
     const target = selectStylingTarget(state);
     if (!condition && target === "element") return "";
     const found = new Set<StateGeometryLimit>();
-    for (const id of joined.split("|")) {
-      const node = findNodeById(state.document, id);
-      if (!node) continue;
-      const parentId = findParentId(state.document, id);
-      const parent = parentId
-        ? findNodeById(state.document, parentId)
-        : undefined;
-      for (const limit of LIMIT_KEYS)
-        if (stateGeometryLimits(node, parent, condition, target)[limit])
-          found.add(limit);
+    // One document walk for the whole selection (BC-17.7.E: more state sections use this at 1,000 elements).
+    for (const { node, parent } of findNodesWithParents(state.document, new Set(joined.split("|"))).values()) {
+      const limits = stateGeometryLimits(node, parent, condition, target);
+      for (const limit of LIMIT_KEYS) if (limits[limit]) found.add(limit);
     }
     return LIMIT_KEYS.filter((limit) => found.has(limit)).join(",");
   });

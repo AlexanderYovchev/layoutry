@@ -296,7 +296,7 @@ export function fanOutLayoutPatch(root: EditorElementNode, shownId: string, key:
  * the one in `next` (absent = removed). Untouched fields stay diff-only, so
  * nothing else is copied from the shown element.
  */
-function withTouched<T extends object>(patch: LayoutRecordPatch<T>, next: T, touched: readonly string[] | undefined): LayoutRecordPatch<T> {
+export function withTouched<T extends object>(patch: LayoutRecordPatch<T>, next: T, touched: readonly string[] | undefined): LayoutRecordPatch<T> {
   if (!touched || touched.length === 0) return patch;
   const nextRecord: Record<string, unknown> = Object.fromEntries(Object.entries(next));
   const set: Record<string, unknown> = { ...patch.set };

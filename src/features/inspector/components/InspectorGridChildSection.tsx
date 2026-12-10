@@ -1,6 +1,7 @@
 "use client";
 
 import { useFanOutSetter } from "@/features/inspector/components/InspectorSectionFanOut";
+import { useStateLayoutOverrides } from "@/features/inspector/hooks/useStateLayoutOverrides";
 import { PLACE_ITEMS_OPTIONS, placeItemsOption, placeItemsValue } from "@/features/inspector/utils/placeAlignment";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -82,8 +83,11 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
   const areaMissing = gridChild.area !== undefined && !parentAreas.includes(gridChild.area);
 
   // C.1.1 (C1-QA-02): every write names the fields it sets, so a fanned-out multi-selection writes them on every element.
+  // BC-17.7.E: in a state, authored = the state sets it; a field reset returns it to Default (useStateLayoutOverrides),
+  // and a record at the model defaults is still the state's own values (only "Reset grid item" removes them).
+  const overrides = useStateLayoutOverrides(node.id, "gridChild");
   function write(next: GridChildSettings, touched: readonly (keyof GridChildSettings)[]) {
-    setGridChildSettings(node.id, isAtDefault(next) ? undefined : next, touched);
+    setGridChildSettings(node.id, !overrides && isAtDefault(next) ? undefined : next, touched);
   }
 
   function commit(patch: Partial<GridChildSettings>) {
@@ -95,16 +99,18 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
   // fields default to absent); resetting writes the default back, and the
   // record is removed once nothing differs.
   const defaultOf = (field: keyof GridChildSettings) => (field in DEFAULT_GRID_CHILD_SETTINGS ? DEFAULT_GRID_CHILD_SETTINGS[field] : undefined);
-  const isAuthored = (field: keyof GridChildSettings) => node.gridChild !== undefined && node.gridChild[field] !== defaultOf(field);
+  const isAuthored = (field: keyof GridChildSettings) =>
+    overrides ? overrides.has(field) : node.gridChild !== undefined && node.gridChild[field] !== defaultOf(field);
   const stateOf = (field: keyof GridChildSettings) => (isAuthored(field) ? "set" : "unset");
 
   function resetField(field: keyof GridChildSettings) {
+    if (field === "columnStart") setColumnStartFixed(false);
+    if (field === "rowStart") setRowStartFixed(false);
+    if (overrides) return overrides.reset(field);
     const next: GridChildSettings = { ...gridChild };
     const fallback = defaultOf(field);
     if (fallback === undefined) delete next[field];
     else Object.assign(next, { [field]: fallback });
-    if (field === "columnStart") setColumnStartFixed(false);
-    if (field === "rowStart") setRowStartFixed(false);
     write(next, [field]);
   }
 
@@ -190,7 +196,7 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
     <InspectorSection cssGroup="gridChild"
       label="Grid item"
       defaultOpen
-      actions={<InspectorResetButton onReset={resetAll} disabled={node.gridChild === undefined} label="Reset grid item" />}
+      actions={<InspectorResetButton onReset={resetAll} disabled={overrides ? !overrides.has("columnStart", "columnSpan", "columnEnd", "rowStart", "rowSpan", "rowEnd", "area", "justifySelf", "alignSelf", "order") : node.gridChild === undefined} label="Reset grid item" />}
     >
       {(parentAreas.length > 0 || gridChild.area !== undefined) && (
         <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
@@ -250,6 +256,7 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
         reset={
           <InspectorResetButton
             onReset={() => {
+              if (overrides) return overrides.reset("justifySelf", "alignSelf");
               const next: GridChildSettings = { ...gridChild };
               delete next.justifySelf;
               delete next.alignSelf;

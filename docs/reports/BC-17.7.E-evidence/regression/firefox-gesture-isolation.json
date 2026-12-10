@@ -1,0 +1,13 @@
+{
+  "resize": {
+    "staticWidth": 80,
+    "moveAtPointerDown": 80,
+    "moveMidGesture": 80,
+    "stateHandles": 0,
+    "committedInDefault": 120
+  },
+  "multiSelection": {
+    "forcedAtPointerDown": 0,
+    "siblingStaticWidth": 80
+  }
+}

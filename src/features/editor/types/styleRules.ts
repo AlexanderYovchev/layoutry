@@ -420,12 +420,15 @@ export const STYLE_RULE_GROUP_KEYS = [
 /**
  * BC-17.7.A — the groups the BC-17.5 state projection swaps between a node's
  * top-level fields and a rule (conditionGroups, projectNodeForCondition,
- * definedGroups, change detection, effective state values). Exactly the
- * format ≤ 4.2 groups, so state editing behaves byte-for-byte as before;
- * the format 4.3 groups join when their stage makes them authorable in
- * states (BC-17.7.E/F/G). Data-preserving loops (schema, compiler, inactive
- * detection, resets) use STYLE_RULE_GROUP_KEYS, so stored new groups are
- * never dropped.
+ * definedGroups, change detection, effective state values). The format ≤ 4.2
+ * groups, plus — BC-17.7.E (E-R2) — the conditional sizing and layout groups
+ * (size, aspectRatio, flowLayout, flexChild, gridChild). The layout records
+ * are PARTIAL in a rule: the projection completes them with the element's
+ * Default values and the write-back keeps only the fields a state changed
+ * or explicitly set (LAYOUT_RULE_GROUP_KEYS, stateStylingCommands). The
+ * remaining format 4.3 groups join with their stage (BC-17.7.F/G).
+ * Data-preserving loops (schema, compiler, inactive detection, resets) use
+ * STYLE_RULE_GROUP_KEYS, so stored groups are never dropped.
  */
 export const PROJECTED_STYLE_GROUP_KEYS = [
   "typography",
@@ -445,13 +448,28 @@ export const PROJECTED_STYLE_GROUP_KEYS = [
   "transform",
   "outline",
   "counters",
+  "size",
+  "aspectRatio",
+  "flowLayout",
+  "flexChild",
+  "gridChild",
 ] as const satisfies readonly StyleRuleGroupKey[];
+
+/** BC-17.7.E — the projected groups whose rule value is a PARTIAL layout record (completed from Default when projected). */
+export const LAYOUT_RULE_GROUP_KEYS = ["flowLayout", "flexChild", "gridChild"] as const satisfies readonly StyleRuleGroupKey[];
+export type LayoutRuleGroupKey = (typeof LAYOUT_RULE_GROUP_KEYS)[number];
 export type ProjectedStyleGroupKey =
   (typeof PROJECTED_STYLE_GROUP_KEYS)[number];
+/** The projected groups whose rule value has the node field's own shape (everything but the partial layout records). */
 export type ProjectedStyleGroups = Pick<
   StyleRuleGroups,
-  ProjectedStyleGroupKey
+  Exclude<ProjectedStyleGroupKey, LayoutRuleGroupKey>
 >;
+const LAYOUT_RULE_GROUP_SET: ReadonlySet<string> = new Set(LAYOUT_RULE_GROUP_KEYS);
+/** Whether the group's rule value is a partial layout record (BC-17.7.E). */
+export function isLayoutRuleGroup(group: string): group is LayoutRuleGroupKey {
+  return LAYOUT_RULE_GROUP_SET.has(group);
+}
 
 /**
  * BC-17.7.A.1 (A-QA-05) — the format 4.3 rule groups that are valid,
@@ -464,11 +482,7 @@ export type ProjectedStyleGroups = Pick<
 export const PERSISTED_ONLY_GROUP_STAGES: Readonly<
   Record<Exclude<StyleRuleGroupKey, ProjectedStyleGroupKey>, string>
 > = {
-  size: "BC-17.7.E",
-  aspectRatio: "BC-17.7.E",
-  flowLayout: "BC-17.7.E",
-  flexChild: "BC-17.7.E",
-  gridChild: "BC-17.7.E",
+  // BC-17.7.E (E-R3): size, aspectRatio, flowLayout, flexChild and gridChild are functional.
   columns: "BC-17.7.F",
   scroll: "BC-17.7.G",
   borderImage: "BC-17.7.G",
@@ -481,13 +495,18 @@ export function persistedOnlyStageOf(
   return stages[group];
 }
 
-/** The projected groups of a rule (the format 4.3 groups left out; see PROJECTED_STYLE_GROUP_KEYS). */
+/**
+ * The projected groups of a rule that map onto node fields as they are (the
+ * unprojected format 4.3 groups and — BC-17.7.E — the partial layout records
+ * left out: projectNodeForCondition completes those from Default).
+ */
 export function projectedGroupsOf(
   groups: StyleRuleGroups,
 ): ProjectedStyleGroups {
   const out: ProjectedStyleGroups = {};
   for (const key of PROJECTED_STYLE_GROUP_KEYS)
-    if (groups[key] !== undefined) Object.assign(out, { [key]: groups[key] });
+    if (!isLayoutRuleGroup(key) && groups[key] !== undefined)
+      Object.assign(out, { [key]: groups[key] });
   return out;
 }
 

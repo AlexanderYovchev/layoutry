@@ -92,7 +92,8 @@ describe("typed Flow sizes (BC-17.7.D)", () => {
     expect(withDefaults({ id: "p", tag: "p", text: "t", size: { width: { value: 20, unit: "rem" } } })).not.toContain("65ch");
   });
 
-  it("does NOT activate typed sizes inside a conditional rule (BC-17.7.E scope)", () => {
+  // BC-17.7.E (B2-OD-2): Stage E activates typed sizes in conditional rules; the stored values that were inactive now print.
+  it("activates typed sizes inside a conditional rule (BC-17.7.E)", () => {
     const css = sheet(
       box({
         styleRules: [
@@ -107,7 +108,7 @@ describe("typed Flow sizes (BC-17.7.D)", () => {
     );
     expect(css).toContain("min-width: 12px");
     expect(css).toContain("block-size: 4rem");
-    expect(css).not.toContain("50vw");
-    expect(css).not.toContain("dvw");
+    expect(css).toContain("max-width: 50vw");
+    expect(css).toContain("inline-size: 10dvw");
   });
 });

@@ -1,0 +1,14 @@
+{
+  "browserName": "webkit",
+  "multi": {
+    "applied": 250,
+    "afterOneUndo": {
+      "m1": 100,
+      "m2": 140
+    }
+  },
+  "inactive": {
+    "inactiveWidth": 60,
+    "reactivatedWidth": 374
+  }
+}
