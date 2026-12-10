@@ -1,0 +1,33 @@
+{
+ "label": "cur3",
+ "n1": {
+  "designRules": 12,
+  "designCssBytes": 2091,
+  "previewRules": 12,
+  "previewCssBytes": 1757,
+  "exportRules": 39,
+  "exportCssBytes": 4288,
+  "fullCompileMsMedian": 1.2,
+  "fullCompileMsMin": 1.02,
+  "fullCompileMsMax": 5.64,
+  "incrementalMsMedian": 1.1,
+  "incrementalMsMin": 0.94,
+  "incrementalMsMax": 2.16,
+  "incrementalNodesCompiled": 1
+ },
+ "n1000": {
+  "designRules": 9003,
+  "designCssBytes": 1629489,
+  "previewRules": 9003,
+  "previewCssBytes": 1295489,
+  "exportRules": 8031,
+  "exportCssBytes": 911587,
+  "fullCompileMsMedian": 462.98,
+  "fullCompileMsMin": 442.52,
+  "fullCompileMsMax": 485.84,
+  "incrementalMsMedian": 7.37,
+  "incrementalMsMin": 6.04,
+  "incrementalMsMax": 10.02,
+  "incrementalNodesCompiled": 1
+ }
+}

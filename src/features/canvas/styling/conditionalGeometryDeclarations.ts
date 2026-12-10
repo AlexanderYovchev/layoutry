@@ -210,9 +210,10 @@ function mergedParentNode(parent: EditorElementNode, groups: StyleRuleGroups): E
 /**
  * The recipe of the element with the layers applied in cascade order (later
  * layers win per field — D3), and its parent context recomputed when a
- * parent layer changes the parent Grid's item alignment.
+ * parent layer changes the parent Grid's item alignment. BC-17.7.E.1.1: a
+ * layer's display overflow fields merge too (the text clip reads them).
  */
-function layeredRecipe(
+export function layeredRecipe(
   node: EditorElementNode,
   parent: EditorElementNode | undefined,
   layers: readonly GeometryLayer[],
@@ -227,8 +228,14 @@ function layeredRecipe(
       element = mergedConditionalNode(element, layer.groups);
       // E-QA-05: an axis a layer sets is completed from the element's own Default axis (as its rule prints it).
       if (layer.groups.gridChild) {
-        const gridChild = cascadeGridChild(node.gridChild, below, layer.groups.gridChild);
+        const gridChild = cascadeGridChild(below, layer.groups.gridChild);
         if (gridChild) element = { ...element, gridChild };
+      }
+      const display = layer.groups.display;
+      if (display && (display.overflow !== undefined || display.overflowX !== undefined || display.overflowY !== undefined)) {
+        const overflow: Record<string, unknown> = {};
+        for (const key of ["overflow", "overflowX", "overflowY"] as const) if (display[key] !== undefined) overflow[key] = display[key];
+        element = { ...element, display: Object.assign({ ...element.display }, overflow) };
       }
     }
     if (layer.parentGroups && parentNode) {
@@ -279,51 +286,6 @@ export function layerGeometryStyle(
   return style;
 }
 
-/**
- * BC-17.7.E.1 (E-QA-01 / E-QA-03) — the correction a pair of layers needs
- * while BOTH are active. Each layer alone is right; together, the CSS cascade
- * takes each property from the higher layer if it prints it, else from the
- * lower one, else Default — which can keep a dependent declaration the lower
- * layer printed for fields the higher layer replaced (Hover width 320px →
- * flex-shrink:0; Active width auto still kept flex-shrink:0), or a fill the
- * parent's state no longer allows. The expected value of every geometry
- * property is the recipe of Default ⊕ lower ⊕ higher (field-level D3); what
- * differs from the cascade is returned (CSS initial value where the recipe
- * prints nothing). Empty when the cascade already matches.
- */
-export function pairCorrectionStyle(
-  node: EditorElementNode,
-  parent: EditorElementNode | undefined,
-  lower: { layer: GeometryLayer; printed: GeometryStyle },
-  higher: { layer: GeometryLayer; printed: GeometryStyle },
-  context: ElementStyleContext,
-  base: CSSProperties,
-): GeometryStyle {
-  const expected = layeredRecipe(node, parent, [lower.layer, higher.layer], context);
-  const skipOverflow = ownsOverflow(lower.layer.groups) || ownsOverflow(higher.layer.groups);
-  const text = (property: string, value: string | number | undefined) =>
-    value === undefined ? INITIAL_VALUES[property] : String(value);
-  const style: Record<string, string | number> = {};
-  for (const property of GEOMETRY_PROPERTIES) {
-    if (property === "overflow" && skipOverflow) continue;
-    if (PLACEMENT_PROPERTIES.has(property)) continue;
-    const want = recipeValue(Reflect.get(expected, property));
-    const cascaded =
-      higher.printed[property] ?? lower.printed[property] ?? recipeValue(Reflect.get(base, property));
-    if (text(property, want) !== text(property, cascaded)) style[property] = want ?? INITIAL_VALUES[property];
-  }
-  // E-QA-05: placement per axis (grid-area is a shorthand over both axes).
-  const cascadedAxis = (axis: "gridColumn" | "gridRow") =>
-    axisText(higher.printed, axis) ?? axisText(lower.printed, axis) ?? axisText(base, axis) ?? "auto";
-  const wantPlacement = placementOf(expected);
-  if (
-    (axisText(expected, "gridColumn") ?? "auto") !== cascadedAxis("gridColumn") ||
-    (axisText(expected, "gridRow") ?? "auto") !== cascadedAxis("gridRow")
-  )
-    Object.assign(style, wantPlacement.area !== undefined ? { gridArea: wantPlacement.area } : { gridColumn: wantPlacement.column ?? "auto", gridRow: wantPlacement.row ?? "auto" });
-  return style;
-}
-
 const PLACEMENT_PROPERTIES: ReadonlySet<string> = new Set(["gridArea", "gridColumn", "gridRow"]);
 
 /** A style's grid placement: a named area (all four edges), or one value per axis. */
@@ -336,14 +298,6 @@ function placementOf(style: object): { area?: string; column?: string; row?: str
     ...(column !== undefined ? { column: String(column) } : {}),
     ...(row !== undefined ? { row: String(row) } : {}),
   };
-}
-
-/** What a style places on one axis (its longhand, else its area), undefined when it prints neither. */
-function axisText(style: object, axis: "gridColumn" | "gridRow"): string | undefined {
-  const placement = placementOf(style);
-  const own = axis === "gridColumn" ? placement.column : placement.row;
-  if (own !== undefined) return own;
-  return placement.area !== undefined ? `area(${placement.area})` : undefined;
 }
 
 /**

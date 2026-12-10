@@ -1,0 +1,56 @@
+New E.1.1 regressions run against 538ade2 (BC-17.7.E.1, committed) in a throwaway worktree.
+Every listed failure is expected: it is the defect the regression pins.
+
+1. geometryCascadeResolution.test.ts (portable copy: the MODEL's property-dependency table and the
+   per-field placement semantics come from the E.1.1 tree; everything compiled, printed and
+   inspected is 538ade2's code). 8 of 13 fail; the 5 passing are cases 538ade2 already rendered
+   exactly (compound checkbox, zero overhead, rule-less child, grid container, parent x child).
+     × flex item (button): explicit width, shrink factor and a Default-equal explicit auto in four states (16 combinations) 47ms
+     × physical vs logical sizes and limits across four states on a checkbox (logical wins as in Default — E1-D1) 23ms
+     × text clip: a state's length height, another's authored overflow and a third's keyword height compose 12ms
+     × generated rules stay bounded: four states on one dependency set print far fewer rules than the 16 combinations 2ms
+     × a parent rule inactive on the parent (Focus on a div) doesn't align its items — only what the parent compiles reaches them 2ms
+     × a multi-state gate is excluded as a whole: :not(:is(a):is(b)) — never one state at a time 4ms
+     × a named area, a line start, a span and an end line from four conditions over Default lines (all 16 combinations) 9ms
+     × a Default area under state lines and an explicit Auto (the Lines operation) on one axis (all 8 combinations) 10ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: self [hover,focus,active] parent []: expected { Object (width, height, ...) } to deeply equal { Object (width, height, ...) }
+AssertionError: self [focus,checked] parent []: expected { Object (width, height, ...) } to deeply equal { Object (width, height, ...) }
+AssertionError: self [hover,focus,active] parent []: expected { width: 'auto', …(18) } to deeply equal { width: 'auto', …(18) }
+AssertionError: expected 0 to be greater than 0
+AssertionError: expected [ { bucket: 2, tier: 1, …(2) } ] to have a length of +0 but got 1
+AssertionError: expected '.ly-n-gc {\n  width: auto;\n}' to contain ':where(:not(:is(.ly-n-gp:focus-within…'
+AssertionError: self [hover,active] parent []: expected { Object (width, height, ...) } to deeply equal { Object (width, height, ...) }
+AssertionError: self [hover,focus,active] parent []: expected { Object (width, height, ...) } to deeply equal { Object (width, height, ...) }
+      Tests  8 failed | 5 passed (13)
+
+2. stateEffectiveStyling.test.ts, gridAlignmentInvalidation.test.ts, conditionalGeometryCascade.test.ts
+   (E.1.1 versions; only APIs present at 538ade2). 7 of 49 fail:
+     × a higher rule's width:auto drops the flex-shrink:0 a lower rule's explicit width added (both active) 21ms
+     × higher lines over a lower state's area: Active prints its column, the pair restores the row the area took 7ms
+     × Hover's start and Active's span compose on the column axis (E1-QA-03: no lower field discarded) 2ms
+     × a parent rule that becomes active without changing (a component-scope rule once a form encloses the grid) re-reaches its items 12ms
+     × BC-17.7.E.1.1 (E1-QA-05): an inactive rule is never effective — Focus-visible kept on a div doesn't change its width 8ms
+     × Hover's start and Active's span compose on one axis (a compatible lower field is kept, never discarded) 2ms
+     × the end edge: a higher span replaces a lower end line, a higher end line replaces a lower span; no clamping 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  7 failed | 42 passed (49)
+
+3. e2e/conditional-cascade-resolution.spec.ts against the 538ade2 production build (Chromium):
+    Expected: "2"
+    Received: "1"
+      135 |   const design = await flexItem((id) => canvasNode(page, id));
+      136 |   await canvasNode(page, "fb").evaluate((el) => el.removeAttribute("data-ly-force"));
+    > 137 |   expect(design.flexShrink).toBe("2");
+        at <baseline-worktree>/e2e/conditional-cascade-resolution.spec.ts:137:29
+  1 failed
+
+4. Store regressions shown failing by reverting only the fix in the E.1.1 tree:
+   - "a bulk edit in a state carries only the touched field…" fails with fanOutLayoutPatch diffed
+     against the raw document (538ade2 behaviour): c4's Hover rule receives columnStart 3.
+   - "pasting a state's lines onto a destination whose state places it by an area…" failed before the
+     withTouched fix (refused: "That value can't be saved for this state").
+   - "a bulk Lines operation writes the same placement on every element…" failed before the
+     ruleGridChildFrom fix (nothing written: the default-equal record collapsed to "no record").
+   - gridAlignmentInvalidation "a parent rule that becomes active without changing…" fails with the
+     parent-inactivity part of the invalidation key removed (incremental sheet != full compile).

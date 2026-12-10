@@ -4,13 +4,19 @@ import {
   changesGridItemAlignment,
   conditionalGeometryStyle,
   hasConditionalGeometry,
+  layeredRecipe,
   layerGeometryStyle,
   logicalSizesAfterPhysical,
-  pairCorrectionStyle,
-  printsPhysicalSize,
   type GeometryLayer,
   type GeometryStyle,
 } from "@/features/canvas/styling/conditionalGeometryDeclarations";
+import {
+  layerFields,
+  mergedLogicalSizes,
+  resolveGeometryCascade,
+  slotStyleOf,
+  type ResolutionLayer,
+} from "@/features/canvas/styling/geometryCascadeResolution";
 import { STRETCH_DECLARATION_VALUES, STRETCH_SIZING_PROPERTIES } from "@/features/editor/types/sizing";
 import { keyframeRefsOf } from "@/features/canvas/styling/keyframes";
 import { escapeCssString } from "@/features/canvas/styling/cssEscape";
@@ -65,6 +71,7 @@ import {
 import { elementPositionStyle } from "@/features/canvas/utils/elementDimensionsStyle";
 import { resolveMediaFitStyle } from "@/features/canvas/utils/resolveMediaFitStyle";
 import {
+  activeRuleGroups,
   computeInactiveStyling,
   resolveAncestorScope,
   type InactiveStyling,
@@ -86,11 +93,9 @@ import { getProgressVariant } from "@/features/editor/types/progress";
 import {
   canonicalConditionKey,
   isDefaultCondition,
-  STYLE_RULE_GROUP_KEYS,
   styleTargetKind,
   type StyleCondition,
   type StyleRule,
-  type StyleRuleGroups,
   type StyleTargetId,
 } from "@/features/editor/types/styleRules";
 
@@ -446,36 +451,6 @@ function targetSelectors(
   return "its part is rendered from a later checkpoint (BC-17.12/17.13)";
 }
 
-/** A copy of the rule's groups with the inactive groups and fields removed (inactive data stays stored, it just doesn't print). */
-function activeGroups(
-  rule: StyleRule,
-  inactive: InactiveStyling | undefined,
-): StyleRuleGroups {
-  const fields =
-    inactive?.fields.filter(
-      (field) =>
-        field.source.kind === "rule" && field.source.ruleId === rule.id,
-    ) ?? [];
-  if (fields.length === 0) return rule.groups;
-  const groups: Record<string, unknown> = { ...rule.groups };
-  for (const field of fields) {
-    if (field.field === undefined) {
-      delete groups[field.group];
-      continue;
-    }
-    const value = groups[field.group];
-    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-      const copy: Record<string, unknown> = { ...value };
-      delete copy[field.field];
-      groups[field.group] = copy;
-    }
-  }
-  const result: StyleRuleGroups = {};
-  for (const key of STYLE_RULE_GROUP_KEYS)
-    if (groups[key] !== undefined)
-      Object.assign(result, { [key]: groups[key] });
-  return result;
-}
 
 /** B1-QA-01: the element's line-clamp plan (none for an element that can't clamp). */
 function clampPlanOf(node: EditorElementNode): LineClampCombination[] {
@@ -614,58 +589,36 @@ function compileRules(
   for (const combination of clampPlan)
     if (combination.after === null && !combination.inline)
       pushCombination(combination);
-  // BC-17.7.E.1 (E-QA-01 / E-QA-03): the element's sizing/layout layers so far, in cascade order — the
-  // parent Grid's item-alignment states first (they reach this element's fill), then its own rules — so
-  // each new layer can add the correction a PAIR of simultaneously active layers needs.
-  const geometryLayers: { layer: GeometryLayer; printed: GeometryStyle; gates: StyleExclusion[] }[] = [];
+  // BC-17.7.E.1.1 (E1-QA-01 / E1-QA-04): every rule (and parent Grid rule) whose fields a geometry property reads,
+  // in cascade order — the parent Grid's item-alignment states first (they reach this element's fill), then its
+  // own rules — resolved exactly once all are printed (geometryCascadeResolution).
+  const resolutionLayers: ResolutionLayer[] = [];
   const parent = input.ancestors.at(-1);
   // E-QA-01 physical / logical: the Default logical sizes (where they apply), and their re-print after a physical size.
   const defaultLogical =
     evaluateContextCapability("logicalSize", node, parent).status === "applicable" ? node.logicalSize : undefined;
-  const logicalDeclarations = (settings: LogicalSizeSettings | undefined) =>
+  const logicalDeclarations = (settings: LogicalSizeSettings | undefined, sink = report) =>
     settings
       ? validatedFoundation(
           node.id,
           foundationDeclarations({ logicalSize: settings }, groupContext, { logicalInsets: false, logicalSize: true, typedSizes: true }),
-          report,
+          sink,
         )
       : [];
-  const pushPairCorrections = (
-    higher: (typeof geometryLayers)[number],
-    bucket: number,
-  ) => {
-    for (const lower of geometryLayers) {
-      const correction = pairCorrectionStyle(node, parent, lower, higher, recipeContext, defaultStyle());
-      const lowerLogical = lower.layer.groups?.logicalSize;
-      const higherLogical = higher.layer.groups?.logicalSize;
-      // The merged logical sizes, again after a physical size this pair prints (or the higher layer
-      // prints over a lower layer's logical size).
-      const logical =
-        printsPhysicalSize(correction) || (lowerLogical && printsPhysicalSize(higher.printed))
-          ? logicalSizesAfterPhysical({ ...higher.printed, ...correction }, [defaultLogical, lowerLogical, higherLogical])
-          : undefined;
-      if (Object.keys(correction).length === 0 && !logical) continue;
-      const declarations = expandStretchFallbacks([
-        ...validatedDeclarations(node.id, Object.assign<CSSProperties, GeometryStyle>({}, correction), report),
-        ...logicalDeclarations(logical),
-      ]);
-      if (declarations.length > 0)
-        rules.push({
-          bucket,
-          tier: 1,
-          selector: { subject: input.nodeClass, requires: [...lower.gates, ...higher.gates] },
-          declarations: plain(declarations),
-        });
-    }
-  };
   if (input.parentFlowDisplay === "grid" && parent && parent.layoutMode !== "free") {
     const parentElement = {
       tag: parent.tag,
       customProgress: parent.tag === "progress" && getProgressVariant(parent) === "custom",
     };
     const parentClass = input.classFor(parent.id);
-    for (const parentRule of orderedRules(parent.styleRules ?? [])) {
-      if (parentRule.target !== "element" || isDefaultCondition(parentRule.condition)) continue;
+    // BC-17.7.E.1.1 (E1-QA-04): only what the parent itself compiles reaches its items — a parent rule (or
+    // field) inactive on the parent (e.g. Focus on a div) is kept there but never prints, so it can't align them.
+    const parentInactive = hasFoundationData(parent) ? computeInactiveStyling(parent, input.ancestors.slice(0, -1)) : undefined;
+    const inactiveParentRules = new Set(parentInactive?.rules.map((entry) => entry.ruleId));
+    for (const authored of orderedRules(parent.styleRules ?? [])) {
+      if (authored.target !== "element" || isDefaultCondition(authored.condition)) continue;
+      if (inactiveParentRules.has(authored.id)) continue;
+      const parentRule: StyleRule = { ...authored, groups: activeRuleGroups(authored, parentInactive) };
       if (!changesGridItemAlignment(parentRule.groups)) continue;
       const gates: StyleExclusion[] = [];
       const selfAtoms = parentRule.condition.self ?? [];
@@ -695,7 +648,6 @@ function compileRules(
       if (gates.length === 0) continue;
       const layer: GeometryLayer = { parentGroups: parentRule.groups };
       const printed = layerGeometryStyle(node, parent, layer, recipeContext, defaultStyle());
-      const entry = { layer, printed, gates };
       const declarations = expandStretchFallbacks([
         ...validatedDeclarations(node.id, Object.assign<CSSProperties, GeometryStyle>({}, printed), report),
         ...logicalDeclarations(logicalSizesAfterPhysical(printed, [defaultLogical])),
@@ -708,8 +660,7 @@ function compileRules(
           selector: { subject: input.nodeClass, requires: gates },
           declarations: plain(declarations),
         });
-      pushPairCorrections(entry, STYLE_BUCKET.ancestor);
-      geometryLayers.push(entry);
+      resolutionLayers.push({ gates, parentGroups: parentRule.groups, printed: plain(declarations) });
     }
   }
   for (const rule of orderedRules(node.styleRules ?? [])) {
@@ -745,7 +696,7 @@ function compileRules(
         }),
       };
     }
-    const groups = activeGroups(rule, inactive);
+    const groups = activeRuleGroups(rule, inactive);
     const { mediaFit, ...boxGroups } = groups;
     // B1-QA-01: this rule's clamp combinations (inline ones end its own declarations).
     const combinations = clampPlan.filter(
@@ -876,14 +827,10 @@ function compileRules(
     }
     for (const combination of combinations)
       if (!combination.inline) pushCombination(combination);
-    // BC-17.7.E.1 (E-QA-01): this rule's sizing/layout as a cascade layer, with the corrections each pair
-    // (an earlier layer + this one, both active) needs, printed right after this rule in its own bucket.
-    const gate = ownLayer ? exclusionOf(rule) : null;
-    if (ownLayer && gate) {
-      const entry = { ...ownLayer, gates: [gate] };
-      pushPairCorrections(entry, bucket);
-      geometryLayers.push(entry);
-    }
+    // BC-17.7.E.1.1 (E1-QA-01): this rule as a cascade layer when it authors a field a geometry property reads.
+    const gate = rule.target === "element" ? exclusionOf(rule) : null;
+    if (gate && layerFields({ groups }).size > 0)
+      resolutionLayers.push({ gates: [gate], groups, printed: plain(declarations) });
     // Media fit styles the genuine inner media element, as in the base styling.
     if (mediaFit && input.innerClass) {
       const fitDeclarations = validatedDeclarations(
@@ -904,7 +851,48 @@ function compileRules(
         });
     }
   }
+  // BC-17.7.E.1.1 (E1-QA-01): the exact composition of every simultaneously active layer (corrections only where
+  // the cascade would differ from the merged element), after every rule of the element.
+  if (resolutionLayers.length >= 2) {
+    const silent = () => undefined;
+    const slotDeclarations = (style: CSSProperties, logical: LogicalSizeSettings | undefined) =>
+      plain(expandStretchFallbacks([...validatedDeclarations(node.id, slotStyleOf(style), silent), ...logicalDeclarations(logical, silent)]));
+    for (const correction of resolveGeometryCascade({
+      layers: resolutionLayers,
+      base: slotDeclarations(defaultStyle(), defaultLogical),
+      expected: (layers) =>
+        slotDeclarations(
+          layeredRecipe(node, parent, layers.map(({ groups, parentGroups }) => ({ groups, parentGroups })), recipeContext),
+          mergedLogicalSizes(defaultLogical, layers),
+        ),
+      horizontal: isHorizontalWritingMode(node, input.ancestors),
+      skipOverflow: clampPlan.length > 0,
+    })) {
+      const single = correction.excluded.filter((gate) => gate.length === 1).map((gate) => gate[0]);
+      const groupsOf = correction.excluded.filter((gate) => gate.length > 1);
+      rules.push({
+        bucket: STYLE_BUCKET.resolution,
+        tier: 1,
+        selector: {
+          subject: input.nodeClass,
+          requires: correction.requires,
+          ...(single.length > 0 ? { exclusions: single } : {}),
+          ...(groupsOf.length > 0 ? { exclusionGroups: groupsOf } : {}),
+        },
+        declarations: correction.declarations,
+      });
+    }
+  }
   return rules;
+}
+
+/** Whether the element's writing mode is horizontal: its own, else its nearest ancestor's (Default-only, BC-17.7.E). */
+function isHorizontalWritingMode(node: EditorElementNode, ancestors: readonly EditorElementNode[]): boolean {
+  for (const current of [node, ...[...ancestors].reverse()]) {
+    const mode = current.typography?.writingMode;
+    if (mode !== undefined) return mode.startsWith("horizontal");
+  }
+  return true;
 }
 
 // BC-17.5.1: orderedRules moved to stateSelectors (pure, shared with the Inspector's effective-value resolver).

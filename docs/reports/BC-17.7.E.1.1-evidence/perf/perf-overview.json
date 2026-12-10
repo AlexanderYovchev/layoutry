@@ -1,0 +1,87 @@
+{
+ "note": "Chromium, production build, workers=1, interleaved baseline-538ade2/current x3. Fixture: 1,000 buttons in a Flex row, 4 overlapping geometry rules each. Switch raw samples alternate Hover (even index) / Default (odd index).",
+ "baseline-538ade2": {
+  "importToPaintMs": {
+   "median": 1192,
+   "min": 1185,
+   "max": 1272
+  },
+  "sheetRules": 8003,
+  "sheetBytes": 1504629,
+  "selectThousandMs": {
+   "median": 1477,
+   "min": 1410,
+   "max": 1500
+  },
+  "switchOne": {
+   "toHover": {
+    "median": 35.4,
+    "min": 31.2,
+    "max": 62.3
+   },
+   "toDefault": {
+    "median": 34.5,
+    "min": 31.3,
+    "max": 63.1
+   },
+   "getComputedStylePerSwitch": 2,
+   "stylesheetWritesPerSwitch": 0
+  },
+  "switchThousand": {
+   "toHover": {
+    "median": 1355.2,
+    "min": 1282.3,
+    "max": 1532.2
+   },
+   "toDefault": {
+    "median": 1123.8,
+    "min": 1078.8,
+    "max": 1334.2
+   },
+   "getComputedStylePerSwitch": 4006,
+   "stylesheetWritesPerSwitch": 0
+  }
+ },
+ "current": {
+  "importToPaintMs": {
+   "median": 1487,
+   "min": 1461,
+   "max": 1488
+  },
+  "sheetRules": 9003,
+  "sheetBytes": 1864519,
+  "selectThousandMs": {
+   "median": 1439,
+   "min": 1418,
+   "max": 1471
+  },
+  "switchOne": {
+   "toHover": {
+    "median": 35,
+    "min": 31.8,
+    "max": 51.3
+   },
+   "toDefault": {
+    "median": 35.4,
+    "min": 31.9,
+    "max": 38.4
+   },
+   "getComputedStylePerSwitch": 2,
+   "stylesheetWritesPerSwitch": 0
+  },
+  "switchThousand": {
+   "toHover": {
+    "median": 1377.3,
+    "min": 1323.3,
+    "max": 1519.1
+   },
+   "toDefault": {
+    "median": 1138.5,
+    "min": 1101.1,
+    "max": 1334
+   },
+   "getComputedStylePerSwitch": 4006,
+   "stylesheetWritesPerSwitch": 0
+  }
+ }
+}

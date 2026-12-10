@@ -81,67 +81,81 @@ export function completeRuleFlexChild(node: EditorElementNode, rule: Partial<Fle
 }
 
 export function completeRuleGridChild(node: EditorElementNode, rule: Partial<GridChildSettings> | undefined): GridChildSettings | undefined {
-  return cascadeGridChild(node.gridChild, node.gridChild, rule);
+  return cascadeGridChild(node.gridChild, rule);
 }
 
 const COLUMN_PLACEMENT_FIELDS = ["columnStart", "columnSpan", "columnEnd"] as const;
 const ROW_PLACEMENT_FIELDS = ["rowStart", "rowSpan", "rowEnd"] as const;
+/** Every line-placement field (both axes). */
+export const GRID_LINE_FIELDS = [...COLUMN_PLACEMENT_FIELDS, ...ROW_PLACEMENT_FIELDS] as const;
+/** Every placement field: the lines and the named area. */
+export const GRID_PLACEMENT_FIELDS = [...GRID_LINE_FIELDS, "area"] as const;
 
 /** Whether a rule's partial grid item record sets any placement (lines on either axis, or a named area). */
 export function authorsGridPlacement(rule: Partial<GridChildSettings> | undefined): boolean {
-  return (
-    rule !== undefined &&
-    (rule.area !== undefined ||
-      [...COLUMN_PLACEMENT_FIELDS, ...ROW_PLACEMENT_FIELDS].some((field) => rule[field] !== undefined))
-  );
+  return rule !== undefined && GRID_PLACEMENT_FIELDS.some((field) => rule[field] !== undefined);
 }
 
 /**
- * BC-17.7.E.1 (E-QA-05) — a rule's partial grid item record over the record
- * below it (`below`: Default, or Default with lower rules applied), as the
- * CSS cascade composes the rules' printed placement:
- * - Column lines and row lines are independent: a rule that sets any field
- *   of an axis owns that axis, completed from the element's Default axis
- *   (what its grid-column / grid-row prints); the other axis stays as below.
- * - A named area places the item on all four edges and is exclusive with
- *   lines (Stage C A1-2): a rule setting an area owns the whole placement;
- *   a rule setting lines replaces an area below it (its unset axis then
- *   follows the lines below — neutral under an area).
+ * BC-17.7.E.1.1 (E1-QA-03, supersedes E.1 policy P) — a rule's partial grid
+ * item record over the record below it (Default, or Default with lower rules
+ * applied), field by field (D3):
+ * - Line fields compose independently across rules: a start line, a span and
+ *   an end line from different rules all apply (Hover start 2 + Active span 3
+ *   → 2 / span 3), each axis on its own, an explicit "auto" start included.
+ * - Span and end line are two representations of the SAME end edge: the
+ *   higher rule's one wins (its span removes a lower end line; its end line
+ *   sets span 1 beside it, as A1-2 stores it). Within one record an end line
+ *   wins over a span.
+ * - A named area and lines are exclusive representations of the whole
+ *   placement (Stage C A1-2, the validated model): a rule setting an area
+ *   places all four edges (its own line fields are inert); a rule setting any
+ *   line field places by lines — over an area below it, every line field it
+ *   doesn't set starts from neutral (auto / span 1), never from lines the
+ *   area had replaced.
  * - justify-self, align-self and order are separate fields.
- * Stored records are never rewritten; this is the shown / compiled view.
+ * Stored records are never rewritten or clamped; this is the shown / compiled
+ * view, shared by the store (projection), the compiler and the Inspector.
  */
 export function cascadeGridChild(
-  defaultRecord: GridChildSettings | undefined,
   below: GridChildSettings | undefined,
   rule: Partial<GridChildSettings> | undefined,
 ): GridChildSettings | undefined {
   if (!rule) return below;
-  const own = defaultRecord ?? DEFAULT_GRID_CHILD_SETTINGS;
   const out: GridChildSettings = { ...(below ?? DEFAULT_GRID_CHILD_SETTINGS) };
   for (const field of ["justifySelf", "alignSelf", "order"] as const)
     if (rule[field] !== undefined) Object.assign(out, { [field]: rule[field] });
-  if (rule.area !== undefined) {
-    out.area = rule.area;
-    out.columnStart = "auto";
-    out.columnSpan = 1;
-    out.rowStart = "auto";
-    out.rowSpan = 1;
+  const neutral = () => {
+    out.columnStart = DEFAULT_GRID_CHILD_SETTINGS.columnStart;
+    out.columnSpan = DEFAULT_GRID_CHILD_SETTINGS.columnSpan;
+    out.rowStart = DEFAULT_GRID_CHILD_SETTINGS.rowStart;
+    out.rowSpan = DEFAULT_GRID_CHILD_SETTINGS.rowSpan;
     delete out.columnEnd;
     delete out.rowEnd;
+  };
+  if (rule.area !== undefined) {
+    out.area = rule.area;
+    neutral();
     return out;
   }
-  const lines = (fields: readonly ("columnStart" | "columnSpan" | "columnEnd" | "rowStart" | "rowSpan" | "rowEnd")[]) => {
-    if (!fields.some((field) => rule[field] !== undefined)) return false;
-    for (const field of fields) {
-      const value = rule[field] ?? (own.area === undefined ? own[field] : DEFAULT_GRID_CHILD_SETTINGS[field]);
-      if (value === undefined) delete out[field];
-      else Object.assign(out, { [field]: value });
+  if (!GRID_LINE_FIELDS.some((field) => rule[field] !== undefined)) return out;
+  if (out.area !== undefined) {
+    delete out.area;
+    neutral();
+  }
+  for (const [start, span, end] of [COLUMN_PLACEMENT_FIELDS, ROW_PLACEMENT_FIELDS]) {
+    const startValue = rule[start];
+    if (startValue !== undefined) out[start] = startValue;
+    const endValue = rule[end];
+    const spanValue = rule[span];
+    if (endValue !== undefined) {
+      out[end] = endValue;
+      out[span] = 1;
+    } else if (spanValue !== undefined) {
+      out[span] = spanValue;
+      delete out[end];
     }
-    return true;
-  };
-  const column = lines(COLUMN_PLACEMENT_FIELDS);
-  const row = lines(ROW_PLACEMENT_FIELDS);
-  if (column || row) delete out.area;
+  }
   return out;
 }
 
@@ -215,7 +229,9 @@ export function ruleFlexChildFrom(
   touched: readonly string[] | undefined,
 ): Partial<FlexChildSettings> | undefined {
   // A removed record (BC-05.2 "Reset flex item") in a state removes the state's own record (back to Default).
-  if (before !== undefined && after === undefined) return undefined;
+  // BC-17.7.E.1.1: only a whole-record reset (nothing touched) — a touched edit whose result equals the model
+  // default (a Default-mode write drops such a record) is the state's own explicit values.
+  if (before !== undefined && after === undefined && !touched?.length) return undefined;
   return partialFrom(before ?? DEFAULT_FLEX_CHILD_SETTINGS, after ?? DEFAULT_FLEX_CHILD_SETTINGS, existing, touched);
 }
 
@@ -225,7 +241,7 @@ export function ruleGridChildFrom(
   existing: Partial<GridChildSettings> | undefined,
   touched: readonly string[] | undefined,
 ): Partial<GridChildSettings> | undefined {
-  if (before !== undefined && after === undefined) return undefined;
+  if (before !== undefined && after === undefined && !touched?.length) return undefined;
   return partialFrom(before ?? DEFAULT_GRID_CHILD_SETTINGS, after ?? DEFAULT_GRID_CHILD_SETTINGS, existing, touched);
 }
 

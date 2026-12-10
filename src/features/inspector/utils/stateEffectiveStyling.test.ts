@@ -152,6 +152,18 @@ describe("component ancestor scope (QA-05)", () => {
 });
 
 describe("BC-17.7.E: conditional sizing and layout in the effective cascade", () => {
+  it("BC-17.7.E.1.1 (E1-QA-05): an inactive rule is never effective — Focus-visible kept on a div doesn't change its width", () => {
+    const node: EditorElementNode = {
+      id: "d",
+      tag: "div",
+      children: [],
+      size: { width: { value: 100, unit: "px" } },
+      styleRules: [rule("f", { self: ["focus-visible"] }, { size: { width: { value: 300, unit: "px" } } })],
+    };
+    const result = effectiveStateStyling(node, [{ id: "page-root", tag: "page" }], null, "element", new Map([["d", ["focus-visible"]]]));
+    expect(effectiveStateNode(node, result).size?.width).toEqual({ value: 100, unit: "px" });
+  });
+
   const FOCUS: StyleCondition = { self: ["focus-visible"] };
   const grid = {
     display: "grid" as const,
@@ -160,7 +172,10 @@ describe("BC-17.7.E: conditional sizing and layout in the effective cascade", ()
   const box = (extra: Partial<EditorElementNode> = {}): EditorElementNode => ({ id: "g", tag: "div", children: [], flowLayout: grid, ...extra });
 
   it("D3 per property: Hover's width and Focus's height both apply when both are forced; Default fills the rest", () => {
+    // BC-17.7.E.1.1: a focusable element (Focus-visible doesn't apply to a div — such a rule is inactive, never effective).
     const node = box({
+      tag: "button",
+      text: "Go",
       size: { width: { value: 100, unit: "px" }, height: { value: 50, unit: "px" } },
       styleRules: [rule("h", HOVER, { size: { width: { value: 200, unit: "px" } } }), rule("f", FOCUS, { size: { height: { value: 80, unit: "px" } } })],
     });
@@ -184,7 +199,8 @@ describe("BC-17.7.E: conditional sizing and layout in the effective cascade", ()
     const node = el("i", {
       styleRules: [rule("h", HOVER, { gridChild: { columnStart: 2 } }), rule("f", FOCUS, { gridChild: { area: "main" } })],
     });
-    const result = effectiveStateStyling(node, [], null, "element", new Map([["i", ["hover", "focus-visible"]]]));
+    // BC-17.7.E.1.1: grid item fields are effective only under a Grid parent (as they compile).
+    const result = effectiveStateStyling(node, [{ id: "page-root", tag: "page" }, box()], null, "element", new Map([["i", ["hover", "focus-visible"]]]));
     expect(effectiveStateNode(node, result).gridChild).toEqual({ columnStart: "auto", columnSpan: 1, rowStart: "auto", rowSpan: 1, area: "main" });
   });
 
@@ -209,9 +225,23 @@ describe("BC-17.7.E.1 E-QA-05: effective grid placement per axis", () => {
     expect(effectiveGridChild(node)).toMatchObject({ columnStart: 2, rowStart: 2 });
   });
 
-  it("an axis is owned whole by the highest rule: Active's span replaces Hover's start on that axis", () => {
+  // BC-17.7.E.1.1 (E1-QA-03) supersedes E.1 policy P ("an axis is owned whole by the highest rule"): fields compose.
+  it("Hover's start and Active's span compose on one axis (a compatible lower field is kept, never discarded)", () => {
     const node = el("c", { tag: "div", styleRules: [rule("h", HOVER, { gridChild: { columnStart: 2 } }), rule("a", ACTIVE, { gridChild: { columnSpan: 3 } })] });
-    expect(effectiveGridChild(node)).toMatchObject({ columnStart: "auto", columnSpan: 3 });
+    expect(effectiveGridChild(node)).toMatchObject({ columnStart: 2, columnSpan: 3 });
+  });
+
+  it("the end edge: a higher span replaces a lower end line, a higher end line replaces a lower span; no clamping", () => {
+    const spanOverEnd = el("c", { tag: "div", styleRules: [rule("h", HOVER, { gridChild: { columnStart: 1, columnEnd: 3 } }), rule("a", ACTIVE, { gridChild: { columnSpan: 9 } })] });
+    expect(effectiveGridChild(spanOverEnd)).toMatchObject({ columnStart: 1, columnSpan: 9 });
+    expect(effectiveGridChild(spanOverEnd)?.columnEnd).toBeUndefined();
+    const endOverSpan = el("c", { tag: "div", styleRules: [rule("h", HOVER, { gridChild: { columnSpan: 2 } }), rule("a", ACTIVE, { gridChild: { columnEnd: 7 } })] });
+    expect(effectiveGridChild(endOverSpan)).toMatchObject({ columnEnd: 7 });
+  });
+
+  it("an explicit Auto start in a higher rule overrides a lower line start (explicit Auto ≠ inherited)", () => {
+    const node = el("c", { tag: "div", styleRules: [rule("h", HOVER, { gridChild: { columnStart: 2 } }), rule("a", ACTIVE, { gridChild: { columnStart: "auto" } })] });
+    expect(effectiveGridChild(node)).toMatchObject({ columnStart: "auto" });
   });
 
   it("lines above an area replace it; an area above lines owns all four edges", () => {

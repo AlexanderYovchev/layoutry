@@ -1794,6 +1794,30 @@ function activeStylingCondition(
   return ids.every((id) => selected.has(id)) ? condition : null;
 }
 
+/**
+ * BC-17.7.E.1.1 (E1-QA-05) — the document a fanned-out layout edit is diffed
+ * against: in a state, the shown element's layout records as that state shows
+ * them (Default completed with the state's own fields), so the patch carries
+ * only what the control changed or touched — never a value the shown element
+ * merely inherits or authors in that state, which would become every other
+ * element's own state value.
+ */
+function fanOutBase(
+  state: Pick<EditorState, "stylingCondition" | "selection" | "document">,
+  ids: readonly string[],
+  shownId: string,
+): EditorElementNode {
+  const condition = activeStylingCondition(state, ids);
+  const shown = condition ? findNodeById(state.document, shownId) : undefined;
+  if (!condition || !shown || activeStylingTarget(state, ids) !== "element") return state.document;
+  const projected = projectNodeForCondition(shown, condition, "element");
+  return replaceNodeFields(state.document, shownId, {
+    flowLayout: projected.flowLayout,
+    flexChild: projected.flexChild,
+    gridChild: projected.gridChild,
+  });
+}
+
 /** BC-17.6 — the active styling target for a write to exactly `ids` (a write to other elements is an Element write). */
 function activeStylingTarget(
   state: Pick<EditorState, "stylingCondition" | "selection">,
@@ -5138,7 +5162,7 @@ export const useEditorStore = create<EditorState>()((set, get) => ({
   setElementsSettings: (ids, key, value, options) => {
     // BC-17.7.C.1 (C-QA-02): a fanned-out layout section's write becomes a per-field patch.
     const patch = options?.fanOutFrom
-      ? fanOutLayoutPatch(get().document, options.fanOutFrom, key, value, options.touched)
+      ? fanOutLayoutPatch(fanOutBase(get(), ids, options.fanOutFrom), options.fanOutFrom, key, value, options.touched)
       : null;
     if (patch) {
       get().setElementsLayoutPatch(ids, patch, { live: options?.live });

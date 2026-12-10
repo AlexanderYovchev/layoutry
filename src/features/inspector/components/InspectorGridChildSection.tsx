@@ -32,6 +32,8 @@ const SELF_BY_LABEL: Record<string, SelfAlignment> = { Auto: "auto", Start: "sta
 const SELF_LABEL: Record<SelfAlignment, string> = { auto: "Auto", start: "Start", center: "Center", end: "End", stretch: "Stretch" };
 const ORDER_LIMIT = 1000;
 const DEFAULTED_FIELDS = ["columnStart", "columnSpan", "rowStart", "rowSpan"] as const;
+/** Every placement field (a named area and the lines of both axes): one placement, written together. */
+const PLACEMENT_FIELDS = ["area", "columnStart", "columnSpan", "columnEnd", "rowStart", "rowSpan", "rowEnd"] as const;
 const EXTENSION_FIELDS = ["columnEnd", "rowEnd", "area", "justifySelf", "alignSelf", "order"] as const;
 
 /** Every placement at its default and no BC-17.7.C field: the record is removed (BC-05.2). */
@@ -212,7 +214,19 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
                 if (area === "") {
                   const next: GridChildSettings = { ...gridChild };
                   delete next.area;
-                  write(next, ["area"]);
+                  if (!overrides) {
+                    write(next, ["area"]);
+                    return;
+                  }
+                  // BC-17.7.E.1.1 (E1-QA-02): in a state, "None (lines)" is the Lines operation — the state places the
+                  // item by explicit automatic lines (both axes), which override an area from Default or a lower state.
+                  // Removing only the state's own area would leave an inherited area in place.
+                  Object.assign(next, { columnStart: "auto", columnSpan: 1, rowStart: "auto", rowSpan: 1 });
+                  delete next.columnEnd;
+                  delete next.rowEnd;
+                  setColumnStartFixed(false);
+                  setRowStartFixed(false);
+                  setGridChildSettings(node.id, next, PLACEMENT_FIELDS);
                   return;
                 }
                 // A named area owns all four edges (A1-2): the lines are reset in the same write.
@@ -221,7 +235,7 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
                 delete next.rowEnd;
                 setColumnStartFixed(false);
                 setRowStartFixed(false);
-                setGridChildSettings(node.id, next, ["area", "columnStart", "columnSpan", "rowStart", "rowSpan", "columnEnd", "rowEnd"]);
+                setGridChildSettings(node.id, next, PLACEMENT_FIELDS);
               }}
               className={cn(inspectorFieldClassName, "w-32 px-1 text-xs")}
             >
@@ -233,7 +247,21 @@ export function InspectorGridChildSection({ node, parent }: InspectorGridChildSe
               ))}
               {areaMissing && gridChild.area !== undefined && <option value={gridChild.area}>{gridChild.area} (not in the parent)</option>}
             </select>
-            {fieldReset("area", "area")}
+            {overrides ? (
+              // BC-17.7.E.1.1 (E1-QA-02): Inherit — the state stops placing the item (area and lines), so the
+              // placement below it (Default, or a lower state) applies again.
+              <InspectorResetButton
+                onReset={() => {
+                  setColumnStartFixed(false);
+                  setRowStartFixed(false);
+                  overrides.reset(...PLACEMENT_FIELDS);
+                }}
+                disabled={!overrides.has(...PLACEMENT_FIELDS)}
+                label="Reset placement"
+              />
+            ) : (
+              fieldReset("area", "area")
+            )}
           </div>
         </div>
       )}

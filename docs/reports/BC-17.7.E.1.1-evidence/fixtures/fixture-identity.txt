@@ -1,0 +1,7 @@
+Frozen fixtures exported (exportHtmlCss, mode "separate") in both trees: 538ade2 (worktree) and the
+E.1.1 working tree. cmp: byte-identical.
+project-4.3-styling-model.index.html  2370 bytes  sha256 12b4ac48680302a2…  IDENTICAL
+project-4.3-styling-model.styles.css  6823 bytes  sha256 dbebc7653c565a65…  IDENTICAL
+project-4.5-grid-min.index.html        943 bytes  sha256 f3e99c6d199c1ef3…  IDENTICAL
+project-4.5-grid-min.styles.css       3746 bytes  sha256 0ee074aec5cae786…  IDENTICAL
+(sha256 prefixes: first 16 hex characters.)

@@ -10,7 +10,7 @@ import {
   conditionGroups,
   describeCondition,
 } from "@/features/editor/commands/stateStylingCommands";
-import { resolveAncestorScope } from "@/features/editor/rules/inactiveStyling";
+import { activeRuleGroups, computeInactiveStyling, resolveAncestorScope } from "@/features/editor/rules/inactiveStyling";
 import {
   authorsGridPlacement,
   cascadeGridChild,
@@ -28,6 +28,7 @@ import {
   projectedGroupsOf,
   type StateAtom,
   type StyleCondition,
+  type StyleRule,
   type StyleRuleGroupKey,
   type StyleRuleGroups,
   type StyleTargetId,
@@ -81,19 +82,20 @@ const PER_SIDE_GROUPS: ReadonlySet<StyleRuleGroupKey> = new Set([
 /** BC-17.7.E: a grid's template / subgrid hold one CSS property per axis. */
 const AXIS_RECORD_FIELDS: ReadonlySet<string> = new Set(["template", "subgrid"]);
 /**
- * BC-17.7.E.1 (E-QA-05, supersedes the Stage E single placement unit): a grid
- * item's column lines, row lines and named area are separate units (an edit
- * to one axis never takes the other); their coordination — an area owns all
- * four edges, lines replace an area below them — is resolved after the units
- * by the shared cascade (cascadeGridChild), as the compiler resolves it.
+ * BC-17.7.E.1.1 (E1-QA-03, supersedes the E.1 whole-axis units): a grid item's
+ * placement composes per EDGE — a start line, the end edge (a span or an end
+ * line: two forms of one edge) and the named area are separate units, each
+ * axis on its own; their coordination (an area places all four edges, lines
+ * over an area start from neutral) is resolved after the units by the shared
+ * cascade (cascadeGridChild), exactly as the compiler and the store resolve it.
  */
 const GRID_PLACEMENT_UNITS: Readonly<Record<string, string>> = {
-  columnStart: "gridChild.column",
-  columnSpan: "gridChild.column",
-  columnEnd: "gridChild.column",
-  rowStart: "gridChild.row",
-  rowSpan: "gridChild.row",
-  rowEnd: "gridChild.row",
+  columnStart: "gridChild.columnStart",
+  columnSpan: "gridChild.columnEnd",
+  columnEnd: "gridChild.columnEnd",
+  rowStart: "gridChild.rowStart",
+  rowSpan: "gridChild.rowEnd",
+  rowEnd: "gridChild.rowEnd",
   area: "gridChild.area",
 };
 
@@ -291,9 +293,14 @@ export function effectiveStateStyling(
       leaves: leavesOf(defaultGroups),
     },
   ];
-  for (const rule of orderedRules(node.styleRules ?? [])) {
-    if (rule.target !== targetId || isDefaultCondition(rule.condition))
+  // BC-17.7.E.1.1 (E1-QA-05): an inactive rule or field (kept, explained) never compiles, so it is never effective.
+  const inactive = node.styleRules?.length ? computeInactiveStyling(node, ancestors) : undefined;
+  const inactiveRules = new Set(inactive?.rules.map((entry) => entry.ruleId));
+  for (const authored of orderedRules(node.styleRules ?? [])) {
+    if (authored.target !== targetId || isDefaultCondition(authored.condition))
       continue;
+    if (inactiveRules.has(authored.id)) continue;
+    const rule: StyleRule = { ...authored, groups: activeRuleGroups(authored, inactive) };
     const matches = (rule.condition.self ?? []).map((atom) =>
       atomMatch(node, atom, selfForced),
     );
@@ -381,7 +388,7 @@ export function effectiveStateStyling(
   if (targetId === "element" && sources.some(({ source, gridChild }) => gridChild && source.match === "yes" && authorsGridPlacement(gridChild))) {
     let placed = node.gridChild;
     for (const { source, gridChild } of sources)
-      if (gridChild && source.match === "yes") placed = cascadeGridChild(node.gridChild, placed, gridChild);
+      if (gridChild && source.match === "yes") placed = cascadeGridChild(placed, gridChild);
     if (placed) {
       const gridChild: Partial<GridChildSettings> = { ...effective.gridChild };
       for (const field of Object.keys(GRID_PLACEMENT_UNITS)) Reflect.deleteProperty(gridChild, field);

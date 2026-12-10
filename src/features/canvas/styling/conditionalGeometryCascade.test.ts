@@ -12,9 +12,11 @@ import type { StateAtom, StyleRule, StyleRuleGroups } from "@/features/editor/ty
  * BC-17.7.E.1 (E-QA-01 / E-QA-03) — overlapping conditions. Each rule's
  * sizing/layout is a cascade layer compiled through the Default recipe; when
  * two layers are active together, the CSS cascade (later rule wins per
- * property) must give what the merged element compiles to. A pair whose
- * cascade disagrees gets one correction rule gated on BOTH conditions,
- * printed right after the higher rule. A parent Grid's conditional item
+ * property) must give what the merged element compiles to. Where it would
+ * not, BC-17.7.E.1.1 prints a correction gated on the owners of that
+ * property's dependencies (and excluding higher authors), in the resolution
+ * bucket after every condition rule — exact for any number of simultaneous
+ * conditions (geometryCascadeResolution.test.ts). A parent Grid's conditional item
  * alignment is a layer of its grid children (ancestor bucket).
  */
 
@@ -72,13 +74,14 @@ describe("BC-17.7.E.1 E-QA-01: overlapping conditions compose like the merged el
       styleRules: [rule("h", "hover", { size: { width: px(320) } }), rule("a", "active", { size: { width: { keyword: "auto" } } })],
     });
     expect(ruleText(rules, ".ly-n-d:where(:hover)")).toContain("flex-shrink: 0");
-    // Active's own explicit auto prints (D3); the pair only corrects the dependent declaration.
+    // Active's own explicit auto prints (D3); the correction only fixes the dependent declaration.
     expect(ruleText(rules, ".ly-n-d:where(:active)")).toContain("width: auto");
-    const pair = ruleText(rules, ".ly-n-d:where(*:hover):where(*:active)");
-    expect(pair).toContain("flex-shrink: 1");
-    expect(pair).not.toContain("width:");
-    // printed right after the higher (Active) rule
-    expect(rules.indexOf(pair)).toBe(rules.indexOf(ruleText(rules, ".ly-n-d:where(:active)")) + 1);
+    // BC-17.7.E.1.1: gated on the width's owner (Active) alone — whatever lower rule set the width — and
+    // printed in the resolution bucket, after every condition rule.
+    const correction = ruleText(rules, ".ly-n-d:where(*:active)");
+    expect(correction).toContain("flex-shrink: 1");
+    expect(correction).not.toContain("width:");
+    expect(rules.indexOf(correction)).toBe(rules.length - 1);
   });
 
   it("D3: a higher rule restoring a Default-equal width keeps precedence and needs no correction", () => {
@@ -232,11 +235,17 @@ describe("BC-17.7.E.1 E-QA-05: grid placement per axis; a named area is exclusiv
     expect(hover).not.toContain("grid-area");
   });
 
-  it("higher lines over a lower state's area: the pair prints the lines on both axes", () => {
+  it("higher lines over a lower state's area: Active prints its column, the pair restores the row the area took", () => {
     const rules = child({ styleRules: [rule("h", "hover", { gridChild: AREA }), rule("a", "active", { gridChild: { columnStart: 3 } })] });
+    expect(ruleText(rules, ".ly-n-c:where(:active)")).toContain("grid-column: 3 / span 1");
     const pair = ruleText(rules, ".ly-n-c:where(*:hover):where(*:active)");
-    expect(pair).toContain("grid-column: 3 / span 1");
     expect(pair).toContain("grid-row: span 1");
+    expect(pair).not.toContain("grid-column");
+  });
+
+  it("Hover's start and Active's span compose on the column axis (E1-QA-03: no lower field discarded)", () => {
+    const rules = child({ styleRules: [rule("h", "hover", { gridChild: { columnStart: 2 } }), rule("a", "active", { gridChild: { columnSpan: 2 } })] });
+    expect(ruleText(rules, ".ly-n-c:where(*:hover):where(*:active)")).toContain("grid-column: 2 / span 2");
   });
 
   it("a higher area over lower lines wins all four edges natively (no correction)", () => {

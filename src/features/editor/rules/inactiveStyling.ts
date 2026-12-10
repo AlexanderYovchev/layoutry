@@ -507,3 +507,39 @@ function conditionalLayoutInactivity(
   }
   return fields;
 }
+
+/**
+ * A copy of the rule's groups with the inactive groups and fields removed
+ * (inactive data stays stored, it just doesn't print). Shared by the compiler
+ * and the Inspector's effective values (BC-17.7.E.1.1), so both see the same
+ * active fields.
+ */
+export function activeRuleGroups(
+  rule: StyleRule,
+  inactive: InactiveStyling | undefined,
+): StyleRuleGroups {
+  const fields =
+    inactive?.fields.filter(
+      (field) =>
+        field.source.kind === "rule" && field.source.ruleId === rule.id,
+    ) ?? [];
+  if (fields.length === 0) return rule.groups;
+  const groups: Record<string, unknown> = { ...rule.groups };
+  for (const field of fields) {
+    if (field.field === undefined) {
+      delete groups[field.group];
+      continue;
+    }
+    const value = groups[field.group];
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      const copy: Record<string, unknown> = { ...value };
+      delete copy[field.field];
+      groups[field.group] = copy;
+    }
+  }
+  const result: StyleRuleGroups = {};
+  for (const key of STYLE_RULE_GROUP_KEYS)
+    if (groups[key] !== undefined)
+      Object.assign(result, { [key]: groups[key] });
+  return result;
+}

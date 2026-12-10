@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import {
+  cascadeGridChild,
   completeRuleFlexChild,
   completeRuleFlowLayout,
   layoutTouchedOf,
@@ -123,5 +124,48 @@ describe("BC-17.7.E projection, field resets and clipboard shapes", () => {
     expect(snapshotOfRuleGroups({ size: { width: { value: 5, unit: "rem" } }, flexChild: { grow: 1 } })).toEqual({
       size: { flowSize: { width: { value: 5, unit: "rem" } } },
     });
+  });
+});
+
+describe("BC-17.7.E.1.1 E1-QA-03: cascadeGridChild — placement composes field by field", () => {
+  const LINES = { columnStart: 1, columnSpan: 1, rowStart: 2, rowSpan: 1 } as const;
+  const AREA = { area: "hero", columnStart: "auto", columnSpan: 1, rowStart: "auto", rowSpan: 1 } as const;
+
+  it("a start and a span from different layers both apply; the other axis is untouched", () => {
+    const hover = cascadeGridChild(LINES, { columnStart: 2 });
+    expect(cascadeGridChild(hover, { columnSpan: 3 })).toEqual({ columnStart: 2, columnSpan: 3, rowStart: 2, rowSpan: 1 });
+  });
+
+  it("span and end line are one edge: the higher layer's representation wins; within a record the end line wins", () => {
+    expect(cascadeGridChild({ ...LINES, columnEnd: 4 }, { columnSpan: 2 })).toEqual({ columnStart: 1, columnSpan: 2, rowStart: 2, rowSpan: 1 });
+    expect(cascadeGridChild({ ...LINES, columnSpan: 3 }, { columnEnd: 5 })).toEqual({ columnStart: 1, columnSpan: 1, columnEnd: 5, rowStart: 2, rowSpan: 1 });
+    expect(cascadeGridChild(LINES, { columnSpan: 4, columnEnd: 6 })).toMatchObject({ columnSpan: 1, columnEnd: 6 });
+  });
+
+  it("values are never clamped (a span past the explicit grid stays as authored)", () => {
+    expect(cascadeGridChild(LINES, { columnStart: 40, columnSpan: 99 })).toMatchObject({ columnStart: 40, columnSpan: 99 });
+  });
+
+  it("an explicit Auto start overrides a lower line start; an absent field inherits", () => {
+    expect(cascadeGridChild({ ...LINES, columnStart: 3 }, { columnStart: "auto" })).toMatchObject({ columnStart: "auto", rowStart: 2 });
+    expect(cascadeGridChild({ ...LINES, columnStart: 3 }, { rowSpan: 2 })).toMatchObject({ columnStart: 3, rowSpan: 2 });
+  });
+
+  it("an area places the whole item (neutral lines); lines over an area start from neutral, never from the lines the area replaced", () => {
+    expect(cascadeGridChild({ ...LINES, columnEnd: 3 }, { area: "hero" })).toEqual(AREA);
+    expect(cascadeGridChild({ ...AREA }, { columnStart: 3 })).toEqual({ columnStart: 3, columnSpan: 1, rowStart: "auto", rowSpan: 1 });
+  });
+
+  it("the Lines operation (explicit auto / span 1 on both axes) turns an area below into automatic lines", () => {
+    expect(cascadeGridChild({ ...AREA }, { columnStart: "auto", columnSpan: 1, rowStart: "auto", rowSpan: 1 })).toEqual({
+      columnStart: "auto",
+      columnSpan: 1,
+      rowStart: "auto",
+      rowSpan: 1,
+    });
+  });
+
+  it("self alignment and order are separate fields, kept across a placement change", () => {
+    expect(cascadeGridChild({ ...LINES, justifySelf: "center" }, { area: "hero", order: 2 })).toMatchObject({ area: "hero", justifySelf: "center", order: 2 });
   });
 });

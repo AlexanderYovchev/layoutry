@@ -64,7 +64,8 @@ export function printSelector(selector: StyleSelector, scope?: string): string {
       selector.pseudoElement ||
       selector.where ||
       selector.exclusions?.length ||
-      selector.requires?.length
+      selector.requires?.length ||
+      selector.exclusionGroups?.length
     )
       throw new StylePrintError(
         "A descendants selector takes no chain, pseudo-element, :where subject, exclusions or requirements.",
@@ -97,6 +98,10 @@ export function printSelector(selector: StyleSelector, scope?: string): string {
     text += `:where(${stateSelector(required)})`;
   for (const exclusion of selector.exclusions ?? [])
     text += `:where(:not(${stateSelector(exclusion)}))`;
+  for (const group of selector.exclusionGroups ?? []) {
+    if (group.length === 0) throw new StylePrintError("An excluded gate needs a state.");
+    text += `:where(:not(${group.map((state) => `:is(${stateSelector(state)})`).join("")}))`;
+  }
   if (selector.pseudoElement) {
     if (!/^::-?[a-z][a-z-]*$/.test(selector.pseudoElement))
       throw new StylePrintError(

@@ -52,8 +52,16 @@ export const STYLE_BUCKET = {
   invalid: 12,
   compound: 13,
   disabled: 14,
+  /**
+   * BC-17.7.E.1.1 (E1-QA-01): the exact composition of an element's
+   * conditional sizing and layout where several of its conditions hold at
+   * once (geometryCascadeResolution) — after every condition bucket, each
+   * rule gated on the exact owner assignment it corrects. Never a
+   * condition's own bucket.
+   */
+  resolution: 15,
 } as const;
-export const STYLE_BUCKET_COUNT = 15;
+export const STYLE_BUCKET_COUNT = 16;
 
 export type StyleRuleTier = 0 | 1;
 
@@ -96,6 +104,13 @@ export interface StyleSelector {
    * state). Never combined with descendants.
    */
   requires?: readonly StyleExclusion[];
+  /**
+   * BC-17.7.E.1.1 (E1-QA-01): gates under which the rule must NOT match, each a
+   * CONJUNCTION of states (excluded only while all of them hold), printed
+   * :where(:not(:is(…):is(…))) — zero specificity. Never combined with
+   * descendants.
+   */
+  exclusionGroups?: readonly (readonly StyleExclusion[])[];
 }
 
 /** One excluded state: the subject's own condition fragments and/or an ancestor's. */

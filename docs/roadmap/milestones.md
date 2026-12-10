@@ -268,8 +268,8 @@ within a milestone are scoped and approved when that milestone starts.
     change re-rendering the whole document tree.
   Reports: `docs/reports/BC-17.7.E-*.txt`; evidence
   `docs/reports/BC-17.7.E-evidence/`.
-- **BC-17.7.E.1 — Conditional sizing and layout corrections** (awaiting
-  external QA review; format 4.5 unchanged):
+- **BC-17.7.E.1 — Conditional sizing and layout corrections** (external QA
+  findings corrected in BC-17.7.E.1.1; format 4.5 unchanged):
   - E-OD-1 Option A (owner-approved): a Free container's own width, height and
     aspect ratio stay Default-only in a state (formalises E-D2).
   - Overlapping conditions compose like the merged element (pairwise correction
@@ -287,6 +287,29 @@ within a milestone are scoped and approved when that milestone starts.
     write/Undo +2–4% (overlapping ranges). The BC-17.25 23% → Default note stands.
   Reports: `docs/reports/BC-17.7.E.1-*.txt`; evidence
   `docs/reports/BC-17.7.E.1-evidence/`.
+- **BC-17.7.E.1.1 — Conditional cascade and placement corrections** (awaiting
+  external QA review; format 4.5 unchanged; no owner decision requested):
+  - Overlapping conditions are exact for any number of simultaneous conditions
+    (own, compound, ancestor, parent Grid): per-property dependency ownership with
+    exclusive gates, printed in a last "resolution" bucket; supersedes E.1's
+    pairwise corrections. Legacy limit-only rules alone keep their legacy print.
+  - Grid placement composes field by field (start, span, end line; area vs lines
+    exclusive over the whole placement; never clamped), shared by store,
+    compiler and Inspector; supersedes policy P.
+  - A state can Inherit ("Reset placement"), use a Named area, or place by Lines
+    ("None (lines)" now overrides an inherited area).
+  - Inactive rules never print, never align a parent's grid items, and are never
+    effective in the Inspector; the item invalidation key follows the parent's
+    activity.
+  - Multi-selection state edits carry only the touched fields; default-equal
+    touched writes are kept; pasting lines over a state's area replaces it.
+  - Performance vs E.1 (538ade2): switching, selection and incremental compile
+    unchanged; one-rule elements identical; a 1,000-element stress fixture with
+    four overlapping geometry rules each compiles ~1.9× slower in full (≈235 →
+    455 ms, +1 rule and ~26% CSS per element), import → paint +~265 ms. The
+    BC-17.25 to-Default/to-state asymmetry is unchanged.
+  Reports: `docs/reports/BC-17.7.E.1.1-*.txt`; evidence
+  `docs/reports/BC-17.7.E.1.1-evidence/`.
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).

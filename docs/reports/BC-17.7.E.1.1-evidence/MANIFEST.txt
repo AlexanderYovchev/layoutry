@@ -1,0 +1,50 @@
+BC-17.7.E.1.1 evidence manifest (2026-12-10)
+Paths are repository-relative. No local paths, personal information or secrets (scanned;
+local worktree paths in captured output replaced by <baseline-worktree>). Every file here is
+intended to be tracked (staging eligibility checked with `git check-ignore`; none ignored;
+nothing staged). The narrative reports (docs/reports/*.txt outside this folder) are
+gitignored by policy, which is why snapshots/ exists. No file name matches *-summary.txt.
+
+Code under test: the uncommitted working tree on top of 538ade2 ("current"). "baseline" =
+538ade2 (BC-17.7.E.1, committed), built and tested in a throwaway git worktree (its
+next.config.ts carried turbopack.root for the build only; removed with the worktree).
+
+snapshots/
+  Owner-Decision-Register.snapshot.txt — verbatim copy of docs/reports/BC-17.7.1-Owner-Decisions.txt
+    with the BC-17.7.E.1.1 addendum (E11-D1 … E11-D7; superseded E1-D2, E1-D3; none pending).
+  Property-Capability-and-Requirement-Matrix.snapshot.txt — verbatim copy of
+    docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt with the E.1.1 addendum.
+
+browser/  (production build, next start; Chromium, Firefox, WebKit; 3/3 passed)
+  resolution-<engine>.json — e2e/conditional-cascade-resolution.spec.ts: flexDefault,
+    flexDesignHoverActive (control, factor 1), flexDesignAllThree / flexPreviewAllThree /
+    flexExportAllThree (factor 2, equal across surfaces, narrower than the control),
+    previewStates (hover/focus/active all true), placement offsets (Lines → 0, side area at rest).
+  The two E.1 specs (conditional-cascade-corrections, conditional-sizing-layout) were rerun on
+  the same build: 15/15 passed (their outputs are E.1's and are not duplicated here).
+
+baseline/
+  baseline-538ade2-failures.txt — the new regressions fail on 538ade2 (simulator 8/13, unit 7/49,
+    browser spec), and the store regressions fail with each fix reverted.
+
+fixtures/
+  fixture-identity.txt — frozen 4.3 / 4.5 fixtures export byte-identically in both trees.
+
+compile/  (Node/vitest; 15 runs per process; 3 interleaved processes per tree)
+  four-rules-<tree>-<n>.json, one-rule-<tree>-<n>.json — raw benchmark output (label field =
+    run label at the time: base<n> / cur<n>); compile-overview.json — medians and ranges;
+  compile-benchmark.test.ts.txt — the benchmark source (run as a scratch test in both trees;
+    ZZ_RULES=1 selects the one-rule control; ZZ_OUT / ZZ_LABEL name the output).
+
+perf/  (Chromium, workers 1, interleaved baseline/current × 3)
+  baseline-538ade2-<n>.json, current-<n>.json — raw output of
+    e2e/perf/conditional-cascade-resolution.spec.ts (LAYOUTRY_PERF=1); perf-overview.json —
+    medians/ranges; switch samples split Hover (even) / Default (odd).
+
+test-impact-files.txt — the 47 Vitest files run (test-impact map: Test-and-Performance report §1).
+
+Commands (summarised; full list in the Test-and-Performance report):
+  npx vitest run <47 files> → 658 passed, 3 skipped; npx tsc --noEmit → clean;
+  npx eslint <changed files> → clean; npm run build → OK;
+  npx playwright test -c <throwaway 3-engine config> <specs> → 18/18;
+  LAYOUTRY_PERF=1 npx playwright test -c <throwaway chromium config> e2e/perf/conditional-cascade-resolution.spec.ts × 6.

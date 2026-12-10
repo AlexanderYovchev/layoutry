@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { cascadeGridChild } from "@/features/editor/commands/ruleLayoutRecords";
 import { canCopyStyleSection, useEditorStore } from "@/features/editor/stores/useEditorStore";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { StyleCondition } from "@/features/editor/types/styleRules";
@@ -221,5 +222,114 @@ describe("BC-17.7.E.1 E-OD-1 Option A: a Free container's own width, height and 
     select(["free"], HOVER);
     store().setElementsSettings(["free"], "logicalSizeField", { field: "inlineSize", value: px(320) });
     expect(findNodeById(store().document, "free")?.styleRules?.[0]?.groups.logicalSize).toEqual({ inlineSize: px(320) });
+  });
+});
+
+describe("BC-17.7.E.1.1 E1-QA-02 / E1-QA-03: placement operations in a state (Inherit, Named area, Lines) at the store boundary", () => {
+  const PLACEMENT = ["area", "columnStart", "columnSpan", "columnEnd", "rowStart", "rowSpan", "rowEnd"];
+  const AUTO_LINES = { columnStart: "auto" as const, columnSpan: 1, rowStart: "auto" as const, rowSpan: 1 };
+  const fixture = (): EditorElementNode => ({
+    id: "page-root",
+    tag: "page",
+    children: [
+      {
+        id: "g",
+        tag: "div",
+        flowLayout: { display: "grid", grid: { columns: 3, rows: 2, columnGap: 0, rowGap: 0, areas: [["hero", "hero", "side"], ["foot", "foot", "foot"]] } },
+        children: [
+          { id: "c1", tag: "div", children: [], gridChild: { area: "hero", ...AUTO_LINES } },
+          { id: "c2", tag: "div", children: [], gridChild: { area: "foot", ...AUTO_LINES } },
+          { id: "c3", tag: "div", children: [], gridChild: { columnStart: 2, columnSpan: 1, rowStart: 1, rowSpan: 1 } },
+          { id: "c4", tag: "div", children: [], gridChild: { columnStart: 3, columnSpan: 1, rowStart: 1, rowSpan: 1 } },
+        ],
+      },
+    ],
+  });
+  const nodeOf = (id: string) => findNodeById(store().document, id);
+  const ruleOf = (id: string, atom: "hover" | "active") => nodeOf(id)?.styleRules?.find((r) => r.condition.self?.[0] === atom)?.groups;
+  /** The placement shown and compiled while Hover is active (Default with the Hover rule over it). */
+  const hoverPlacement = (id: string) => cascadeGridChild(nodeOf(id)?.gridChild, ruleOf(id, "hover")?.gridChild);
+  /** The Inspector's "None (lines)" write in a state: explicit automatic lines, the area removed, every placement field touched. */
+  const linesOperation = (id: string) => {
+    const shown = hoverPlacement(id);
+    if (!shown) throw new Error("no placement");
+    const next = { ...shown, ...AUTO_LINES };
+    delete next.area;
+    delete next.columnEnd;
+    delete next.rowEnd;
+    store().setGridChildSettings(id, next, PLACEMENT);
+  };
+
+  it("Lines over a Default area: the state stores explicit automatic lines and the area no longer applies; one Undo step", () => {
+    store().replaceDocument(fixture());
+    select(["c1"], HOVER);
+    linesOperation("c1");
+    expect(ruleOf("c1", "hover")).toEqual({ gridChild: AUTO_LINES });
+    expect(hoverPlacement("c1")).toEqual(AUTO_LINES);
+    expect(nodeOf("c1")?.gridChild?.area).toBe("hero"); // Default kept
+    store().undo();
+    expect(ruleOf("c1", "hover")).toBeUndefined();
+  });
+
+  it("Named area over Default lines, then Inherit (placement reset) returns to Default in one step", () => {
+    store().replaceDocument(fixture());
+    select(["c3"], HOVER);
+    store().setGridChildSettings("c3", { area: "side", ...AUTO_LINES }, PLACEMENT);
+    expect(hoverPlacement("c3")).toEqual({ area: "side", ...AUTO_LINES });
+    store().resetStateLayoutFields(["c3"], "gridChild", PLACEMENT);
+    expect(ruleOf("c3", "hover")).toBeUndefined();
+    expect(hoverPlacement("c3")).toEqual({ columnStart: 2, columnSpan: 1, rowStart: 1, rowSpan: 1 });
+    store().undo();
+    expect(hoverPlacement("c3")?.area).toBe("side");
+  });
+
+  it("a start in Hover and a span in Active are stored as their own fields (nothing discarded) and compose", () => {
+    store().replaceDocument(fixture());
+    select(["c3"], HOVER);
+    store().setGridChildSettings("c3", { columnStart: 3, columnSpan: 1, rowStart: 1, rowSpan: 1 }, ["columnStart"]);
+    select(["c3"], ACTIVE);
+    store().setGridChildSettings("c3", { columnStart: 2, columnSpan: 2, rowStart: 1, rowSpan: 1 }, ["columnSpan"]);
+    expect(ruleOf("c3", "hover")).toEqual({ gridChild: { columnStart: 3 } });
+    expect(ruleOf("c3", "active")).toEqual({ gridChild: { columnSpan: 2 } });
+    const both = cascadeGridChild(cascadeGridChild(nodeOf("c3")?.gridChild, ruleOf("c3", "hover")?.gridChild), ruleOf("c3", "active")?.gridChild);
+    expect(both).toMatchObject({ columnStart: 3, columnSpan: 2 });
+  });
+
+  it("pasting a state's lines onto a destination whose state places it by an area replaces that area (one Undo step)", () => {
+    store().replaceDocument(fixture());
+    select(["c3"], HOVER);
+    store().setGridChildSettings("c3", { columnStart: 3, columnSpan: 1, rowStart: 1, rowSpan: 1 }, ["columnStart"]);
+    store().copyStyleSection("gridChild");
+    select(["c2"], HOVER);
+    store().setGridChildSettings("c2", { area: "side", ...AUTO_LINES }, PLACEMENT);
+    store().pasteStyleSection("gridChild");
+    expect(ruleOf("c2", "hover")?.gridChild?.area).toBeUndefined();
+    expect(hoverPlacement("c2")).toEqual({ columnStart: 3, columnSpan: 1, rowStart: "auto", rowSpan: 1 });
+    store().undo();
+    expect(hoverPlacement("c2")?.area).toBe("side");
+  });
+
+  it("a bulk edit in a state carries only the touched field — never a value the shown element authors in the state (E1-QA-05)", () => {
+    store().replaceDocument(fixture());
+    select(["c3"], HOVER);
+    store().setGridChildSettings("c3", { columnStart: 3, columnSpan: 1, rowStart: 1, rowSpan: 1 }, ["columnStart"]);
+    select(["c4", "c3"], HOVER);
+    // Both show column 3 in Hover — c4 inherits it from Default, c3 authors it; the shared editor (c3 shown) changes Row span only.
+    store().setElementsSettings(["c4", "c3"], "gridChild", { columnStart: 3, columnSpan: 1, rowStart: 1, rowSpan: 2 }, { fanOutFrom: "c3", touched: ["rowSpan"] });
+    expect(ruleOf("c4", "hover")).toEqual({ gridChild: { rowSpan: 2 } });
+    expect(ruleOf("c3", "hover")).toEqual({ gridChild: { columnStart: 3, rowSpan: 2 } });
+  });
+
+  it("a bulk Lines operation writes the same placement on every element atomically (one Undo step)", () => {
+    store().replaceDocument(fixture());
+    select(["c1", "c2"], HOVER);
+    const next = { ...AUTO_LINES };
+    store().setElementsSettings(["c1", "c2"], "gridChild", next, { fanOutFrom: "c2", touched: PLACEMENT });
+    for (const id of ["c1", "c2"]) {
+      expect(ruleOf(id, "hover")).toEqual({ gridChild: AUTO_LINES });
+      expect(hoverPlacement(id)?.area).toBeUndefined();
+    }
+    store().undo();
+    for (const id of ["c1", "c2"]) expect(ruleOf(id, "hover")).toBeUndefined();
   });
 });

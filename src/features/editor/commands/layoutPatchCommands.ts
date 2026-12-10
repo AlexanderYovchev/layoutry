@@ -319,7 +319,16 @@ export function withTouched<T extends object>(patch: LayoutRecordPatch<T>, next:
       remove.delete(field);
     }
   }
-  return toPatch(next, next, set, [...remove].filter((field) => Object.hasOwn(nextRecord, field) || touched.some((entry) => entry === field)), touched);
+  // BC-17.7.E.1.1: a removal the diff found (e.g. the named area a pasted line placement replaces) is part of the
+  // edit too — dropping it would leave an area and lines in one record (refused by the schema).
+  const diffRemoved = new Set((patch.remove ?? []).map(String));
+  return toPatch(
+    next,
+    next,
+    set,
+    [...remove].filter((field) => diffRemoved.has(field) || Object.hasOwn(nextRecord, field) || touched.some((entry) => entry === field)),
+    [...touched, ...diffRemoved],
+  );
 }
 
 /**

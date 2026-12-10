@@ -21,6 +21,7 @@ import type {
 } from "@/features/canvas/styling/styleIr";
 import { counterCssIdentifiers } from "@/features/editor/types/counters";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import { computeInactiveStyling } from "@/features/editor/rules/inactiveStyling";
 import {
   getFlowLayoutSettings,
   parentGridItemAlignmentKey,
@@ -386,7 +387,7 @@ export class DocumentStyleCompiler {
       const nextAncestors = [...ancestors, node];
       const childGridKey =
         childFlowDisplay === "grid"
-          ? parentGridItemAlignmentKey(parentGridItemAlignmentOf(node)) + conditionalGridItemAlignmentKey(node)
+          ? parentGridItemAlignmentKey(parentGridItemAlignmentOf(node)) + conditionalGridItemAlignmentKey(node, ancestors)
           : "";
       for (const child of node.children ?? [])
         visit(
@@ -528,12 +529,21 @@ export function compileDocumentSheet(
  * BC-17.7.E.1 (E-QA-03): a grid child's compiled CSS also depends on its parent's CONDITIONAL item
  * alignment (parent-gated fill/containment layers), so a change there must invalidate the children.
  */
-function conditionalGridItemAlignmentKey(node: EditorElementNode): string {
+function conditionalGridItemAlignmentKey(node: EditorElementNode, ancestors: readonly EditorElementNode[]): string {
   let key = "";
   for (const rule of node.styleRules ?? []) {
     if (rule.target !== "element" || !changesGridItemAlignment(rule.groups)) continue;
     const grid = rule.groups.flowLayout?.grid;
     key += `|${rule.id}:${JSON.stringify(rule.condition)}:${grid?.justifyItems ?? ""}/${grid?.alignItems ?? ""}`;
   }
-  return key;
+  if (key === "") return key;
+  // BC-17.7.E.1.1 (E1-QA-04): only the parent's ACTIVE rules and fields reach its items (compileNodeStyle), and
+  // whether a rule is active can change without the rule changing (the parent's tag, its own context).
+  const inactive = computeInactiveStyling(node, ancestors);
+  const inactiveRules = inactive.rules.map((entry) => entry.ruleId).join(",");
+  const inactiveFields = inactive.fields
+    .map((entry) => (entry.source.kind === "rule" ? `${entry.source.ruleId}.${entry.group}.${entry.field ?? "*"}` : ""))
+    .filter((entry) => entry !== "")
+    .join(",");
+  return `${key}#${inactiveRules}#${inactiveFields}`;
 }
