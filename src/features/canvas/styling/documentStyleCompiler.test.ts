@@ -392,4 +392,21 @@ describe("DocumentStyleCompiler: incremental = full rebuild", () => {
       compileDocumentSheet(committed, "design"),
     );
   });
+
+  it("BC-17.7.E.1 (E-QA-03): a parent Grid's conditional item alignment change recompiles its children", () => {
+    const child: EditorElementNode = { id: "qa3-child", tag: "div", children: [] };
+    const grid = (justifyItems: "stretch" | "center"): EditorElementNode => ({
+      id: "qa3-grid",
+      tag: "div",
+      flowLayout: { display: "grid", grid: { columns: 2, rows: 1, columnGap: 0, rowGap: 0 } },
+      styleRules: [{ id: "qa3-h", target: "element", condition: { self: ["hover"] }, groups: { flowLayout: { grid: { justifyItems } } } }],
+      children: [child],
+    });
+    const page = (container: EditorElementNode): EditorElementNode => ({ id: "page-root", tag: "page", children: [container] });
+    const compiler = new DocumentStyleCompiler("preview");
+    compiler.update(page(grid("stretch")));
+    const end = page(grid("center"));
+    expect(compiler.update(end).changed.has("qa3-child")).toBe(true);
+    expect(compiler.printSheet()).toBe(compileDocumentSheet(end, "preview"));
+  });
 });

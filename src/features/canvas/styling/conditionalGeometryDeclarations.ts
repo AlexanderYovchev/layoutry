@@ -3,11 +3,14 @@ import { resolveAspectRatioStyle } from "@/features/canvas/utils/resolveAspectRa
 import { resolveNodeStyleRecipe } from "@/features/canvas/styling/resolveNodeStyleRecipe";
 import type { ElementStyleContext } from "@/features/canvas/types/elementStyleRecipe";
 import {
+  cascadeGridChild,
   completeRuleFlexChild,
   completeRuleFlowLayout,
   completeRuleGridChild,
 } from "@/features/editor/commands/ruleLayoutRecords";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import type { LogicalSizeSettings } from "@/features/editor/types/logicalProperties";
+import { parentGridItemAlignmentOf, type GridChildSettings } from "@/features/editor/types/flowLayout";
 import { sizeValueCss } from "@/features/editor/types/sizing";
 import type { StyleRuleGroups, StyleTargetId } from "@/features/editor/types/styleRules";
 
@@ -175,11 +178,204 @@ function recipeValue(value: unknown): string | number | undefined {
   return undefined;
 }
 
+/** One printed geometry style: recipe property → raw value (a bare number is px or unitless, as for Default). */
+export type GeometryStyle = Readonly<Record<string, string | number>>;
+
+/**
+ * BC-17.7.E.1 — one condition layer of an element's sizing/layout cascade:
+ * one of the element's own rules (`groups`), or one of its parent Grid's
+ * rules whose item alignment reaches this element (`parentGroups`, E-QA-03:
+ * the child's fill / containment depends on the parent's justify-items and
+ * align-items).
+ */
+export interface GeometryLayer {
+  groups?: StyleRuleGroups;
+  parentGroups?: StyleRuleGroups;
+}
+
+function ownsOverflow(groups: StyleRuleGroups | undefined): boolean {
+  return (
+    groups?.display?.overflow !== undefined ||
+    groups?.display?.overflowX !== undefined ||
+    groups?.display?.overflowY !== undefined
+  );
+}
+
+/** The parent with a parent rule's Flex / Grid container fields merged over it. */
+function mergedParentNode(parent: EditorElementNode, groups: StyleRuleGroups): EditorElementNode {
+  const flowLayout = completeRuleFlowLayout(parent, groups.flowLayout);
+  return flowLayout ? { ...parent, flowLayout } : parent;
+}
+
+/**
+ * The recipe of the element with the layers applied in cascade order (later
+ * layers win per field — D3), and its parent context recomputed when a
+ * parent layer changes the parent Grid's item alignment.
+ */
+function layeredRecipe(
+  node: EditorElementNode,
+  parent: EditorElementNode | undefined,
+  layers: readonly GeometryLayer[],
+  context: ElementStyleContext,
+): CSSProperties {
+  let element = node;
+  let parentNode = parent;
+  let parentChanged = false;
+  for (const layer of layers) {
+    if (layer.groups) {
+      const below = element.gridChild;
+      element = mergedConditionalNode(element, layer.groups);
+      // E-QA-05: an axis a layer sets is completed from the element's own Default axis (as its rule prints it).
+      if (layer.groups.gridChild) {
+        const gridChild = cascadeGridChild(node.gridChild, below, layer.groups.gridChild);
+        if (gridChild) element = { ...element, gridChild };
+      }
+    }
+    if (layer.parentGroups && parentNode) {
+      parentNode = mergedParentNode(parentNode, layer.parentGroups);
+      parentChanged = true;
+    }
+  }
+  let layeredContext = context;
+  if (parentChanged && parentNode && context.parentFlowDisplay === "grid") {
+    const parentGridItems = parentGridItemAlignmentOf(parentNode);
+    layeredContext = {
+      parentLayoutMode: context.parentLayoutMode,
+      parentFlowDisplay: context.parentFlowDisplay,
+      isPreview: context.isPreview,
+      ...(parentGridItems ? { parentGridItems } : {}),
+    };
+  }
+  return resolveNodeStyleRecipe(element, layeredContext).style;
+}
+
+/**
+ * The geometry and layout declarations of one layer. `base` is the
+ * element's Default recipe style (computed once per node). Printed: every
+ * property the layer's own fields author (D3, even when equal to Default),
+ * every other property the layer changes, and the CSS initial value of a
+ * property it removes. The layer's own `display` group decides overflow.
+ */
+export function layerGeometryStyle(
+  node: EditorElementNode,
+  parent: EditorElementNode | undefined,
+  layer: GeometryLayer,
+  context: ElementStyleContext,
+  base: CSSProperties,
+): GeometryStyle {
+  const layered = layeredRecipe(node, parent, [layer], context);
+  const owned = layer.groups ? ownedProperties(layer.groups) : new Set<string>();
+  const ownOverflow = ownsOverflow(layer.groups);
+  const style: Record<string, string | number> = {};
+  for (const property of GEOMETRY_PROPERTIES) {
+    if (property === "overflow" && ownOverflow) continue;
+    if (PLACEMENT_PROPERTIES.has(property)) continue;
+    const before = recipeValue(Reflect.get(base, property));
+    const after = recipeValue(Reflect.get(layered, property));
+    if (after !== undefined && (owned.has(property) || String(after) !== String(before))) style[property] = after;
+    else if (after === undefined && before !== undefined) style[property] = INITIAL_VALUES[property];
+  }
+  Object.assign(style, layerPlacement(base, layered, layer.groups?.gridChild));
+  return style;
+}
+
+/**
+ * BC-17.7.E.1 (E-QA-01 / E-QA-03) — the correction a pair of layers needs
+ * while BOTH are active. Each layer alone is right; together, the CSS cascade
+ * takes each property from the higher layer if it prints it, else from the
+ * lower one, else Default — which can keep a dependent declaration the lower
+ * layer printed for fields the higher layer replaced (Hover width 320px →
+ * flex-shrink:0; Active width auto still kept flex-shrink:0), or a fill the
+ * parent's state no longer allows. The expected value of every geometry
+ * property is the recipe of Default ⊕ lower ⊕ higher (field-level D3); what
+ * differs from the cascade is returned (CSS initial value where the recipe
+ * prints nothing). Empty when the cascade already matches.
+ */
+export function pairCorrectionStyle(
+  node: EditorElementNode,
+  parent: EditorElementNode | undefined,
+  lower: { layer: GeometryLayer; printed: GeometryStyle },
+  higher: { layer: GeometryLayer; printed: GeometryStyle },
+  context: ElementStyleContext,
+  base: CSSProperties,
+): GeometryStyle {
+  const expected = layeredRecipe(node, parent, [lower.layer, higher.layer], context);
+  const skipOverflow = ownsOverflow(lower.layer.groups) || ownsOverflow(higher.layer.groups);
+  const text = (property: string, value: string | number | undefined) =>
+    value === undefined ? INITIAL_VALUES[property] : String(value);
+  const style: Record<string, string | number> = {};
+  for (const property of GEOMETRY_PROPERTIES) {
+    if (property === "overflow" && skipOverflow) continue;
+    if (PLACEMENT_PROPERTIES.has(property)) continue;
+    const want = recipeValue(Reflect.get(expected, property));
+    const cascaded =
+      higher.printed[property] ?? lower.printed[property] ?? recipeValue(Reflect.get(base, property));
+    if (text(property, want) !== text(property, cascaded)) style[property] = want ?? INITIAL_VALUES[property];
+  }
+  // E-QA-05: placement per axis (grid-area is a shorthand over both axes).
+  const cascadedAxis = (axis: "gridColumn" | "gridRow") =>
+    axisText(higher.printed, axis) ?? axisText(lower.printed, axis) ?? axisText(base, axis) ?? "auto";
+  const wantPlacement = placementOf(expected);
+  if (
+    (axisText(expected, "gridColumn") ?? "auto") !== cascadedAxis("gridColumn") ||
+    (axisText(expected, "gridRow") ?? "auto") !== cascadedAxis("gridRow")
+  )
+    Object.assign(style, wantPlacement.area !== undefined ? { gridArea: wantPlacement.area } : { gridColumn: wantPlacement.column ?? "auto", gridRow: wantPlacement.row ?? "auto" });
+  return style;
+}
+
+const PLACEMENT_PROPERTIES: ReadonlySet<string> = new Set(["gridArea", "gridColumn", "gridRow"]);
+
+/** A style's grid placement: a named area (all four edges), or one value per axis. */
+function placementOf(style: object): { area?: string; column?: string; row?: string } {
+  const area = recipeValue(Reflect.get(style, "gridArea"));
+  const column = recipeValue(Reflect.get(style, "gridColumn"));
+  const row = recipeValue(Reflect.get(style, "gridRow"));
+  return {
+    ...(area !== undefined ? { area: String(area) } : {}),
+    ...(column !== undefined ? { column: String(column) } : {}),
+    ...(row !== undefined ? { row: String(row) } : {}),
+  };
+}
+
+/** What a style places on one axis (its longhand, else its area), undefined when it prints neither. */
+function axisText(style: object, axis: "gridColumn" | "gridRow"): string | undefined {
+  const placement = placementOf(style);
+  const own = axis === "gridColumn" ? placement.column : placement.row;
+  if (own !== undefined) return own;
+  return placement.area !== undefined ? `area(${placement.area})` : undefined;
+}
+
+/**
+ * BC-17.7.E.1 (E-QA-05) — one layer's placement declarations. An area prints
+ * grid-area alone (it sets all four edges; no longhand reset may follow it).
+ * Lines print per axis: an axis the layer sets (D3) or changes; both axes
+ * when the item stood in an area below (grid-column + grid-row replace it).
+ */
+function layerPlacement(
+  base: object,
+  layered: object,
+  rule: Partial<GridChildSettings> | undefined,
+): Record<string, string> {
+  const before = placementOf(base);
+  const after = placementOf(layered);
+  if (after.area !== undefined)
+    return rule?.area !== undefined || before.area !== after.area ? { gridArea: after.area } : {};
+  const out: Record<string, string> = {};
+  const fromArea = before.area !== undefined;
+  const sets = (fields: readonly (keyof GridChildSettings)[]) => fields.some((field) => rule?.[field] !== undefined);
+  if (after.column !== undefined && (fromArea || sets(["columnStart", "columnSpan", "columnEnd"]) || after.column !== before.column))
+    out.gridColumn = after.column;
+  if (after.row !== undefined && (fromArea || sets(["rowStart", "rowSpan", "rowEnd"]) || after.row !== before.row))
+    out.gridRow = after.row;
+  return out;
+}
+
 /**
  * The geometry and layout declarations of one rule (recipe property names,
- * for validatedDeclarations). `base` is the element's Default recipe style
- * (computed once per node). The rule's own `display` group decides
- * overflow (resolveDisplayStyle prints it), so overflow is left to it then.
+ * for validatedDeclarations). `base` is the element's Default recipe style.
+ * A generated box (::before / ::after) has no recipe: its own width, height
+ * and aspect ratio print as authored.
  */
 export function conditionalGeometryStyle(
   node: EditorElementNode,
@@ -189,27 +385,47 @@ export function conditionalGeometryStyle(
   base: CSSProperties,
 ): CSSProperties {
   if (!hasConditionalGeometry(groups)) return {};
-  // A generated box (::before / ::after) has no recipe: its own width, height and aspect ratio print as authored.
   if (target !== "element") {
     const style: CSSProperties = {};
     if (groups.size?.width !== undefined) style.width = sizeValueCss(groups.size.width);
     if (groups.size?.height !== undefined) style.height = sizeValueCss(groups.size.height);
     return { ...style, ...resolveAspectRatioStyle({ id: node.id, tag: node.tag, aspectRatio: groups.aspectRatio }) };
   }
-  const mergedStyle: CSSProperties = resolveNodeStyleRecipe(mergedConditionalNode(node, groups), context).style;
-  const owned = ownedProperties(groups);
-  const ownOverflow =
-    groups.display?.overflow !== undefined ||
-    groups.display?.overflowX !== undefined ||
-    groups.display?.overflowY !== undefined;
-  // The raw recipe value is kept (not stringified): serializeStyleObject adds px to a bare number exactly as for Default.
-  const style: Record<string, string | number> = {};
-  for (const property of GEOMETRY_PROPERTIES) {
-    if (property === "overflow" && ownOverflow) continue;
-    const before = recipeValue(Reflect.get(base, property));
-    const after = recipeValue(Reflect.get(mergedStyle, property));
-    if (after !== undefined && (owned.has(property) || String(after) !== String(before))) style[property] = after;
-    else if (after === undefined && before !== undefined) style[property] = INITIAL_VALUES[property];
-  }
-  return Object.assign<CSSProperties, Record<string, string | number>>({}, style);
+  return Object.assign<CSSProperties, GeometryStyle>({}, layerGeometryStyle(node, undefined, { groups }, context, base));
+}
+
+/** Whether a parent rule changes its Grid's item alignment (what reaches a grid child's geometry). */
+export function changesGridItemAlignment(groups: StyleRuleGroups): boolean {
+  const grid = groups.flowLayout?.grid;
+  return grid?.justifyItems !== undefined || grid?.alignItems !== undefined;
+}
+
+const PHYSICAL_SIZE_PROPERTIES = ["width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight"] as const;
+
+/** Whether a printed geometry layer writes a physical size or limit (which, in a later rule, beats a lower rule's logical twin). */
+export function printsPhysicalSize(printed: GeometryStyle): boolean {
+  return PHYSICAL_SIZE_PROPERTIES.some((property) => printed[property] !== undefined);
+}
+
+/**
+ * BC-17.7.E.1 (E-QA-01) — physical / logical precedence across rules. The
+ * effective element is the field-level merge compiled as Default would
+ * compile it, and Default prints the logical sizes AFTER the physical ones
+ * (a logical twin wins). A later rule printing a physical size would
+ * instead beat a lower layer's logical size in the CSS cascade, so the
+ * logical sizes the merged element keeps are printed again after it.
+ * `layers` lowest first; returns undefined when nothing needs printing.
+ */
+export function logicalSizesAfterPhysical(
+  printed: GeometryStyle,
+  layers: readonly (LogicalSizeSettings | undefined)[],
+  /** Fields the rule already prints after its physical sizes (its own logical sizes). */
+  alreadyPrinted?: LogicalSizeSettings,
+): LogicalSizeSettings | undefined {
+  if (!printsPhysicalSize(printed)) return undefined;
+  const merged: LogicalSizeSettings = {};
+  for (const layer of layers) if (layer) Object.assign(merged, layer);
+  for (const key of Object.keys(alreadyPrinted ?? {})) Reflect.deleteProperty(merged, key);
+  for (const [key, value] of Object.entries(merged)) if (value === undefined) Reflect.deleteProperty(merged, key);
+  return Object.keys(merged).length > 0 ? merged : undefined;
 }

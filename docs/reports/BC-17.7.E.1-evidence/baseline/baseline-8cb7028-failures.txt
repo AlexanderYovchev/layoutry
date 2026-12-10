@@ -1,0 +1,17 @@
+The BC-17.7.E.1 browser regressions run against the Stage E baseline (8cb7028,
+production build in a throwaway worktree, next start -p 3200), current-tree specs.
+They must FAIL there and PASS on the BC-17.7.E.1 build.
+
+e2e/conditional-sizing-layout.spec.ts -g "E-QA-06" — Chromium, Firefox, WebKit: 3 failed
+  at the first assertion after mouse.down:
+  expect(locator).toHaveAttribute("data-ly-force", "hover") — Received: ""
+  (Stage E dropped the forced Hover at pointer down, moving the layout under the pointer.)
+
+e2e/conditional-cascade-corrections.spec.ts — Chromium: 1 failed
+  at the Design checkbox case (E-QA-01 physical/logical): Expected 48, Received 36.
+  (The Export leg of this spec imports the exporter from the current tree, so only the
+  Design/Preview legs are a baseline comparison; Export's E-QA-03 regression is the unit
+  test in exportStyleRules.test.ts, confirmed failing with the fix reverted.)
+
+On the BC-17.7.E.1 final build, the same specs: 15/15 passed (three engines; see
+browser/), plus state-styling-corrections.spec.ts -g "QA-04": 3/3 passed.

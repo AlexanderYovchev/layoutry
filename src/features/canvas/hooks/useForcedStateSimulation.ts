@@ -31,11 +31,37 @@ import {
  * gesture recomputes it from scratch, so nothing stale survives a deleted
  * element or ancestor.
  *
- * Gestures measure the static editing appearance: any pointerdown on the
- * surface removes the simulation synchronously (capture phase, before a
- * drag/resize/snap session reads a rect) until the pointer is released,
- * and it stays off while a live geometry gesture is open.
+ * Gestures measure the static editing appearance: a press on the surface
+ * that starts MOVING (GESTURE_SUSPEND_DISTANCE, window capture phase — before
+ * a drag/move/snap session reads a rect) removes the simulation
+ * synchronously until the pointer is released, and it stays off while a live
+ * geometry gesture is open.
+ *
+ * BC-17.7.E.1 (E-QA-06): a plain press is not a gesture. Removing the
+ * simulation at pointerdown (Stage E) reflowed conditional geometry under a
+ * still pointer mid-click, so the browser's click went to the common
+ * ancestor of the down/up targets and selected the wrong element (or
+ * nothing). Every session still measures static geometry: dnd-kit activates
+ * at 4px and measures then; a Free move
+ * suspends the simulation itself before it measures (suspendForcedStateForGesture;
+ * its pointer capture keeps the click on the pressed element); canvas resize
+ * is refused in a state (OD-1).
  */
+
+/** Below dnd-kit's activation distance (4px): a drag measures after the simulation is off. */
+export const GESTURE_SUSPEND_DISTANCE = 3;
+
+const SUSPEND_EVENT = "layoutry:forced-state-suspend";
+
+/**
+ * A geometry session that measures at pointerdown (the Free move: its frame
+ * and snap context) suspends the simulation itself, synchronously, before
+ * measuring — until the pointer is released. Its pointer capture keeps the
+ * release (and so the click) on the pressed element.
+ */
+export function suspendForcedStateForGesture() {
+  window.dispatchEvent(new Event(SUSPEND_EVENT));
+}
 
 const FORCE_ATTRIBUTE = "data-ly-force";
 
@@ -69,20 +95,39 @@ export function useForcedStateSimulation(
   const applied = useRef("");
   const [pointerDown, setPointerDown] = useState(false);
 
-  // Synchronous suspension for gestures: before any session measures geometry.
+  // Synchronous suspension for gestures: when a press starts moving, before any session measures geometry.
   useEffect(() => {
     const root = surfaceRef.current;
     if (!root || surface !== "design") return;
-    const down = () => {
+    let press: { pointerId: number; x: number; y: number } | null = null;
+    const down = (event: PointerEvent) => {
+      press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    };
+    const move = (event: PointerEvent) => {
+      if (!press || event.pointerId !== press.pointerId) return;
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < GESTURE_SUSPEND_DISTANCE) return;
+      press = null;
       clearForced(root);
       setPointerDown(true);
     };
-    const up = () => setPointerDown(false);
+    const up = () => {
+      press = null;
+      setPointerDown(false);
+    };
+    const suspend = () => {
+      press = null;
+      clearForced(root);
+      setPointerDown(true);
+    };
     root.addEventListener("pointerdown", down, true);
+    window.addEventListener(SUSPEND_EVENT, suspend);
+    window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", up, true);
     window.addEventListener("pointercancel", up, true);
     return () => {
       root.removeEventListener("pointerdown", down, true);
+      window.removeEventListener(SUSPEND_EVENT, suspend);
+      window.removeEventListener("pointermove", move, true);
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("pointercancel", up, true);
     };

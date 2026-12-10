@@ -1,5 +1,6 @@
 "use client";
 
+import { suspendForcedStateForGesture } from "@/features/canvas/hooks/useForcedStateSimulation";
 import {
   useCallback,
   useEffect,
@@ -107,6 +108,8 @@ export function useFreeChildMoveSession(nodeId: string): UseFreeChildMoveSession
       event.stopPropagation();
       const captureEl = event.currentTarget;
       captureEl.setPointerCapture(event.pointerId);
+      // BC-17.7.E.1 (E-QA-06): a move measures static geometry (the Design state simulation off) from here.
+      suspendForcedStateForGesture();
 
       const targetEl = window.document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(nodeId)}"]`);
       const containerEl = targetEl?.parentElement?.closest<HTMLElement>("[data-node-id]") ?? null;

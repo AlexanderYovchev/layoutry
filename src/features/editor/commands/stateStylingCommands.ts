@@ -1058,6 +1058,38 @@ export function stateSnapshotOf(
   return result;
 }
 
+/** BC-17.7.E.1 — a state's own partial layout records (what a state section copy of Layout / Flex item / Grid item carries). */
+export type RuleLayoutGroups = Pick<StyleRuleGroups, "flowLayout" | "flexChild" | "gridChild">;
+
+/** The clipboard groups that hold a state's partial layout records, and the rule group each one is. */
+export const RULE_LAYOUT_CLIPBOARD_GROUPS = [
+  ["layout", "flowLayout"],
+  ["flexChild", "flexChild"],
+  ["gridChild", "gridChild"],
+] as const;
+
+/**
+ * BC-17.7.E.1 (E-QA-02, supersedes E-D6) — a state section copy keeps the
+ * state's AUTHORED layout fields, not the record completed from Default: a
+ * layout group the state doesn't author is absent from the copy, and the
+ * state's own partial records travel alongside, so a paste stores exactly
+ * those fields (even where equal to the destination's Default).
+ */
+export function withStateRuleLayout(
+  snapshot: StyleSnapshot,
+  ruleGroups: StyleRuleGroups | undefined,
+): { groups: StyleSnapshot; ruleLayout?: RuleLayoutGroups } {
+  const groups: StyleSnapshot = { ...snapshot };
+  const ruleLayout: RuleLayoutGroups = {};
+  for (const [clipboardKey, ruleKey] of RULE_LAYOUT_CLIPBOARD_GROUPS) {
+    if (groups[clipboardKey] === undefined) continue;
+    const record = ruleGroups?.[ruleKey];
+    if (record === undefined) delete groups[clipboardKey];
+    else Object.assign(ruleLayout, { [ruleKey]: structuredClone(record) });
+  }
+  return Object.keys(ruleLayout).length > 0 ? { groups, ruleLayout } : { groups };
+}
+
 /** A rule's groups as a clipboard snapshot (the same typed values; sizes live under size). */
 export function snapshotOfRuleGroups(groups: StyleRuleGroups): StyleSnapshot {
   const snapshot: StyleSnapshot = {};

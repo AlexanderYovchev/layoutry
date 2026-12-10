@@ -414,7 +414,9 @@ test("QA-04: resize, multi-selection and ancestor simulation measure static geom
   await page.mouse.up();
   log.multiSelection = { forcedAtPointerDown: 0, siblingStaticWidth: fc2Static };
 
-  // Ancestor simulation shared by two descendants, cleared on pointer down.
+  // Ancestor simulation shared by two descendants. BC-17.7.E.1 (E-QA-06, supersedes "cleared on pointer down"):
+  // a plain press on a flow element is not a gesture, so the simulation stays until the click changes the selection
+  // (a press that starts moving, or a Free move, still suspends it before measuring — checked above and in E-QA-06).
   await node(page, "k1").click();
   await node(page, "k2").click({ modifiers: ["Shift"] });
   await chooseState(page, "Parent hover");
@@ -426,7 +428,7 @@ test("QA-04: resize, multi-selection and ancestor simulation measure static geom
   if (!k1) throw new Error("no box");
   await page.mouse.move(k1.x + 5, k1.y + 5);
   await page.mouse.down();
-  expect(await forcedCount(page)).toBe(0);
+  expect(await forcedCount(page)).toBe(1);
   await page.mouse.up();
   // The click selected the child alone: a new selection starts in Default, so nothing is restored onto the old ancestor.
   await expect(inspector(page).getByLabel("Styling state")).toHaveValue("");

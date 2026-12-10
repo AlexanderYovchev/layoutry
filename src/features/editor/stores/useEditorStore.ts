@@ -3,6 +3,7 @@ import { applyFlowResizeWrite } from "@/features/editor/commands/flowResizeComma
 import { getStylingCapabilities } from "@/features/editor/rules/stylingRegistry";
 import {
   layoutTouchedOf,
+  STATE_DISPLAY_REFUSAL,
   touchedOfRuleGroups,
   withRuleLayoutGroups,
   type LayoutTouched,
@@ -203,6 +204,7 @@ import {
   captureStyleSnapshot,
   isEmptyStyleSnapshot,
   STYLE_GROUP_KEYS,
+  styleGroupApplies,
   styleGroupLabel,
 } from "@/features/editor/commands/styleClipboardCommands";
 import {
@@ -220,6 +222,9 @@ import {
   snapshotOfRuleGroups,
   STATE_CLIPBOARD_GROUPS,
   stateSnapshotOf,
+  findConditionRule,
+  RULE_LAYOUT_CLIPBOARD_GROUPS,
+  withStateRuleLayout,
 } from "@/features/editor/commands/stateStylingCommands";
 import { computeInactiveStyling } from "@/features/editor/rules/inactiveStyling";
 import {
@@ -317,7 +322,7 @@ import { getElementDisplayName } from "@/features/editor/utils/elementDisplayNam
 import { writeSnapPreference } from "@/features/editor/utils/snapPreference";
 import { resolveDeletionFallbackSelection } from "@/features/editor/utils/resolveDeletionFallbackSelection";
 import { resolveDestinationParent } from "@/features/editor/utils/resolveDestinationParent";
-import { getGridContainerSettings } from "@/features/editor/types/flowLayout";
+import { getFlowLayoutSettings, getGridContainerSettings } from "@/features/editor/types/flowLayout";
 import type { EditorClipboard } from "@/features/editor/types/clipboard";
 import {
   duplicateRootsInPlace,
@@ -2204,35 +2209,101 @@ function pasteStyleIntoSelection(
       stateSkips.push(
         `${where} on ${ids.length - compatible.length} element${ids.length - compatible.length > 1 ? "s" : ""}`,
       );
-    const captured: { value: ReturnType<typeof applyStyleSnapshot> } = {
-      value: { status: "nothing-compatible" },
-    };
-    const routed = applyInCondition(
-      base,
-      compatible,
-      pasteCondition,
-      (document) => {
-        captured.value = applyStyleSnapshot(
-          document,
-          compatible,
-          snapshot,
-          groups,
-        );
-        return captured.value.status === "pasted"
-          ? captured.value.document
-          : document;
-      },
-      pasteTarget,
+    // BC-17.7.E.1 (E-QA-02): a state copy's layout groups paste as the copied state's own partial
+    // records — every copied field stored (Default-equal ones included), nothing else.
+    const ruleLayout = pasteTarget === "element" ? clipboard.ruleLayout : undefined;
+    const layoutKeys = RULE_LAYOUT_CLIPBOARD_GROUPS.filter(
+      ([key, ruleKey]) => groups.includes(key) && ruleLayout?.[ruleKey] !== undefined,
     );
-    if (routed.status === "refused")
-      return nextEditorNoticeState(state, routed.message);
-    const inner = captured.value;
-    result =
-      inner.status !== "pasted"
-        ? inner
-        : routed.status === "applied"
-          ? { ...inner, document: routed.document }
-          : { status: "unchanged", skipped: inner.skipped };
+    const snapshotGroups = groups.filter((key) => !layoutKeys.some(([layoutKey]) => layoutKey === key));
+    let inner: ReturnType<typeof applyStyleSnapshot> = { status: "nothing-compatible" };
+    let current = base;
+    if (snapshotGroups.length > 0) {
+      const captured: { value: ReturnType<typeof applyStyleSnapshot> } = {
+        value: { status: "nothing-compatible" },
+      };
+      const routed = applyInCondition(
+        base,
+        compatible,
+        pasteCondition,
+        (document) => {
+          captured.value = applyStyleSnapshot(
+            document,
+            compatible,
+            snapshot,
+            snapshotGroups,
+          );
+          return captured.value.status === "pasted"
+            ? captured.value.document
+            : document;
+        },
+        pasteTarget,
+      );
+      if (routed.status === "refused")
+        return nextEditorNoticeState(state, routed.message);
+      inner = captured.value;
+      if (inner.status === "pasted" && routed.status === "applied")
+        current = routed.document;
+    }
+    const layoutSkips: string[] = [];
+    let layoutSupported = false;
+    for (const [key, ruleKey] of layoutKeys) {
+      const partial = { [ruleKey]: ruleLayout?.[ruleKey] };
+      const targets = compatible.filter((id) => styleGroupApplies(current, id, snapshot, key));
+      if (targets.length < compatible.length) layoutSkips.push(styleGroupLabel(key));
+      if (targets.length === 0) continue;
+      layoutSupported = true;
+      // As before: a state never changes the display (Block / Flex / Grid), so a Layout copy from another display is refused.
+      const layout = snapshot.layout;
+      if (
+        key === "layout" &&
+        layout?.mode === "flow" &&
+        targets.some((id) => {
+          const node = findNodeById(current, id);
+          return node !== undefined && getFlowLayoutSettings(node).display !== layout.flowLayout.display;
+        })
+      )
+        return nextEditorNoticeState(state, STATE_DISPLAY_REFUSAL);
+      const laid = applyInCondition(
+        current,
+        targets,
+        pasteCondition,
+        (document) => {
+          let next = document;
+          for (const id of targets) {
+            const node = findNodeById(next, id);
+            if (!node) continue;
+            const withLayout = withRuleLayoutGroups(node, partial);
+            next = replaceNodeFields(next, id, {
+              flowLayout: withLayout.flowLayout,
+              flexChild: withLayout.flexChild,
+              gridChild: withLayout.gridChild,
+            });
+          }
+          return next;
+        },
+        "element",
+        { touched: touchedOfRuleGroups(partial) },
+      );
+      if (laid.status === "refused")
+        return nextEditorNoticeState(state, laid.message);
+      if (laid.status === "applied") current = laid.document;
+    }
+    if (inner.status === "invalid") result = inner;
+    else {
+      const skipped = [
+        ...new Set([
+          ...(inner.status === "pasted" || inner.status === "unchanged" ? inner.skipped : []),
+          ...layoutSkips,
+        ]),
+      ];
+      result =
+        inner.status === "nothing-compatible" && !layoutSupported
+          ? inner
+          : current !== base
+            ? { status: "pasted", document: current, skipped }
+            : { status: "unchanged", skipped };
+    }
   } else {
     result = applyStyleSnapshot(base, ids, snapshot, groups);
   }
@@ -2435,7 +2506,7 @@ function captureInStylingCondition(
   state: EditorState,
   source: EditorElementNode,
   groups: readonly StyleGroupKey[],
-): Pick<StyleClipboard, "groups" | "condition" | "target"> {
+): Pick<StyleClipboard, "groups" | "condition" | "target" | "ruleLayout"> {
   const condition = selectStylingCondition(state);
   const target = selectStylingTarget(state);
   if (!condition && target === "element")
@@ -2453,16 +2524,21 @@ function captureInStylingCondition(
   );
   const parentId = findParentId(state.document, source.id);
   const parent = parentId ? findNodeById(state.document, parentId) : undefined;
-  const snapshot =
+  // BC-17.7.E.1 (E-QA-02): a state's layout groups carry its authored fields only (its own partial records).
+  const { groups: snapshot, ruleLayout } =
     target === "element"
-      ? stateSnapshotOf(projected, {
-          freeChildSource: parent !== undefined && parent.layoutMode === "free",
-        })
-      : projected;
+      ? withStateRuleLayout(
+          stateSnapshotOf(projected, {
+            freeChildSource: parent !== undefined && parent.layoutMode === "free",
+          }),
+          findConditionRule(source, condition ?? {})?.groups,
+        )
+      : { groups: projected, ruleLayout: undefined };
   return {
     groups: snapshot,
     ...(condition ? { condition } : {}),
     ...(target !== "element" ? { target } : {}),
+    ...(ruleLayout ? { ruleLayout } : {}),
   };
 }
 
@@ -2514,7 +2590,9 @@ export function canCopyStyleSection(
     onlyOffered: target === "element",
   });
   return !isEmptyStyleSnapshot(
-    condition && target === "element" ? stateSnapshotOf(snapshot) : snapshot,
+    condition && target === "element"
+      ? withStateRuleLayout(stateSnapshotOf(snapshot), findConditionRule(source, condition)?.groups).groups
+      : snapshot,
   );
 }
 

@@ -1,0 +1,55 @@
+BC-17.7.E.1 evidence manifest (2026-12-10)
+Paths are repository-relative. No local paths, personal information or secrets
+(scanned). Every file here is intended to be tracked; `git check-ignore` reports none
+of them ignored. The narrative reports (docs/reports/*.txt outside this folder) are
+gitignored by policy, which is why snapshots/ exists.
+
+Code under test: the working tree on top of 8cb7028 (BC-17.7.E, committed). "baseline" =
+8cb7028, built in a throwaway git worktree (its next.config.ts carried turbopack.root for
+the build only; removed with the worktree). "current" = this uncommitted working tree.
+
+----------------------------------------------------------------------
+snapshots/
+----------------------------------------------------------------------
+Property-Capability-and-Requirement-Matrix.snapshot.txt
+  verbatim copy of docs/reports/BC-17.7.A.1-Property-Capability-and-Requirement-Matrix.txt
+  with the BC-17.7.E.1 addendum (per-axis grid placement, overlap/parent-layer compiler
+  corrections, clipboard, effective values, E-OD-1 Option A, simulation suspension).
+Owner-Decision-Register.snapshot.txt
+  verbatim copy of docs/reports/BC-17.7.1-Owner-Decisions.txt with the BC-17.7.E.1
+  addendum (E-OD-1 Option A approved; superseded Stage E decisions; E1-D1…E1-D6 taken
+  without the owner; no decision pending).
+
+----------------------------------------------------------------------
+browser/  (Chromium, Firefox, WebKit; production build; final run, 15/15 passed)
+----------------------------------------------------------------------
+cascade-<engine>.json — e2e/conditional-cascade-corrections.spec.ts
+  default / design / preview / exportDefault / export: checkbox width (36 at rest, 48 with
+  Hover: E-QA-01 logical vs physical), Grid child width (fills its column at rest, shrinks
+  to content under the parent's Hover justify-items:center: E-QA-03), area item x offset
+  from the grid's content box (0 at rest, the "side" column start under Parent hover:
+  E-QA-05). Equal across Design, Preview and Export.
+<engine>-selection-stability.json — conditional-sizing-layout.spec.ts "E-QA-06"
+  tb's box at rest and at pointer down (identical: nothing moved), the click point, and
+  the resulting selection (tb).
+<engine>-parity.json, <engine>-multi-inactive.json, <engine>-od1.json
+  the Stage E checks rerun on the E.1 build (parity test now without the
+  return-to-Default workaround).
+
+----------------------------------------------------------------------
+baseline/
+----------------------------------------------------------------------
+baseline-8cb7028-failures.txt — the new regressions fail on 8cb7028 as expected.
+
+----------------------------------------------------------------------
+fixtures/
+----------------------------------------------------------------------
+fixture-identity.txt — frozen 4.3 / 4.5 fixtures export byte-identically in both trees.
+
+----------------------------------------------------------------------
+perf/  (Chromium, --workers=1, interleaved baseline/current × 3)
+----------------------------------------------------------------------
+baseline-8cb7028-<n>.json, current-<n>.json — raw output of
+  e2e/perf/conditional-sizing-layout.spec.ts (LAYOUTRY_PERF=1); the "label" field inside
+  is the run label used at the time (base-<n> / cur-<n>).
+summary.json — medians and ranges per metric; switch samples split Hover/Default.

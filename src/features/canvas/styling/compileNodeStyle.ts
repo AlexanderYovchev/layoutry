@@ -1,6 +1,16 @@
 import type { CSSProperties } from "react";
 import type { ElementStyleContext } from "@/features/canvas/types/elementStyleRecipe";
-import { conditionalGeometryStyle, hasConditionalGeometry } from "@/features/canvas/styling/conditionalGeometryDeclarations";
+import {
+  changesGridItemAlignment,
+  conditionalGeometryStyle,
+  hasConditionalGeometry,
+  layerGeometryStyle,
+  logicalSizesAfterPhysical,
+  pairCorrectionStyle,
+  printsPhysicalSize,
+  type GeometryLayer,
+  type GeometryStyle,
+} from "@/features/canvas/styling/conditionalGeometryDeclarations";
 import { STRETCH_DECLARATION_VALUES, STRETCH_SIZING_PROPERTIES } from "@/features/editor/types/sizing";
 import { keyframeRefsOf } from "@/features/canvas/styling/keyframes";
 import { escapeCssString } from "@/features/canvas/styling/cssEscape";
@@ -62,6 +72,7 @@ import {
 import { evaluateContextCapability } from "@/features/editor/rules/stylingContextPredicates";
 import { counterOperationRefs } from "@/features/editor/types/counters";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import type { LogicalSizeSettings } from "@/features/editor/types/logicalProperties";
 import {
   parentGridItemAlignmentOf,
   type FlowDisplayMode,
@@ -603,6 +614,104 @@ function compileRules(
   for (const combination of clampPlan)
     if (combination.after === null && !combination.inline)
       pushCombination(combination);
+  // BC-17.7.E.1 (E-QA-01 / E-QA-03): the element's sizing/layout layers so far, in cascade order — the
+  // parent Grid's item-alignment states first (they reach this element's fill), then its own rules — so
+  // each new layer can add the correction a PAIR of simultaneously active layers needs.
+  const geometryLayers: { layer: GeometryLayer; printed: GeometryStyle; gates: StyleExclusion[] }[] = [];
+  const parent = input.ancestors.at(-1);
+  // E-QA-01 physical / logical: the Default logical sizes (where they apply), and their re-print after a physical size.
+  const defaultLogical =
+    evaluateContextCapability("logicalSize", node, parent).status === "applicable" ? node.logicalSize : undefined;
+  const logicalDeclarations = (settings: LogicalSizeSettings | undefined) =>
+    settings
+      ? validatedFoundation(
+          node.id,
+          foundationDeclarations({ logicalSize: settings }, groupContext, { logicalInsets: false, logicalSize: true, typedSizes: true }),
+          report,
+        )
+      : [];
+  const pushPairCorrections = (
+    higher: (typeof geometryLayers)[number],
+    bucket: number,
+  ) => {
+    for (const lower of geometryLayers) {
+      const correction = pairCorrectionStyle(node, parent, lower, higher, recipeContext, defaultStyle());
+      const lowerLogical = lower.layer.groups?.logicalSize;
+      const higherLogical = higher.layer.groups?.logicalSize;
+      // The merged logical sizes, again after a physical size this pair prints (or the higher layer
+      // prints over a lower layer's logical size).
+      const logical =
+        printsPhysicalSize(correction) || (lowerLogical && printsPhysicalSize(higher.printed))
+          ? logicalSizesAfterPhysical({ ...higher.printed, ...correction }, [defaultLogical, lowerLogical, higherLogical])
+          : undefined;
+      if (Object.keys(correction).length === 0 && !logical) continue;
+      const declarations = expandStretchFallbacks([
+        ...validatedDeclarations(node.id, Object.assign<CSSProperties, GeometryStyle>({}, correction), report),
+        ...logicalDeclarations(logical),
+      ]);
+      if (declarations.length > 0)
+        rules.push({
+          bucket,
+          tier: 1,
+          selector: { subject: input.nodeClass, requires: [...lower.gates, ...higher.gates] },
+          declarations: plain(declarations),
+        });
+    }
+  };
+  if (input.parentFlowDisplay === "grid" && parent && parent.layoutMode !== "free") {
+    const parentElement = {
+      tag: parent.tag,
+      customProgress: parent.tag === "progress" && getProgressVariant(parent) === "custom",
+    };
+    const parentClass = input.classFor(parent.id);
+    for (const parentRule of orderedRules(parent.styleRules ?? [])) {
+      if (parentRule.target !== "element" || isDefaultCondition(parentRule.condition)) continue;
+      if (!changesGridItemAlignment(parentRule.groups)) continue;
+      const gates: StyleExclusion[] = [];
+      const selfAtoms = parentRule.condition.self ?? [];
+      if (selfAtoms.length > 0 && parentClass)
+        gates.push({
+          conditions: [],
+          ancestor: {
+            className: parentClass,
+            condition: selfAtoms.map((atom) => atomSelector(atom, input.surface, parentElement)).join(""),
+          },
+        });
+      if (parentRule.condition.ancestor) {
+        const resolved = resolveAncestorScope(parentRule.condition.ancestor.scope, input.ancestors.slice(0, -1));
+        const className = resolved ? input.classFor(resolved.id) : undefined;
+        if (!resolved || !className) continue;
+        gates.push({
+          conditions: [],
+          ancestor: {
+            className,
+            condition: atomSelector(parentRule.condition.ancestor.atom, input.surface, {
+              tag: resolved.tag,
+              customProgress: resolved.tag === "progress" && getProgressVariant(resolved) === "custom",
+            }),
+          },
+        });
+      }
+      if (gates.length === 0) continue;
+      const layer: GeometryLayer = { parentGroups: parentRule.groups };
+      const printed = layerGeometryStyle(node, parent, layer, recipeContext, defaultStyle());
+      const entry = { layer, printed, gates };
+      const declarations = expandStretchFallbacks([
+        ...validatedDeclarations(node.id, Object.assign<CSSProperties, GeometryStyle>({}, printed), report),
+        ...logicalDeclarations(logicalSizesAfterPhysical(printed, [defaultLogical])),
+      ]);
+      // The parent's state reaches this element below anything the element authors itself (ancestor bucket).
+      if (declarations.length > 0)
+        rules.push({
+          bucket: STYLE_BUCKET.ancestor,
+          tier: 1,
+          selector: { subject: input.nodeClass, requires: gates },
+          declarations: plain(declarations),
+        });
+      pushPairCorrections(entry, STYLE_BUCKET.ancestor);
+      geometryLayers.push(entry);
+    }
+  }
   for (const rule of orderedRules(node.styleRules ?? [])) {
     if (inactiveRules.has(rule.id)) continue;
     const selectors = targetSelectors(rule.target, node, input);
@@ -645,6 +754,12 @@ function compileRules(
     // BC-17.7.E: conditional sizing and layout go through the Default recipe (conditionalGeometryDeclarations);
     // the size limits then print there, so they aren't printed a second time by their own resolver.
     const geometry = hasConditionalGeometry(groups);
+    // The element's own sizing/layout layer, computed once: printed by this rule and kept for the pair corrections
+    // (a rule holding only logical sizes is a layer too: a later physical size must not beat it — E-QA-01).
+    const ownLayer: { layer: GeometryLayer; printed: GeometryStyle } | undefined =
+      (geometry || groups.logicalSize !== undefined) && rule.target === "element"
+        ? { layer: { groups }, printed: layerGeometryStyle(node, undefined, { groups }, recipeContext, defaultStyle()) }
+        : undefined;
     const { sizeConstraints, ...otherBoxGroups } = boxGroups;
     const declarations = expandStretchFallbacks([
       // BC-17.7.B: the format 4.3 typography.
@@ -662,7 +777,9 @@ function compileRules(
       ...(geometry
         ? validatedDeclarations(
             node.id,
-            conditionalGeometryStyle(node, groups, rule.target, recipeContext, rule.target === "element" ? defaultStyle() : {}),
+            ownLayer
+              ? Object.assign<CSSProperties, GeometryStyle>({}, ownLayer.printed)
+              : conditionalGeometryStyle(node, groups, rule.target, recipeContext, {}),
             report,
           )
         : []),
@@ -675,6 +792,10 @@ function compileRules(
           typedSizes: true,
         }),
         report,
+      ),
+      // BC-17.7.E.1 (E-QA-01): the Default logical sizes this rule's physical sizes would otherwise beat.
+      ...logicalDeclarations(
+        ownLayer ? logicalSizesAfterPhysical(ownLayer.printed, [defaultLogical], groups.logicalSize) : undefined,
       ),
     ]);
     // The clamp is printed last (after this rule's own block display).
@@ -755,6 +876,14 @@ function compileRules(
     }
     for (const combination of combinations)
       if (!combination.inline) pushCombination(combination);
+    // BC-17.7.E.1 (E-QA-01): this rule's sizing/layout as a cascade layer, with the corrections each pair
+    // (an earlier layer + this one, both active) needs, printed right after this rule in its own bucket.
+    const gate = ownLayer ? exclusionOf(rule) : null;
+    if (ownLayer && gate) {
+      const entry = { ...ownLayer, gates: [gate] };
+      pushPairCorrections(entry, bucket);
+      geometryLayers.push(entry);
+    }
     // Media fit styles the genuine inner media element, as in the base styling.
     if (mediaFit && input.innerClass) {
       const fitDeclarations = validatedDeclarations(

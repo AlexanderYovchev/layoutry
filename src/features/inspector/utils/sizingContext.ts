@@ -127,19 +127,40 @@ function indexOf(documentModel: EditorElementNode): DocumentIndex {
 }
 
 /** Whether `id`'s own inline size is definite (see the file comment). Unreadable → false (never established). */
-export function inlineSizeDefinite(id: string, measured: MeasuredStyles, documentModel: EditorElementNode, cache = new Map<string, boolean>()): boolean {
+/**
+ * BC-17.7.E.1 (E-QA-04): the element as the measured surface shows it — its
+ * effective node under the condition Design simulates (or its markup states).
+ * Identity when no condition styling applies.
+ */
+export type EffectiveNodeOf = (node: EditorElementNode) => EditorElementNode;
+const asAuthored: EffectiveNodeOf = (node) => node;
+
+export function inlineSizeDefinite(
+  id: string,
+  measured: MeasuredStyles,
+  documentModel: EditorElementNode,
+  cache = new Map<string, boolean>(),
+  effectiveOf: EffectiveNodeOf = asAuthored,
+): boolean {
   const known = cache.get(id);
   if (known !== undefined) return known;
   cache.set(id, false); // a cycle can't establish anything
-  const result = computeDefinite(id, measured, documentModel, cache);
+  const result = computeDefinite(id, measured, documentModel, cache, effectiveOf);
   cache.set(id, result);
   return result;
 }
 
-function computeDefinite(id: string, measured: MeasuredStyles, documentModel: EditorElementNode, cache: Map<string, boolean>): boolean {
+function computeDefinite(
+  id: string,
+  measured: MeasuredStyles,
+  documentModel: EditorElementNode,
+  cache: Map<string, boolean>,
+  effectiveOf: EffectiveNodeOf,
+): boolean {
   const index = indexOf(documentModel);
-  const node = index.nodes.get(id);
-  if (!node) return false;
+  const authoredNode = index.nodes.get(id);
+  if (!authoredNode) return false;
+  const node = effectiveOf(authoredNode);
   const parentId = index.parents.get(id);
   // The document root is the page sheet: its width is the frame's, never its content's.
   if (parentId === undefined) return true;
@@ -164,7 +185,7 @@ function computeDefinite(id: string, measured: MeasuredStyles, documentModel: Ed
   // A flex or grid item: its size comes from the item sizing algorithm (content-dependent in general).
   if (!BLOCK_CONTAINERS.has(parentDisplay)) return false;
   if (isHorizontalMode(word(parentRow, "writing-mode")) !== horizontal) return false;
-  return inlineSizeDefinite(parentId, measured, documentModel, cache);
+  return inlineSizeDefinite(parentId, measured, documentModel, cache, effectiveOf);
 }
 
 /**
@@ -212,7 +233,12 @@ function authoredMinimumAxes(node: EditorElementNode, parent: EditorElementNode 
 export const minimumAuthored = (row: Row | undefined, axis: "width" | "height") => (row?.[MIN_AUTHORED_KEY] ?? "").split(" ").includes(axis);
 
 /** `measured` with DEFINITE_INLINE_KEY on every readable row (a new map; unmeasurable rows kept as they are). */
-export function annotateSizingContext(measured: MeasuredStyles | null, documentModel: EditorElementNode): MeasuredStyles | null {
+export function annotateSizingContext(
+  measured: MeasuredStyles | null,
+  documentModel: EditorElementNode,
+  /** BC-17.7.E.1 (E-QA-04): read the authored sizes of the active condition, as the measurement shows it. */
+  effectiveOf: EffectiveNodeOf = asAuthored,
+): MeasuredStyles | null {
   if (!measured) return null;
   const cache = new Map<string, boolean>();
   const out = new Map<string, Readonly<Record<string, string>>>();
@@ -222,10 +248,11 @@ export function annotateSizingContext(measured: MeasuredStyles | null, documentM
       continue;
     }
     const { nodes, parents } = indexOf(documentModel);
-    const node = nodes.get(id);
+    const authoredNode = nodes.get(id);
+    const node = authoredNode ? effectiveOf(authoredNode) : undefined;
     const parentId = parents.get(id);
     const minimum = node ? authoredMinimumAxes(node, parentId === undefined ? undefined : nodes.get(parentId), isHorizontalMode(word(row, "writing-mode"))) : "";
-    out.set(id, { ...row, [DEFINITE_INLINE_KEY]: String(inlineSizeDefinite(id, measured, documentModel, cache)), [MIN_AUTHORED_KEY]: minimum });
+    out.set(id, { ...row, [DEFINITE_INLINE_KEY]: String(inlineSizeDefinite(id, measured, documentModel, cache, effectiveOf)), [MIN_AUTHORED_KEY]: minimum });
   }
   return out;
 }

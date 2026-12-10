@@ -240,8 +240,8 @@ within a milestone are scoped and approved when that milestone starts.
   `docs/reports/BC-17.7.D.1.2-evidence/` (manifest, capability matrix and
   owner-decision snapshots).
 
-- **BC-17.7.E — Conditional sizing and layout** (awaiting external QA
-  review; format 4.5 unchanged):
+- **BC-17.7.E — Conditional sizing and layout** (committed 8cb7028;
+  external QA findings corrected in BC-17.7.E.1; format 4.5 unchanged):
   - States (individual, compound, ancestor) author width/height, aspect
     ratio, size limits, logical sizes, Flex/Grid container settings and
     Flex/Grid item settings with the Default controls. They are stored as
@@ -268,6 +268,25 @@ within a milestone are scoped and approved when that milestone starts.
     change re-rendering the whole document tree.
   Reports: `docs/reports/BC-17.7.E-*.txt`; evidence
   `docs/reports/BC-17.7.E-evidence/`.
+- **BC-17.7.E.1 — Conditional sizing and layout corrections** (awaiting
+  external QA review; format 4.5 unchanged):
+  - E-OD-1 Option A (owner-approved): a Free container's own width, height and
+    aspect ratio stay Default-only in a state (formalises E-D2).
+  - Overlapping conditions compose like the merged element (pairwise correction
+    rules; Default-equal values still count); logical sizes keep their Default
+    precedence over physical ones.
+  - The CSS clipboard keeps authored values equal to Default (E-D6 superseded).
+  - A parent's conditional Grid item alignment reaches the child's fill in
+    Design, Preview and Export; placement is never clamped.
+  - Inspector sizing annotations follow the active condition.
+  - Grid placement is owned per axis (column / row), with named areas owning all
+    four edges.
+  - A plain press no longer drops forced state geometry (selection stays put);
+    the simulation suspends when a gesture starts.
+  - Performance vs Stage E: switches and selection unchanged; 1,000-element Width
+    write/Undo +2–4% (overlapping ranges). The BC-17.25 23% → Default note stands.
+  Reports: `docs/reports/BC-17.7.E.1-*.txt`; evidence
+  `docs/reports/BC-17.7.E.1-evidence/`.
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).

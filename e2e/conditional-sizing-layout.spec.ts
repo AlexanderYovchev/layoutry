@@ -159,9 +159,7 @@ test("BC-17.7.E: conditional sizing and layout — Design (forced), Preview (rea
     page,
     (id) => canvasNode(page, id),
     async (id) => {
-      // The previous element goes back to Default first: its forced state is dropped at pointer-down, which would
-      // move this element under the pointer mid-click.
-      if ((await inspector(page).getByLabel("Styling state").count()) > 0) await chooseState(page, "Default");
+      // BC-17.7.E.1 (E-QA-06): selected straight from the previous element's forced Hover (no return to Default first).
       await select(page, id);
       await chooseState(page, "Hover");
       await expect(canvasNode(page, id)).toHaveAttribute("data-ly-force", "hover");
@@ -341,4 +339,62 @@ test("BC-17.7.E OD-1 Option C: no canvas resize in a state (hint shown), moves s
 
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, `${browserName}-od1.json`), JSON.stringify(evidence, null, 2));
+});
+
+test("BC-17.7.E.1 E-QA-06: selecting another element while a state's geometry is forced keeps the layout still under the pointer", async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1600, height: 1400 });
+  await gotoApp(page);
+  // ta grows from 80px to 220px in Hover; tb sits right below it.
+  const doc: EditorElementNode = {
+    id: "page-root",
+    tag: "page",
+    children: [
+      leaf("ta", { size: { width: px(300), height: px(80) }, styleRules: [rule("ta-h", HOVER, { size: { height: px(220) } })] }),
+      leaf("tb", { size: { width: px(300), height: px(80) }, background: { color: "#fde68a" } }),
+    ],
+  };
+  await importDocument(page, doc, "tb");
+  // Structure stays in sync with the canvas selection (its rows exist once the tab is open).
+  await page.getByRole("tab", { name: "Structure" }).click();
+  const structureRow = (id: string) => page.locator(`[data-structure-row-id="${id}"]`);
+  await select(page, "ta");
+  await chooseState(page, "Hover");
+  await expect(canvasNode(page, "ta")).toHaveAttribute("data-ly-force", "hover");
+  await page.mouse.move(2, 2);
+  await expect.poll(async () => (await box(page, "ta")).height).toBe(220);
+  const tb = await box(page, "tb");
+  // In tb's bottom 6px: had the press dropped ta's forced 220px (Stage E), tb would jump 140px up and the release
+  // would land below it — the click would then go to the page, not tb.
+  const point = { x: tb.x + 20, y: tb.y + tb.height - 6 };
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  // A press is not a gesture: the forced geometry stays, nothing moves under the pointer.
+  await expect(canvasNode(page, "ta")).toHaveAttribute("data-ly-force", "hover");
+  const tbAtDown = await box(page, "tb");
+  await page.mouse.up();
+  await expect(structureRow("tb")).toHaveAttribute("aria-selected", "true");
+  await expect(structureRow("ta")).toHaveAttribute("aria-selected", "false");
+  // The new selection starts in Default (selection-scoped condition): nothing is forced any more.
+  await expect(page.locator(`${SURFACE} [data-ly-force]`)).toHaveCount(0);
+  await expect.poll(async () => (await box(page, "ta")).height).toBe(80);
+
+  // Gesture isolation is kept: a press that starts moving still suspends the simulation before a drag measures.
+  await select(page, "ta");
+  await chooseState(page, "Hover");
+  await expect(canvasNode(page, "ta")).toHaveAttribute("data-ly-force", "hover");
+  const ta = await box(page, "ta");
+  await page.mouse.move(ta.x + 20, ta.y + 20);
+  await page.mouse.down();
+  await expect(canvasNode(page, "ta")).toHaveAttribute("data-ly-force", "hover");
+  await page.mouse.move(ta.x + 30, ta.y + 20, { steps: 3 });
+  await expect(page.locator(`${SURFACE} [data-ly-force]`)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(
+    path.join(OUT, `${browserName}-selection-stability.json`),
+    JSON.stringify({ browserName, tbAtRest: tb, tbAtPointerDown: tbAtDown, clickPoint: point, selected: "tb" }, null, 2),
+  );
 });

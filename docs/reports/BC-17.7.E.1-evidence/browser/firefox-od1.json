@@ -1,0 +1,10 @@
+{
+  "browserName": "firefox",
+  "freeMoveInState": {
+    "dx": 40
+  },
+  "defaultResize": {
+    "width": 240,
+    "hoverWidthKept": 320
+  }
+}

@@ -443,6 +443,22 @@ function applyGroup<K extends StyleGroupKey>(root: EditorElementNode, destinatio
   return { kind: "applied", document: written };
 }
 
+/**
+ * Whether the snapshot's `key` group applies to `id` in `document` (the
+ * same check applyStyleSnapshot makes per destination; absent → false).
+ */
+export function styleGroupApplies(document: EditorElementNode, id: string, snapshot: StyleSnapshot, key: StyleGroupKey): boolean {
+  const node = findNodeById(document, id);
+  const value = snapshot[key];
+  if (!node || value === undefined || value === null) return false;
+  return supportsGroup(resolveDestination(document, node), key, snapshot);
+}
+
+function supportsGroup<K extends StyleGroupKey>(destination: Destination, key: K, snapshot: StyleSnapshot): boolean {
+  const value = snapshot[key];
+  return value !== undefined && value !== null && GROUPS[key].supports(destination, value);
+}
+
 export type StylePasteResult =
   /** Written: commit `document` as one history entry. `skipped` names the groups some destination doesn't support. */
   | { status: "pasted"; document: EditorElementNode; skipped: string[] }

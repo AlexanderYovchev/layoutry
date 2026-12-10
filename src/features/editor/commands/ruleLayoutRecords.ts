@@ -81,8 +81,68 @@ export function completeRuleFlexChild(node: EditorElementNode, rule: Partial<Fle
 }
 
 export function completeRuleGridChild(node: EditorElementNode, rule: Partial<GridChildSettings> | undefined): GridChildSettings | undefined {
-  if (!rule) return node.gridChild;
-  return { ...(node.gridChild ?? DEFAULT_GRID_CHILD_SETTINGS), ...rule };
+  return cascadeGridChild(node.gridChild, node.gridChild, rule);
+}
+
+const COLUMN_PLACEMENT_FIELDS = ["columnStart", "columnSpan", "columnEnd"] as const;
+const ROW_PLACEMENT_FIELDS = ["rowStart", "rowSpan", "rowEnd"] as const;
+
+/** Whether a rule's partial grid item record sets any placement (lines on either axis, or a named area). */
+export function authorsGridPlacement(rule: Partial<GridChildSettings> | undefined): boolean {
+  return (
+    rule !== undefined &&
+    (rule.area !== undefined ||
+      [...COLUMN_PLACEMENT_FIELDS, ...ROW_PLACEMENT_FIELDS].some((field) => rule[field] !== undefined))
+  );
+}
+
+/**
+ * BC-17.7.E.1 (E-QA-05) — a rule's partial grid item record over the record
+ * below it (`below`: Default, or Default with lower rules applied), as the
+ * CSS cascade composes the rules' printed placement:
+ * - Column lines and row lines are independent: a rule that sets any field
+ *   of an axis owns that axis, completed from the element's Default axis
+ *   (what its grid-column / grid-row prints); the other axis stays as below.
+ * - A named area places the item on all four edges and is exclusive with
+ *   lines (Stage C A1-2): a rule setting an area owns the whole placement;
+ *   a rule setting lines replaces an area below it (its unset axis then
+ *   follows the lines below — neutral under an area).
+ * - justify-self, align-self and order are separate fields.
+ * Stored records are never rewritten; this is the shown / compiled view.
+ */
+export function cascadeGridChild(
+  defaultRecord: GridChildSettings | undefined,
+  below: GridChildSettings | undefined,
+  rule: Partial<GridChildSettings> | undefined,
+): GridChildSettings | undefined {
+  if (!rule) return below;
+  const own = defaultRecord ?? DEFAULT_GRID_CHILD_SETTINGS;
+  const out: GridChildSettings = { ...(below ?? DEFAULT_GRID_CHILD_SETTINGS) };
+  for (const field of ["justifySelf", "alignSelf", "order"] as const)
+    if (rule[field] !== undefined) Object.assign(out, { [field]: rule[field] });
+  if (rule.area !== undefined) {
+    out.area = rule.area;
+    out.columnStart = "auto";
+    out.columnSpan = 1;
+    out.rowStart = "auto";
+    out.rowSpan = 1;
+    delete out.columnEnd;
+    delete out.rowEnd;
+    return out;
+  }
+  const lines = (fields: readonly ("columnStart" | "columnSpan" | "columnEnd" | "rowStart" | "rowSpan" | "rowEnd")[]) => {
+    if (!fields.some((field) => rule[field] !== undefined)) return false;
+    for (const field of fields) {
+      const value = rule[field] ?? (own.area === undefined ? own[field] : DEFAULT_GRID_CHILD_SETTINGS[field]);
+      if (value === undefined) delete out[field];
+      else Object.assign(out, { [field]: value });
+    }
+    return true;
+  };
+  const column = lines(COLUMN_PLACEMENT_FIELDS);
+  const row = lines(ROW_PLACEMENT_FIELDS);
+  if (column || row) delete out.area;
+  return out;
 }
 
 /** `existing` with a patch applied: removals delete the state's own field, set fields are stored (axes merged). Empty → undefined. */

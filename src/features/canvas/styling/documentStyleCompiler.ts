@@ -1,4 +1,5 @@
 import { compileKeyframes } from "@/features/canvas/styling/compileKeyframes";
+import { changesGridItemAlignment } from "@/features/canvas/styling/conditionalGeometryDeclarations";
 import {
   compileNodeStyle,
   counterRefsOf,
@@ -385,7 +386,7 @@ export class DocumentStyleCompiler {
       const nextAncestors = [...ancestors, node];
       const childGridKey =
         childFlowDisplay === "grid"
-          ? parentGridItemAlignmentKey(parentGridItemAlignmentOf(node))
+          ? parentGridItemAlignmentKey(parentGridItemAlignmentOf(node)) + conditionalGridItemAlignmentKey(node)
           : "";
       for (const child of node.children ?? [])
         visit(
@@ -521,4 +522,18 @@ export function compileDocumentSheet(
   const compiler = new DocumentStyleCompiler(surface, scope);
   compiler.update(document);
   return compiler.printSheet();
+}
+
+/**
+ * BC-17.7.E.1 (E-QA-03): a grid child's compiled CSS also depends on its parent's CONDITIONAL item
+ * alignment (parent-gated fill/containment layers), so a change there must invalidate the children.
+ */
+function conditionalGridItemAlignmentKey(node: EditorElementNode): string {
+  let key = "";
+  for (const rule of node.styleRules ?? []) {
+    if (rule.target !== "element" || !changesGridItemAlignment(rule.groups)) continue;
+    const grid = rule.groups.flowLayout?.grid;
+    key += `|${rule.id}:${JSON.stringify(rule.condition)}:${grid?.justifyItems ?? ""}/${grid?.alignItems ?? ""}`;
+  }
+  return key;
 }

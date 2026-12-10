@@ -163,3 +163,38 @@ describe("export style rules (BC-17.3)", () => {
     );
   });
 });
+
+describe("export: a Grid's conditional item alignment reaches a rule-less child (BC-17.7.E.1 E-QA-03)", () => {
+  const px = (value: number) => ({ value, unit: "px" as const });
+  const make = (withHoverAlignment: boolean): EditorElementNode => ({
+    id: "page-root",
+    tag: "page",
+    children: [
+      {
+        id: "gp",
+        tag: "div",
+        size: { width: px(400), height: px(60) },
+        flowLayout: { display: "grid", grid: { columns: 2, rows: 1, columnGap: 0, rowGap: 0 } },
+        styleRules: withHoverAlignment
+          ? [{ id: "gp-h", target: "element", condition: { self: ["hover"] }, groups: { flowLayout: { grid: { justifyItems: "center" } } } }]
+          : [],
+        children: [{ id: "gc", tag: "p", text: "Hi" }],
+      },
+    ],
+  });
+
+  it("prints the child's fill correction gated on the parent's hover, although the child has no rules of its own", () => {
+    const document = built(make(true));
+    const child = elementFor(document, "gc").styleKey;
+    const parent = elementFor(document, "gp").styleKey;
+    const css = printExportStylesheet(document);
+    const gated = new RegExp(`\\.ly-${child}:where\\(\\.ly-${parent}:hover \\*\\) \\{[^}]*width: auto;`);
+    expect(css).toMatch(gated);
+  });
+
+  it("prints no child rule when the parent has no conditional item alignment", () => {
+    const document = built(make(false));
+    const child = elementFor(document, "gc").styleKey;
+    expect(printExportStylesheet(document)).not.toMatch(new RegExp(`\\.ly-${child}:where\\(`));
+  });
+});

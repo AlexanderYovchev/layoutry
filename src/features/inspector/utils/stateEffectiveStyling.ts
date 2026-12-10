@@ -12,11 +12,14 @@ import {
 } from "@/features/editor/commands/stateStylingCommands";
 import { resolveAncestorScope } from "@/features/editor/rules/inactiveStyling";
 import {
+  authorsGridPlacement,
+  cascadeGridChild,
   completeRuleFlexChild,
   completeRuleFlowLayout,
   completeRuleGridChild,
 } from "@/features/editor/commands/ruleLayoutRecords";
 import type { EditorElementNode } from "@/features/editor/types/document";
+import type { GridChildSettings } from "@/features/editor/types/flowLayout";
 import { isProgressIndeterminate } from "@/features/editor/types/progress";
 import {
   canonicalConditionKey,
@@ -77,16 +80,22 @@ const PER_SIDE_GROUPS: ReadonlySet<StyleRuleGroupKey> = new Set([
 
 /** BC-17.7.E: a grid's template / subgrid hold one CSS property per axis. */
 const AXIS_RECORD_FIELDS: ReadonlySet<string> = new Set(["template", "subgrid"]);
-/** BC-17.7.E: a grid item's lines and area are one placement (grid-area / grid-column / grid-row overlap). */
-const GRID_PLACEMENT_FIELDS: ReadonlySet<string> = new Set([
-  "columnStart",
-  "columnSpan",
-  "columnEnd",
-  "rowStart",
-  "rowSpan",
-  "rowEnd",
-  "area",
-]);
+/**
+ * BC-17.7.E.1 (E-QA-05, supersedes the Stage E single placement unit): a grid
+ * item's column lines, row lines and named area are separate units (an edit
+ * to one axis never takes the other); their coordination — an area owns all
+ * four edges, lines replace an area below them — is resolved after the units
+ * by the shared cascade (cascadeGridChild), as the compiler resolves it.
+ */
+const GRID_PLACEMENT_UNITS: Readonly<Record<string, string>> = {
+  columnStart: "gridChild.column",
+  columnSpan: "gridChild.column",
+  columnEnd: "gridChild.column",
+  rowStart: "gridChild.row",
+  rowSpan: "gridChild.row",
+  rowEnd: "gridChild.row",
+  area: "gridChild.area",
+};
 
 function unitOf(group: StyleRuleGroupKey, field: string): string {
   if (WHOLE_GROUPS.has(group)) return group;
@@ -98,8 +107,8 @@ function unitOf(group: StyleRuleGroupKey, field: string): string {
     return "background-image";
   if (group === "background" && ["size", "customSize"].includes(field))
     return "background-size";
-  if (group === "gridChild" && GRID_PLACEMENT_FIELDS.has(field))
-    return "gridChild.placement";
+  if (group === "gridChild" && GRID_PLACEMENT_UNITS[field] !== undefined)
+    return GRID_PLACEMENT_UNITS[field];
   return `${group}.${field}`;
 }
 
@@ -275,10 +284,11 @@ export function effectiveStateStyling(
   const forcedAncestor =
     condition?.ancestor &&
     resolveAncestorScope(condition.ancestor.scope, ancestors);
-  const sources: { source: EffectiveSource; leaves: Leaf[] }[] = [
+  const defaultGroups = conditionGroups(node, {}, targetId);
+  const sources: { source: EffectiveSource; leaves: Leaf[]; gridChild?: Partial<GridChildSettings> }[] = [
     {
       source: { label: "Default", key: "", rank: 1, order: 0, match: "yes" },
-      leaves: leavesOf(conditionGroups(node, {}, targetId)),
+      leaves: leavesOf(defaultGroups),
     },
   ];
   for (const rule of orderedRules(node.styleRules ?? [])) {
@@ -315,6 +325,7 @@ export function effectiveStateStyling(
         match: combine(matches),
       },
       leaves: leavesOf(rule.groups),
+      ...(rule.groups.gridChild ? { gridChild: rule.groups.gridChild } : {}),
     });
   }
   const units = new Map<string, EffectiveUnit>();
@@ -366,6 +377,21 @@ export function effectiveStateStyling(
   for (const key of PROJECTED_STYLE_GROUP_KEYS)
     if (groups[key] !== undefined)
       Object.assign(effective, { [key]: groups[key] });
+  // E-QA-05: the placement as the applicable rules compose it (same cascade as the compiler).
+  if (targetId === "element" && sources.some(({ source, gridChild }) => gridChild && source.match === "yes" && authorsGridPlacement(gridChild))) {
+    let placed = node.gridChild;
+    for (const { source, gridChild } of sources)
+      if (gridChild && source.match === "yes") placed = cascadeGridChild(node.gridChild, placed, gridChild);
+    if (placed) {
+      const gridChild: Partial<GridChildSettings> = { ...effective.gridChild };
+      for (const field of Object.keys(GRID_PLACEMENT_UNITS)) Reflect.deleteProperty(gridChild, field);
+      for (const field of Object.keys(GRID_PLACEMENT_UNITS)) {
+        const value = Reflect.get(placed, field);
+        if (value !== undefined) Object.assign(gridChild, { [field]: value });
+      }
+      effective.gridChild = gridChild;
+    }
+  }
   return { units, groups: effective, unknownGroups };
 }
 

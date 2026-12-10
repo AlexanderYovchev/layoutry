@@ -196,3 +196,56 @@ describe("BC-17.7.E: conditional sizing and layout in the effective cascade", ()
     expect(effectiveStateNode(node, effectiveStateStyling(node, [], HOVER)).aspectRatio).toEqual({ mode: "auto" });
   });
 });
+
+describe("BC-17.7.E.1 E-QA-05: effective grid placement per axis", () => {
+  const ACTIVE: StyleCondition = { self: ["active"] };
+  const grid: EditorElementNode = { id: "g", tag: "div", children: [], flowLayout: { display: "grid", grid: { columns: 3, rows: 2, columnGap: 0, rowGap: 0 } } };
+  const both = new Map([["c", ["hover", "active"] as const]]);
+  const effectiveGridChild = (node: EditorElementNode) =>
+    effectiveStateNode(node, effectiveStateStyling(node, [grid], ACTIVE, "element", new Map([...both].map(([id, atoms]) => [id, [...atoms]])))).gridChild;
+
+  it("Hover's column and Active's row are both effective (an edit to one axis never takes the other)", () => {
+    const node = el("c", { tag: "div", styleRules: [rule("h", HOVER, { gridChild: { columnStart: 2 } }), rule("a", ACTIVE, { gridChild: { rowStart: 2 } })] });
+    expect(effectiveGridChild(node)).toMatchObject({ columnStart: 2, rowStart: 2 });
+  });
+
+  it("an axis is owned whole by the highest rule: Active's span replaces Hover's start on that axis", () => {
+    const node = el("c", { tag: "div", styleRules: [rule("h", HOVER, { gridChild: { columnStart: 2 } }), rule("a", ACTIVE, { gridChild: { columnSpan: 3 } })] });
+    expect(effectiveGridChild(node)).toMatchObject({ columnStart: "auto", columnSpan: 3 });
+  });
+
+  it("lines above an area replace it; an area above lines owns all four edges", () => {
+    const AREA = { area: "hero", columnStart: "auto" as const, columnSpan: 1, rowStart: "auto" as const, rowSpan: 1 };
+    const linesOver = el("c", { tag: "div", styleRules: [rule("h", HOVER, { gridChild: AREA }), rule("a", ACTIVE, { gridChild: { columnStart: 3 } })] });
+    expect(effectiveGridChild(linesOver)?.area).toBeUndefined();
+    expect(effectiveGridChild(linesOver)).toMatchObject({ columnStart: 3, rowStart: "auto" });
+    const areaOver = el("c", { tag: "div", styleRules: [rule("h", HOVER, { gridChild: { columnStart: 3 } }), rule("a", ACTIVE, { gridChild: AREA })] });
+    expect(effectiveGridChild(areaOver)).toMatchObject({ area: "hero", columnStart: "auto" });
+  });
+});
+
+describe("BC-17.7.E.1 E-QA-04: Shared / Mixed / Unknown for conditional sizing and structured tracks", () => {
+  const track = (px: number) => [{ id: `t${px}`, kind: "track" as const, size: { kind: "length" as const, length: { value: px, unit: "px" as const } } }];
+  const gridEl = (id: string, extra: Partial<EditorElementNode> = {}): EditorElementNode =>
+    el(id, { tag: "div", text: undefined, children: [], flowLayout: { display: "grid", grid: { columns: 2, rows: 1, columnGap: 0, rowGap: 0 } }, ...extra });
+  const columns = (nodes: EditorElementNode[]) =>
+    stateShared(nodes, nodes.map((node) => view(node, HOVER)), "flowLayout", (node) => JSON.stringify(node.flowLayout?.grid?.template?.columns ?? null));
+
+  it("identical Hover track lists share even over different Default presets; a Default-only element is Mixed", () => {
+    const a = gridEl("a", { styleRules: [rule("r", HOVER, { flowLayout: { grid: { template: { columns: track(120) } } } })] });
+    const b = gridEl("b", {
+      flowLayout: { display: "grid", grid: { columns: 4, rows: 1, columnGap: 0, rowGap: 0 } },
+      styleRules: [rule("r", HOVER, { flowLayout: { grid: { template: { columns: track(120) } } } })],
+    });
+    expect(columns([a, b]).kind).toBe("same");
+    expect(columns([a, gridEl("c")]).kind).toBe("mixed");
+  });
+
+  it("a state the model can't decide (Invalid) makes a conditional width Unknown, not a wrong Shared value", () => {
+    const input = (id: string, width: number): EditorElementNode =>
+      el(id, { tag: "input", text: undefined, styleRules: [rule("r", { self: ["invalid"] }, { size: { width: { value: width, unit: "px" } } })] });
+    const nodes = [input("a", 100), input("b", 100)];
+    const shared = stateShared(nodes, nodes.map((node) => view(node, HOVER)), "size", (node) => JSON.stringify(node.size?.width ?? null));
+    expect(shared.kind).toBe("unresolved");
+  });
+});

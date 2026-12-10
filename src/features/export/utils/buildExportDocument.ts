@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { isNavigableLink, resolveAccessibilityAttributes, resolveDerivedAccessibilityAttributes } from "@/features/editor/rules/accessibilityAttributes";
 import { hasDefaultTypographyBridge } from "@/features/editor/rules/typographyRules";
 import {
+  changesGridItemAlignment,
   compileBaseDeclarations,
   compileKeyframes,
   compileNodeStyle,
@@ -611,7 +612,10 @@ function compileExportStyleRules(state: BuildState, document: EditorElementNode)
     const element = state.elements.get(node.id);
     const context = state.placements.get(node.id);
     // BC-17.7.B: a container whose Default typography bridges to its descendants has a rule too.
-    if (element && context && ((node.styleRules?.length ?? 0) > 0 || hasDefaultTypographyBridge(node))) {
+    // BC-17.7.E.1 E-QA-03: so does the child of a Grid whose conditional justify/align-items reaches its fill.
+    const parent = ancestors.at(-1);
+    const parentAlignsItems = parent?.styleRules?.some((rule) => rule.target === "element" && changesGridItemAlignment(rule.groups)) ?? false;
+    if (element && context && ((node.styleRules?.length ?? 0) > 0 || hasDefaultTypographyBridge(node) || parentAlignsItems)) {
       const inner = hasInnerMediaElement(node) ? state.innerElements.get(node.id) : undefined;
       const ir = compileNodeStyle({
         node,

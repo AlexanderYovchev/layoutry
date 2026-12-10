@@ -1,0 +1,32 @@
+{
+  "browserName": "chromium",
+  "default": {
+    "checkboxWidth": 36,
+    "gridChildWidth": 199,
+    "gridColumnWidth": 199,
+    "areaItemOffsetX": 0,
+    "sideColumnX": 399
+  },
+  "design": {
+    "checkboxWidth": 48,
+    "gridChildWidth": 15,
+    "areaItemOffsetX": 399
+  },
+  "preview": {
+    "checkboxWidth": 48,
+    "gridChildWidth": 15,
+    "areaItemOffsetX": 399
+  },
+  "exportDefault": {
+    "checkboxWidth": 36,
+    "gridChildWidth": 199,
+    "gridColumnWidth": 199,
+    "areaItemOffsetX": 0,
+    "sideColumnX": 399
+  },
+  "export": {
+    "checkboxWidth": 48,
+    "gridChildWidth": 15,
+    "areaItemOffsetX": 399
+  }
+}

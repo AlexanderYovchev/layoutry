@@ -13,6 +13,7 @@ import type { OutlineSettings } from "@/features/editor/types/outline";
 import type {
   StyleCondition,
   StyleRule,
+  StyleRuleGroups,
   StyleTargetId,
 } from "@/features/editor/types/styleRules";
 import type { DisplaySettings } from "@/features/editor/types/display";
@@ -94,6 +95,13 @@ export interface StyleClipboard {
   condition?: StyleCondition;
   /** BC-17.6: a section/category copy made while editing a pseudo-element target: pasted into the same target. */
   target?: StyleTargetId;
+  /**
+   * BC-17.7.E.1 (E-QA-02): with `condition`, the copied state's own partial
+   * layout records for the copied Layout / Flex item / Grid item groups —
+   * the fields it authors (Default-equal ones included), which a paste stores
+   * as they are. In memory only (never persisted).
+   */
+  ruleLayout?: Pick<StyleRuleGroups, "flowLayout" | "flexChild" | "gridChild">;
   /** BC-17.5: a whole-element copy's active state rules; BC-17.6: and its active pseudo-element rules (with their generated content). */
   rules?: StyleRule[];
   /** BC-17.6: the counter definitions the copied rules' content and operations reference (same contract as counterContext). */

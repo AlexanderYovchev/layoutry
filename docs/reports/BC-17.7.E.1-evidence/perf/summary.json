@@ -1,0 +1,155 @@
+{
+  "note": "Chromium, production builds, --workers=1, 3 interleaved runs per tree (baseline, current) x 3. Switch samples alternate Hover/Default (20 per run). Values: n, median, min, max.",
+  "trees": {
+    "baseline_8cb7028": "Stage E, committed",
+    "current": "BC-17.7.E.1 working tree"
+  },
+  "baseline_8cb7028": {
+    "oneElement_toHover_ms": {
+      "n": 30,
+      "median": 26.2,
+      "min": 22.2,
+      "max": 42.9
+    },
+    "oneElement_toDefault_ms": {
+      "n": 30,
+      "median": 26.1,
+      "min": 22.5,
+      "max": 30.5
+    },
+    "thousandSelected_toHover_ms": {
+      "n": 30,
+      "median": 1400.5,
+      "min": 1345.4,
+      "max": 1603.3
+    },
+    "thousandSelected_toDefault_ms": {
+      "n": 30,
+      "median": 1173.6,
+      "min": 1130.1,
+      "max": 1328.9
+    },
+    "selectThousand_structureShiftClick_ms": {
+      "n": 3,
+      "median": 1498,
+      "min": 1426,
+      "max": 1529
+    },
+    "hoverWidthWrite_oneElement_ms": {
+      "n": 9,
+      "median": 146,
+      "min": 130,
+      "max": 174
+    },
+    "hoverWidthUndo_oneElement_ms": {
+      "n": 9,
+      "median": 87,
+      "min": 68,
+      "max": 139
+    },
+    "hoverWidthWrite_thousand_ms": {
+      "n": 9,
+      "median": 1931,
+      "min": 1849,
+      "max": 1984
+    },
+    "hoverWidthUndo_thousand_ms": {
+      "n": 9,
+      "median": 1411,
+      "min": 1354,
+      "max": 1473
+    },
+    "canvasGetComputedStylePerSwitch_one": {
+      "n": 3,
+      "median": 2,
+      "min": 2,
+      "max": 2
+    },
+    "canvasGetComputedStylePerSwitch_thousand": {
+      "n": 3,
+      "median": 4006,
+      "min": 4006,
+      "max": 4006
+    },
+    "stylesheetWritesPerSwitch_max": {
+      "n": 6,
+      "median": 0,
+      "min": 0,
+      "max": 0
+    }
+  },
+  "current": {
+    "oneElement_toHover_ms": {
+      "n": 30,
+      "median": 24.2,
+      "min": 22.3,
+      "max": 62.8
+    },
+    "oneElement_toDefault_ms": {
+      "n": 30,
+      "median": 25.1,
+      "min": 23.2,
+      "max": 33.8
+    },
+    "thousandSelected_toHover_ms": {
+      "n": 30,
+      "median": 1401.2,
+      "min": 1351.1,
+      "max": 1580.2
+    },
+    "thousandSelected_toDefault_ms": {
+      "n": 30,
+      "median": 1171.9,
+      "min": 1138,
+      "max": 1261.3
+    },
+    "selectThousand_structureShiftClick_ms": {
+      "n": 3,
+      "median": 1454,
+      "min": 1442,
+      "max": 1542
+    },
+    "hoverWidthWrite_oneElement_ms": {
+      "n": 9,
+      "median": 140,
+      "min": 131,
+      "max": 158
+    },
+    "hoverWidthUndo_oneElement_ms": {
+      "n": 9,
+      "median": 86,
+      "min": 69,
+      "max": 106
+    },
+    "hoverWidthWrite_thousand_ms": {
+      "n": 9,
+      "median": 1977,
+      "min": 1917,
+      "max": 2049
+    },
+    "hoverWidthUndo_thousand_ms": {
+      "n": 9,
+      "median": 1472,
+      "min": 1441,
+      "max": 1568
+    },
+    "canvasGetComputedStylePerSwitch_one": {
+      "n": 3,
+      "median": 2,
+      "min": 2,
+      "max": 2
+    },
+    "canvasGetComputedStylePerSwitch_thousand": {
+      "n": 3,
+      "median": 4006,
+      "min": 4006,
+      "max": 4006
+    },
+    "stylesheetWritesPerSwitch_max": {
+      "n": 6,
+      "median": 0,
+      "min": 0,
+      "max": 0
+    }
+  }
+}

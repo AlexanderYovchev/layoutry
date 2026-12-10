@@ -1,0 +1,33 @@
+{
+  "browserName": "firefox",
+  "design": {
+    "cardWidth": 320,
+    "cardHeight": 140,
+    "ratioHeight": 80,
+    "rowStacked": 52,
+    "gridItemWidth": 374,
+    "flexItemWidth": 374
+  },
+  "preview": {
+    "cardWidth": 320,
+    "cardHeight": 140,
+    "ratioHeight": 80,
+    "rowStacked": 52,
+    "gridItemWidth": 374,
+    "flexItemWidth": 374
+  },
+  "export": {
+    "cardWidth": 320,
+    "cardHeight": 140,
+    "ratioHeight": 80,
+    "rowStacked": 52,
+    "gridItemWidth": 374,
+    "flexItemWidth": 374
+  },
+  "d3": {
+    "designHoverOnChecked": 24,
+    "designHoverChecked": 24,
+    "exportedCheckedHover": 24,
+    "exportedUncheckedHover": 48
+  }
+}

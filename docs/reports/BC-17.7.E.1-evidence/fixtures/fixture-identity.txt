@@ -1,0 +1,11 @@
+Frozen-fixture export identity (B2-OD-2), BC-17.7.E.1 vs Stage E (8cb7028)
+Fixtures: test/fixtures/persistence/project-4.3-styling-model.layoutry,
+          test/fixtures/persistence/project-4.5-grid-min.layoutry
+Method: each tree parsed the fixture with parseProjectFile and exported it with
+exportHtmlCss(document, { mode: "separate" }) (a throwaway Vitest file, run once in
+the 8cb7028 worktree and once in this tree, then deleted); files compared with cmp.
+project-4.3-styling-model index.html: byte-identical
+project-4.3-styling-model styles.css: byte-identical
+project-4.5-grid-min index.html:      byte-identical
+project-4.5-grid-min styles.css:      byte-identical
+No stored data newly activates for these fixtures in BC-17.7.E.1.

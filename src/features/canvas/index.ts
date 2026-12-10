@@ -44,5 +44,6 @@ export { resolveNodeStyleRecipe, hasInnerMediaElement, type NodeStyleRecipe } fr
 export { printKeyframes, printSelector, printStyleRule, ruleOrderKey } from "@/features/canvas/styling/printStyleRules";
 export { compileKeyframes, type CompiledKeyframes } from "@/features/canvas/styling/compileKeyframes";
 export { referencedKeyframes } from "@/features/canvas/styling/keyframes";
+export { changesGridItemAlignment } from "@/features/canvas/styling/conditionalGeometryDeclarations";
 export { STYLE_BUCKET, type NodeStyleIR, type StyleDiagnostic, type StyleIrRule } from "@/features/canvas/styling/styleIr";
 export type { GroupDeclarationContext } from "@/features/canvas/styling/groupDeclarations";
