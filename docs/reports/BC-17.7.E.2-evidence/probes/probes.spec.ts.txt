@@ -1,0 +1,58 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { CASES, type Check, type Step } from "./cases";
+
+/* BC-17.7.E.2 — runs every mechanism probe in the current engine and records expected vs actual. */
+const OUT = path.join(__dirname, "..", "out", "probes");
+
+async function apply(page: Page, step: Step): Promise<void> {
+  if ("force" in step)
+    await page.locator(step.force).evaluate((el, atoms) => {
+      const now = el.getAttribute("data-ly-force");
+      el.setAttribute("data-ly-force", now ? `${now} ${atoms}` : atoms);
+    }, step.atoms);
+  else if ("hover" in step) await page.hover(step.hover, { force: true });
+  else if ("focus" in step) await page.locator(step.focus).focus();
+  else if ("click" in step) await page.click(step.click);
+  else await page.locator(step.attr).evaluate((el, [name, value]) => el.setAttribute(name, value), [step.name, step.value]);
+}
+
+async function read(page: Page, check: Check): Promise<string | number> {
+  return page.evaluate(({ sel, prop }) => {
+    const el = document.querySelector(sel);
+    if (!el) return "(missing)";
+    if (prop.startsWith("rect.")) {
+      const root = document.getElementById("root")?.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      const key = prop.slice(5);
+      const value = key === "left" ? rect.left - (root?.left ?? 0) : key === "top" ? rect.top - (root?.top ?? 0) : key === "width" ? rect.width : rect.height;
+      return Math.round(value * 100) / 100;
+    }
+    return String(getComputedStyle(el).getPropertyValue(prop.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)));
+  }, check);
+}
+
+test("BC-17.7.E.2 mechanism probes", async ({ page, browserName }) => {
+  const results: unknown[] = [];
+  let failures = 0;
+  for (const testCase of CASES)
+    for (const variant of testCase.variants) {
+      await page.setContent(
+        `<!doctype html><html><head><style>body{margin:0} #root{position:relative} ${testCase.css}</style></head><body><div id="root">${testCase.html}</div></body></html>`,
+      );
+      await page.mouse.move(790, 590);
+      for (const step of variant.steps) await apply(page, step);
+      // Two frames: the state change is styled and laid out.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      for (const check of variant.checks) {
+        const actual = await read(page, check);
+        const pass = check.info ? null : String(actual) === String(check.expect);
+        if (pass === false) failures += 1;
+        results.push({ case: testCase.id, variant: variant.name, sel: check.sel, prop: check.prop, expect: check.info ? "(info)" : check.expect, actual, pass, note: check.note ?? "" });
+      }
+    }
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(path.join(OUT, `${browserName}.json`), JSON.stringify({ engine: browserName, version: page.context().browser()?.version(), failures, results }, null, 1));
+  expect(failures).toBe(0);
+});

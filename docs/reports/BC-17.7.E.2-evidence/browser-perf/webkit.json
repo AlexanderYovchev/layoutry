@@ -1,0 +1,210 @@
+{
+ "engine": "webkit",
+ "version": "26.5",
+ "runs": 5,
+ "note": "prototype-only static pages; not editor timings",
+ "perfFourRule1000": {
+  "production": {
+   "designFlush": {
+    "median": 129,
+    "min": 126,
+    "max": 290
+   },
+   "designPaint": {
+    "median": 425,
+    "min": 413,
+    "max": 600
+   },
+   "switchFlush": {
+    "median": 84,
+    "min": 83,
+    "max": 86
+   },
+   "computedReads": {
+    "median": 6,
+    "min": 6,
+    "max": 8
+   },
+   "exportFlush": {
+    "median": 96,
+    "min": 91,
+    "max": 220
+   },
+   "exportPaint": {
+    "median": 350,
+    "min": 337,
+    "max": 434
+   },
+   "rules": 9003
+  },
+  "cpc": {
+   "designFlush": {
+    "median": 121,
+    "min": 116,
+    "max": 231
+   },
+   "designPaint": {
+    "median": 419,
+    "min": 405,
+    "max": 521
+   },
+   "switchFlush": {
+    "median": 85,
+    "min": 83,
+    "max": 87
+   },
+   "computedReads": {
+    "median": 7,
+    "min": 6,
+    "max": 8
+   },
+   "exportFlush": {
+    "median": 144,
+    "min": 133,
+    "max": 234
+   },
+   "exportPaint": {
+    "median": 339,
+    "min": 329,
+    "max": 424
+   },
+   "rules": 7006
+  }
+ },
+ "perfStressRealistic100": {
+  "production": {
+   "designFlush": {
+    "median": 597,
+    "min": 474,
+    "max": 1904
+   },
+   "designPaint": {
+    "median": 625,
+    "min": 492,
+    "max": 1923
+   },
+   "switchFlush": {
+    "median": 6,
+    "min": 6,
+    "max": 6
+   },
+   "computedReads": {
+    "median": 3,
+    "min": 2,
+    "max": 4
+   },
+   "exportFlush": {
+    "median": 171,
+    "min": 161,
+    "max": 1180
+   },
+   "exportPaint": {
+    "median": 191,
+    "min": 180,
+    "max": 1199
+   },
+   "rules": 27503
+  },
+  "cpc": {
+   "designFlush": {
+    "median": 23,
+    "min": 23,
+    "max": 67
+   },
+   "designPaint": {
+    "median": 42,
+    "min": 40,
+    "max": 85
+   },
+   "switchFlush": {
+    "median": 6,
+    "min": 6,
+    "max": 6
+   },
+   "computedReads": {
+    "median": 2,
+    "min": 2,
+    "max": 3
+   },
+   "exportFlush": {
+    "median": 26,
+    "min": 25,
+    "max": 63
+   },
+   "exportPaint": {
+    "median": 46,
+    "min": 44,
+    "max": 82
+   },
+   "rules": 3706
+  }
+ },
+ "perfStressPathological10": {
+  "production": {
+   "designFlush": {
+    "median": 788,
+    "min": 656,
+    "max": 2658
+   },
+   "designPaint": {
+    "median": 807,
+    "min": 676,
+    "max": 2675
+   },
+   "switchFlush": {
+    "median": 1,
+    "min": 1,
+    "max": 2
+   },
+   "computedReads": {
+    "median": 0,
+    "min": 0,
+    "max": 1
+   },
+   "exportFlush": {
+    "median": 188,
+    "min": 174,
+    "max": 1614
+   },
+   "exportPaint": {
+    "median": 211,
+    "min": 199,
+    "max": 1635
+   },
+   "rules": 22363
+  },
+  "cpc": {
+   "designFlush": {
+    "median": 3,
+    "min": 2,
+    "max": 10
+   },
+   "designPaint": {
+    "median": 36,
+    "min": 34,
+    "max": 39
+   },
+   "switchFlush": {
+    "median": 1,
+    "min": 1,
+    "max": 1
+   },
+   "computedReads": {
+    "median": 0,
+    "min": 0,
+    "max": 1
+   },
+   "exportFlush": {
+    "median": 5,
+    "min": 4,
+    "max": 9
+   },
+   "exportPaint": {
+    "median": 40,
+    "min": 39,
+    "max": 46
+   },
+   "rules": 376
+  }
+ }
+}

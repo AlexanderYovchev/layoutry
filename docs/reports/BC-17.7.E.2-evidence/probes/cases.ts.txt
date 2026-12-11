@@ -1,0 +1,414 @@
+/*
+ * BC-17.7.E.2 — custom-property mechanism probes. Each case is a minimal, self-contained HTML/CSS
+ * reproduction; `checks` hold the EXPECTED computed values (or rendered geometry). Checks marked
+ * `info` record behaviour without an expectation (it differs by engine by design and is reported).
+ * `mode` runs: "static" (no state), or a list of steps (forced = Design's [data-ly-force] simulation,
+ * native = real pseudo-classes via the input devices / attributes).
+ */
+export interface Check {
+  sel: string;
+  /** A computed style property (camelCase) or a rect field ("rect.width", "rect.left"…, relative to #root). */
+  prop: string;
+  expect?: string | number;
+  info?: true;
+  note?: string;
+}
+export type Step =
+  | { force: string; atoms: string }
+  | { hover: string }
+  | { focus: string }
+  | { click: string }
+  | { attr: string; name: string; value: string };
+export interface Case {
+  id: string;
+  title: string;
+  css: string;
+  html: string;
+  /** Variants: each runs its steps on a fresh page, then its checks. */
+  variants: { name: string; steps: Step[]; checks: Check[] }[];
+}
+
+const F = (atom: string) => `[data-ly-force~="${atom}"]`;
+const st = (pseudo: string, atom: string) => `:where(:is(${pseudo}, ${F(atom)}))`;
+
+export const CASES: Case[] = [
+  {
+    id: "M01",
+    title: "Space toggles: empty value is valid, initial is the guaranteed-invalid value; AND by concatenation, priority-OR by fallback",
+    css: `.w{width:200px}
+.a{--on: ; --off: initial; --x1: var(--on) 10px; --x2: var(--off) 20px; width: var(--x2, var(--x1, 99px)); height:5px}
+.b{--on:; --x: var(--on) 11px; width: var(--x, 99px); height:5px}
+.c{--on: ; --and: var(--on) var(--on) 12px; width: var(--and, 99px); height:5px}
+.d{--on: ; --off: initial; --and: var(--on) var(--off) 13px; width: var(--and, 99px); height:5px}`,
+    html: `<div class="w"><div class="a"></div><div class="b"></div><div class="c"></div><div class="d"></div></div>`,
+    variants: [
+      {
+        name: "static",
+        steps: [],
+        checks: [
+          { sel: ".a", prop: "width", expect: "10px" },
+          { sel: ".b", prop: "width", expect: "11px", note: "--x:; (no whitespace) is a valid empty value" },
+          { sel: ".c", prop: "width", expect: "12px" },
+          { sel: ".d", prop: "width", expect: "99px" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "M02",
+    title: "Invalid at computed-value time on a STANDARD property gives unset — never the lower cascaded declaration",
+    css: `.w{width:200px} .e{width:50px; height:5px} .e{width: var(--missing)}`,
+    html: `<div class="w"><div class="e"></div></div>`,
+    variants: [{ name: "static", steps: [], checks: [{ sel: ".e", prop: "width", expect: "200px", note: "auto (unset), not the earlier 50px" }] }],
+  },
+  {
+    id: "M03",
+    title: "A custom property that becomes invalid does NOT fall back to a lower rule's value of the same custom property",
+    css: `.w{width:200px} .f{--v:40px; --off: initial; width: var(--v, 7px); height:5px} .f.g{--v: var(--off) 1px}`,
+    html: `<div class="w"><div class="f g"></div></div>`,
+    variants: [{ name: "static", steps: [], checks: [{ sel: ".f", prop: "width", expect: "7px", note: "the lower --v: 40px is lost: a conditional contribution needs a separate stamp, not an invalid override" }] }],
+  },
+  {
+    id: "M04",
+    title: "Custom properties inherit: a reset to initial in the reader's own rule blocks a parent's value",
+    css: `.p{--w:80px; width:200px} .c1{width: var(--w, 33px); height:5px} .c2{--w: initial; width: var(--w, 33px); height:5px}`,
+    html: `<div class="p"><div class="c1"></div><div class="c2"></div></div>`,
+    variants: [
+      {
+        name: "static",
+        steps: [],
+        checks: [
+          { sel: ".c1", prop: "width", expect: "80px", note: "leak without a reset" },
+          { sel: ".c2", prop: "width", expect: "33px" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "M05",
+    title: "@property with inherits:false (alternative isolation)",
+    css: `@property --zpw { syntax: '*'; inherits: false; } .p2{--zpw:80px; width:200px} .c3{width: var(--zpw, 33px); height:5px}`,
+    html: `<div class="p2"><div class="c3"></div></div>`,
+    variants: [{ name: "static", steps: [], checks: [{ sel: ".c3", prop: "width", expect: "33px" }] }],
+  },
+  {
+    id: "M06",
+    title: "Logical twin: an invalid inline-size beats the physical width (pitfall); a fallback keeps it; vertical writing mode maps inline-size to height",
+    css: `.w{width:200px} .l1{width:60px; inline-size: var(--missing); height:5px} .l2{width:60px; inline-size: var(--missing, 60px); height:5px}
+.vw{writing-mode: vertical-rl; width:200px; height:120px} .l3{width:30px; height:10px; inline-size: var(--is, 70px)}`,
+    html: `<div class="w"><div class="l1"></div><div class="l2"></div></div><div class="vw"><div class="l3"></div></div>`,
+    variants: [
+      {
+        name: "static",
+        steps: [],
+        checks: [
+          { sel: ".l1", prop: "width", expect: "200px", note: "pitfall: inline-size IACVT → auto beats width:60px" },
+          { sel: ".l2", prop: "width", expect: "60px" },
+          { sel: ".l3", prop: "height", expect: "70px" },
+          { sel: ".l3", prop: "width", expect: "30px" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "M07",
+    title: "stretch through a custom property: declaration-level vendor fallbacks don't survive var(); an @supports-selected global constant does",
+    css: `:root{--zz-stretch:-webkit-fill-available}
+@supports (width:-moz-available){:root{--zz-stretch:-moz-available}}
+@supports (width:stretch){:root{--zz-stretch:stretch}}
+.w{width:200px}
+.s1{display:inline-block; width: var(--zz-stretch); height:5px}
+.s2{display:inline-block; --k: stretch; width: var(--k); height:5px}
+.s3{display:inline-block; width:-webkit-fill-available; width:-moz-available; width:stretch; height:5px}
+.s4{display:inline-block; --k: -webkit-fill-available; width: var(--k); height:5px}`,
+    html: `<div class="w"><span class="s1"></span></div><div class="w"><span class="s2"></span></div><div class="w"><span class="s3"></span></div><div class="w"><span class="s4"></span></div>`,
+    variants: [
+      {
+        name: "static",
+        steps: [],
+        checks: [
+          { sel: ".s1", prop: "width", expect: "200px" },
+          { sel: ".s3", prop: "width", expect: "200px", note: "reference: the production fallback chain" },
+          { sel: ".s2", prop: "width", info: true, note: "standard keyword only: 0px where unsupported" },
+          { sel: ".s4", prop: "width", info: true, note: "webkit keyword only: 0px where unsupported" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "M08",
+    title: "An intrinsic keyword inside min() is invalid at computed-value time (max-width becomes none); kind toggles select 100% instead",
+    css: `.h{width:100px} .m1{--k: fit-content; max-width: min(100%, var(--k)); width:150px; height:5px}
+.m2{--k: fit-content; --k-len: initial; --k-kw: ; --a: var(--k-len) min(100%, var(--k)); --b: var(--k-kw) 100%; max-width: var(--a, var(--b, none)); width:150px; height:5px}`,
+    html: `<div class="h"><div class="m1"></div><div class="m2"></div></div>`,
+    variants: [
+      {
+        name: "static",
+        steps: [],
+        checks: [
+          { sel: ".m1", prop: "maxWidth", expect: "none", note: "pitfall" },
+          { sel: ".m1", prop: "width", expect: "150px" },
+          { sel: ".m2", prop: "maxWidth", expect: "100%" },
+          { sel: ".m2", prop: "rect.width", expect: 100 },
+        ],
+      },
+    ],
+  },
+  {
+    id: "M09",
+    title: "Overflow: shorthand with a two-value var, longhand after shorthand, per-axis longhands from vars",
+    css: `.o{height:20px; width:50px} .o1{--o: hidden scroll; overflow: var(--o)} .o2{overflow:hidden; --oy: scroll; overflow-y: var(--oy, visible)} .o3{--ox: visible; --oy: scroll; overflow-x: var(--ox); overflow-y: var(--oy)}`,
+    html: `<div class="o o1"></div><div class="o o2"></div><div class="o o3"></div>`,
+    variants: [
+      {
+        name: "static",
+        steps: [],
+        checks: [
+          { sel: ".o1", prop: "overflowX", expect: "hidden" },
+          { sel: ".o1", prop: "overflowY", expect: "scroll" },
+          { sel: ".o2", prop: "overflowX", expect: "hidden" },
+          { sel: ".o2", prop: "overflowY", expect: "scroll" },
+          { sel: ".o3", prop: "overflowX", expect: "auto", note: "visible next to scroll computes to auto" },
+          { sel: ".o3", prop: "overflowY", expect: "scroll" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "M10",
+    title: "Grid placement from vars: start / span, named area on both axes, start / end",
+    css: `.g{display:grid; grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(2, 10px); grid-template-areas: "a a ." ". . ."; width:90px}
+.g1{--cs:2; --csp:2; grid-column: var(--cs) / span var(--csp); grid-row: 2}
+.g2{--ar: a; grid-column: var(--ar); grid-row: var(--ar)}
+.g3{--cs: auto; --ce: 3; grid-column: var(--cs) / var(--ce); grid-row: 1}`,
+    html: `<div class="g"><div class="g1"></div><div class="g2"></div></div><div class="g"><div class="g3"></div></div>`,
+    variants: [
+      {
+        name: "static",
+        steps: [],
+        checks: [
+          { sel: ".g1", prop: "rect.left", expect: 30 },
+          { sel: ".g1", prop: "rect.width", expect: 60 },
+          { sel: ".g1", prop: "rect.top", expect: 10 },
+          { sel: ".g2", prop: "rect.left", expect: 0 },
+          { sel: ".g2", prop: "rect.width", expect: 60 },
+          { sel: ".g2", prop: "rect.top", expect: 0 },
+          { sel: ".g3", prop: "gridColumnEnd", expect: "3" },
+          { sel: ".g3", prop: "rect.width", expect: 30, note: "auto start / end 3 → the auto-placed track before line 3" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "M11",
+    title: "D3 per-field composition natively: own states, compound, Disabled, ancestor (parent) condition — forced and native",
+    css: `.par{padding:10px; width:300px}
+.d3{--w:10px; --h:10px; width: var(--w); height: var(--h); padding:0; border:0; display:block}
+.d3:where(.par:is(:hover, ${F("hover")}) *){--w:60px}
+.d3${st(":hover", "hover")}{--w:20px}
+.d3${st(":focus", "focus")}{--h:30px}
+.d3${st(":hover", "hover")}${st(":focus", "focus")}{--h:50px}
+.d3:where(:is(:disabled, ${F("disabled")})){--w:40px}`,
+    html: `<div class="par" id="par"><button class="d3" id="b"></button></div><div style="height:40px" id="away"></div>`,
+    variants: [
+      { name: "forced hover", steps: [{ force: "#b", atoms: "hover" }], checks: [{ sel: "#b", prop: "width", expect: "20px" }, { sel: "#b", prop: "height", expect: "10px" }] },
+      { name: "forced hover+focus", steps: [{ force: "#b", atoms: "hover focus" }], checks: [{ sel: "#b", prop: "width", expect: "20px" }, { sel: "#b", prop: "height", expect: "50px" }] },
+      { name: "forced parent hover", steps: [{ force: "#par", atoms: "hover" }], checks: [{ sel: "#b", prop: "width", expect: "60px" }, { sel: "#b", prop: "height", expect: "10px" }] },
+      { name: "forced parent hover + own focus", steps: [{ force: "#par", atoms: "hover" }, { force: "#b", atoms: "focus" }], checks: [{ sel: "#b", prop: "width", expect: "60px" }, { sel: "#b", prop: "height", expect: "30px" }] },
+      { name: "forced parent hover + own hover", steps: [{ force: "#par", atoms: "hover" }, { force: "#b", atoms: "hover" }], checks: [{ sel: "#b", prop: "width", expect: "20px" }] },
+      { name: "native focus + hover", steps: [{ focus: "#b" }, { hover: "#b" }], checks: [{ sel: "#b", prop: "width", expect: "20px" }, { sel: "#b", prop: "height", expect: "50px" }] },
+      { name: "native parent hover only", steps: [{ hover: "#par" }], checks: [{ sel: "#b", prop: "width", expect: "60px" }] },
+      { name: "native disabled", steps: [{ attr: "#b", name: "disabled", value: "" }], checks: [{ sel: "#b", prop: "width", expect: "40px" }, { sel: "#b", prop: "height", expect: "10px" }] },
+      { name: "forced disabled + hover + focus", steps: [{ force: "#b", atoms: "disabled hover focus" }], checks: [{ sel: "#b", prop: "width", expect: "40px" }, { sel: "#b", prop: "height", expect: "50px" }] },
+    ],
+  },
+  {
+    id: "M12",
+    title: "Position stamps: the highest active setter of a shared variable decides which field group is on top",
+    css: `.s{--m-area: initial; --m-lines: ; --x-area: var(--m-area) 10px; --x-lines: var(--m-lines) 20px; width: var(--x-area, var(--x-lines, 5px)); height:5px}
+.s${st(":hover", "hover")}{--m-area: ; --m-lines: initial}
+.s${st(":focus", "focus")}{--m-area: initial; --m-lines: }`,
+    html: `<div style="width:200px"><div class="s" id="s" tabindex="0"></div></div>`,
+    variants: [
+      { name: "hover (area on top)", steps: [{ force: "#s", atoms: "hover" }], checks: [{ sel: "#s", prop: "width", expect: "10px" }] },
+      { name: "focus (lines on top)", steps: [{ force: "#s", atoms: "focus" }], checks: [{ sel: "#s", prop: "width", expect: "20px" }] },
+      { name: "hover+focus (the later rule's stamp)", steps: [{ force: "#s", atoms: "hover focus" }], checks: [{ sel: "#s", prop: "width", expect: "20px" }] },
+    ],
+  },
+  {
+    id: "M13",
+    title: "Parent-published item alignment reaches the child through inheritance; nested isolation needs a reset in the reader",
+    css: `.gp{display:grid; grid-template-columns:100px; justify-items: stretch; --zp-ji-st: ; --zp-ji-other: initial}
+.gp${st(":hover", "hover")}{justify-items:center; --zp-ji-st: initial; --zp-ji-other: }
+.gc{--f1: var(--zp-ji-st) 100%; --f2: var(--zp-ji-other) auto; width: var(--f1, var(--f2)); max-width: 100%; display:grid; grid-template-columns: 50px; justify-items: center}
+.gg-naive{--f1: var(--zp-ji-st) 100%; width: var(--f1, auto)}
+.gg-reset{--zp-ji-st: initial; --f1: var(--zp-ji-st) 100%; width: var(--f1, auto)}
+.dot{display:inline-block; width:10px; height:5px; vertical-align:top}`,
+    html: `<div class="gp" id="gp"><div class="gc" id="gc"><div class="gg-naive" id="ggn"><span class="dot"></span></div><div class="gg-reset" id="ggr"><span class="dot"></span></div></div></div>`,
+    variants: [
+      {
+        name: "rest",
+        steps: [],
+        checks: [
+          { sel: "#gc", prop: "rect.width", expect: 100 },
+          { sel: "#ggn", prop: "rect.width", expect: 50, note: "LEAK: the grandchild reads its grandparent's published stretch (its own parent centers: 10px expected)" },
+          { sel: "#ggr", prop: "rect.width", expect: 10, note: "isolated by its own reset" },
+        ],
+      },
+      {
+        name: "parent hover forced",
+        steps: [{ force: "#gp", atoms: "hover" }],
+        checks: [
+          { sel: "#gc", prop: "rect.width", expect: 50, note: "aligned: the child sizes to its 50px track" },
+          { sel: "#ggr", prop: "rect.width", expect: 10 },
+        ],
+      },
+      {
+        name: "parent hover native",
+        steps: [{ hover: "#gp" }],
+        checks: [{ sel: "#gc", prop: "rect.width", expect: 50 }],
+      },
+    ],
+  },
+  {
+    id: "M14",
+    title: "Collisions: a zero-specificity or inherited external value can't override a class-scoped value; a higher-specificity external rule can",
+    css: `:root{--zw: 999px} .host{width:300px} .cx{--zw:10px; width: var(--zw); height:5px} *{--zw: 888px} .ext .cy{--zw: 777px} .cy{--zw:10px; width: var(--zw); height:5px}`,
+    html: `<div class="host"><div class="cx"></div></div><div class="host ext"><div class="cy"></div></div>`,
+    variants: [
+      {
+        name: "static",
+        steps: [],
+        checks: [
+          { sel: ".cx", prop: "width", expect: "10px" },
+          { sel: ".cy", prop: "width", expect: "777px", note: "an external selector with higher specificity wins (same as for any generated declaration)" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "M15",
+    title: "calc() composition of vars; aspect-ratio from a var; flex-shrink from kind toggles",
+    css: `.cc{--off:5px; --m:7px; margin-left: calc(var(--off) + var(--m)); width:10px; height:5px}
+.ar{--ar: 2 / 1; aspect-ratio: var(--ar); width:100px}
+.fx{display:flex; width:100px} .fi{width:80px; height:5px; --wlen: ; --fsx: var(--fsset) var(--fs); --fsw: var(--wlen) 0; flex-shrink: var(--fsx, var(--fsw, 1))} .fj{width:80px; height:5px}`,
+    html: `<div style="width:200px"><div class="cc"></div><div class="ar"></div></div><div class="fx"><div class="fi"></div><div class="fj"></div></div>`,
+    variants: [
+      {
+        name: "static",
+        steps: [],
+        checks: [
+          { sel: ".cc", prop: "marginLeft", expect: "12px" },
+          { sel: ".ar", prop: "rect.height", expect: 50 },
+          { sel: ".fi", prop: "flexShrink", expect: "0" },
+          { sel: ".fi", prop: "rect.width", expect: 80 },
+          { sel: ".fj", prop: "rect.width", expect: 20 },
+        ],
+      },
+    ],
+  },
+  {
+    id: "M16",
+    title: "subgrid through a var",
+    css: `.sp{display:grid; grid-template-columns: repeat(3, 30px); width:90px} .sg{display:grid; grid-column: 1 / span 3; --t: subgrid; grid-template-columns: var(--t)} .sgc{grid-column: 2; height:5px}`,
+    html: `<div class="sp"><div class="sg"><div class="sgc"></div></div></div>`,
+    variants: [{ name: "static", steps: [], checks: [{ sel: ".sgc", prop: "rect.left", expect: 30 }, { sel: ".sgc", prop: "rect.width", expect: 30 }] }],
+  },
+  {
+    id: "M17",
+    title: "CSS-wide keywords can't be stored as values: --v: inherit inherits the PARENT's --v",
+    css: `.kp{--v:66px; width:200px} .kw{--v: inherit; width: var(--v, 44px); height:5px} .ki{--v: initial; width: var(--v, 44px); height:5px}`,
+    html: `<div class="kp"><div class="kw"></div><div class="ki"></div></div>`,
+    variants: [{ name: "static", steps: [], checks: [{ sel: ".kw", prop: "width", expect: "66px" }, { sel: ".ki", prop: "width", expect: "44px" }] }],
+  },
+  {
+    id: "M18",
+    title: ":checked natively and forced",
+    css: `.ck{--w:10px; width: var(--w); height:10px; margin:0} .ck${st(":checked", "checked")}{--w:20px}`,
+    html: `<input type="checkbox" class="ck" id="ck">`,
+    variants: [
+      { name: "native", steps: [{ click: "#ck" }], checks: [{ sel: "#ck", prop: "width", expect: "20px" }] },
+      { name: "forced", steps: [{ force: "#ck", atoms: "checked" }], checks: [{ sel: "#ck", prop: "width", expect: "20px" }] },
+    ],
+  },
+  {
+    id: "M19",
+    title: "Line clamp from toggles equals the literal clamp (display, orient, clamp, overflow all from vars)",
+    css: `.lc{width:100px; font:10px/10px monospace; margin:0}
+.lv{--cl-on: ; --n: 2; --d1: var(--cl-on) -webkit-box; --o1: var(--cl-on) vertical; --l1: var(--cl-on) var(--n); --v1: var(--cl-on) hidden; display: var(--d1, block); -webkit-box-orient: var(--o1, horizontal); -webkit-line-clamp: var(--l1, none); overflow: var(--v1, visible)}
+.ll{display:-webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow:hidden}
+.lo{--cl-on: initial; --n: 2; --d1: var(--cl-on) -webkit-box; --o1: var(--cl-on) vertical; --l1: var(--cl-on) var(--n); --v1: var(--cl-on) hidden; display: var(--d1, block); -webkit-box-orient: var(--o1, horizontal); -webkit-line-clamp: var(--l1, none); overflow: var(--v1, visible)}`,
+    html: `<p class="lc lv">aaaa bbbb cccc dddd eeee ffff gggg hhhh</p><p class="lc ll">aaaa bbbb cccc dddd eeee ffff gggg hhhh</p><p class="lc lo">aaaa bbbb cccc dddd eeee ffff gggg hhhh</p>`,
+    variants: [
+      {
+        name: "static",
+        steps: [],
+        checks: [
+          { sel: ".lv", prop: "rect.height", expect: 20 },
+          { sel: ".ll", prop: "rect.height", expect: 20 },
+          { sel: ".lv", prop: "overflowY", expect: "hidden" },
+          { sel: ".lo", prop: "rect.height", expect: 30, note: "clamp off: the unclamped text wraps to three 10px lines at 100px in all engines" },
+          { sel: ".lo", prop: "display", expect: "block" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "M20",
+    title: "CSS-wide keywords as a var() fallback: revert / revert-layer reach the UA or the previous layer (an unset leaf that prints nothing)",
+    css: `.r1{display: var(--undef, revert)}
+.r2{--k: initial; display: var(--k, revert)}
+.r3{--k: initial; --t: var(--k) x; display: var(--t, revert)}
+textarea.r4{overflow-x: var(--undef, revert)}
+@layer a { .r5{display:flex} }
+@layer b { .r5{display: var(--undef, revert-layer)} }
+.r6{display: var(--a, var(--b, revert))}
+:where(.r7){width:50px}
+.r7{width: var(--undef, revert)}
+.r8{display: var(--undef, unset)}
+.r9{--z: revert; display: var(--z, flex)}`,
+    html: `<div class="r1">a</div><div class="r2">a</div><div class="r3">a</div><textarea class="r4"></textarea><textarea class="r4c"></textarea><div class="r5">a</div><div class="r6">a</div><div class="r7">a</div><div class="r8">a</div><div class="r9">a</div>`,
+    variants: [
+      {
+        name: "rest",
+        steps: [],
+        checks: [
+          { sel: ".r1", prop: "display", expect: "block", note: "revert in a fallback = the UA value" },
+          { sel: ".r2", prop: "display", expect: "block", note: "guaranteed-invalid toggle then revert" },
+          { sel: ".r3", prop: "display", expect: "block", note: "toggle-composed intermediate, revert fallback" },
+          { sel: ".r4", prop: "overflowX", info: true, note: "UA textarea overflow survives (compare with the unstyled control .r4c)" },
+          { sel: ".r4c", prop: "overflowX", info: true, note: "control: the engine's own UA value for a textarea" },
+          { sel: ".r5", prop: "display", expect: "flex", note: "revert-layer in a fallback = the previous layer" },
+          { sel: ".r6", prop: "display", expect: "block", note: "nested fallback chain ending in revert" },
+          { sel: ".r7", prop: "width", info: true, note: "revert skips the zero-specificity author rule, so compile-time defaults must be inlined" },
+          { sel: ".r8", prop: "display", expect: "inline", note: "unset in a fallback = initial (inline), NOT the UA block" },
+          { sel: ".r9", prop: "display", info: true, note: "revert stored in a custom property reverts the custom property itself" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "M21",
+    title: "revert carried through an intermediate custom property (a tree leaf inside a toggle-composed variable)",
+    css: `.s1{--on: ; --t: var(--on) revert; display: var(--t, flex)}
+.s2{--on: initial; --t: var(--on) revert; display: var(--t, flex)}
+.s3{--on: ; --t: var(--on) revert; --u: var(--t); display: var(--u, flex)}
+.s4{--on: ; --t: var(--on) revert; display: var(--x, var(--t, flex))}
+textarea.s5{--on: ; --t: var(--on) revert; overflow-x: var(--t, scroll)}`,
+    html: `<div class="s1">a</div><div class="s2">a</div><div class="s3">a</div><div class="s4">a</div><textarea class="s5"></textarea><textarea class="s5c"></textarea>`,
+    variants: [
+      {
+        name: "rest",
+        steps: [],
+        checks: [
+          { sel: ".s1", prop: "display", expect: "flex", note: "FINDING (first expectation was block): a custom property whose value becomes revert reverts the VARIABLE, so the fallback is taken — revert works only as a literal final fallback" },
+          { sel: ".s2", prop: "display", expect: "flex", note: "toggle off: fallback" },
+          { sel: ".s3", prop: "display", expect: "flex", note: "same through two intermediates" },
+          { sel: ".s4", prop: "display", expect: "flex", note: "same inside a nested fallback" },
+          { sel: ".s5", prop: "overflowX", info: true, note: "textarea: equals the control .s5c when revert reaches the UA" },
+          { sel: ".s5c", prop: "overflowX", info: true, note: "control" },
+        ],
+      },
+    ],
+  },
+];

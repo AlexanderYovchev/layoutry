@@ -1,0 +1,1860 @@
+[
+ {
+  "testCase": {
+   "parentFlowDisplay": "flex",
+   "parent": {
+    "id": "fp",
+    "tag": "div",
+    "children": [],
+    "flowLayout": {
+     "display": "flex"
+    }
+   },
+   "node": {
+    "id": "f",
+    "tag": "button",
+    "text": "Go",
+    "children": [],
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "size": {
+        "width": {
+         "value": 320,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "fo",
+      "target": "element",
+      "condition": {
+       "self": [
+        "focus"
+       ]
+      },
+      "groups": {
+       "flexChild": {
+        "shrink": 2
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "size": {
+        "width": {
+         "keyword": "auto"
+        }
+       }
+      }
+     },
+     {
+      "id": "d",
+      "target": "element",
+      "condition": {
+       "self": [
+        "disabled"
+       ]
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "value": 40,
+         "unit": "px"
+        }
+       },
+       "flexChild": {
+        "grow": 1
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "focus",
+   "active",
+   "disabled"
+  ],
+  "parentAtoms": []
+ },
+ {
+  "testCase": {
+   "node": {
+    "id": "c",
+    "tag": "input",
+    "inputType": "checkbox",
+    "size": {
+     "width": {
+      "value": 24,
+      "unit": "px"
+     },
+     "height": {
+      "value": 24,
+      "unit": "px"
+     }
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "logicalSize": {
+        "inlineSize": {
+         "value": 48,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "fo",
+      "target": "element",
+      "condition": {
+       "self": [
+        "focus"
+       ]
+      },
+      "groups": {
+       "sizeConstraints": {
+        "maxWidth": {
+         "value": 40,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "logicalSize": {
+        "maxInlineSize": {
+         "value": 44,
+         "unit": "px"
+        }
+       },
+       "size": {
+        "height": {
+         "value": 30,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "c",
+      "target": "element",
+      "condition": {
+       "self": [
+        "checked"
+       ]
+      },
+      "groups": {
+       "size": {
+        "width": {
+         "value": 36,
+         "unit": "px"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "focus",
+   "active",
+   "checked"
+  ],
+  "parentAtoms": []
+ },
+ {
+  "testCase": {
+   "parent": {
+    "id": "gq",
+    "tag": "div",
+    "children": []
+   },
+   "node": {
+    "id": "g",
+    "tag": "div",
+    "children": [],
+    "flowLayout": {
+     "display": "grid",
+     "grid": {
+      "columns": 2,
+      "rows": 1,
+      "columnGap": 0,
+      "rowGap": 0
+     }
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "template": {
+          "columns": [
+           {
+            "id": "t1",
+            "kind": "track",
+            "size": {
+             "kind": "fr",
+             "fr": 1
+            }
+           },
+           {
+            "id": "t2",
+            "kind": "track",
+            "size": {
+             "kind": "length",
+             "length": {
+              "value": 100,
+              "unit": "px"
+             }
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     },
+     {
+      "id": "fo",
+      "target": "element",
+      "condition": {
+       "self": [
+        "focus-within"
+       ]
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "columns": 4,
+         "columnGap": 8
+        }
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "rows": 3,
+         "justifyItems": "center"
+        }
+       }
+      }
+     },
+     {
+      "id": "d",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "hover"
+       }
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "template": {
+          "rows": [
+           {
+            "id": "r1",
+            "kind": "track",
+            "size": {
+             "kind": "length",
+             "length": {
+              "value": 20,
+              "unit": "px"
+             }
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "focus-within",
+   "active"
+  ],
+  "parentAtoms": [
+   "hover"
+  ]
+ },
+ {
+  "testCase": {
+   "node": {
+    "id": "k",
+    "tag": "input",
+    "inputType": "checkbox",
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "size": {
+        "width": {
+         "value": 30,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "c",
+      "target": "element",
+      "condition": {
+       "self": [
+        "checked"
+       ]
+      },
+      "groups": {
+       "logicalSize": {
+        "inlineSize": {
+         "value": 20,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "hc",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover",
+        "checked"
+       ]
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "value": 28,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "fo",
+      "target": "element",
+      "condition": {
+       "self": [
+        "focus"
+       ]
+      },
+      "groups": {
+       "size": {
+        "width": {
+         "keyword": "auto"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "checked",
+   "focus"
+  ],
+  "parentAtoms": []
+ },
+ {
+  "testCase": {
+   "node": {
+    "id": "p",
+    "tag": "button",
+    "text": "Hello",
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "value": 20,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "fo",
+      "target": "element",
+      "condition": {
+       "self": [
+        "focus"
+       ]
+      },
+      "groups": {
+       "display": {
+        "overflow": "auto"
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "keyword": "fit-content"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "focus",
+   "active"
+  ],
+  "parentAtoms": []
+ },
+ {
+  "testCase": {
+   "parentFlowDisplay": "grid",
+   "parent": {
+    "id": "gp",
+    "tag": "div",
+    "children": [],
+    "flowLayout": {
+     "display": "grid",
+     "grid": {
+      "columns": 2,
+      "rows": 1,
+      "columnGap": 0,
+      "rowGap": 0
+     }
+    },
+    "styleRules": [
+     {
+      "id": "pf",
+      "target": "element",
+      "condition": {
+       "self": [
+        "focus"
+       ]
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "justifyItems": "center"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "node": {
+    "id": "gc",
+    "tag": "div",
+    "children": [],
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "value": 10,
+         "unit": "px"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover"
+  ],
+  "parentAtoms": [
+   "focus"
+  ]
+ },
+ {
+  "testCase": {
+   "parentFlowDisplay": "grid",
+   "parent": {
+    "id": "gp",
+    "tag": "div",
+    "children": [],
+    "flowLayout": {
+     "display": "grid",
+     "grid": {
+      "columns": 2,
+      "rows": 1,
+      "columnGap": 0,
+      "rowGap": 0
+     }
+    },
+    "styleRules": [
+     {
+      "id": "ph",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "justifyItems": "center"
+        }
+       }
+      }
+     },
+     {
+      "id": "pf",
+      "target": "element",
+      "condition": {
+       "self": [
+        "focus-within"
+       ]
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "alignItems": "end",
+         "justifyItems": "stretch"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "node": {
+    "id": "gc",
+    "tag": "div",
+    "children": [],
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "gridChild": {
+        "justifySelf": "stretch"
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "size": {
+        "width": {
+         "value": 50,
+         "unit": "%"
+        }
+       }
+      }
+     },
+     {
+      "id": "fo",
+      "target": "element",
+      "condition": {
+       "self": [
+        "focus-within"
+       ]
+      },
+      "groups": {
+       "gridChild": {
+        "alignSelf": "start"
+       }
+      }
+     },
+     {
+      "id": "pa",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "active"
+       }
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "value": 30,
+         "unit": "px"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "active",
+   "focus-within"
+  ],
+  "parentAtoms": [
+   "hover",
+   "focus-within",
+   "active"
+  ]
+ },
+ {
+  "testCase": {
+   "parentFlowDisplay": "grid",
+   "parent": {
+    "id": "gp",
+    "tag": "div",
+    "children": [],
+    "flowLayout": {
+     "display": "grid",
+     "grid": {
+      "columns": 2,
+      "rows": 1,
+      "columnGap": 0,
+      "rowGap": 0
+     }
+    },
+    "styleRules": [
+     {
+      "id": "ph",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "justifyItems": "center"
+        }
+       }
+      }
+     },
+     {
+      "id": "pf",
+      "target": "element",
+      "condition": {
+       "self": [
+        "focus-within"
+       ]
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "justifyItems": "stretch",
+         "alignItems": "center"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "node": {
+    "id": "gc",
+    "tag": "p",
+    "text": "Hi"
+   }
+  },
+  "selfAtoms": [],
+  "parentAtoms": [
+   "hover",
+   "focus-within"
+  ]
+ },
+ {
+  "testCase": {
+   "parentFlowDisplay": "grid",
+   "parent": {
+    "id": "ga",
+    "tag": "div",
+    "children": [],
+    "flowLayout": {
+     "display": "grid",
+     "grid": {
+      "columns": 3,
+      "rows": 2,
+      "columnGap": 0,
+      "rowGap": 0,
+      "areas": [
+       [
+        "hero",
+        "hero",
+        "side"
+       ],
+       [
+        "foot",
+        "foot",
+        "foot"
+       ]
+      ]
+     }
+    }
+   },
+   "node": {
+    "id": "pl",
+    "tag": "button",
+    "text": "Go",
+    "gridChild": {
+     "columnStart": 1,
+     "columnSpan": 1,
+     "rowStart": 2,
+     "rowSpan": 1
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "gridChild": {
+        "area": "hero",
+        "columnStart": "auto",
+        "columnSpan": 1,
+        "rowStart": "auto",
+        "rowSpan": 1
+       }
+      }
+     },
+     {
+      "id": "fo",
+      "target": "element",
+      "condition": {
+       "self": [
+        "focus"
+       ]
+      },
+      "groups": {
+       "gridChild": {
+        "columnStart": 3
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "gridChild": {
+        "columnSpan": 2
+       }
+      }
+     },
+     {
+      "id": "d",
+      "target": "element",
+      "condition": {
+       "self": [
+        "disabled"
+       ]
+      },
+      "groups": {
+       "gridChild": {
+        "rowEnd": 3
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "focus",
+   "active",
+   "disabled"
+  ],
+  "parentAtoms": []
+ },
+ {
+  "testCase": {
+   "parentFlowDisplay": "grid",
+   "parent": {
+    "id": "ga",
+    "tag": "div",
+    "children": [],
+    "flowLayout": {
+     "display": "grid",
+     "grid": {
+      "columns": 3,
+      "rows": 2,
+      "columnGap": 0,
+      "rowGap": 0,
+      "areas": [
+       [
+        "hero",
+        "hero",
+        "side"
+       ],
+       [
+        "foot",
+        "foot",
+        "foot"
+       ]
+      ]
+     }
+    }
+   },
+   "node": {
+    "id": "pm",
+    "tag": "button",
+    "text": "Go",
+    "gridChild": {
+     "area": "hero",
+     "columnStart": "auto",
+     "columnSpan": 1,
+     "rowStart": "auto",
+     "rowSpan": 1
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "gridChild": {
+        "columnStart": 2,
+        "columnSpan": 2
+       }
+      }
+     },
+     {
+      "id": "fo",
+      "target": "element",
+      "condition": {
+       "self": [
+        "focus"
+       ]
+      },
+      "groups": {
+       "gridChild": {
+        "columnStart": "auto",
+        "columnSpan": 1,
+        "rowStart": "auto",
+        "rowSpan": 1
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "gridChild": {
+        "rowStart": 1
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "focus",
+   "active"
+  ],
+  "parentAtoms": []
+ },
+ {
+  "testCase": {
+   "parent": {
+    "id": "pq",
+    "tag": "div",
+    "children": []
+   },
+   "node": {
+    "id": "p",
+    "tag": "p",
+    "text": "Line clamp composition text that wraps over several lines in a narrow paragraph.",
+    "typography": {
+     "lineClamp": 2
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "display": {
+        "overflow": "auto"
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "value": 40,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "ph",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "hover"
+       }
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "keyword": "auto"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "active"
+  ],
+  "parentAtoms": [
+   "hover"
+  ]
+ },
+ {
+  "testCase": {
+   "parent": {
+    "id": "pq",
+    "tag": "div",
+    "children": []
+   },
+   "node": {
+    "id": "p",
+    "tag": "p",
+    "text": "Line clamp composition text that wraps over several lines in a narrow paragraph.",
+    "display": {
+     "display": "inline-block"
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "display": {
+        "display": "block"
+       },
+       "size": {
+        "height": {
+         "value": 60,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "typography": {
+        "lineClamp": 3
+       },
+       "display": {
+        "overflow": "scroll"
+       }
+      }
+     },
+     {
+      "id": "ph",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "hover"
+       }
+      },
+      "groups": {
+       "display": {
+        "display": "inline-block"
+       }
+      }
+     },
+     {
+      "id": "pa",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "active"
+       }
+      },
+      "groups": {
+       "display": {
+        "display": "block"
+       },
+       "size": {
+        "height": {
+         "keyword": "auto"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "active"
+  ],
+  "parentAtoms": [
+   "hover",
+   "active"
+  ]
+ },
+ {
+  "testCase": {
+   "parent": {
+    "id": "pq",
+    "tag": "div",
+    "children": []
+   },
+   "node": {
+    "id": "p",
+    "tag": "p",
+    "text": "Line clamp composition text that wraps over several lines in a narrow paragraph.",
+    "typography": {
+     "lineClamp": 2
+    },
+    "size": {
+     "width": {
+      "value": 220,
+      "unit": "px"
+     }
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "display": {
+        "overflowX": "auto"
+       },
+       "sizeConstraints": {
+        "maxWidth": 200
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "size": {
+        "width": {
+         "value": 180,
+         "unit": "px"
+        },
+        "height": {
+         "value": 30,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "ph",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "hover"
+       }
+      },
+      "groups": {
+       "typography": {
+        "lineClamp": 4
+       },
+       "display": {
+        "overflowY": "scroll"
+       }
+      }
+     },
+     {
+      "id": "pa",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "active"
+       }
+      },
+      "groups": {
+       "display": {
+        "overflow": "visible"
+       },
+       "size": {
+        "height": {
+         "value": 50,
+         "unit": "px"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "active"
+  ],
+  "parentAtoms": [
+   "hover",
+   "active"
+  ]
+ },
+ {
+  "testCase": {
+   "parent": {
+    "id": "pq",
+    "tag": "div",
+    "children": []
+   },
+   "node": {
+    "id": "p",
+    "tag": "p",
+    "text": "Line clamp composition text that wraps over several lines in a narrow paragraph.",
+    "display": {
+     "overflow": "auto"
+    },
+    "size": {
+     "height": {
+      "value": 48,
+      "unit": "px"
+     }
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "typography": {
+        "lineClamp": 2
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "keyword": "auto"
+        }
+       },
+       "display": {
+        "overflow": "auto"
+       }
+      }
+     },
+     {
+      "id": "ph",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "hover"
+       }
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "value": 48,
+         "unit": "px"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "active"
+  ],
+  "parentAtoms": [
+   "hover"
+  ]
+ },
+ {
+  "testCase": {
+   "node": {
+    "id": "p",
+    "tag": "p",
+    "text": "Line clamp composition text that wraps over several lines in a narrow paragraph.",
+    "typography": {
+     "lineClamp": 2
+    },
+    "size": {
+     "height": {
+      "value": 40,
+      "unit": "px"
+     }
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "keyword": "auto"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover"
+  ],
+  "parentAtoms": []
+ },
+ {
+  "testCase": {
+   "node": {
+    "id": "p",
+    "tag": "p",
+    "text": "Line clamp composition text that wraps over several lines in a narrow paragraph.",
+    "size": {
+     "height": {
+      "value": 40,
+      "unit": "px"
+     }
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "typography": {
+        "lineClamp": 2
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "keyword": "auto"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "active"
+  ],
+  "parentAtoms": []
+ },
+ {
+  "testCase": {
+   "parent": {
+    "id": "pq",
+    "tag": "div",
+    "children": []
+   },
+   "node": {
+    "id": "p",
+    "tag": "p",
+    "text": "Axis composition",
+    "display": {
+     "overflow": "clip"
+    },
+    "size": {
+     "height": {
+      "value": 30,
+      "unit": "px"
+     }
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "display": {
+        "overflow": "hidden"
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "display": {
+        "overflowY": "scroll"
+       },
+       "size": {
+        "height": {
+         "keyword": "auto"
+        }
+       }
+      }
+     },
+     {
+      "id": "ph",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "hover"
+       }
+      },
+      "groups": {
+       "display": {
+        "overflowX": "auto"
+       }
+      }
+     },
+     {
+      "id": "pa",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "active"
+       }
+      },
+      "groups": {
+       "display": {
+        "overflow": "visible"
+       },
+       "size": {
+        "height": {
+         "value": 60,
+         "unit": "px"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "active"
+  ],
+  "parentAtoms": [
+   "hover",
+   "active"
+  ]
+ },
+ {
+  "testCase": {
+   "parent": {
+    "id": "vq",
+    "tag": "div",
+    "children": []
+   },
+   "node": {
+    "id": "v",
+    "tag": "div",
+    "children": [],
+    "typography": {
+     "writingMode": "vertical-rl"
+    },
+    "size": {
+     "width": {
+      "value": 60,
+      "unit": "px"
+     },
+     "height": {
+      "value": 90,
+      "unit": "px"
+     }
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "logicalSize": {
+        "inlineSize": {
+         "value": 48,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "size": {
+        "height": {
+         "value": 30,
+         "unit": "px"
+        }
+       },
+       "logicalSize": {
+        "maxBlockSize": {
+         "value": 50,
+         "unit": "px"
+        }
+       }
+      }
+     },
+     {
+      "id": "ph",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "hover"
+       }
+      },
+      "groups": {
+       "size": {
+        "width": {
+         "value": 70,
+         "unit": "px"
+        }
+       },
+       "sizeConstraints": {
+        "minHeight": {
+         "value": 40,
+         "unit": "px"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "active"
+  ],
+  "parentAtoms": [
+   "hover"
+  ]
+ },
+ {
+  "testCase": {
+   "parent": {
+    "id": "kq",
+    "tag": "div",
+    "children": [],
+    "size": {
+     "width": {
+      "value": 200,
+      "unit": "px"
+     },
+     "height": {
+      "keyword": "auto"
+     }
+    }
+   },
+   "node": {
+    "id": "k",
+    "tag": "p",
+    "text": "Some words to size intrinsically",
+    "children": [],
+    "size": {
+     "width": {
+      "value": 300,
+      "unit": "px"
+     }
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "size": {
+        "width": {
+         "keyword": "stretch"
+        }
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "sizeConstraints": {
+        "maxWidth": {
+         "keyword": "fit-content"
+        }
+       }
+      }
+     },
+     {
+      "id": "ph",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "hover"
+       }
+      },
+      "groups": {
+       "sizeConstraints": {
+        "minWidth": {
+         "keyword": "min-content"
+        }
+       },
+       "size": {
+        "width": {
+         "value": 150,
+         "unit": "%"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "active"
+  ],
+  "parentAtoms": [
+   "hover"
+  ]
+ },
+ {
+  "testCase": {
+   "parentFlowDisplay": "grid",
+   "parent": {
+    "id": "sq",
+    "tag": "div",
+    "children": [],
+    "size": {
+     "width": {
+      "value": 300,
+      "unit": "px"
+     },
+     "height": {
+      "value": 100,
+      "unit": "px"
+     }
+    },
+    "flowLayout": {
+     "display": "grid",
+     "grid": {
+      "columns": 3,
+      "rows": 1,
+      "columnGap": 0,
+      "rowGap": 0
+     }
+    }
+   },
+   "node": {
+    "id": "s",
+    "tag": "div",
+    "children": [],
+    "gridChild": {
+     "columnStart": 1,
+     "columnSpan": 3,
+     "rowStart": 1,
+     "rowSpan": 1
+    },
+    "flowLayout": {
+     "display": "grid",
+     "grid": {
+      "columns": 2,
+      "rows": 1,
+      "columnGap": 0,
+      "rowGap": 0
+     }
+    },
+    "styleRules": [
+     {
+      "id": "h",
+      "target": "element",
+      "condition": {
+       "self": [
+        "hover"
+       ]
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "subgrid": {
+          "columns": true
+         }
+        }
+       }
+      }
+     },
+     {
+      "id": "a",
+      "target": "element",
+      "condition": {
+       "self": [
+        "active"
+       ]
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "template": {
+          "columns": [
+           {
+            "id": "t1",
+            "kind": "track",
+            "size": {
+             "kind": "length",
+             "length": {
+              "value": 40,
+              "unit": "px"
+             }
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     },
+     {
+      "id": "ph",
+      "target": "element",
+      "condition": {
+       "ancestor": {
+        "scope": {
+         "kind": "parent"
+        },
+        "atom": "hover"
+       }
+      },
+      "groups": {
+       "flowLayout": {
+        "grid": {
+         "columns": 4
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "selfAtoms": [
+   "hover",
+   "active"
+  ],
+  "parentAtoms": [
+   "hover"
+  ]
+ }
+]

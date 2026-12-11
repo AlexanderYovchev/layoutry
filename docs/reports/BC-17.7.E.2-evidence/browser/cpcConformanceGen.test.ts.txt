@@ -1,0 +1,242 @@
+// @vitest-environment node
+/*
+ * BC-17.7.E.2 browser conformance generator. Run with ZZ_IMPL=production and ZZ_IMPL=cpc: writes, per document,
+ * the Design sheet (forced-state selectors), the Preview sheet (native selectors), the exported HTML + CSS,
+ * and a plain DOM (class ly-n-<id>, data-zz-id) the Design/Preview sheets apply to. The browser spec compares
+ * production and CPC computed styles and geometry element by element in every state world.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { expect, it, vi } from "vitest";
+import { compileDocumentSheet } from "@/features/canvas/styling/documentStyleCompiler";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import type { StateAtom, StyleRule } from "@/features/editor/types/styleRules";
+import { exportHtmlCss } from "@/features/export/utils/exportHtmlCss";
+import { stressDocument } from "../../e2e/perf/conditionalCascadeStressFixture";
+import { cpcTransform, finishCss, STRETCH_CONSTANT_CSS } from "./cpc";
+import { zzHook } from "./zzHook";
+
+const CPC = process.env.ZZ_IMPL === "cpc";
+if (CPC) zzHook.wrap = cpcTransform;
+vi.mock("@/features/canvas/styling/geometryCascadeResolution", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/features/canvas/styling/geometryCascadeResolution")>();
+  return process.env.ZZ_IMPL === "cpc" ? { ...original, resolveGeometryCascade: () => [] } : original;
+});
+vi.mock("@/features/canvas/styling/compileNodeStyle", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/features/canvas/styling/compileNodeStyle")>();
+  const { zzHook } = await import("./zzHook");
+  return {
+    ...original,
+    compileNodeStyle: (input: Parameters<typeof original.compileNodeStyle>[0]) => {
+      const ir = original.compileNodeStyle(input);
+      return zzHook.wrap ? zzHook.wrap(input, ir) : ir;
+    },
+  };
+});
+
+const OUT = process.env.ZZ_CONF_OUT ?? "zze2/out/conf";
+const finish = (css: string) => (CPC ? `${STRETCH_CONSTANT_CSS}\n${finishCss(css)}` : css);
+const px = (value: number) => ({ value, unit: "px" as const });
+
+interface Dumped {
+  testCase: { node: EditorElementNode; parent?: EditorElementNode };
+  selfAtoms: StateAtom[];
+  parentAtoms: StateAtom[];
+}
+/** Force targets: which element ids take which atoms (worlds enumerate subsets per group, independently). */
+interface ForceGroup {
+  atoms: { id: string; atom: string }[];
+}
+
+function renamed(node: EditorElementNode, suffix: string): EditorElementNode {
+  const id = `${node.id}${suffix}`;
+  return {
+    ...node,
+    id,
+    htmlId: node.tag === "page" ? undefined : id,
+    styleRules: node.styleRules?.map((rule): StyleRule => ({ ...rule, id: `${rule.id}${suffix}` })),
+    children: node.children?.map((child) => renamed(child, suffix)),
+  };
+}
+const withHtmlIds = (node: EditorElementNode): EditorElementNode => renamed(node, "");
+
+function casesDocument(dumped: Dumped[]): { document: EditorElementNode; groups: ForceGroup[] } {
+  const groups: ForceGroup[] = [];
+  const children = dumped.map(({ testCase, selfAtoms, parentAtoms }, index) => {
+    const suffix = `_${index}`;
+    const node = renamed(testCase.node, suffix);
+    const parent = renamed({ ...(testCase.parent ?? { id: "pq", tag: "div" }), children: [] }, suffix);
+    groups.push({ atoms: [...selfAtoms.map((atom) => ({ id: node.id, atom })), ...parentAtoms.map((atom) => ({ id: parent.id, atom }))] });
+    return { ...parent, children: [node] };
+  });
+  return { document: { id: "page-root", tag: "page", children: [{ id: "wrap", htmlId: "wrap", tag: "div", size: { width: px(800), height: { keyword: "auto" } }, children }] }, groups };
+}
+
+/** Nested isolation: an engaged parent, an engaged child, a rule-less grandchild, and a rule-less grid child. */
+function nestedDocument(): { document: EditorElementNode; groups: ForceGroup[] } {
+  const hover = { self: ["hover" as const] };
+  const active = { self: ["active" as const] };
+  const parentHover = { ancestor: { scope: { kind: "parent" as const }, atom: "hover" as const } };
+  const document: EditorElementNode = {
+    id: "page-root",
+    tag: "page",
+    children: [
+      {
+        id: "na",
+        htmlId: "na",
+        tag: "div",
+        size: { width: px(400), height: px(200) },
+        flowLayout: { display: "grid", grid: { columns: 2, rows: 2, columnGap: 0, rowGap: 0 } },
+        styleRules: [
+          { id: "na-h", target: "element", condition: hover, groups: { size: { width: px(500) }, flowLayout: { grid: { justifyItems: "center" } } } },
+          { id: "na-a", target: "element", condition: active, groups: { size: { width: { keyword: "auto" } }, logicalSize: { inlineSize: px(450) }, flowLayout: { grid: { alignItems: "end" } } } },
+        ],
+        children: [
+          {
+            id: "nb",
+            htmlId: "nb",
+            tag: "div",
+            size: { width: px(150), height: px(60) },
+            flowLayout: { display: "grid", grid: { columns: 2, rows: 1, columnGap: 0, rowGap: 0 } },
+            styleRules: [
+              { id: "nb-h", target: "element", condition: hover, groups: { size: { width: px(120) }, gridChild: { justifySelf: "end" } } },
+              { id: "nb-a", target: "element", condition: active, groups: { size: { width: px(90) }, gridChild: { columnStart: 2 } } },
+              { id: "nb-ph", target: "element", condition: parentHover, groups: { logicalSize: { inlineSize: px(130) }, gridChild: { columnSpan: 1 } } },
+            ],
+            children: [{ id: "nc", htmlId: "nc", tag: "p", text: "Grandchild without rules" }],
+          },
+          { id: "nd", htmlId: "nd", tag: "p", text: "Rule-less grid item" },
+        ],
+      },
+    ],
+  };
+  return { document, groups: [{ atoms: [{ id: "na", atom: "hover" }, { id: "na", atom: "active" }, { id: "nb", atom: "hover" }, { id: "nb", atom: "active" }] }] };
+}
+
+/**
+ * PD-1 reachability: a Grid whose Hover centres its items and whose Focus-within restores stretch, with a rule-less
+ * paragraph (document default max-width 65ch) and a focusable button (focus-within natively reachable in Preview and
+ * Export). The merged element under Focus-within is the paragraph at rest: 65ch.
+ */
+function pd1Document(): { document: EditorElementNode; groups: ForceGroup[] } {
+  const document: EditorElementNode = {
+    id: "page-root",
+    tag: "page",
+    children: [
+      {
+        id: "pg",
+        htmlId: "pg",
+        tag: "div",
+        size: { width: px(1400), height: px(200) },
+        flowLayout: { display: "grid", grid: { columns: 2, rows: 1, columnGap: 0, rowGap: 0 } },
+        styleRules: [
+          { id: "pg-h", target: "element", condition: { self: ["hover"] }, groups: { flowLayout: { grid: { justifyItems: "center" } } } },
+          { id: "pg-f", target: "element", condition: { self: ["focus-within"] }, groups: { flowLayout: { grid: { justifyItems: "stretch", alignItems: "center" } } } },
+        ],
+        children: [
+          { id: "pp", htmlId: "pp", tag: "p", text: "A rule-less paragraph whose document default limits its measure to sixty-five characters, long enough to reach that limit in a wide column." },
+          { id: "pb", htmlId: "pb", tag: "button", text: "Focus me" },
+        ],
+      },
+    ],
+  };
+  return { document, groups: [{ atoms: [{ id: "pg", atom: "hover" }, { id: "pg", atom: "focus-within" }, { id: "pb", atom: "focus" }] }] };
+}
+
+/** What lies beneath an unprinted property: the reset's hr { height: 0 } (no document default), contested height. */
+function resetDocument(): { document: EditorElementNode; groups: ForceGroup[] } {
+  const document: EditorElementNode = {
+    id: "page-root",
+    tag: "page",
+    children: [
+      {
+        id: "rw",
+        htmlId: "rw",
+        tag: "div",
+        size: { width: px(300), height: { keyword: "auto" } },
+        styleRules: [{ id: "rw-h", target: "element", condition: { self: ["hover"] }, groups: { size: { width: px(320) } } }],
+        children: [
+          {
+            id: "rh",
+            htmlId: "rh",
+            tag: "hr",
+            styleRules: [
+              { id: "rh-h", target: "element", condition: { self: ["hover"] }, groups: { size: { height: px(10) } } },
+              { id: "rh-a", target: "element", condition: { self: ["active"] }, groups: { size: { height: px(20) }, sizeConstraints: { maxWidth: px(100) } } },
+              { id: "rh-p", target: "element", condition: { ancestor: { scope: { kind: "parent" }, atom: "hover" } }, groups: { size: { height: px(20) }, sizeConstraints: { maxWidth: px(200) } } },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  return { document, groups: [{ atoms: [{ id: "rh", atom: "hover" }, { id: "rh", atom: "active" }, { id: "rw", atom: "hover" }] }] };
+}
+
+function stressGroups(ancestorsOf: string[]): ForceGroup[] {
+  const own = ["hover", "focus", "focus-visible", "active", "checked", "indeterminate", "invalid", "required", "disabled"];
+  return [{ atoms: [...own.map((atom) => ({ id: "x0", atom })), ...ancestorsOf.flatMap((id) => ["hover", "active", "focus-within"].map((atom) => ({ id, atom })))] }];
+}
+
+function fourRule(count: number): EditorElementNode {
+  const item = (id: string, variant: number): EditorElementNode => ({
+    id,
+    htmlId: id,
+    tag: "button",
+    text: "Go",
+    size: { width: px(60), height: px(12) },
+    styleRules: [
+      { id: `${id}-h`, target: "element", condition: { self: ["hover"] }, groups: { size: { width: px(70 + variant) }, background: { color: "#1d4ed8" } } },
+      { id: `${id}-f`, target: "element", condition: { self: ["focus"] }, groups: { flexChild: { shrink: 2 } } },
+      { id: `${id}-a`, target: "element", condition: { self: ["active"] }, groups: { size: { width: { keyword: "auto" } } } },
+      { id: `${id}-d`, target: "element", condition: { self: ["disabled"] }, groups: { size: { height: px(14) }, flexChild: { grow: 1 } } },
+    ],
+  });
+  return {
+    id: "page-root",
+    tag: "page",
+    children: [{ id: "holder", htmlId: "holder", tag: "div", size: { width: px(802), height: { keyword: "auto" } }, flowLayout: { display: "flex", flex: { direction: "row", wrap: "wrap", justifyContent: "start", alignItems: "start", rowGap: 0, columnGap: 0 } }, children: Array.from({ length: count }, (_, index) => item(`c${index}`, index)) }],
+  };
+}
+
+function esc(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+}
+function dom(node: EditorElementNode): string {
+  const attrs = `class="ly-n-${node.id}" data-zz-id="${node.id}"`;
+  const kids = (node.children ?? []).map(dom).join("");
+  if (node.tag === "page") return `<div ${attrs}>${kids}</div>`;
+  if (node.tag === "input") return `<input type="${node.inputType ?? "text"}" ${attrs}>`;
+  if (node.tag === "hr") return `<hr ${attrs}>`;
+  const tag = node.tag === "button" || node.tag === "p" ? node.tag : "div";
+  return `<${tag} ${attrs}>${node.text ? esc(node.text) : ""}${kids}</${tag}>`;
+}
+
+it("generate", () => {
+  mkdirSync(OUT, { recursive: true });
+  const dumped: Dumped[] = JSON.parse(readFileSync(process.env.ZZ_DUMP ?? "zze2/out/sim-cases.json", "utf8"));
+  const perfDocs: Record<string, { document: EditorElementNode; groups: ForceGroup[] }> = {
+    perfFourRule1000: { document: fourRule(1000), groups: [{ atoms: ["hover", "focus", "active", "disabled"].map((atom) => ({ id: "c500", atom })) }] },
+    perfStressRealistic100: { document: withHtmlIds(stressDocument(100, "realistic")), groups: [{ atoms: ["hover", "checked", "focus", "disabled"].map((atom) => ({ id: "x50", atom })).concat([{ id: "g50", atom: "hover" }]) }] },
+    perfStressPathological10: { document: withHtmlIds(stressDocument(10, "pathological")), groups: [{ atoms: ["hover", "checked", "focus", "disabled"].map((atom) => ({ id: "x5", atom })).concat([{ id: "g5", atom: "hover" }]) }] },
+  };
+  const docs: Record<string, { document: EditorElementNode; groups: ForceGroup[] }> = process.env.ZZ_PERF ? perfDocs : {
+    cases: casesDocument(dumped),
+    nested: nestedDocument(),
+    pd1: pd1Document(),
+    reset: resetDocument(),
+    fourRule: { document: fourRule(3), groups: [0, 1, 2].map((index) => ({ atoms: ["hover", "focus", "active", "disabled"].map((atom) => ({ id: `c${index}`, atom })) })) },
+    stressRealistic: { document: withHtmlIds(stressDocument(1, "realistic")), groups: stressGroups(["g0", "c0", "holder"]) },
+    stressPathological: { document: withHtmlIds(stressDocument(1, "pathological")), groups: stressGroups(["g0", "c0", "holder"]) },
+      };
+  const impl = CPC ? "cpc" : "production";
+  for (const [name, { document, groups }] of Object.entries(docs)) {
+    const exported = exportHtmlCss(document, { mode: "separate" });
+    expect(exported.ok, name).toBe(true);
+    const file = (suffix: string) => exported.files.find((entry) => entry.path.endsWith(suffix))?.content ?? "";
+    writeFileSync(`${OUT}/${name}.${impl}.design.css`, finish(compileDocumentSheet(document, "design")));
+    writeFileSync(`${OUT}/${name}.${impl}.preview.css`, finish(compileDocumentSheet(document, "preview")));
+    writeFileSync(`${OUT}/${name}.${impl}.export.css`, finish(file(".css")));
+    writeFileSync(`${OUT}/${name}.${impl}.export.html`, file(".html"));
+    if (!CPC) writeFileSync(`${OUT}/${name}.json`, JSON.stringify({ dom: dom(document), groups }));
+  }
+}, 1_200_000);

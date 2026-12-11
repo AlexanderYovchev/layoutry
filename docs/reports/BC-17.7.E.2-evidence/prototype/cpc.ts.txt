@@ -1,0 +1,930 @@
+/*
+ * BC-17.7.E.2 PROTOTYPE — "custom-property composition" (CPC) of conditional sizing and layout.
+ * Isolated from production: it post-processes the production compiler's IR for one node (compiled with the
+ * E.1.1 resolver switched off) and replaces the printing of every CONTESTED geometry slot (a slot whose
+ * dependency fields are authored by two or more condition layers — exactly where E.1.1 enumerates owner
+ * assignments) with:
+ *   1. per-field custom properties: every layer (the element's own rules, the parent Grid's alignment rules
+ *      printed on the child) declares the fields it authors in ITS OWN rule — the native cascade then gives
+ *      each field its highest active author (D3 per field) with no enumeration;
+ *   2. kind toggles (space toggles: ` ` = on, `initial` = off) next to each field value, so a derived
+ *      declaration can branch on what kind of value the owner authored (length / keyword / unset…);
+ *   3. order stamps for the folds that are not "highest author per field": grid placement (area vs lines,
+ *      end vs span), overflow shorthand vs axes, and the line clamp's hidden;
+ *   4. ONE derived declaration per contested slot in a base-bucket rule, as a decision tree over the
+ *      toggles (nested var() fallbacks), whose leaves are TABULATED from the production recipe itself
+ *      (the element realized with sentinel values for each kind combination, compiled with the production
+ *      compileBaseDeclarations, sentinels substituted back by var() references).
+ * Every variable an element reads is declared by that element's own rules (Default in its base rule), so
+ * nothing is read through inheritance (isolation; the parent's item alignment is published by the
+ * parent-gated rules printed on the child, as production already gates them).
+ */
+import { compileBaseDeclarations, type CompileNodeStyleInput } from "@/features/canvas/styling/compileNodeStyle";
+import { changesGridItemAlignment } from "@/features/canvas/styling/conditionalGeometryDeclarations";
+import { geometrySlots } from "@/features/canvas/styling/geometryCascadeResolution";
+import { getDocumentDefaultStyle } from "@/features/canvas/utils/documentDefaultStyles";
+import { resolveNodeStyleRecipe } from "@/features/canvas/styling/resolveNodeStyleRecipe";
+import { atomSelector, conditionBucket, orderedRules } from "@/features/canvas/styling/stateSelectors";
+import { STYLE_BUCKET, type NodeStyleIR, type StyleExclusion, type StyleIrRule } from "@/features/canvas/styling/styleIr";
+import type { CssDeclaration } from "@/features/canvas/types/documentDefaultStyle";
+import { completeRuleFlowLayout } from "@/features/editor/commands/ruleLayoutRecords";
+import { activeRuleGroups, computeInactiveStyling, resolveAncestorScope } from "@/features/editor/rules/inactiveStyling";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import { DEFAULT_FLEX_CHILD_SETTINGS, getGridChildSettings, parentGridItemAlignmentOf, type GridChildSettings } from "@/features/editor/types/flowLayout";
+import { getProgressVariant } from "@/features/editor/types/progress";
+import { isDefaultCondition, type RuleFlowLayout, type StyleRuleGroups } from "@/features/editor/types/styleRules";
+
+export const UNSET = "\u0000unset";
+/** A leaf where nothing is printed and no document default declares the property: `revert` (the UA value). */
+const REVERT = "\u0000revert";
+/** Properties whose `stretch` is the sizing keyword (printed through the --ly-stretch fallbacks constant). */
+const SIZE_PROPERTIES: ReadonlySet<string> = new Set(["width", "height", "min-width", "max-width", "min-height", "max-height", "inline-size", "block-size", "min-inline-size", "max-inline-size", "min-block-size", "max-block-size", "flex-basis"]);
+/** Marks a document default declaration appended to an evaluation (the value beneath the element's own). */
+const DEFAULT_MARK = "\u0000default:";
+/**
+ * The shared base reset (Preflight, author origin, beneath every element rule) declarations that can sit beneath a
+ * CPC-printed property of an element's own box: only hr { height: 0 } (img/video limits style the inner media of
+ * a frame, display is not a CPC slot, [hidden] is !important). Lowest: document defaults override it.
+ */
+const RESET_BENEATH: Readonly<Record<string, readonly CssDeclaration[]>> = { hr: [["height", "0"]] };
+type Raw = unknown;
+
+/** Statistics of the last transforms (harness reporting only). */
+export const cpcStats = { engaged: 0, tabulations: 0, recipeEvaluations: 0, cacheHits: 0, stretchUsed: false };
+export const cpcOptions = { cache: true, verifyOpacity: false };
+
+// ---------------------------------------------------------------------------------------------------------
+// Effective fields
+// ---------------------------------------------------------------------------------------------------------
+
+interface Kind {
+  id: string;
+  opaque: boolean;
+  /** A literal kind's value; an opaque kind's representative (re-built with a sentinel). */
+  rep: Raw;
+}
+type FieldClass = "size" | "number" | "string" | "literal" | "start";
+
+interface FieldDef {
+  id: string;
+  abbr: string;
+  cls: FieldClass;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isLength(raw: Raw): raw is { value: number; unit: string } {
+  return isRecord(raw) && typeof raw.value === "number" && typeof raw.unit === "string";
+}
+
+function kindOf(def: FieldDef, raw: Raw): Kind {
+  if (raw === UNSET) return { id: "u", opaque: false, rep: UNSET };
+  switch (def.cls) {
+    case "size":
+      if (typeof raw === "number") return { id: "n", opaque: true, rep: raw };
+      if (isLength(raw)) return { id: raw.unit === "px" ? "px" : `len-${raw.unit}`, opaque: true, rep: raw };
+      return { id: `v${JSON.stringify(raw)}`, opaque: false, rep: raw };
+    case "number":
+      return typeof raw === "number" ? { id: "n", opaque: true, rep: raw } : { id: `v${JSON.stringify(raw)}`, opaque: false, rep: raw };
+    case "start":
+      return typeof raw === "number" ? { id: "n", opaque: true, rep: raw } : { id: `v${JSON.stringify(raw)}`, opaque: false, rep: raw };
+    case "string":
+      return typeof raw === "string" ? { id: "s", opaque: true, rep: raw } : { id: `v${JSON.stringify(raw)}`, opaque: false, rep: raw };
+    default:
+      return { id: `v${JSON.stringify(raw)}`, opaque: false, rep: raw };
+  }
+}
+
+/** The printed text of an opaque raw value (what its var holds). */
+function textOf(def: FieldDef, raw: Raw): string {
+  if (def.cls === "size") {
+    if (typeof raw === "number") return `${raw}px`;
+    if (isLength(raw)) return `${raw.value}${raw.unit}`;
+  }
+  if (def.cls === "string" && typeof raw === "string") return raw;
+  return String(raw);
+}
+function sentinelRaw(def: FieldDef, kind: Kind, n: number): Raw {
+  if (def.cls === "size") return typeof kind.rep === "number" ? n : isLength(kind.rep) ? { value: n, unit: kind.rep.unit } : kind.rep;
+  if (def.cls === "string") return `zz${n}`;
+  return n;
+}
+
+const FIELDS: FieldDef[] = [
+  { id: "size.width", abbr: "w", cls: "size" },
+  { id: "size.height", abbr: "h", cls: "size" },
+  { id: "aspectRatio", abbr: "ar", cls: "literal" },
+  ...["minWidth", "maxWidth", "minHeight", "maxHeight"].map((f, i): FieldDef => ({ id: `sizeConstraints.${f}`, abbr: `c${i}`, cls: "size" })),
+  ...["inlineSize", "blockSize", "minInlineSize", "maxInlineSize", "minBlockSize", "maxBlockSize"].map((f, i): FieldDef => ({ id: `logicalSize.${f}`, abbr: `l${i}`, cls: "size" })),
+  { id: "flexChild.grow", abbr: "fg", cls: "number" },
+  { id: "flexChild.shrink", abbr: "fs", cls: "number" },
+  { id: "flexChild.basis", abbr: "fb", cls: "size" },
+  { id: "flexChild.alignSelf", abbr: "fa", cls: "literal" },
+  { id: "flexChild.order", abbr: "fo", cls: "number" },
+  { id: "flexChild.rec", abbr: "fr", cls: "literal" },
+  { id: "gridChild.justifySelf", abbr: "gj", cls: "literal" },
+  { id: "gridChild.alignSelf", abbr: "ga", cls: "literal" },
+  { id: "gridChild.order", abbr: "go", cls: "number" },
+  { id: "pl.mode", abbr: "pm", cls: "literal" },
+  { id: "pl.area", abbr: "pa", cls: "string" },
+  { id: "pl.cs", abbr: "pcs", cls: "start" },
+  { id: "pl.ces", abbr: "pce", cls: "literal" },
+  { id: "pl.ce", abbr: "pcn", cls: "number" },
+  { id: "pl.cp", abbr: "pcp", cls: "number" },
+  { id: "pl.rs", abbr: "prs", cls: "start" },
+  { id: "pl.res", abbr: "pre", cls: "literal" },
+  { id: "pl.re", abbr: "prn", cls: "number" },
+  { id: "pl.rp", abbr: "prp", cls: "number" },
+  { id: "ox", abbr: "ox", cls: "literal" },
+  { id: "oy", abbr: "oy", cls: "literal" },
+  { id: "clx", abbr: "clx", cls: "literal" },
+  { id: "cly", abbr: "cly", cls: "literal" },
+  { id: "flowLayout.rec", abbr: "lr", cls: "literal" },
+  { id: "parent.justifyItems", abbr: "qj", cls: "literal" },
+  { id: "parent.alignItems", abbr: "qa", cls: "literal" },
+];
+const FLEX_KEYS = ["direction", "wrap", "justifyContent", "alignItems", "alignContent", "rowGap", "columnGap"];
+const GRID_KEYS = ["columns", "rows", "rowGap", "columnGap", "areas", "autoFlow", "autoRows", "autoColumns", "justifyItems", "alignItems", "justifyContent", "alignContent"];
+FLEX_KEYS.forEach((key, i) => FIELDS.push({ id: `flowLayout.flex.${key}`, abbr: `x${i}`, cls: "literal" }));
+GRID_KEYS.forEach((key, i) => FIELDS.push({ id: `flowLayout.grid.${key}`, abbr: `y${i}`, cls: "literal" }));
+for (const [i, id] of ["flowLayout.grid.template.columns", "flowLayout.grid.template.rows", "flowLayout.grid.subgrid.columns", "flowLayout.grid.subgrid.rows"].entries())
+  FIELDS.push({ id, abbr: `z${i}`, cls: "literal" });
+const FIELD_BY_ID = new Map(FIELDS.map((def) => [def.id, def]));
+const FIELD_ORDER = new Map(FIELDS.map((def, index) => [def.id, index]));
+const PLACEMENT_EF = ["pl.mode", "pl.area", "pl.cs", "pl.ces", "pl.ce", "pl.cp", "pl.rs", "pl.res", "pl.re", "pl.rp"];
+
+/** The effective fields a production dependency field maps to. */
+function effectiveFieldsOf(field: string, ctx: { flexRec: boolean; flowRec: boolean; clamp: boolean }): string[] {
+  if (field.startsWith("gridChild.") && !["gridChild.justifySelf", "gridChild.alignSelf", "gridChild.order"].includes(field)) return PLACEMENT_EF;
+  if (field.startsWith("display.overflow")) return ctx.clamp ? ["ox", "oy", "clx", "cly"] : ["ox", "oy"];
+  if (field === "parent.justifyItems" || field === "parent.alignItems") return [field];
+  if (field.startsWith("flexChild.")) return ctx.flexRec ? [field, "flexChild.rec"] : [field];
+  if (field.startsWith("flowLayout.")) return ctx.flowRec ? [field, "flowLayout.rec"] : [field];
+  return [field];
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Contributions (fold-aware): what one layer — or Default — sets, per effective field
+// ---------------------------------------------------------------------------------------------------------
+
+type Contribution = Map<string, Raw>;
+
+function placementContribution(out: Contribution, grid: Partial<GridChildSettings> | undefined, isDefault: boolean): void {
+  if (!grid) return;
+  const lines = ["columnStart", "columnSpan", "columnEnd", "rowStart", "rowSpan", "rowEnd"] as const;
+  if (grid.area !== undefined) {
+    // An area sets every line to its neutral value at its own rank (cascadeGridChild's neutral()).
+    out.set("pl.mode", "area");
+    out.set("pl.area", grid.area);
+    out.set("pl.cs", "auto").set("pl.ces", "span").set("pl.cp", 1);
+    out.set("pl.rs", "auto").set("pl.res", "span").set("pl.rp", 1);
+    return;
+  }
+  if (!isDefault && !lines.some((field) => grid[field] !== undefined)) return;
+  out.set("pl.mode", "lines");
+  for (const [start, span, end, s, es, e, p] of [
+    ["columnStart", "columnSpan", "columnEnd", "pl.cs", "pl.ces", "pl.ce", "pl.cp"],
+    ["rowStart", "rowSpan", "rowEnd", "pl.rs", "pl.res", "pl.re", "pl.rp"],
+  ] as const) {
+    if (grid[start] !== undefined) out.set(s, grid[start]);
+    if (grid[end] !== undefined) out.set(es, "end").set(e, grid[end]);
+    else if (grid[span] !== undefined) out.set(es, "span").set(p, grid[span]);
+  }
+}
+
+function overflowContribution(out: Contribution, display: StyleRuleGroups["display"]): void {
+  if (!display) return;
+  if (display.overflowX !== undefined) out.set("ox", display.overflowX);
+  if (display.overflowY !== undefined) out.set("oy", display.overflowY);
+  // Within one record the shorthand wins.
+  if (display.overflow !== undefined) out.set("ox", display.overflow).set("oy", display.overflow);
+}
+
+function groupsContribution(groups: StyleRuleGroups, statics: Statics): Contribution {
+  const out: Contribution = new Map();
+  const put = (prefix: string, record: object | undefined) => {
+    if (!record) return;
+    for (const [key, value] of Object.entries(record)) if (value !== undefined && FIELD_BY_ID.has(`${prefix}.${key}`)) out.set(`${prefix}.${key}`, value);
+  };
+  put("size", groups.size);
+  if (groups.aspectRatio !== undefined) out.set("aspectRatio", groups.aspectRatio);
+  put("sizeConstraints", groups.sizeConstraints);
+  put("logicalSize", groups.logicalSize);
+  put("flexChild", groups.flexChild);
+  if (groups.flexChild && !statics.defaultHasFlexChild && Object.values(groups.flexChild).some((v) => v !== undefined)) out.set("flexChild.rec", true);
+  if (groups.gridChild) {
+    for (const key of ["justifySelf", "alignSelf", "order"] as const) if (groups.gridChild[key] !== undefined) out.set(`gridChild.${key}`, groups.gridChild[key]);
+    placementContribution(out, groups.gridChild, false);
+  }
+  const flow = groups.flowLayout;
+  if (flow) {
+    put("flowLayout.flex", flow.flex);
+    if (flow.grid) {
+      const { template, subgrid, ...rest } = flow.grid;
+      put("flowLayout.grid", rest);
+      put("flowLayout.grid.template", template);
+      put("flowLayout.grid.subgrid", subgrid);
+    }
+    if (!statics.defaultHasFlowLayout) out.set("flowLayout.rec", true);
+  }
+  overflowContribution(out, groups.display);
+  return out;
+}
+
+function parentContribution(groups: StyleRuleGroups): Contribution {
+  const out: Contribution = new Map();
+  const grid = groups.flowLayout?.grid;
+  if (grid?.justifyItems !== undefined) out.set("parent.justifyItems", grid.justifyItems);
+  if (grid?.alignItems !== undefined) out.set("parent.alignItems", grid.alignItems);
+  return out;
+}
+
+function defaultContribution(node: EditorElementNode, parent: EditorElementNode | undefined, statics: Statics): Contribution {
+  const out: Contribution = new Map();
+  for (const def of FIELDS) out.set(def.id, UNSET);
+  const put = (prefix: string, record: object | undefined) => {
+    if (!record) return;
+    for (const [key, value] of Object.entries(record)) if (value !== undefined && FIELD_BY_ID.has(`${prefix}.${key}`)) out.set(`${prefix}.${key}`, value);
+  };
+  put("size", node.size);
+  if (node.aspectRatio !== undefined) out.set("aspectRatio", node.aspectRatio);
+  put("sizeConstraints", node.sizeConstraints);
+  put("logicalSize", node.logicalSize);
+  put("flexChild", node.flexChild);
+  out.set("flexChild.rec", false);
+  const grid = getGridChildSettings(node);
+  for (const key of ["justifySelf", "alignSelf", "order"] as const) if (grid[key] !== undefined) out.set(`gridChild.${key}`, grid[key]);
+  placementContribution(out, grid, true);
+  const flow = node.flowLayout;
+  if (flow) {
+    put("flowLayout.flex", flow.flex);
+    if (flow.grid) {
+      const { template, subgrid, ...rest } = flow.grid;
+      put("flowLayout.grid", rest);
+      put("flowLayout.grid.template", template);
+      put("flowLayout.grid.subgrid", subgrid);
+    }
+  }
+  out.set("flowLayout.rec", false);
+  overflowContribution(out, node.display);
+  out.set("clx", "off").set("cly", "off");
+  if (statics.parentGrid && parent) {
+    const parentGrid = parent.flowLayout?.grid;
+    if (parentGrid?.justifyItems !== undefined) out.set("parent.justifyItems", parentGrid.justifyItems);
+    if (parentGrid?.alignItems !== undefined) out.set("parent.alignItems", parentGrid.alignItems);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Realization: an effective-field assignment → the element (and its parent) the model compiles
+// ---------------------------------------------------------------------------------------------------------
+
+interface Statics {
+  defaultHasFlexChild: boolean;
+  defaultHasFlowLayout: boolean;
+  parentGrid: boolean;
+}
+
+function withoutClamp(node: EditorElementNode): EditorElementNode {
+  if (node.typography?.lineClamp === undefined) return node;
+  const typography = { ...node.typography };
+  delete typography.lineClamp;
+  return { ...node, typography };
+}
+
+function realize(base: EditorElementNode, parent: EditorElementNode | undefined, assign: ReadonlyMap<string, Raw>): { node: EditorElementNode; parent: EditorElementNode | undefined } {
+  const node: EditorElementNode = { ...base };
+  const get = (id: string) => assign.get(id);
+  /** A record with the assigned fields applied (undefined: untouched); an emptied record is removed. */
+  const setIn = (key: "size" | "sizeConstraints" | "logicalSize", fields: readonly string[]) => {
+    if (!fields.some((field) => assign.has(`${key}.${field}`))) return;
+    const next: Record<string, unknown> = { ...base[key] };
+    for (const field of fields) {
+      if (!assign.has(`${key}.${field}`)) continue;
+      const value = get(`${key}.${field}`);
+      if (value === UNSET) Reflect.deleteProperty(next, field);
+      else next[field] = value;
+    }
+    if (Object.keys(next).length > 0) Object.assign(node, { [key]: next });
+    else Reflect.deleteProperty(node, key);
+  };
+  setIn("size", ["width", "height"]);
+  if (assign.has("aspectRatio")) {
+    const value = get("aspectRatio");
+    if (value === UNSET) Reflect.deleteProperty(node, "aspectRatio");
+    else Object.assign(node, { aspectRatio: value });
+  }
+  setIn("sizeConstraints", ["minWidth", "maxWidth", "minHeight", "maxHeight"]);
+  setIn("logicalSize", ["inlineSize", "blockSize", "minInlineSize", "maxInlineSize", "minBlockSize", "maxBlockSize"]);
+  // Flex child: a layer creating the record completes it from the defaults (merged()); a Default record stays as authored.
+  const flexKeys = ["grow", "shrink", "basis", "alignSelf", "order"];
+  if (flexKeys.some((key) => assign.has(`flexChild.${key}`)) || assign.has("flexChild.rec")) {
+    const anySet = flexKeys.some((key) => assign.has(`flexChild.${key}`) && get(`flexChild.${key}`) !== UNSET);
+    const record: Record<string, unknown> | undefined = base.flexChild ? { ...base.flexChild } : get("flexChild.rec") === true || anySet ? { ...DEFAULT_FLEX_CHILD_SETTINGS } : undefined;
+    if (record) {
+      for (const key of flexKeys) {
+        if (!assign.has(`flexChild.${key}`)) continue;
+        const value = get(`flexChild.${key}`);
+        if (value === UNSET) {
+          if (base.flexChild) Reflect.deleteProperty(record, key);
+        } else record[key] = value;
+      }
+      Object.assign(node, { flexChild: record });
+    } else Reflect.deleteProperty(node, "flexChild");
+  }
+  // Grid child: placement from the placement fields, the rest per field.
+  if (PLACEMENT_EF.some((id) => assign.has(id)) || ["justifySelf", "alignSelf", "order"].some((key) => assign.has(`gridChild.${key}`))) {
+    const grid: GridChildSettings = { ...getGridChildSettings(base) };
+    for (const key of ["justifySelf", "alignSelf", "order"] as const) {
+      if (!assign.has(`gridChild.${key}`)) continue;
+      const value = get(`gridChild.${key}`);
+      if (value === UNSET) delete grid[key];
+      else Object.assign(grid, { [key]: value });
+    }
+    if (PLACEMENT_EF.some((id) => assign.has(id))) {
+      delete grid.area;
+      delete grid.columnEnd;
+      delete grid.rowEnd;
+      if (get("pl.mode") === "area") {
+        grid.area = String(get("pl.area"));
+        grid.columnStart = "auto";
+        grid.columnSpan = 1;
+        grid.rowStart = "auto";
+        grid.rowSpan = 1;
+      } else {
+        for (const [start, span, end, s, es, e, p] of [
+          ["columnStart", "columnSpan", "columnEnd", "pl.cs", "pl.ces", "pl.ce", "pl.cp"],
+          ["rowStart", "rowSpan", "rowEnd", "pl.rs", "pl.res", "pl.re", "pl.rp"],
+        ] as const) {
+          const startValue = get(s);
+          grid[start] = typeof startValue === "number" ? startValue : "auto";
+          if (get(es) === "end") {
+            const endValue = get(e);
+            if (typeof endValue === "number") grid[end] = endValue;
+            grid[span] = 1;
+          } else {
+            const spanValue = get(p);
+            grid[span] = typeof spanValue === "number" ? spanValue : 1;
+          }
+        }
+      }
+    }
+    node.gridChild = grid;
+  }
+  // Container layout: completed from Default's getters once any layer authors it (completeRuleFlowLayout).
+  const flowIds = [...assign.keys()].filter((id) => id.startsWith("flowLayout.") && id !== "flowLayout.rec");
+  if (flowIds.length > 0 || assign.has("flowLayout.rec")) {
+    const rec = base.flowLayout !== undefined || get("flowLayout.rec") === true;
+    if (rec) {
+      const flex: Record<string, unknown> = {};
+      const grid: Record<string, unknown> = {};
+      const template: Record<string, unknown> = {};
+      const subgrid: Record<string, unknown> = {};
+      for (const id of flowIds) {
+        const value = get(id);
+        if (value === UNSET) continue;
+        const parts = id.split(".");
+        if (parts[1] === "flex") flex[parts[2]] = value;
+        else if (parts[2] === "template") template[parts[3]] = value;
+        else if (parts[2] === "subgrid") subgrid[parts[3]] = value;
+        else grid[parts[2]] = value;
+      }
+      if (Object.keys(template).length > 0) grid.template = template;
+      if (Object.keys(subgrid).length > 0) grid.subgrid = subgrid;
+      const rule: RuleFlowLayout = {};
+      if (Object.keys(flex).length > 0) Object.assign(rule, { flex });
+      if (Object.keys(grid).length > 0) Object.assign(rule, { grid });
+      const completed = completeRuleFlowLayout(base, rule);
+      if (completed) node.flowLayout = completed;
+    }
+  }
+  // Overflow per axis (+ the clamp's hidden, an authored overflow on top).
+  if (assign.has("ox") || assign.has("oy") || assign.has("clx") || assign.has("cly")) {
+    const display = { ...base.display };
+    delete display.overflow;
+    delete display.overflowX;
+    delete display.overflowY;
+    const x = get("clx") === "on" ? "hidden" : get("ox");
+    const y = get("cly") === "on" ? "hidden" : get("oy");
+    if (x !== undefined && x !== UNSET && typeof x === "string") Object.assign(display, { overflowX: x });
+    if (y !== undefined && y !== UNSET && typeof y === "string") Object.assign(display, { overflowY: y });
+    node.display = display;
+  }
+  let realizedParent = parent;
+  if (parent && (assign.has("parent.justifyItems") || assign.has("parent.alignItems"))) {
+    const grid = { ...parent.flowLayout?.grid };
+    for (const [id, key] of [["parent.justifyItems", "justifyItems"], ["parent.alignItems", "alignItems"]] as const) {
+      if (!assign.has(id)) continue;
+      const value = get(id);
+      if (value === UNSET) delete grid[key];
+      else Object.assign(grid, { [key]: value });
+    }
+    if (parent.flowLayout) realizedParent = { ...parent, flowLayout: { ...parent.flowLayout, grid: Object.assign({ columns: 1, rows: "auto", rowGap: 0, columnGap: 0 }, grid) } };
+  }
+  return { node, parent: realizedParent };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Slots
+// ---------------------------------------------------------------------------------------------------------
+
+interface CpcSlot {
+  key: string;
+  /** Property names that decide the slot (as in the production resolver). */
+  names: readonly string[];
+  /** What the derived declaration prints. */
+  print: string;
+  kind: "single" | "overflow-x" | "overflow-y";
+  fields: readonly string[];
+  initial: string;
+}
+
+function cpcSlots(horizontal: boolean): CpcSlot[] {
+  return geometrySlots(horizontal).map((slot) => {
+    const print = slot.kind === "overflow-x" ? "overflow-x" : slot.kind === "overflow-y" ? "overflow-y" : slot.kind === "column" ? "grid-column" : slot.kind === "row" ? "grid-row" : slot.names[0];
+    return {
+      key: print,
+      names: slot.names,
+      print,
+      kind: slot.kind === "overflow-x" || slot.kind === "overflow-y" ? slot.kind : "single",
+      fields: slot.fields,
+      initial: slot.initial[1],
+    };
+  });
+}
+
+function slotValue(slot: CpcSlot, declarations: readonly CssDeclaration[]): string | undefined {
+  if (slot.kind !== "single") {
+    const second = slot.kind === "overflow-y";
+    let found: string | undefined;
+    for (const [property, value] of declarations) {
+      if (property === "overflow") {
+        const [first, other] = value.trim().split(/\s+/);
+        found = second ? (other ?? first) : first;
+      } else if (property === slot.kind) found = value.trim();
+    }
+    return found;
+  }
+  let found: string | undefined;
+  for (const [property, value] of declarations) if (slot.names.includes(property)) found = value.trim();
+  return found;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Tabulation and decision trees
+// ---------------------------------------------------------------------------------------------------------
+
+interface EFState {
+  def: FieldDef;
+  kinds: Kind[];
+}
+
+type Tree = { leaf: string | undefined } | { field: number; children: Tree[] };
+
+const tabulationCache = new Map<string, Tree>();
+/** Harness only: cold-start measurements. */
+export function resetCpcCache(): void {
+  tabulationCache.clear();
+}
+
+const SENTINEL_BASE = 71000;
+
+function tabulate(
+  slot: CpcSlot,
+  efs: readonly EFState[],
+  evaluate: (assign: Map<string, Raw>) => readonly CssDeclaration[],
+  cacheKey: string,
+): Tree {
+  const key = `${cacheKey}|${slot.key}|${efs.map((ef) => `${ef.def.id}:${ef.kinds.map((k) => k.id).join(",")}`).join(";")}`;
+  const cached = cpcOptions.cache ? tabulationCache.get(key) : undefined;
+  if (cached) {
+    cpcStats.cacheHits += 1;
+    return cached;
+  }
+  cpcStats.tabulations += 1;
+  const combos: { kinds: number[]; template: string | undefined }[] = [];
+  const indices = efs.map(() => 0);
+  const templateFor = (sentinelOffset: number): string | undefined => {
+    const assign = new Map<string, Raw>();
+    const substitutions: [string, string][] = [];
+    efs.forEach((ef, index) => {
+      const kind = ef.kinds[indices[index]];
+      if (kind.opaque) {
+        const n = SENTINEL_BASE + index * 37 + sentinelOffset;
+        const raw = sentinelRaw(ef.def, kind, n);
+        assign.set(ef.def.id, raw);
+        substitutions.push([textOf(ef.def, raw), `var(--ly-${ef.def.abbr})`]);
+      } else assign.set(ef.def.id, kind.rep);
+    });
+    cpcStats.recipeEvaluations += 1;
+    const declarations = evaluate(assign);
+    let value = slotValue(slot, declarations.filter(([property]) => !property.startsWith(DEFAULT_MARK)));
+    // Nothing printed: what lies beneath is the document default (compile-time) or else the UA (`revert`).
+    if (value === undefined)
+      return slotValue(slot, declarations.flatMap(([property, text]): CssDeclaration[] => (property.startsWith(DEFAULT_MARK) ? [[property.slice(DEFAULT_MARK.length), text]] : []))) ?? REVERT;
+    // Longest sentinel texts first (71037px before 7103…).
+    for (const [text, reference] of substitutions.sort((a, b) => b[0].length - a[0].length)) value = value.split(text).join(reference);
+    if (/7\d{4}/.test(value)) throw new Error(`non-opaque value in ${slot.key}: ${value}`);
+    return value;
+  };
+  const visit = (index: number) => {
+    if (index === efs.length) {
+      const template = templateFor(0);
+      if (cpcOptions.verifyOpacity && templateFor(5) !== template) throw new Error(`opacity check failed in ${slot.key}`);
+      combos.push({ kinds: [...indices], template });
+      return;
+    }
+    for (let k = 0; k < efs[index].kinds.length; k += 1) {
+      indices[index] = k;
+      visit(index + 1);
+    }
+  };
+  visit(0);
+  const tree = buildTree(efs, combos, efs.map((_, index) => index));
+  if (cpcOptions.cache) tabulationCache.set(key, tree);
+  return tree;
+}
+
+function buildTree(efs: readonly EFState[], combos: readonly { kinds: number[]; template: string | undefined }[], free: readonly number[]): Tree {
+  const templates = new Set(combos.map((combo) => combo.template));
+  if (templates.size <= 1) return { leaf: combos[0]?.template };
+  let best = -1;
+  let bestScore = Infinity;
+  for (const field of free) {
+    if (efs[field].kinds.length < 2) continue;
+    let score = 0;
+    for (let k = 0; k < efs[field].kinds.length; k += 1) score += new Set(combos.filter((combo) => combo.kinds[field] === k).map((combo) => combo.template)).size;
+    if (score < bestScore) [best, bestScore] = [field, score];
+  }
+  if (best < 0) throw new Error("tabulation: templates differ but no field splits them");
+  const rest = free.filter((field) => field !== best);
+  return { field: best, children: efs[best].kinds.map((_, k) => buildTree(efs, combos.filter((combo) => combo.kinds[best] === k), rest)) };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The transform
+// ---------------------------------------------------------------------------------------------------------
+
+interface Layer {
+  /** The production rule this layer's declarations join (found or created). */
+  match: (rule: StyleIrRule) => boolean;
+  create: () => StyleIrRule;
+  contribution: Contribution;
+  /** Clamp stamps (own rules only). */
+  groups?: StyleRuleGroups;
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+function isHorizontalWritingMode(node: EditorElementNode, ancestors: readonly EditorElementNode[]): boolean {
+  for (const current of [node, ...[...ancestors].reverse()]) {
+    const mode = current.typography?.writingMode;
+    if (mode !== undefined) return mode.startsWith("horizontal");
+  }
+  return true;
+}
+
+/** Property-name prefix printed in place of "--ly-" (the production printer refuses "--" names; swapped after printing). */
+export const CP = "zzv-ly-";
+export function finishCss(css: string): string {
+  return css.split(CP).join("--ly-");
+}
+const ON = " ";
+const OFF = "initial";
+
+export const STRETCH_CONSTANT_CSS =
+  ":root{--ly-stretch:-webkit-fill-available}@supports (width:-moz-available){:root{--ly-stretch:-moz-available}}@supports (width:stretch){:root{--ly-stretch:stretch}}";
+
+function hasOverflow(display: StyleRuleGroups["display"]): { x: boolean; y: boolean } {
+  return {
+    x: display?.overflow !== undefined || display?.overflowX !== undefined,
+    y: display?.overflow !== undefined || display?.overflowY !== undefined,
+  };
+}
+
+export function cpcTransform(input: CompileNodeStyleInput, ir: NodeStyleIR): NodeStyleIR {
+  const { node } = input;
+  const parent = input.ancestors.at(-1);
+  const parentGrid = input.parentFlowDisplay === "grid" && parent !== undefined && parent.layoutMode !== "free";
+  if ((node.styleRules?.length ?? 0) === 0 && !(parentGrid && parent?.styleRules?.length)) return ir;
+  const element = { tag: node.tag, customProgress: node.tag === "progress" && getProgressVariant(node) === "custom" };
+  const inactive = computeInactiveStyling(node, input.ancestors);
+  const inactiveIds = new Set(inactive.rules.map((entry) => entry.ruleId));
+  const statics: Statics = { defaultHasFlexChild: node.flexChild !== undefined, defaultHasFlowLayout: node.flowLayout !== undefined, parentGrid };
+  const layers: Layer[] = [];
+  // Parent Grid layers (child-side, gated on the parent's states — production's own gates).
+  if (parentGrid && parent) {
+    const parentElement = { tag: parent.tag, customProgress: parent.tag === "progress" && getProgressVariant(parent) === "custom" };
+    const parentClass = input.classFor(parent.id);
+    const parentInactive = computeInactiveStyling(parent, input.ancestors.slice(0, -1));
+    const inactiveParent = new Set(parentInactive.rules.map((entry) => entry.ruleId));
+    for (const authored of orderedRules(parent.styleRules ?? [])) {
+      if (authored.target !== "element" || isDefaultCondition(authored.condition) || inactiveParent.has(authored.id)) continue;
+      const groups = activeRuleGroups(authored, parentInactive);
+      if (!changesGridItemAlignment(groups)) continue;
+      const gates: StyleExclusion[] = [];
+      const selfAtoms = authored.condition.self ?? [];
+      if (selfAtoms.length > 0 && parentClass)
+        gates.push({ conditions: [], ancestor: { className: parentClass, condition: selfAtoms.map((atom) => atomSelector(atom, input.surface, parentElement)).join("") } });
+      if (authored.condition.ancestor) {
+        const resolved = resolveAncestorScope(authored.condition.ancestor.scope, input.ancestors.slice(0, -1));
+        const className = resolved ? input.classFor(resolved.id) : undefined;
+        if (!resolved || !className) continue;
+        gates.push({
+          conditions: [],
+          ancestor: {
+            className,
+            condition: atomSelector(authored.condition.ancestor.atom, input.surface, { tag: resolved.tag, customProgress: resolved.tag === "progress" && getProgressVariant(resolved) === "custom" }),
+          },
+        });
+      }
+      if (gates.length === 0) continue;
+      layers.push({
+        match: (rule) => rule.bucket === STYLE_BUCKET.ancestor && !rule.selector.conditions?.length && sameJson(rule.selector.requires, gates) && !rule.selector.exclusions,
+        create: () => ({ bucket: STYLE_BUCKET.ancestor, tier: 1, selector: { subject: input.nodeClass, requires: gates }, declarations: [] }),
+        contribution: parentContribution(groups),
+      });
+    }
+  }
+  // Own Element rules, in emission order.
+  for (const rule of orderedRules(node.styleRules ?? [])) {
+    if (rule.target !== "element" || inactiveIds.has(rule.id) || isDefaultCondition(rule.condition)) continue;
+    const conditions = (rule.condition.self ?? []).map((atom) => atomSelector(atom, input.surface, element));
+    let ancestor: { className: string; condition: string } | undefined;
+    if (rule.condition.ancestor) {
+      const resolved = resolveAncestorScope(rule.condition.ancestor.scope, input.ancestors);
+      const className = resolved ? input.classFor(resolved.id) : undefined;
+      if (!resolved || !className) continue;
+      ancestor = {
+        className,
+        condition: atomSelector(rule.condition.ancestor.atom, input.surface, { tag: resolved.tag, customProgress: resolved.tag === "progress" && getProgressVariant(resolved) === "custom" }),
+      };
+    }
+    const bucket = conditionBucket(rule.condition);
+    const groups = activeRuleGroups(rule, inactive);
+    layers.push({
+      match: (ir) =>
+        ir.bucket === bucket &&
+        !ir.selector.chain &&
+        !ir.selector.pseudoElement &&
+        !ir.selector.descendants &&
+        !ir.selector.requires &&
+        !ir.selector.exclusions &&
+        !ir.selector.exclusionGroups &&
+        sameJson(ir.selector.conditions ?? [], conditions) &&
+        sameJson(ir.selector.ancestor, ancestor),
+      create: () => ({ bucket, tier: 1, selector: { subject: input.nodeClass, conditions, ...(ancestor ? { ancestor } : {}) }, declarations: [] }),
+      contribution: groupsContribution(groups, statics),
+      groups,
+    });
+  }
+  if (layers.length < 2) return ir;
+  // The line clamp joins the overflow slots (its sources and display carriers are overflow authors).
+  const ownGroups = layers.flatMap((layer) => (layer.groups ? [layer.groups] : []));
+  const clamp = node.typography?.lineClamp !== undefined || ownGroups.some((groups) => groups.typography?.lineClamp !== undefined);
+  const clampAuthor = (layer: Layer) =>
+    clamp && layer.groups !== undefined && (layer.groups.typography?.lineClamp !== undefined || layer.groups.display?.display !== undefined);
+  const effCtx = { flexRec: !statics.defaultHasFlexChild, flowRec: !statics.defaultHasFlowLayout, clamp };
+  const horizontal = isHorizontalWritingMode(node, input.ancestors);
+  const contested: { slot: CpcSlot; efs: string[] }[] = [];
+  for (const slot of cpcSlots(horizontal)) {
+    const efs = [...new Set(slot.fields.flatMap((field) => effectiveFieldsOf(field, effCtx)))].sort((a, b) => (FIELD_ORDER.get(a) ?? 0) - (FIELD_ORDER.get(b) ?? 0));
+    const overflowSlot = slot.kind !== "single";
+    const authors = layers.filter((layer) => efs.some((id) => layer.contribution.has(id)) || (overflowSlot && clampAuthor(layer)));
+    if (authors.length >= 2) contested.push({ slot, efs });
+  }
+  if (contested.length === 0) return ir;
+  cpcStats.engaged += 1;
+  const clampHandled = clamp && contested.some(({ slot }) => slot.kind !== "single");
+  // Kinds present per effective field.
+  const defaults = defaultContribution(node, parent, statics);
+  const needed = [...new Set(contested.flatMap(({ efs }) => efs))].filter((id) => (id !== "clx" && id !== "cly") || clampHandled);
+  const states = new Map<string, EFState>();
+  for (const id of needed) {
+    const def = FIELD_BY_ID.get(id);
+    if (!def) continue;
+    const kinds: Kind[] = [];
+    const add = (raw: Raw) => {
+      const kind = kindOf(def, raw);
+      if (!kinds.some((existing) => existing.id === kind.id)) kinds.push(kind);
+    };
+    add(defaults.get(id) ?? UNSET);
+    for (const layer of layers) if (layer.contribution.has(id)) add(layer.contribution.get(id));
+    if ((id === "clx" || id === "cly") && clampHandled) kinds.push({ id: "von", opaque: false, rep: "on" });
+    states.set(id, { def, kinds });
+  }
+  // Evaluation: the production recipe + base declarations of the realized element.
+  const base = withoutClamp({ ...node, styleRules: [] });
+  const groupContext: Parameters<typeof compileBaseDeclarations>[3] = {
+    parentLayoutMode: input.parentLayoutMode,
+    isPreview: input.surface !== "design",
+    counterIdentifiers: input.counterIdentifiers,
+  };
+  const silent = () => undefined;
+  const evaluate = (assign: Map<string, Raw>) => {
+    const realized = realize(base, parent, assign);
+    const parentGridItems = parentGrid && realized.parent ? parentGridItemAlignmentOf(realized.parent) : undefined;
+    const context = {
+      parentLayoutMode: input.parentLayoutMode,
+      parentFlowDisplay: input.parentFlowDisplay,
+      ...(parentGridItems ? { parentGridItems } : {}),
+      isPreview: input.surface !== "design",
+    };
+    const recipe = resolveNodeStyleRecipe(realized.node, context);
+    const beneath = [...(RESET_BENEATH[realized.node.tag] ?? []), ...recipe.defaults.flatMap((id) => getDocumentDefaultStyle(id).declarations)];
+    const defaults = beneath.map(([property, text]): CssDeclaration => [`${DEFAULT_MARK}${property}`, text]);
+    return [...compileBaseDeclarations(realized.node, realized.parent, recipe.style, groupContext, silent), ...defaults];
+  };
+  // The tabulation depends on the element's recipe inputs, never on its identity: ids are left out of the key so
+  // identical elements share one tabulation (a production design would key on a declared geometry signature).
+  const cacheKey = JSON.stringify([{ ...base, id: undefined, htmlId: undefined }, parent ? { ...parent, id: undefined, htmlId: undefined, children: undefined, styleRules: undefined } : null, input.parentLayoutMode, input.parentFlowDisplay, input.surface, horizontal]);
+  // Derived declarations.
+  const derived: CssDeclaration[] = [];
+  const intermediates: CssDeclaration[] = [];
+  const emitted = new Map<string, string>();
+  let counter = 0;
+  const guardOf = (ef: EFState, k: number) => (ef.def.id === "clx" || ef.def.id === "cly" ? `--ly-${ef.def.abbr}` : `--ly-${ef.def.abbr}-${k}`);
+  const render = (template: string | undefined, slot: CpcSlot) => {
+    if (template === REVERT) throw new Error("revert can only be a final fallback");
+    const value = template ?? slot.initial;
+    // The size keyword only: `stretch` is also an alignment keyword (justify-items / align-self…), valid everywhere.
+    if (value === "stretch" && SIZE_PROPERTIES.has(slot.print)) {
+      cpcStats.stretchUsed = true;
+      return "var(--ly-stretch)";
+    }
+    return value;
+  };
+  const emit = (tree: Tree, efs: readonly EFState[], slot: CpcSlot): string => {
+    if ("leaf" in tree) return render(tree.leaf, slot);
+    const memo = JSON.stringify([efs.map((ef) => ef.def.id), tree, slot.initial]);
+    const known = emitted.get(memo);
+    if (known) return known;
+    const ef = efs[tree.field];
+    const elseText = emit(tree.children[0], efs, slot);
+    let text = elseText;
+    for (let k = tree.children.length - 1; k >= 1; k -= 1) {
+      const child = emit(tree.children[k], efs, slot);
+      if (child === elseText) continue;
+      const name = `--ly-t${counter++}`;
+      intermediates.push([`${CP}${name.slice(5)}`, `var(${guardOf(ef, k)}) ${child}`]);
+      text = `var(${name}, ${text})`;
+    }
+    emitted.set(memo, text);
+    return text;
+  };
+  const readZero = new Set<string>();
+  const clampNegated = new Set<string>();
+  const hasRevert = (tree: Tree): boolean => ("leaf" in tree ? tree.leaf === REVERT : tree.children.some(hasRevert));
+  /**
+   * A priority chain for a tree with revert leaves: guarded entries (first holding one wins) and whether the
+   * chain is total. Revert leaves add no entry (fall through to the final `revert`); a kind-0 branch is
+   * guarded by its own one-hot toggle only when a toggled sibling can fall through.
+   */
+  type Entry = { guards: string[]; text: string };
+  const chain = (tree: Tree, efs: readonly EFState[], slot: CpcSlot): { entries: Entry[]; total: boolean } => {
+    if ("leaf" in tree) return tree.leaf === REVERT ? { entries: [], total: false } : { entries: [{ guards: [], text: render(tree.leaf, slot) }], total: true };
+    const ef = efs[tree.field];
+    const entries: Entry[] = [];
+    let toggledTotal = true;
+    for (let k = 1; k < tree.children.length; k += 1) {
+      const sub = chain(tree.children[k], efs, slot);
+      toggledTotal &&= sub.total;
+      entries.push(...sub.entries.map((entry) => ({ guards: [guardOf(ef, k), ...entry.guards], text: entry.text })));
+    }
+    const zero = chain(tree.children[0], efs, slot);
+    if (toggledTotal) entries.push(...zero.entries);
+    else {
+      // A clamp toggle's complement is composed from the complemented stamps (De Morgan).
+      const clamp = ef.def.id === "clx" || ef.def.id === "cly";
+      if (clamp) clampNegated.add(ef.def.id === "clx" ? "x" : "y");
+      else readZero.add(ef.def.id);
+      const guard = clamp ? `--ly-${ef.def.abbr}n` : `--ly-${ef.def.abbr}-0`;
+      entries.push(...zero.entries.map((entry) => ({ guards: [guard, ...entry.guards], text: entry.text })));
+    }
+    return { entries, total: toggledTotal && zero.total };
+  };
+  const emitChain = (tree: Tree, efs: readonly EFState[], slot: CpcSlot): string => {
+    const { entries } = chain(tree, efs, slot);
+    let text = "revert";
+    for (const entry of [...entries].reverse()) {
+      if (entry.guards.length === 0) {
+        text = entry.text;
+        continue;
+      }
+      const name = `--ly-t${counter++}`;
+      intermediates.push([`${CP}${name.slice(5)}`, `${entry.guards.map((guard) => `var(${guard})`).join(" ")} ${entry.text}`]);
+      text = `var(${name}, ${text})`;
+    }
+    return text;
+  };
+  const read = new Set<string>();
+  for (const { slot, efs } of contested) {
+    const efStates = efs.flatMap((id) => {
+      const state = states.get(id);
+      return state ? [state] : [];
+    });
+    const tree = tabulate(slot, efStates, evaluate, cacheKey);
+    const collect = (t: Tree) => {
+      if ("leaf" in t) return;
+      read.add(efStates[t.field].def.id);
+      t.children.forEach(collect);
+    };
+    collect(tree);
+    derived.push([slot.print, hasRevert(tree) ? emitChain(tree, efStates, slot) : emit(tree, efStates, slot)]);
+  }
+  // A value variable is declared only where a derived text reads it.
+  const texts = [...derived, ...intermediates].map(([, value]) => value).join(" ");
+  const valueRead = new Set(needed.filter((id) => {
+    const def = FIELD_BY_ID.get(id);
+    return def !== undefined && texts.includes(`var(--ly-${def.abbr})`);
+  }));
+  // Field declarations of one contributor.
+  const fieldDeclarations = (contribution: Contribution, isDefault: boolean): CssDeclaration[] => {
+    const out: CssDeclaration[] = [];
+    for (const id of needed) {
+      const state = states.get(id);
+      if (!state || id === "clx" || id === "cly" || (!read.has(id) && !valueRead.has(id))) continue;
+      if (!contribution.has(id) && !isDefault) continue;
+      const raw = contribution.get(id) ?? UNSET;
+      const kind = kindOf(state.def, raw);
+      const k = state.kinds.findIndex((entry) => entry.id === kind.id);
+      if (valueRead.has(id)) {
+        if (kind.opaque) out.push([`${CP}${state.def.abbr}`, textOf(state.def, raw)]);
+        else if (isDefault) out.push([`${CP}${state.def.abbr}`, OFF]);
+      }
+      if (read.has(id)) for (let kk = readZero.has(id) ? 0 : 1; kk < state.kinds.length; kk += 1) out.push([`${CP}${state.def.abbr}-${kk}`, kk === k ? ON : OFF]);
+    }
+    return out;
+  };
+  // Clamp stamps.
+  const clampStamps = (groups: StyleRuleGroups | undefined, isDefault: boolean): CssDeclaration[] => {
+    if (!clampHandled) return [];
+    const stamps = clampStampsOnly(groups, isDefault);
+    if (clampNegated.size === 0) return stamps;
+    return stamps.flatMap(([name, value]): CssDeclaration[] => [[name, value], [`${name}-n`, value === ON ? OFF : ON]]);
+  };
+  const clampStampsOnly = (groups: StyleRuleGroups | undefined, isDefault: boolean): CssDeclaration[] => {
+    const out: CssDeclaration[] = [];
+    const display = isDefault ? node.display : groups?.display;
+    const lineClamp = isDefault ? node.typography?.lineClamp : groups?.typography?.lineClamp;
+    const axes = hasOverflow(display);
+    const source = lineClamp !== undefined;
+    const nonAuthoring = source && !axes.x && !axes.y;
+    if (isDefault) {
+      out.push([`${CP}cnax`, nonAuthoring ? ON : OFF], [`${CP}cnay`, nonAuthoring ? ON : OFF], [`${CP}cany`, nonAuthoring ? ON : OFF]);
+      out.push([`${CP}cwx`, ON], [`${CP}cwy`, ON], [`${CP}dblk`, display?.display === undefined || display.display === "block" ? ON : OFF]);
+      return out;
+    }
+    // An overflow author is above every lower clamp event on its axes (non-authoring source, display winner).
+    if (axes.x) out.push([`${CP}cnax`, OFF], [`${CP}cwx`, OFF]);
+    if (axes.y) out.push([`${CP}cnay`, OFF], [`${CP}cwy`, OFF]);
+    if (nonAuthoring) out.push([`${CP}cnax`, ON], [`${CP}cnay`, ON], [`${CP}cany`, ON]);
+    if (display?.display !== undefined) out.push([`${CP}cwx`, ON], [`${CP}cwy`, ON], [`${CP}dblk`, display.display === "block" ? ON : OFF]);
+    return out;
+  };
+  if (clampHandled)
+    for (const axis of ["x", "y"])
+      intermediates.push(
+        [`${CP}cl${axis}`, `var(--ly-dblk) var(--ly-cl${axis}1)`],
+        [`${CP}cl${axis}1`, `var(--ly-cna${axis}, var(--ly-cl${axis}2))`],
+        [`${CP}cl${axis}2`, `var(--ly-cany) var(--ly-cw${axis})`],
+      );
+  for (const axis of clampNegated)
+    intermediates.push(
+      [`${CP}cl${axis}n`, `var(--ly-dblk-n, var(--ly-cl${axis}n1))`],
+      [`${CP}cl${axis}n1`, `var(--ly-cna${axis}-n) var(--ly-cl${axis}n2)`],
+      [`${CP}cl${axis}n2`, `var(--ly-cany-n, var(--ly-cw${axis}-n))`],
+    );
+  // Rewrite the IR: strip every contested property from the element's own rules, add the declarations.
+  const stripped = new Set(contested.flatMap(({ slot }) => [...slot.names, slot.print, ...(slot.kind !== "single" ? ["overflow", "overflow-x", "overflow-y"] : [])]));
+  const isOwnSubject = (rule: StyleIrRule) => rule.selector.subject === input.nodeClass && !rule.selector.chain && !rule.selector.pseudoElement && !rule.selector.descendants;
+  const rules: StyleIrRule[] = ir.rules.map((rule) => (isOwnSubject(rule) ? { ...rule, declarations: rule.declarations.filter(([property]) => !stripped.has(property)) } : rule));
+  // Two layers can share a selector (e.g. a Parent and a Container condition resolving to the same ancestor):
+  // then the IR rule a selector matches no longer identifies the layer, so every layer gets its own rule,
+  // appended in emission order (CPC rules only cascade among themselves: production rules keep no contested
+  // property). A production compiler writes the variables into the authored rule's own output instead.
+  const selectorKeys = layers.map((layer) => JSON.stringify(layer.create()));
+  // Likewise when a layer has no rule of its own to carry them (an appended rule would outrank later layers).
+  const ambiguous = new Set(selectorKeys).size !== selectorKeys.length || layers.some((layer) => !rules.some((rule) => isOwnSubject(rule) && layer.match(rule)));
+  if (input.only !== "base")
+    for (const layer of layers) {
+      const declarations = [...fieldDeclarations(layer.contribution, false), ...clampStamps(layer.groups, false)];
+      if (declarations.length === 0) continue;
+      let target = ambiguous ? undefined : rules.find((rule) => isOwnSubject(rule) && layer.match(rule));
+      if (!target) {
+        target = layer.create();
+        rules.push(target);
+      }
+      target.declarations = [...target.declarations, ...declarations];
+    }
+  // The derived rule (Default's fields, intermediates, derived declarations): base bucket, after the base rule.
+  if (input.only !== "base") {
+    const declarations = [...fieldDeclarations(defaults, true), ...clampStamps(undefined, true), ...intermediates, ...derived];
+    rules.push({ bucket: STYLE_BUCKET.base, tier: 1, selector: { subject: input.nodeClass }, declarations });
+  }
+  return { ...ir, rules: rules.filter((rule) => rule.declarations.length > 0) };
+}

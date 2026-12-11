@@ -1,0 +1,213 @@
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+/*
+ * BC-17.7.E.2 browser conformance: production (E.1.2 compiler) vs the CPC prototype, same DOM, same state.
+ * 1. Design sheets with forced-state selectors (data-ly-force) over every world of each force group (all
+ *    subsets up to 7 atoms; empty + singles + seeded random subsets beyond).
+ * 2. Preview sheets and exported pages with NATIVE conditions (pointer hover / press, focus, checkbox click).
+ * Each read swaps the sheet text (production, then CPC) and compares computed styles and geometry.
+ */
+const DIR = path.join("zze2", "out", "conf");
+const OUT = path.join("zze2", "out", "conformance");
+const DOCS = ["cases", "nested", "pd1", "reset", "fourRule", "stressRealistic", "stressPathological"];
+/**
+ * Differences where production (E.1.2) is the one that departs from the merged element (adjudicated against the
+ * simulator's merged model, which agrees with CPC): PD-1 — a correction restores a property to its CSS initial
+ * value, overriding the element's document default (paragraph max-width 65ch = 520px at 16px).
+ */
+const PD1_TRIGGER = /^(.*): ([\w-]+)\.max-width: production none \/ cpc [\d.]+px$/;
+/** Lines of the same read (world / native label) and element as a PD-1 trigger: the trigger and its size consequences. */
+const PD1_CONSEQUENCE = /^(w|h|width|height|inline-size|block-size)$/;
+const classify = (lines: string[]) => {
+  const triggered = new Set(lines.flatMap((line) => {
+    const match = PD1_TRIGGER.exec(line);
+    return match ? [`${match[1]}|${match[2]}`] : [];
+  }));
+  const isDefect = (line: string) => {
+    const match = /^(.*): ([\w-]+)\.([\w-]+): /.exec(line);
+    return match !== null && triggered.has(`${match[1]}|${match[2]}`) && (match[3] === "max-width" || PD1_CONSEQUENCE.test(match[3]));
+  };
+  return { defects: lines.filter(isDefect), failures: lines.filter((line) => !isDefect(line)) };
+};
+const PROPS = ["display", "width", "height", "min-width", "max-width", "min-height", "max-height", "inline-size", "block-size", "aspect-ratio", "flex-grow", "flex-shrink", "flex-basis", "order", "align-self", "justify-self", "grid-column-start", "grid-column-end", "grid-row-start", "grid-row-end", "grid-template-columns", "grid-template-rows", "justify-items", "align-items", "column-gap", "row-gap", "overflow-x", "overflow-y", "-webkit-line-clamp", "-webkit-box-orient", "writing-mode"];
+const read = (file: string) => fs.readFileSync(path.join(DIR, file), "utf8");
+
+interface Group {
+  atoms: { id: string; atom: string }[];
+}
+type Snapshot = Record<string, Record<string, string | number>>;
+
+async function snapshot(page: Page, idAttr: string): Promise<Snapshot> {
+  return page.evaluate(
+    ({ props, idAttr }) => {
+      const out: Record<string, Record<string, string | number>> = {};
+      const root = document.body.getBoundingClientRect();
+      for (const el of Array.from(document.querySelectorAll(`[${idAttr}]`))) {
+        const style = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        const row: Record<string, string | number> = { x: Math.round((rect.x - root.x) * 100) / 100, y: Math.round((rect.y - root.y) * 100) / 100, w: Math.round(rect.width * 100) / 100, h: Math.round(rect.height * 100) / 100 };
+        for (const prop of props) row[prop] = style.getPropertyValue(prop);
+        out[el.getAttribute(idAttr) ?? "?"] = row;
+      }
+      return out;
+    },
+    { props: PROPS, idAttr },
+  );
+}
+
+const setSheet = (page: Page, css: string) =>
+  page.evaluate(async (text) => {
+    const style = document.getElementById("zz-sheet");
+    if (style) style.textContent = text;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, css);
+
+function diff(a: Snapshot, b: Snapshot): string[] {
+  const out: string[] = [];
+  for (const id of Object.keys(a))
+    for (const key of Object.keys(a[id])) if (a[id][key] !== b[id]?.[key]) out.push(`${id}.${key}: production ${a[id][key]} / cpc ${b[id]?.[key]}`);
+  return out;
+}
+
+function masks(n: number, count: number): number[] {
+  if (n <= 7) return Array.from({ length: 1 << n }, (_, mask) => mask);
+  const out = [0, ...Array.from({ length: n }, (_, bit) => 1 << bit)];
+  let seed = 1234567;
+  while (out.length < count) {
+    let mask = 0;
+    for (let bit = 0; bit < n; bit += 1) {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      if (seed / 2147483648 < 0.35) mask |= 1 << bit;
+    }
+    out.push(mask);
+  }
+  return out;
+}
+
+test("CPC conformance with production", async ({ page, browserName }) => {
+  test.setTimeout(1_800_000);
+  const report: Record<string, unknown> = { engine: browserName, version: page.context().browser()?.version() };
+  let failures = 0;
+  for (const name of DOCS) {
+    const meta: { dom: string; groups: Group[] } = JSON.parse(read(`${name}.json`));
+    const entry: Record<string, unknown> = {};
+    // 1. Design, forced states.
+    {
+      const production = read(`${name}.production.design.css`);
+      const cpc = read(`${name}.cpc.design.css`);
+      await page.setContent(`<!doctype html><html><head><style id="zz-sheet"></style></head><body style="margin:0">${meta.dom}</body></html>`);
+      const perGroup = meta.groups.map((group) => masks(group.atoms.length, 160));
+      const worlds = Math.max(...perGroup.map((list) => list.length));
+      const diffs: string[] = [];
+      for (let w = 0; w < worlds; w += 1) {
+        const force: Record<string, string[]> = {};
+        meta.groups.forEach((group, g) => {
+          const mask = perGroup[g][w % perGroup[g].length];
+          group.atoms.forEach(({ id, atom }, bit) => {
+            if (mask & (1 << bit)) (force[id] ??= []).push(atom);
+          });
+        });
+        await page.evaluate((map) => {
+          for (const el of Array.from(document.querySelectorAll("[data-ly-force]"))) el.removeAttribute("data-ly-force");
+          for (const [id, atoms] of Object.entries(map)) document.querySelector(`[data-zz-id="${id}"]`)?.setAttribute("data-ly-force", atoms.join(" "));
+        }, force);
+        await setSheet(page, production);
+        const a = await snapshot(page, "data-zz-id");
+        await setSheet(page, cpc);
+        const b = await snapshot(page, "data-zz-id");
+        for (const line of diff(a, b)) diffs.push(`world ${JSON.stringify(force)}: ${line}`);
+      }
+      entry.designWorlds = worlds;
+      entry.designElements = (meta.dom.match(/data-zz-id=/g) ?? []).length;
+      const designSplit = classify(diffs);
+      entry.designDiffs = designSplit.failures.slice(0, 40);
+      entry.designDiffCount = designSplit.failures.length;
+      entry.designProductionDefects = designSplit.defects.length;
+      entry.designProductionDefectSamples = designSplit.defects.slice(0, 4);
+      failures += designSplit.failures.length;
+    }
+    // 2. Preview (native selectors on the plain DOM) and Export (exported HTML), native conditions.
+    for (const surface of ["preview", "export"] as const) {
+      const production = read(`${name}.production.${surface}.css`);
+      const cpc = read(`${name}.cpc.${surface}.css`);
+      const idAttr = surface === "export" ? "id" : "data-zz-id";
+      const body = surface === "export" ? read(`${name}.production.export.html`).replace(/<link[^>]*>/g, '<style id="zz-sheet"></style>') : `<!doctype html><html><head><style id="zz-sheet"></style></head><body style="margin:0">${meta.dom}</body></html>`;
+      expect(read(`${name}.cpc.export.html`), "export HTML is identical").toBe(read(`${name}.production.export.html`));
+      await page.setContent(body);
+      await page.mouse.move(0, 0);
+      const targets = [...new Set(meta.groups.flatMap((group) => group.atoms.map((atom) => atom.id)))].slice(0, 40);
+      const diffs: string[] = [];
+      let reads = 0;
+      // Native state can be re-evaluated lazily after a sheet swap (WebKit hover/active): a read is kept only when
+      // production read before and after the CPC read agree; otherwise it is retried, then counted as unstable.
+      let unstable = 0;
+      const compare = async (label: string) => {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          await setSheet(page, production);
+          const a = await snapshot(page, idAttr);
+          await setSheet(page, cpc);
+          const b = await snapshot(page, idAttr);
+          await setSheet(page, production);
+          const again = await snapshot(page, idAttr);
+          if (diff(a, again).length > 0) continue;
+          reads += 1;
+          for (const line of diff(a, b)) diffs.push(`${label}: ${line}`);
+          return;
+        }
+        unstable += 1;
+        unstableLabels.push(label);
+      };
+      const unstableLabels: string[] = [];
+      await setSheet(page, production);
+      await compare("rest");
+      for (const id of targets) {
+        const locator = page.locator(`[${idAttr}="${id}"]`).first();
+        if ((await locator.count()) === 0) continue;
+        await setSheet(page, production);
+        const box = await locator.boundingBox();
+        if (!box || box.width < 1 || box.height < 1) continue;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await compare(`hover ${id}`);
+        await page.mouse.down();
+        await compare(`press ${id}`);
+        await page.mouse.up();
+        await page.mouse.move(0, 0);
+        await locator.evaluate((el) => (el instanceof HTMLElement ? el.focus() : undefined));
+        await compare(`focus ${id}`);
+        if ((await locator.evaluate((el) => el instanceof HTMLInputElement && el.type === "checkbox")) === true) {
+          await locator.evaluate((el) => {
+            if (el instanceof HTMLInputElement) el.checked = !el.checked;
+          });
+          await compare(`checked ${id}`);
+          await locator.evaluate((el) => {
+            if (el instanceof HTMLInputElement) {
+              el.checked = !el.checked;
+              el.disabled = true;
+            }
+          });
+          await compare(`disabled ${id}`);
+          await locator.evaluate((el) => {
+            if (el instanceof HTMLInputElement) el.disabled = false;
+          });
+        }
+        await locator.evaluate((el) => (el instanceof HTMLElement ? el.blur() : undefined));
+      }
+      entry[`${surface}Reads`] = reads;
+      entry[`${surface}Unstable`] = unstable;
+      entry[`${surface}UnstableLabels`] = unstableLabels;
+      const split = classify(diffs);
+      entry[`${surface}Diffs`] = split.failures.slice(0, 40);
+      entry[`${surface}DiffCount`] = split.failures.length;
+      entry[`${surface}ProductionDefects`] = split.defects.length;
+      entry[`${surface}ProductionDefectSamples`] = split.defects.slice(0, 4);
+      failures += split.failures.length;
+    }
+    report[name] = entry;
+  }
+  report.failures = failures;
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, `${browserName}.json`), JSON.stringify(report, null, 1));
+  expect(failures).toBe(0);
+});

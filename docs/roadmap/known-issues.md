@@ -45,3 +45,24 @@ its report.
   specs do) instead of its accessible name.
 - **Scope:** small; one spec.
 
+### A conditional-cascade correction overrides an element's document default (PD-1)
+
+- **Found:** BC-17.7.E.2, 2026-12-11
+  (`docs/reports/BC-17.7.E.2-Prototype-and-Correctness-Evidence.txt`,
+  three-engine conformance; evidence `docs/reports/BC-17.7.E.2-evidence/browser/`).
+- **What happens:** when an E.1.x correction restores a property to its
+  Default value, it prints the CSS initial value instead of what lies beneath
+  (the element's document default). Example: a rule-less paragraph in a Grid
+  whose Hover centres its items and whose Focus-within sets them back to
+  stretch. Under Focus-within the paragraph gets `max-width: none` and fills
+  its 640 px column, instead of keeping its 65ch measure (520 px; 560.625 px
+  in the exported font). Same in Chromium, Firefox and WebKit, in Design,
+  Preview and Export (natively reachable by focusing a button in the grid).
+- **Impact:** a visible width difference from the merged element in that
+  combination of parent states; any property with a document default can be
+  affected the same way.
+- **Suggested fix:** take the "restore" value from what lies beneath (document
+  default / base reset), not from the CSS initial value. The custom-property
+  composition proposed in BC-17.7.E.2 does this by construction; owner
+  decision E2-OD-1 decides whether the change ships with it.
+- **Scope:** compiler only (geometryCascadeResolution corrections).

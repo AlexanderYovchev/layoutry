@@ -1,0 +1,51 @@
+// @vitest-environment node
+/* BC-17.7.E.2: frozen fixtures under CPC — which elements engage, and whether exports stay byte-identical. */
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { expect, it, vi } from "vitest";
+import { compileDocumentSheet } from "@/features/canvas/styling/documentStyleCompiler";
+import { exportHtmlCss } from "@/features/export/utils/exportHtmlCss";
+import { parseProjectFile } from "@/features/project/utils/parseProjectFile";
+import { cpcStats, cpcTransform, finishCss, STRETCH_CONSTANT_CSS } from "./cpc";
+import { zzHook } from "./zzHook";
+
+const CPC = process.env.ZZ_IMPL === "cpc";
+if (CPC) zzHook.wrap = cpcTransform;
+vi.mock("@/features/canvas/styling/geometryCascadeResolution", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/features/canvas/styling/geometryCascadeResolution")>();
+  return process.env.ZZ_IMPL === "cpc" ? { ...original, resolveGeometryCascade: () => [] } : original;
+});
+vi.mock("@/features/canvas/styling/compileNodeStyle", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/features/canvas/styling/compileNodeStyle")>();
+  const { zzHook } = await import("./zzHook");
+  return {
+    ...original,
+    compileNodeStyle: (input: Parameters<typeof original.compileNodeStyle>[0]) => {
+      const ir = original.compileNodeStyle(input);
+      return zzHook.wrap ? zzHook.wrap(input, ir) : ir;
+    },
+  };
+});
+
+it("frozen fixtures", () => {
+  const dir = path.join(process.cwd(), "test", "fixtures", "persistence");
+  const out: Record<string, unknown> = {};
+  for (const name of readdirSync(dir).filter((file) => file.endsWith(".layoutry"))) {
+    const parsed = parseProjectFile(readFileSync(path.join(dir, name), "utf8"));
+    if (!parsed.ok) {
+      out[name] = { parse: parsed.error.message };
+      continue;
+    }
+    cpcStats.engaged = 0;
+    cpcStats.stretchUsed = false;
+    const exported = exportHtmlCss(parsed.project.document, { mode: "separate" });
+    const css = exported.files.find((file) => file.path.endsWith(".css"))?.content ?? "";
+    const html = exported.files.find((file) => file.path.endsWith(".html"))?.content ?? "";
+    const design = compileDocumentSheet(parsed.project.document, "design");
+    // The stretch constant is only needed where a derived declaration reads it.
+    const finish = (text: string) => (CPC && text.includes("zzv-ly-") ? `${text.includes("var(--ly-stretch)") || finishCss(text).includes("var(--ly-stretch)") ? `${STRETCH_CONSTANT_CSS}\n` : ""}${finishCss(text)}` : text);
+    out[name] = { engagedCompiles: cpcStats.engaged, exportCss: finish(css), exportHtml: html, design: finish(design) };
+  }
+  writeFileSync(process.env.ZZ_OUT ?? "zze2/out/frozen.json", JSON.stringify(out));
+  expect(Object.keys(out).length).toBeGreaterThan(0);
+});

@@ -1,0 +1,41 @@
+BC-17.7.E.2 evidence — MANIFEST (2026-12-11)
+Privacy (OD-C12-1): no local paths, user names, e-mail addresses or secrets (scanned before
+writing this manifest). Baseline "production" = 0a5de26 (BC-17.7.E.1.2 committed); "cpc" = the
+same compiler with the E.1.1 enumeration switched off and the CPC prototype wrapped around
+compileNodeStyle (Vitest mocks). Prototype and harness sources are scratch files kept as .txt
+(they were never part of the test suite and have been removed from the tree). Browsers:
+Chromium 149.0.7827.55, Firefox 151.0, WebKit 26.5 (Playwright, scratch config below).
+
+playwright.zze2.config.ts.txt   scratch Playwright config (3 engines, no web server)
+
+prototype/                      the prototype (cpc.ts), the CSS-variables evaluator used by the
+                                simulator, and the mock hook
+simulator/                      cpcSimulator.test.ts.txt (22 cases, every world, model = merged
+                                element), simulator-run.txt (22 / 22 passed),
+                                sim-cases.json (the 20 assertExact cases, reused by the browser)
+probes/                         M01–M21 mechanism probes: cases.ts.txt, probes.spec.ts.txt,
+                                {chromium,firefox,webkit}.json (86 pass / 0 fail / 8 info each)
+browser/                        three-engine conformance, production vs CPC on the same DOM:
+                                cpcConformanceGen.test.ts.txt (page generator),
+                                conformance.spec.ts.txt, {chromium,firefox,webkit}.json
+                                (0 failures; PD-1 differences classified and counted)
+samples/                        generated CSS of small documents, both implementations,
+                                Design and Export (*.css.txt) — real CPC output
+fixtures/                       cpcFrozen.test.ts.txt; frozen-summary.txt (13 frozen fixtures,
+                                Export CSS / HTML / Design byte-identical, CPC engaged on 0)
+compile/                        Node measurements: cpcDocHarness.test.ts.txt;
+                                {production,cpc}-{1,2,3}.json (four-rule n1 / n1000, stress
+                                realistic ×1 / ×100, pathological ×1 / ×10: rules, bytes, cold /
+                                full / incremental ms, compiled nodes);
+                                growth-{production,cpc}-{1,2,3}.tsv and growth-summary.tsv;
+                                cpcKindsAdversarial.test.ts.txt, kinds-{production,cpc}.tsv
+browser-perf/                   static-page browser cost: perf.spec.ts.txt,
+                                {chromium,firefox,webkit}.json (5 alternating runs; flush,
+                                paint, state switch, computed reads, export)
+snapshots/                      verbatim copies at the end of E.2:
+  owner-decisions-register.txt  (BC-17.7.1-Owner-Decisions.txt incl. the E.2 addendum)
+  capability-matrix.txt         (BC-17.7.A.1 matrix incl. the terminology correction)
+
+Packaging: a scratch Node script copied the sources and results here, replacing any
+temporary-directory path by <temp> and the repository path by <repo>; the script itself is not
+kept (it contained the path patterns it redacts).

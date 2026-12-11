@@ -163,7 +163,10 @@ within a milestone are scoped and approved when that milestone starts.
     geometry-authoring conditions (owner decision E12-OD-1 pending): a
     reachable 29-layer checkbox measures 240 rules / 146 KB (realistic) to
     2,201 rules / 1.94 MB (placement fields split one per rule); see the
-    E.1.2 Test-and-Performance report.
+    E.1.2 Test-and-Performance report. (Terminology, corrected in
+    BC-17.7.E.2: the growth is polynomial in the number of layers, of degree
+    up to 7, not exponential in it. E12-OD-1 → Option D: see BC-17.7.E.2.
+    These measurements stand as the production baseline.)
 
 - **BC-17.7.D — Advanced sizing, logical properties and resize
   integration** (awaiting external QA review; format 4.5, owner-approved):
@@ -324,8 +327,9 @@ within a milestone are scoped and approved when that milestone starts.
     BC-17.25 to-Default/to-state asymmetry is unchanged.
   Reports: `docs/reports/BC-17.7.E.1.1-*.txt`; evidence
   `docs/reports/BC-17.7.E.1.1-evidence/`.
-- **BC-17.7.E.1.2 — Conditional cascade final corrections** (blocked on owner
-  decision E12-OD-1; format 4.5 unchanged):
+- **BC-17.7.E.1.2 — Conditional cascade final corrections** (committed
+  0a5de26; owner decision E12-OD-1 → Option D, investigated in BC-17.7.E.2;
+  format 4.5 unchanged):
   - E11-OD-1 Option B (owner-approved): legacy limit-only / logical-only state
     rules render the merged element (a state max limit composes with the Flow
     containment; a state None clears a Default max); E-D4 / E11-D4 superseded.
@@ -339,6 +343,29 @@ within a milestone are scoped and approved when that milestone starts.
     re-architect).
   Reports: `docs/reports/BC-17.7.E.1.2-*.txt`; evidence
   `docs/reports/BC-17.7.E.1.2-evidence/`.
+- **BC-17.7.E.2 — Scalable conditional cascade architecture feasibility**
+  (prototype and browser experiments only; production compiler, schemas,
+  migrations and Inspector unchanged; format 4.5; awaiting external
+  architecture QA and explicit implementation authorisation; no Stage F):
+  - Custom-property composition (CPC): each condition layer declares the
+    geometry fields it authors as custom properties in its own rule, the
+    native cascade picks each field's highest active author, and one derived
+    declaration per contested property — tabulated from the production
+    recipe — composes the final value. Only contested properties change;
+    every other element compiles byte-identically (13 frozen fixtures).
+  - Every mandatory contract holds in the simulator (22 exhaustive cases,
+    1,372-config clamp sweep) and in Chromium, Firefox and WebKit (Design
+    forced states, Preview and Export native states), except where production
+    itself departs from the merged element (PD-1, known-issues).
+  - Output is linear in the number of layers (stress element 146 KB → ~4 KB;
+    pathological 1.94 MB → ~5 KB); 100-copy stress document full compile
+    ~5.1 s → ~0.21 s. Not uniformly better: the 1,000-button four-rule
+    fixture's exported CSS is ~27% larger and Chromium's sheet flush ~48%
+    slower there (prototype-only static-page timings).
+  - Open owner decisions E2-OD-1…4 (PD-1 semantics, external CSS beneath a
+    contested property, export readability, implementation authorisation).
+  Reports: `docs/reports/BC-17.7.E.2-*.txt`; evidence
+  `docs/reports/BC-17.7.E.2-evidence/`.
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).

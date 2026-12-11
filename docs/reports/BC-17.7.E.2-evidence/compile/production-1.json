@@ -1,0 +1,137 @@
+{
+ "impl": "production",
+ "label": "production-r1",
+ "runs": 9,
+ "fourRule-n1": {
+  "designRules": 12,
+  "designCssBytes": 2091,
+  "previewRules": 12,
+  "previewCssBytes": 1757,
+  "exportRules": 39,
+  "exportCssBytes": 4288,
+  "coldFirstCompileMs": 13.37,
+  "exportBuildMs": 14.98,
+  "fullCompileMs": {
+   "median": 1.11,
+   "min": 0.92,
+   "max": 5.1
+  },
+  "incrementalMs": {
+   "median": 1,
+   "min": 0.86,
+   "max": 1.85
+  },
+  "incrementalCompiledNodes": 1,
+  "cpcEngagedDuringRun": 0
+ },
+ "fourRule-n1000": {
+  "designRules": 9003,
+  "designCssBytes": 1629489,
+  "previewRules": 9003,
+  "previewCssBytes": 1295489,
+  "exportRules": 8031,
+  "exportCssBytes": 911587,
+  "coldFirstCompileMs": 613.82,
+  "exportBuildMs": 541.96,
+  "fullCompileMs": {
+   "median": 451.82,
+   "min": 428.9,
+   "max": 466.83
+  },
+  "incrementalMs": {
+   "median": 6.73,
+   "min": 6.41,
+   "max": 7.45
+  },
+  "incrementalCompiledNodes": 1,
+  "cpcEngagedDuringRun": 0
+ },
+ "stress-realistic-x1": {
+  "designRules": 278,
+  "designCssBytes": 148630,
+  "previewRules": 278,
+  "previewCssBytes": 83981,
+  "exportRules": 303,
+  "exportCssBytes": 88849,
+  "coldFirstCompileMs": 81.38,
+  "exportBuildMs": 67.9,
+  "fullCompileMs": {
+   "median": 53.45,
+   "min": 49.23,
+   "max": 69.81
+  },
+  "incrementalMs": {
+   "median": 53.81,
+   "min": 50.21,
+   "max": 64.58
+  },
+  "incrementalCompiledNodes": 3,
+  "cpcEngagedDuringRun": 0
+ },
+ "stress-realistic-x100": {
+  "designRules": 27503,
+  "designCssBytes": 14923030,
+  "previewRules": 27503,
+  "previewCssBytes": 8458130,
+  "exportRules": 27231,
+  "exportCssBytes": 8763732,
+  "coldFirstCompileMs": 5120.45,
+  "exportBuildMs": 5238.22,
+  "fullCompileMs": {
+   "median": 5152.61,
+   "min": 4987.87,
+   "max": 5449.01
+  },
+  "incrementalMs": {
+   "median": 75.76,
+   "min": 69.82,
+   "max": 82.55
+  },
+  "incrementalCompiledNodes": 3,
+  "cpcEngagedDuringRun": 0
+ },
+ "stress-pathological-x1": {
+  "designRules": 2239,
+  "designCssBytes": 1939945,
+  "previewRules": 2239,
+  "previewCssBytes": 1021447,
+  "exportRules": 2264,
+  "exportCssBytes": 1051254,
+  "coldFirstCompileMs": 228.1,
+  "exportBuildMs": 231.77,
+  "fullCompileMs": {
+   "median": 215.82,
+   "min": 206.42,
+   "max": 239.76
+  },
+  "incrementalMs": {
+   "median": 217.62,
+   "min": 208.56,
+   "max": 234.7
+  },
+  "incrementalCompiledNodes": 3,
+  "cpcEngagedDuringRun": 0
+ },
+ "stress-pathological-x10": {
+  "designRules": 22363,
+  "designCssBytes": 19395130,
+  "previewRules": 22363,
+  "previewCssBytes": 10210150,
+  "exportRules": 22361,
+  "exportCssBytes": 10581776,
+  "coldFirstCompileMs": 2149.51,
+  "exportBuildMs": 2307.7,
+  "fullCompileMs": {
+   "median": 2203.84,
+   "min": 2164.61,
+   "max": 2372.62
+  },
+  "incrementalMs": {
+   "median": 251.58,
+   "min": 238.14,
+   "max": 258.96
+  },
+  "incrementalCompiledNodes": 3,
+  "cpcEngagedDuringRun": 0
+ }
+}

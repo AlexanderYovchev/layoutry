@@ -1,0 +1,5 @@
+import type { CompileNodeStyleInput } from "@/features/canvas/styling/compileNodeStyle";
+import type { NodeStyleIR } from "@/features/canvas/styling/styleIr";
+
+/** Harness only: the compileNodeStyle mock calls this wrapper (avoids a mock factory import cycle). */
+export const zzHook: { wrap?: (input: CompileNodeStyleInput, ir: NodeStyleIR) => NodeStyleIR } = {};

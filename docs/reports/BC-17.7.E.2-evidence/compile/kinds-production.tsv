@@ -1,0 +1,6 @@
+impl	ownLayers	resolutionRules	elementCssBytes	compileMsCold	compileMsWarm	recipeEvaluations	tabulations
+production	4	1	741	10.98	1.03	0	0
+production	8	5	1900	2.42	2.04	0	0
+production	12	8	3910	3.58	3.16	0	0
+production	16	16	8006	4.67	4.33	0	0
+production	20	22	11678	4.5	4.66	0	0

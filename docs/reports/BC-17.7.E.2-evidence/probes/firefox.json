@@ -1,0 +1,947 @@
+{
+ "engine": "firefox",
+ "version": "151.0",
+ "failures": 0,
+ "results": [
+  {
+   "case": "M01",
+   "variant": "static",
+   "sel": ".a",
+   "prop": "width",
+   "expect": "10px",
+   "actual": "10px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M01",
+   "variant": "static",
+   "sel": ".b",
+   "prop": "width",
+   "expect": "11px",
+   "actual": "11px",
+   "pass": true,
+   "note": "--x:; (no whitespace) is a valid empty value"
+  },
+  {
+   "case": "M01",
+   "variant": "static",
+   "sel": ".c",
+   "prop": "width",
+   "expect": "12px",
+   "actual": "12px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M01",
+   "variant": "static",
+   "sel": ".d",
+   "prop": "width",
+   "expect": "99px",
+   "actual": "99px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M02",
+   "variant": "static",
+   "sel": ".e",
+   "prop": "width",
+   "expect": "200px",
+   "actual": "200px",
+   "pass": true,
+   "note": "auto (unset), not the earlier 50px"
+  },
+  {
+   "case": "M03",
+   "variant": "static",
+   "sel": ".f",
+   "prop": "width",
+   "expect": "7px",
+   "actual": "7px",
+   "pass": true,
+   "note": "the lower --v: 40px is lost: a conditional contribution needs a separate stamp, not an invalid override"
+  },
+  {
+   "case": "M04",
+   "variant": "static",
+   "sel": ".c1",
+   "prop": "width",
+   "expect": "80px",
+   "actual": "80px",
+   "pass": true,
+   "note": "leak without a reset"
+  },
+  {
+   "case": "M04",
+   "variant": "static",
+   "sel": ".c2",
+   "prop": "width",
+   "expect": "33px",
+   "actual": "33px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M05",
+   "variant": "static",
+   "sel": ".c3",
+   "prop": "width",
+   "expect": "33px",
+   "actual": "33px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M06",
+   "variant": "static",
+   "sel": ".l1",
+   "prop": "width",
+   "expect": "200px",
+   "actual": "200px",
+   "pass": true,
+   "note": "pitfall: inline-size IACVT → auto beats width:60px"
+  },
+  {
+   "case": "M06",
+   "variant": "static",
+   "sel": ".l2",
+   "prop": "width",
+   "expect": "60px",
+   "actual": "60px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M06",
+   "variant": "static",
+   "sel": ".l3",
+   "prop": "height",
+   "expect": "70px",
+   "actual": "70px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M06",
+   "variant": "static",
+   "sel": ".l3",
+   "prop": "width",
+   "expect": "30px",
+   "actual": "30px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M07",
+   "variant": "static",
+   "sel": ".s1",
+   "prop": "width",
+   "expect": "200px",
+   "actual": "200px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M07",
+   "variant": "static",
+   "sel": ".s3",
+   "prop": "width",
+   "expect": "200px",
+   "actual": "200px",
+   "pass": true,
+   "note": "reference: the production fallback chain"
+  },
+  {
+   "case": "M07",
+   "variant": "static",
+   "sel": ".s2",
+   "prop": "width",
+   "expect": "(info)",
+   "actual": "0px",
+   "pass": null,
+   "note": "standard keyword only: 0px where unsupported"
+  },
+  {
+   "case": "M07",
+   "variant": "static",
+   "sel": ".s4",
+   "prop": "width",
+   "expect": "(info)",
+   "actual": "200px",
+   "pass": null,
+   "note": "webkit keyword only: 0px where unsupported"
+  },
+  {
+   "case": "M08",
+   "variant": "static",
+   "sel": ".m1",
+   "prop": "maxWidth",
+   "expect": "none",
+   "actual": "none",
+   "pass": true,
+   "note": "pitfall"
+  },
+  {
+   "case": "M08",
+   "variant": "static",
+   "sel": ".m1",
+   "prop": "width",
+   "expect": "150px",
+   "actual": "150px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M08",
+   "variant": "static",
+   "sel": ".m2",
+   "prop": "maxWidth",
+   "expect": "100%",
+   "actual": "100%",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M08",
+   "variant": "static",
+   "sel": ".m2",
+   "prop": "rect.width",
+   "expect": 100,
+   "actual": 100,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M09",
+   "variant": "static",
+   "sel": ".o1",
+   "prop": "overflowX",
+   "expect": "hidden",
+   "actual": "hidden",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M09",
+   "variant": "static",
+   "sel": ".o1",
+   "prop": "overflowY",
+   "expect": "scroll",
+   "actual": "scroll",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M09",
+   "variant": "static",
+   "sel": ".o2",
+   "prop": "overflowX",
+   "expect": "hidden",
+   "actual": "hidden",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M09",
+   "variant": "static",
+   "sel": ".o2",
+   "prop": "overflowY",
+   "expect": "scroll",
+   "actual": "scroll",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M09",
+   "variant": "static",
+   "sel": ".o3",
+   "prop": "overflowX",
+   "expect": "auto",
+   "actual": "auto",
+   "pass": true,
+   "note": "visible next to scroll computes to auto"
+  },
+  {
+   "case": "M09",
+   "variant": "static",
+   "sel": ".o3",
+   "prop": "overflowY",
+   "expect": "scroll",
+   "actual": "scroll",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M10",
+   "variant": "static",
+   "sel": ".g1",
+   "prop": "rect.left",
+   "expect": 30,
+   "actual": 30,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M10",
+   "variant": "static",
+   "sel": ".g1",
+   "prop": "rect.width",
+   "expect": 60,
+   "actual": 60,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M10",
+   "variant": "static",
+   "sel": ".g1",
+   "prop": "rect.top",
+   "expect": 10,
+   "actual": 10,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M10",
+   "variant": "static",
+   "sel": ".g2",
+   "prop": "rect.left",
+   "expect": 0,
+   "actual": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M10",
+   "variant": "static",
+   "sel": ".g2",
+   "prop": "rect.width",
+   "expect": 60,
+   "actual": 60,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M10",
+   "variant": "static",
+   "sel": ".g2",
+   "prop": "rect.top",
+   "expect": 0,
+   "actual": 0,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M10",
+   "variant": "static",
+   "sel": ".g3",
+   "prop": "gridColumnEnd",
+   "expect": "3",
+   "actual": "3",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M10",
+   "variant": "static",
+   "sel": ".g3",
+   "prop": "rect.width",
+   "expect": 30,
+   "actual": 30,
+   "pass": true,
+   "note": "auto start / end 3 → the auto-placed track before line 3"
+  },
+  {
+   "case": "M11",
+   "variant": "forced hover",
+   "sel": "#b",
+   "prop": "width",
+   "expect": "20px",
+   "actual": "20px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "forced hover",
+   "sel": "#b",
+   "prop": "height",
+   "expect": "10px",
+   "actual": "10px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "forced hover+focus",
+   "sel": "#b",
+   "prop": "width",
+   "expect": "20px",
+   "actual": "20px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "forced hover+focus",
+   "sel": "#b",
+   "prop": "height",
+   "expect": "50px",
+   "actual": "50px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "forced parent hover",
+   "sel": "#b",
+   "prop": "width",
+   "expect": "60px",
+   "actual": "60px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "forced parent hover",
+   "sel": "#b",
+   "prop": "height",
+   "expect": "10px",
+   "actual": "10px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "forced parent hover + own focus",
+   "sel": "#b",
+   "prop": "width",
+   "expect": "60px",
+   "actual": "60px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "forced parent hover + own focus",
+   "sel": "#b",
+   "prop": "height",
+   "expect": "30px",
+   "actual": "30px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "forced parent hover + own hover",
+   "sel": "#b",
+   "prop": "width",
+   "expect": "20px",
+   "actual": "20px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "native focus + hover",
+   "sel": "#b",
+   "prop": "width",
+   "expect": "20px",
+   "actual": "20px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "native focus + hover",
+   "sel": "#b",
+   "prop": "height",
+   "expect": "50px",
+   "actual": "50px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "native parent hover only",
+   "sel": "#b",
+   "prop": "width",
+   "expect": "60px",
+   "actual": "60px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "native disabled",
+   "sel": "#b",
+   "prop": "width",
+   "expect": "40px",
+   "actual": "40px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "native disabled",
+   "sel": "#b",
+   "prop": "height",
+   "expect": "10px",
+   "actual": "10px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "forced disabled + hover + focus",
+   "sel": "#b",
+   "prop": "width",
+   "expect": "40px",
+   "actual": "40px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M11",
+   "variant": "forced disabled + hover + focus",
+   "sel": "#b",
+   "prop": "height",
+   "expect": "50px",
+   "actual": "50px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M12",
+   "variant": "hover (area on top)",
+   "sel": "#s",
+   "prop": "width",
+   "expect": "10px",
+   "actual": "10px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M12",
+   "variant": "focus (lines on top)",
+   "sel": "#s",
+   "prop": "width",
+   "expect": "20px",
+   "actual": "20px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M12",
+   "variant": "hover+focus (the later rule's stamp)",
+   "sel": "#s",
+   "prop": "width",
+   "expect": "20px",
+   "actual": "20px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M13",
+   "variant": "rest",
+   "sel": "#gc",
+   "prop": "rect.width",
+   "expect": 100,
+   "actual": 100,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M13",
+   "variant": "rest",
+   "sel": "#ggn",
+   "prop": "rect.width",
+   "expect": 50,
+   "actual": 50,
+   "pass": true,
+   "note": "LEAK: the grandchild reads its grandparent's published stretch (its own parent centers: 10px expected)"
+  },
+  {
+   "case": "M13",
+   "variant": "rest",
+   "sel": "#ggr",
+   "prop": "rect.width",
+   "expect": 10,
+   "actual": 10,
+   "pass": true,
+   "note": "isolated by its own reset"
+  },
+  {
+   "case": "M13",
+   "variant": "parent hover forced",
+   "sel": "#gc",
+   "prop": "rect.width",
+   "expect": 50,
+   "actual": 50,
+   "pass": true,
+   "note": "aligned: the child sizes to its 50px track"
+  },
+  {
+   "case": "M13",
+   "variant": "parent hover forced",
+   "sel": "#ggr",
+   "prop": "rect.width",
+   "expect": 10,
+   "actual": 10,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M13",
+   "variant": "parent hover native",
+   "sel": "#gc",
+   "prop": "rect.width",
+   "expect": 50,
+   "actual": 50,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M14",
+   "variant": "static",
+   "sel": ".cx",
+   "prop": "width",
+   "expect": "10px",
+   "actual": "10px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M14",
+   "variant": "static",
+   "sel": ".cy",
+   "prop": "width",
+   "expect": "777px",
+   "actual": "777px",
+   "pass": true,
+   "note": "an external selector with higher specificity wins (same as for any generated declaration)"
+  },
+  {
+   "case": "M15",
+   "variant": "static",
+   "sel": ".cc",
+   "prop": "marginLeft",
+   "expect": "12px",
+   "actual": "12px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M15",
+   "variant": "static",
+   "sel": ".ar",
+   "prop": "rect.height",
+   "expect": 50,
+   "actual": 50,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M15",
+   "variant": "static",
+   "sel": ".fi",
+   "prop": "flexShrink",
+   "expect": "0",
+   "actual": "0",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M15",
+   "variant": "static",
+   "sel": ".fi",
+   "prop": "rect.width",
+   "expect": 80,
+   "actual": 80,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M15",
+   "variant": "static",
+   "sel": ".fj",
+   "prop": "rect.width",
+   "expect": 20,
+   "actual": 20,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M16",
+   "variant": "static",
+   "sel": ".sgc",
+   "prop": "rect.left",
+   "expect": 30,
+   "actual": 30,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M16",
+   "variant": "static",
+   "sel": ".sgc",
+   "prop": "rect.width",
+   "expect": 30,
+   "actual": 30,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M17",
+   "variant": "static",
+   "sel": ".kw",
+   "prop": "width",
+   "expect": "66px",
+   "actual": "66px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M17",
+   "variant": "static",
+   "sel": ".ki",
+   "prop": "width",
+   "expect": "44px",
+   "actual": "44px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M18",
+   "variant": "native",
+   "sel": "#ck",
+   "prop": "width",
+   "expect": "20px",
+   "actual": "20px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M18",
+   "variant": "forced",
+   "sel": "#ck",
+   "prop": "width",
+   "expect": "20px",
+   "actual": "20px",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M19",
+   "variant": "static",
+   "sel": ".lv",
+   "prop": "rect.height",
+   "expect": 20,
+   "actual": 20,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M19",
+   "variant": "static",
+   "sel": ".ll",
+   "prop": "rect.height",
+   "expect": 20,
+   "actual": 20,
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M19",
+   "variant": "static",
+   "sel": ".lv",
+   "prop": "overflowY",
+   "expect": "hidden",
+   "actual": "hidden",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M19",
+   "variant": "static",
+   "sel": ".lo",
+   "prop": "rect.height",
+   "expect": 30,
+   "actual": 30,
+   "pass": true,
+   "note": "clamp off: the unclamped text wraps to three 10px lines at 100px in all engines"
+  },
+  {
+   "case": "M19",
+   "variant": "static",
+   "sel": ".lo",
+   "prop": "display",
+   "expect": "block",
+   "actual": "block",
+   "pass": true,
+   "note": ""
+  },
+  {
+   "case": "M20",
+   "variant": "rest",
+   "sel": ".r1",
+   "prop": "display",
+   "expect": "block",
+   "actual": "block",
+   "pass": true,
+   "note": "revert in a fallback = the UA value"
+  },
+  {
+   "case": "M20",
+   "variant": "rest",
+   "sel": ".r2",
+   "prop": "display",
+   "expect": "block",
+   "actual": "block",
+   "pass": true,
+   "note": "guaranteed-invalid toggle then revert"
+  },
+  {
+   "case": "M20",
+   "variant": "rest",
+   "sel": ".r3",
+   "prop": "display",
+   "expect": "block",
+   "actual": "block",
+   "pass": true,
+   "note": "toggle-composed intermediate, revert fallback"
+  },
+  {
+   "case": "M20",
+   "variant": "rest",
+   "sel": ".r4",
+   "prop": "overflowX",
+   "expect": "(info)",
+   "actual": "visible",
+   "pass": null,
+   "note": "UA textarea overflow survives (compare with the unstyled control .r4c)"
+  },
+  {
+   "case": "M20",
+   "variant": "rest",
+   "sel": ".r4c",
+   "prop": "overflowX",
+   "expect": "(info)",
+   "actual": "visible",
+   "pass": null,
+   "note": "control: the engine's own UA value for a textarea"
+  },
+  {
+   "case": "M20",
+   "variant": "rest",
+   "sel": ".r5",
+   "prop": "display",
+   "expect": "flex",
+   "actual": "flex",
+   "pass": true,
+   "note": "revert-layer in a fallback = the previous layer"
+  },
+  {
+   "case": "M20",
+   "variant": "rest",
+   "sel": ".r6",
+   "prop": "display",
+   "expect": "block",
+   "actual": "block",
+   "pass": true,
+   "note": "nested fallback chain ending in revert"
+  },
+  {
+   "case": "M20",
+   "variant": "rest",
+   "sel": ".r7",
+   "prop": "width",
+   "expect": "(info)",
+   "actual": "1280px",
+   "pass": null,
+   "note": "revert skips the zero-specificity author rule, so compile-time defaults must be inlined"
+  },
+  {
+   "case": "M20",
+   "variant": "rest",
+   "sel": ".r8",
+   "prop": "display",
+   "expect": "inline",
+   "actual": "inline",
+   "pass": true,
+   "note": "unset in a fallback = initial (inline), NOT the UA block"
+  },
+  {
+   "case": "M20",
+   "variant": "rest",
+   "sel": ".r9",
+   "prop": "display",
+   "expect": "(info)",
+   "actual": "flex",
+   "pass": null,
+   "note": "revert stored in a custom property reverts the custom property itself"
+  },
+  {
+   "case": "M21",
+   "variant": "rest",
+   "sel": ".s1",
+   "prop": "display",
+   "expect": "flex",
+   "actual": "flex",
+   "pass": true,
+   "note": "FINDING (first expectation was block): a custom property whose value becomes revert reverts the VARIABLE, so the fallback is taken — revert works only as a literal final fallback"
+  },
+  {
+   "case": "M21",
+   "variant": "rest",
+   "sel": ".s2",
+   "prop": "display",
+   "expect": "flex",
+   "actual": "flex",
+   "pass": true,
+   "note": "toggle off: fallback"
+  },
+  {
+   "case": "M21",
+   "variant": "rest",
+   "sel": ".s3",
+   "prop": "display",
+   "expect": "flex",
+   "actual": "flex",
+   "pass": true,
+   "note": "same through two intermediates"
+  },
+  {
+   "case": "M21",
+   "variant": "rest",
+   "sel": ".s4",
+   "prop": "display",
+   "expect": "flex",
+   "actual": "flex",
+   "pass": true,
+   "note": "same inside a nested fallback"
+  },
+  {
+   "case": "M21",
+   "variant": "rest",
+   "sel": ".s5",
+   "prop": "overflowX",
+   "expect": "(info)",
+   "actual": "scroll",
+   "pass": null,
+   "note": "textarea: equals the control .s5c when revert reaches the UA"
+  },
+  {
+   "case": "M21",
+   "variant": "rest",
+   "sel": ".s5c",
+   "prop": "overflowX",
+   "expect": "(info)",
+   "actual": "visible",
+   "pass": null,
+   "note": "control"
+  }
+ ]
+}

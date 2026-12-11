@@ -1,0 +1,92 @@
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+/*
+ * BC-17.7.E.2 browser cost, PROTOTYPE sheets (production E.1.2 vs CPC) on static pages — not the editor:
+ * - import-to-paint: insert the whole sheet into a page that already has the DOM; time to the synchronous
+ *   style + layout flush, and to the second animation frame after insertion (paint proxy);
+ * - state switch: toggle a forced state on one element (Design) and flush style + layout;
+ * - computed-style reads: getComputedStyle of every geometry property on every element (Inspector-like);
+ * - export: the exported page with its CSS inlined (same import-to-paint measure).
+ * Runs alternate production / CPC, RUNS times each, a fresh page per run; medians and ranges reported.
+ */
+const DIR = path.join("zze2", "out", "conf");
+const OUT = path.join("zze2", "out", "browser-perf");
+const DOCS = ["perfFourRule1000", "perfStressRealistic100", "perfStressPathological10"];
+const RUNS = Number(process.env.ZZ_RUNS ?? 5);
+const PROPS = ["display", "width", "height", "min-width", "max-width", "min-height", "max-height", "justify-self", "align-self", "grid-column-start", "grid-row-start", "flex-shrink", "overflow-x", "overflow-y"];
+const read = (file: string) => fs.readFileSync(path.join(DIR, file), "utf8");
+const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const summary = (values: number[]) => ({ median: Math.round(median(values) * 10) / 10, min: Math.round(Math.min(...values) * 10) / 10, max: Math.round(Math.max(...values) * 10) / 10 });
+
+async function importToPaint(page: Page, css: string) {
+  return page.evaluate(async (text) => {
+    const style = document.createElement("style");
+    const start = performance.now();
+    style.textContent = text;
+    document.head.append(style);
+    void document.body.offsetHeight;
+    const flushed = performance.now() - start;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return { flushed, painted: performance.now() - start, rules: style.sheet?.cssRules.length ?? 0 };
+  }, css);
+}
+
+test("browser cost of production vs CPC sheets", async ({ page, browserName }) => {
+  test.setTimeout(3_600_000);
+  const report: Record<string, unknown> = { engine: browserName, version: page.context().browser()?.version(), runs: RUNS, note: "prototype-only static pages; not editor timings" };
+  for (const name of DOCS) {
+    const meta: { dom: string; groups: { atoms: { id: string; atom: string }[] }[] } = JSON.parse(read(`${name}.json`));
+    const atoms = meta.groups[0].atoms;
+    const row: Record<string, Record<string, number[]>> = {};
+    for (let run = 0; run < RUNS; run += 1)
+      for (const impl of run % 2 === 0 ? ["production", "cpc"] : ["cpc", "production"]) {
+        const bucket = (row[impl] ??= { designFlush: [], designPaint: [], switchFlush: [], computedReads: [], exportFlush: [], exportPaint: [], rules: [] });
+        // Design sheet on the plain DOM.
+        await page.setContent(`<!doctype html><html><head></head><body style="margin:0">${meta.dom}</body></html>`);
+        const design = await importToPaint(page, read(`${name}.${impl}.design.css`));
+        bucket.designFlush.push(design.flushed);
+        bucket.designPaint.push(design.painted);
+        bucket.rules.push(design.rules);
+        // State switches: every subset of the element's atoms, in turn (forced Design states), median per run.
+        const switches = await page.evaluate((list) => {
+          const times: number[] = [];
+          for (let mask = 1; mask < 1 << list.length; mask += 1) {
+            const byId = new Map<string, string[]>();
+            list.forEach(({ id, atom }, bit) => {
+              if (mask & (1 << bit)) byId.set(id, [...(byId.get(id) ?? []), atom]);
+            });
+            const start = performance.now();
+            for (const el of Array.from(document.querySelectorAll("[data-ly-force]"))) el.removeAttribute("data-ly-force");
+            for (const [id, values] of byId) document.querySelector(`[data-zz-id="${id}"]`)?.setAttribute("data-ly-force", values.join(" "));
+            void document.body.offsetHeight;
+            times.push(performance.now() - start);
+          }
+          times.sort((a, b) => a - b);
+          return times[Math.floor(times.length / 2)];
+        }, atoms);
+        bucket.switchFlush.push(switches);
+        bucket.computedReads.push(
+          await page.evaluate((props) => {
+            const start = performance.now();
+            let sink = 0;
+            for (const el of Array.from(document.querySelectorAll("[data-zz-id]"))) {
+              const style = getComputedStyle(el);
+              for (const prop of props) sink += style.getPropertyValue(prop).length;
+            }
+            return sink >= 0 ? performance.now() - start : -1;
+          }, PROPS),
+        );
+        // Exported page (HTML identical for both; only the CSS differs).
+        await page.setContent(read(`${name}.production.export.html`).replace(/<link[^>]*>/g, ""));
+        const exported = await importToPaint(page, read(`${name}.${impl}.export.css`));
+        bucket.exportFlush.push(exported.flushed);
+        bucket.exportPaint.push(exported.painted);
+      }
+    report[name] = Object.fromEntries(Object.entries(row).map(([impl, values]) => [impl, Object.fromEntries(Object.entries(values).map(([key, list]) => [key, key === "rules" ? list[0] : summary(list)]))]));
+  }
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, `${browserName}.json`), JSON.stringify(report, null, 1));
+  expect(report).toBeDefined();
+});

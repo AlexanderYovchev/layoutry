@@ -1,0 +1,137 @@
+{
+ "impl": "cpc",
+ "label": "cpc-r2",
+ "runs": 9,
+ "fourRule-n1": {
+  "designRules": 15,
+  "designCssBytes": 2082,
+  "previewRules": 15,
+  "previewCssBytes": 1994,
+  "exportRules": 42,
+  "exportCssBytes": 4705,
+  "coldFirstCompileMs": 19.43,
+  "exportBuildMs": 17.64,
+  "fullCompileMs": {
+   "median": 1.11,
+   "min": 0.93,
+   "max": 1.47
+  },
+  "incrementalMs": {
+   "median": 0.96,
+   "min": 0.77,
+   "max": 1.4
+  },
+  "incrementalCompiledNodes": 1,
+  "cpcEngagedDuringRun": 21
+ },
+ "fourRule-n1000": {
+  "designRules": 7008,
+  "designCssBytes": 1451874,
+  "previewRules": 7008,
+  "previewCssBytes": 1363874,
+  "exportRules": 6036,
+  "exportCssBytes": 1159954,
+  "coldFirstCompileMs": 474.47,
+  "exportBuildMs": 478.29,
+  "fullCompileMs": {
+   "median": 383.74,
+   "min": 361.54,
+   "max": 401.83
+  },
+  "incrementalMs": {
+   "median": 5.89,
+   "min": 5.3,
+   "max": 6.71
+  },
+  "incrementalCompiledNodes": 1,
+  "cpcEngagedDuringRun": 12009
+ },
+ "stress-realistic-x1": {
+  "designRules": 45,
+  "designCssBytes": 6795,
+  "previewRules": 45,
+  "previewCssBytes": 6124,
+  "exportRules": 70,
+  "exportCssBytes": 8647,
+  "coldFirstCompileMs": 17.47,
+  "exportBuildMs": 17.32,
+  "fullCompileMs": {
+   "median": 3.3,
+   "min": 2.75,
+   "max": 5.46
+  },
+  "incrementalMs": {
+   "median": 3.76,
+   "min": 3.18,
+   "max": 8.13
+  },
+  "incrementalCompiledNodes": 3,
+  "cpcEngagedDuringRun": 42
+ },
+ "stress-realistic-x100": {
+  "designRules": 3708,
+  "designCssBytes": 620325,
+  "previewRules": 3708,
+  "previewCssBytes": 553225,
+  "exportRules": 3436,
+  "exportCssBytes": 538293,
+  "coldFirstCompileMs": 259.9,
+  "exportBuildMs": 304.62,
+  "fullCompileMs": {
+   "median": 207.8,
+   "min": 200.48,
+   "max": 222.83
+  },
+  "incrementalMs": {
+   "median": 4.18,
+   "min": 3.62,
+   "max": 6.82
+  },
+  "incrementalCompiledNodes": 3,
+  "cpcEngagedDuringRun": 2418
+ },
+ "stress-pathological-x1": {
+  "designRules": 45,
+  "designCssBytes": 7702,
+  "previewRules": 45,
+  "previewCssBytes": 7031,
+  "exportRules": 70,
+  "exportCssBytes": 9519,
+  "coldFirstCompileMs": 24.27,
+  "exportBuildMs": 25.92,
+  "fullCompileMs": {
+   "median": 2,
+   "min": 1.86,
+   "max": 2.49
+  },
+  "incrementalMs": {
+   "median": 2.18,
+   "min": 1.84,
+   "max": 2.44
+  },
+  "incrementalCompiledNodes": 3,
+  "cpcEngagedDuringRun": 42
+ },
+ "stress-pathological-x10": {
+  "designRules": 378,
+  "designCssBytes": 71215,
+  "previewRules": 378,
+  "previewCssBytes": 64505,
+  "exportRules": 376,
+  "exportCssBytes": 65161,
+  "coldFirstCompileMs": 39.21,
+  "exportBuildMs": 41.19,
+  "fullCompileMs": {
+   "median": 16.84,
+   "min": 16.5,
+   "max": 20.08
+  },
+  "incrementalMs": {
+   "median": 2.08,
+   "min": 1.83,
+   "max": 2.12
+  },
+  "incrementalCompiledNodes": 3,
+  "cpcEngagedDuringRun": 258
+ }
+}

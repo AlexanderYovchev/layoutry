@@ -1,0 +1,79 @@
+// @vitest-environment node
+/*
+ * BC-17.7.E.2 tabulation bound: an element whose sizing slots are authored with EVERY distinct value kind (units
+ * and keywords), so the per-slot tabulation (product of kinds per dependency field) is as large as the value
+ * vocabulary allows. Reports cold / warm transform time, recipe evaluations, derived bytes, against production.
+ */
+import { writeFileSync } from "node:fs";
+import { expect, it, vi } from "vitest";
+import { compileNodeStyle } from "@/features/canvas/styling/compileNodeStyle";
+import { printStyleRule } from "@/features/canvas/styling/printStyleRules";
+import { STYLE_BUCKET } from "@/features/canvas/styling/styleIr";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import type { SizeValue, MaxSizeValue } from "@/features/editor/types/sizing";
+import type { StyleCondition, StyleRule } from "@/features/editor/types/styleRules";
+import { OWN_CONDITIONS } from "../../e2e/perf/conditionalCascadeStressFixture";
+import { cpcStats, cpcTransform, finishCss, resetCpcCache } from "./cpc";
+
+vi.mock("@/features/canvas/styling/geometryCascadeResolution", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/features/canvas/styling/geometryCascadeResolution")>();
+  return process.env.ZZ_IMPL === "cpc" ? { ...original, resolveGeometryCascade: () => [] } : original;
+});
+
+const SIZES: SizeValue[] = [
+  { value: 40, unit: "px" },
+  { value: 50, unit: "%" },
+  { value: 3, unit: "em" },
+  { value: 4, unit: "rem" },
+  { value: 10, unit: "vw" },
+  { keyword: "auto" },
+  { keyword: "min-content" },
+  { keyword: "max-content" },
+  { keyword: "fit-content" },
+  { keyword: "stretch" },
+];
+const MAXES: MaxSizeValue[] = [{ value: 90, unit: "px" }, { value: 80, unit: "%" }, { value: 5, unit: "em" }, { keyword: "none" }, { keyword: "min-content" }, { keyword: "max-content" }, { keyword: "fit-content" }, { keyword: "stretch" }];
+
+it("kinds-adversarial tabulation bound", () => {
+  const rows: string[] = ["impl\townLayers\tresolutionRules\telementCssBytes\tcompileMsCold\tcompileMsWarm\trecipeEvaluations\ttabulations"];
+  const impl = process.env.ZZ_IMPL === "cpc" ? "cpc" : "production";
+  for (const own of [4, 8, 12, 16, 20]) {
+    const rules: StyleRule[] = OWN_CONDITIONS.slice(0, own).map((condition: StyleCondition, index): StyleRule => ({
+      id: `r${index}`,
+      target: "element",
+      condition,
+      groups:
+        index % 4 === 0
+          ? { size: { width: SIZES[index % SIZES.length] } }
+          : index % 4 === 1
+            ? { logicalSize: { inlineSize: SIZES[(index + 3) % SIZES.length] } }
+            : index % 4 === 2
+              ? { sizeConstraints: { maxWidth: MAXES[index % MAXES.length], minWidth: SIZES[(index + 1) % SIZES.length] } }
+              : { size: { width: SIZES[(index + 5) % SIZES.length] }, sizeConstraints: { maxWidth: MAXES[(index + 2) % MAXES.length] } },
+    }));
+    const node: EditorElementNode = { id: "x", htmlId: "x", tag: "input", inputType: "checkbox", size: { width: { value: 24, unit: "px" } }, styleRules: rules };
+    const grid: EditorElementNode = { id: "g", tag: "div", flowLayout: { display: "grid", grid: { columns: 3, rows: 2, columnGap: 0, rowGap: 0 } }, children: [node] };
+    const card: EditorElementNode = { id: "c", tag: "div", component: "card", children: [grid] };
+    const page: EditorElementNode = { id: "page-root", tag: "page", children: [card] };
+    const input = { includeDefaults: true, node, ancestors: [page, card, grid], parentLayoutMode: "flow" as const, parentFlowDisplay: "grid" as const, surface: "design" as const, nodeClass: "ly-n-x", classFor: (id: string) => `ly-n-${id}`, counterIdentifiers: new Map<string, string>() };
+    const compile = () => (impl === "cpc" ? cpcTransform(input, compileNodeStyle(input)) : compileNodeStyle(input));
+    resetCpcCache();
+    Object.assign(cpcStats, { recipeEvaluations: 0, tabulations: 0 });
+    let start = performance.now();
+    const ir = compile();
+    const cold = performance.now() - start;
+    const evaluations = cpcStats.recipeEvaluations;
+    const tabulations = cpcStats.tabulations;
+    const warm: number[] = [];
+    for (let run = 0; run < 5; run += 1) {
+      start = performance.now();
+      compile();
+      warm.push(performance.now() - start);
+    }
+    warm.sort((a, b) => a - b);
+    const css = finishCss(ir.rules.map((rule) => printStyleRule(rule)).join("\n"));
+    rows.push([impl, own, ir.rules.filter((rule) => rule.bucket === STYLE_BUCKET.resolution).length, css.length, Math.round(cold * 100) / 100, Math.round(warm[2] * 100) / 100, evaluations, tabulations].join("\t"));
+  }
+  writeFileSync(process.env.ZZ_OUT ?? "zze2/out/kinds.tsv", rows.join("\n"));
+  expect(rows.length).toBe(6);
+}, 1_800_000);

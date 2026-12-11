@@ -1,0 +1,56 @@
+:root{--ly-stretch:-webkit-fill-available}@supports (width:-moz-available){:root{--ly-stretch:-moz-available}}@supports (width:stretch){:root{--ly-stretch:stretch}}
+:where(.ly-n-page-root) {
+  display: flex;
+  flex-direction: column;
+}
+:where(.ly-n-rh) {
+  border-color: oklch(92% 0.004 286.32);
+}
+:where(.ly-n-rw) {
+  border-radius: 0.5rem;
+  border-style: solid;
+  border-width: 1px;
+  border-color: oklch(96.7% 0.001 286.375);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 2rem;
+}
+.ly-n-rh {
+  --ly-h: initial;
+  --ly-h-1: initial;
+  --ly-c1: initial;
+  --ly-c1-1: initial;
+  --ly-t0: var(--ly-h-1) var(--ly-h);
+  --ly-t1: var(--ly-c1-1) var(--ly-c1);
+  --ly-t2: var(--ly-h-1) 100%;
+  --ly-t3: var(--ly-h-1) 0;
+  width: revert;
+  height: var(--ly-t0, 0);
+  max-width: var(--ly-t1, revert);
+  max-height: var(--ly-t2, revert);
+  flex-shrink: var(--ly-t3, revert);
+  overflow-x: revert;
+  overflow-y: revert;
+}
+.ly-n-rw {
+  width: 300px;
+  height: auto;
+  flex-shrink: 0;
+  max-width: 100%;
+  max-height: 100%;
+}
+.ly-n-rh:where(.ly-n-rw[data-ly-force~="hover"] *) {
+  --ly-h: 20px;
+  --ly-h-1:  ;
+  --ly-c1: 200px;
+  --ly-c1-1:  ;
+}
+.ly-n-rh:where([data-ly-force~="hover"]) {
+  --ly-h: 10px;
+  --ly-h-1:  ;
+}
+.ly-n-rw:where([data-ly-force~="hover"]) {
+  width: 320px;
+}

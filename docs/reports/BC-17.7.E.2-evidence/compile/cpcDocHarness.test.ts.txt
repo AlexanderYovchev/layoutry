@@ -1,0 +1,181 @@
+// @vitest-environment node
+/*
+ * BC-17.7.E.2 scalability harness. ZZ_IMPL=production runs the unmodified compiler (E.1.2, 0a5de26);
+ * ZZ_IMPL=cpc wraps compileNodeStyle with the CPC prototype (E.1.1 enumeration switched off).
+ * Same fixtures as the E.1.2 harnesses (four-rule benchmark, stress realistic/pathological, growth).
+ */
+import { writeFileSync } from "node:fs";
+import { expect, it, vi } from "vitest";
+import { compileDocumentSheet, DocumentStyleCompiler } from "@/features/canvas/styling/documentStyleCompiler";
+import { compileNodeStyle } from "@/features/canvas/styling/compileNodeStyle";
+import { printStyleRule } from "@/features/canvas/styling/printStyleRules";
+import { STYLE_BUCKET } from "@/features/canvas/styling/styleIr";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import { exportHtmlCss } from "@/features/export/utils/exportHtmlCss";
+import { stressCopy, stressDocument, type StressMode } from "../../e2e/perf/conditionalCascadeStressFixture";
+import { cpcStats, cpcTransform, finishCss, resetCpcCache, STRETCH_CONSTANT_CSS } from "./cpc";
+import { zzHook } from "./zzHook";
+
+const CPC = process.env.ZZ_IMPL === "cpc";
+if (CPC) zzHook.wrap = cpcTransform;
+vi.mock("@/features/canvas/styling/geometryCascadeResolution", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/features/canvas/styling/geometryCascadeResolution")>();
+  return process.env.ZZ_IMPL === "cpc" ? { ...original, resolveGeometryCascade: () => [] } : original;
+});
+vi.mock("@/features/canvas/styling/compileNodeStyle", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/features/canvas/styling/compileNodeStyle")>();
+  if (process.env.ZZ_IMPL !== "cpc") return original;
+  const { zzHook } = await import("./zzHook");
+  return {
+    ...original,
+    compileNodeStyle: (input: Parameters<typeof original.compileNodeStyle>[0]) => {
+      const ir = original.compileNodeStyle(input);
+      return zzHook.wrap ? zzHook.wrap(input, ir) : ir;
+    },
+  };
+});
+
+const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const round = (value: number) => Math.round(value * 100) / 100;
+const ruleCount = (css: string) => (css.match(/\{/g) ?? []).length;
+const finish = (css: string) => (CPC ? `${STRETCH_CONSTANT_CSS}\n${finishCss(css)}` : css);
+const stats = (values: number[]) => ({ median: round(median(values)), min: round(Math.min(...values)), max: round(Math.max(...values)) });
+const ONLY = process.env.ZZ_CASES?.split(",");
+const wanted = (name: string) => !ONLY || ONLY.includes(name);
+const RUNS = Number(process.env.ZZ_DOC_RUNS ?? 9);
+
+const px = (value: number) => ({ value, unit: "px" as const });
+function item(id: string, variant: number): EditorElementNode {
+  return {
+    id,
+    htmlId: id,
+    tag: "button",
+    text: "Go",
+    size: { width: px(60), height: px(12) },
+    styleRules: [
+      { id: `${id}-h`, target: "element", condition: { self: ["hover"] }, groups: { size: { width: px(70 + variant) }, background: { color: "#1d4ed8" } } },
+      { id: `${id}-f`, target: "element", condition: { self: ["focus"] }, groups: { flexChild: { shrink: 2 } } },
+      { id: `${id}-a`, target: "element", condition: { self: ["active"] }, groups: { size: { width: { keyword: "auto" } } } },
+      { id: `${id}-d`, target: "element", condition: { self: ["disabled"] }, groups: { size: { height: px(14) }, flexChild: { grow: 1 } } },
+    ],
+  };
+}
+function fourRule(count: number, variant = 0): EditorElementNode {
+  return {
+    id: "page-root",
+    tag: "page",
+    children: [
+      {
+        id: "holder",
+        tag: "div",
+        size: { width: px(802), height: { keyword: "auto" } },
+        flowLayout: { display: "flex", flex: { direction: "row", wrap: "wrap", justifyContent: "start", alignItems: "start", rowGap: 0, columnGap: 0 } },
+        children: Array.from({ length: count }, (_, index) => item(`c${index}`, index === count - 1 ? variant : 0)),
+      },
+    ],
+  };
+}
+
+function measureDocument(make: (variant: number) => EditorElementNode, editLast: (document: EditorElementNode, variant: number) => EditorElementNode) {
+  const document = make(0);
+  const t0 = performance.now();
+  resetCpcCache();
+  let start = performance.now();
+  const cold = compileDocumentSheet(document, "design");
+  const coldMs = performance.now() - start;
+  const design = finish(cold);
+  const preview = finish(compileDocumentSheet(document, "preview"));
+  start = performance.now();
+  const exported = finish(exportHtmlCss(document, { mode: "separate" }).files.find((file) => file.path.endsWith(".css"))?.content ?? "");
+  const exportMs = performance.now() - start;
+  if (process.env.ZZ_TRACE) process.stdout.write(`trace setup ${(performance.now() - t0).toFixed(0)}ms\n`);
+  const full: number[] = [];
+  const incremental: number[] = [];
+  const compiled: number[] = [];
+  for (let run = 0; run < RUNS; run += 1) {
+    const compiler = new DocumentStyleCompiler("design");
+    start = performance.now();
+    compiler.update(document);
+    compiler.printSheet();
+    full.push(performance.now() - start);
+    const next = editLast(document, 1 + run);
+    start = performance.now();
+    compiler.update(next);
+    compiler.printSheet();
+    incremental.push(performance.now() - start);
+    compiled.push(compiler.lastStats.compiled);
+  }
+  return {
+    designRules: ruleCount(design),
+    designCssBytes: design.length,
+    previewRules: ruleCount(preview),
+    previewCssBytes: preview.length,
+    exportRules: ruleCount(exported),
+    exportCssBytes: exported.length,
+    coldFirstCompileMs: round(coldMs),
+    exportBuildMs: round(exportMs),
+    fullCompileMs: stats(full),
+    incrementalMs: stats(incremental),
+    incrementalCompiledNodes: median(compiled),
+  };
+}
+
+function lastReplaced(document: EditorElementNode, changed: EditorElementNode | undefined): EditorElementNode {
+  const holder = document.children?.[0];
+  const kids = holder?.children ?? [];
+  if (!holder || !changed) throw new Error("shape");
+  return { ...document, children: [{ ...holder, children: [...kids.slice(0, -1), changed] }] };
+}
+
+it("scalability", () => {
+  const out: Record<string, unknown> = { impl: CPC ? "cpc" : "production", label: process.env.ZZ_LABEL ?? "run", runs: RUNS };
+  for (const count of [1, 1000]) {
+    if (!wanted(`fourRule-n${count}`)) continue;
+    cpcStats.engaged = 0;
+    out[`fourRule-n${count}`] = { ...measureDocument(() => fourRule(count), (document, variant) => lastReplaced(document, item(`c${count - 1}`, variant))), cpcEngagedDuringRun: cpcStats.engaged };
+  }
+  for (const mode of ["realistic", "pathological"] as StressMode[])
+    for (const copies of mode === "realistic" ? [1, 100] : [1, 10]) {
+      if (!wanted(`stress-${mode}-x${copies}`)) continue;
+      cpcStats.engaged = 0;
+      out[`stress-${mode}-x${copies}`] = {
+        ...measureDocument(
+          () => stressDocument(copies, mode),
+          (document, variant) => lastReplaced(document, stressDocument(copies, mode, variant).children?.[0]?.children?.at(-1)),
+        ),
+        cpcEngagedDuringRun: cpcStats.engaged,
+      };
+    }
+  writeFileSync(process.env.ZZ_OUT ?? "zz-scalability.json", JSON.stringify(out, null, 1));
+  expect(out).toBeDefined();
+}, 3_600_000);
+
+it.skipIf(process.env.ZZ_SKIP_GROWTH === "1")("growth", () => {
+  const rows: string[] = ["impl\tmode\tparentLayers\townLayers\telementRules\tresolutionRules\telementCssBytes\tcompileMsMedianWarm\tcompileMsCold"];
+  for (const mode of ["realistic", "pathological"] as StressMode[])
+    for (const withParent of [false, true])
+      for (const own of [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]) {
+        const card = stressCopy("0", mode);
+        const grid = card.children?.[0];
+        const full = grid?.children?.[0];
+        if (!grid || !full) throw new Error("shape");
+        const node: EditorElementNode = { ...full, styleRules: (full.styleRules ?? []).slice(0, own) };
+        const parent: EditorElementNode = { ...grid, styleRules: withParent ? grid.styleRules : [], children: [node] };
+        const page: EditorElementNode = { id: "page-root", tag: "page" };
+        const input = { includeDefaults: false, node, ancestors: [page, card, parent], parentLayoutMode: "flow" as const, parentFlowDisplay: "grid" as const, surface: "design" as const, nodeClass: "ly-n-x0", classFor: (id: string) => `ly-n-${id}`, counterIdentifiers: new Map<string, string>() };
+        resetCpcCache();
+        let start = performance.now();
+        const ir = compileNodeStyle(input);
+        const cold = performance.now() - start;
+        const times: number[] = [];
+        for (let run = 0; run < 7; run += 1) {
+          start = performance.now();
+          compileNodeStyle(input);
+          times.push(performance.now() - start);
+        }
+        const css = finish(ir.rules.map((rule) => printStyleRule(rule)).join("\n"));
+        rows.push([CPC ? "cpc" : "production", mode, withParent ? 9 : 0, own, ir.rules.length, ir.rules.filter((rule) => rule.bucket === STYLE_BUCKET.resolution).length, css.length, round(median(times)), round(cold)].join("\t"));
+      }
+  writeFileSync(process.env.ZZ_OUT_GROWTH ?? "zz-growth.tsv", rows.join("\n"));
+  expect(rows.length).toBeGreaterThan(1);
+}, 1_800_000);
