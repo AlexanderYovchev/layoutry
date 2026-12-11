@@ -1,0 +1,531 @@
+BC-17.7.1 — Owner Decisions
+Date: 2026-12-01 · Four decisions are needed before BC-17.7 implementation. OD-1 is the
+mandatory one; OD-2 to OD-4 came out of the code inspection and are genuine product
+choices (each one changes what users see or can do). Approved decisions are not reopened
+(O15, P-2, D1–D3 of BC-17.5.2, D1/D2 of BC-17.6.1).
+
+======================================================================
+OD-1 (MANDATORY) — Canvas resizing while a non-default state is edited
+======================================================================
+What happens today (code: useResizeSession.ts → store resizeElement → resizeNode;
+useForcedStateSimulation.ts; BC-17.5.1 browser evidence "resize … measure static
+geometry"):
+Example: Default width 200px, a Hover rule that will hold width 300px (after BC-17.7),
+Hover selected in the Inspector, the user drags the right handle.
+- Rendered geometry: before the drag the Canvas shows the Hover simulation (300px).
+- Pointer down: the simulation is suspended (geometry gestures measure static geometry),
+  so the element jumps to its Default width (200px); handles follow the static box.
+- Measurements, bounds, parent clamp and (Free) snap targets: Default geometry.
+- Written: Default node.dimensions (px) as a "flow-size" live slice; one history entry
+  on release; Undo exact. Conditional dimensions are never touched.
+- After release the simulation resumes: the element jumps back to Hover (300px), so the
+  user's drag looks undone even though Default changed. Today there is no feedback that
+  Default was edited (today Hover can't hold a width yet, so the jump is only visible for
+  Hover min/max or inline-size).
+
+Option A — Resize always edits Default, with explicit feedback.
+  UX: handles stay; a banner/handle label "Resizing Default size (Hover is edited in the
+  Inspector)". The jump to Default on pointer down and back afterwards remains.
+  Technical: no change to gesture isolation; snapping correct (static geometry); Free
+  rules unchanged; Flow/Flex/Grid as today; physical/logical: winning family in Default.
+  Risk: unintended Default edits (high — the user is "in Hover").
+  Undo: one entry (Default). Complexity: low. Performance: none.
+Option B — Resize edits the selected state's dimensions.
+  UX: most direct ("drag to set Hover width"). Technical: the gesture must measure and
+  render the FORCED state, so the simulation must stay on during a geometry gesture —
+  this CONFLICTS with the approved BC-17.5.1 gesture-isolation contract (only geometry
+  gestures suspend the simulation, so measurements are static). Resolution would be a
+  new contract: "a geometry gesture in a non-default state keeps the simulation of that
+  state, measures the forced geometry, and writes the state rule's winning size field;
+  Free children never" — plus a live "style-rule" slice for sizes, bounds/clamp from the
+  forced geometry, snapping excluded (Free children can't have state geometry anyway).
+  Physical/logical: the winning family inside the STATE rule (a Hover rule without a size
+  field: which family to create? — physical by default unless the Default authors
+  logical). Risk: low for Default; medium correctness risk (forced geometry with
+  ancestor/compound states, D3 precedence: a Disabled width beating Hover would make the
+  drag ineffective). Undo: one entry (state rule). Complexity: high (resize session,
+  bounds, live slices, simulation lifecycle, tests in three engines). Performance: one
+  forced-state recompute per gesture start; frames as today.
+Option C — Canvas resizing unavailable while a non-default condition is edited.
+  UX: handles are hidden/disabled for the edited element(s) with an overlay hint "Resize
+  in Default, or set Hover size in the Inspector"; move (Free) and other elements
+  unaffected. Technical: no contract change; nothing measured in a forced state; Free/
+  Flow/Flex/Grid unaffected. Risk of unintended Default edits: none. Undo: n/a.
+  Complexity: low (overlay gating + hint + tests). Performance: none.
+Option D (additional) — C now, with an explicit per-gesture opt-in later: holding a
+  modifier (e.g. Alt) while in a state edits that state (B's mechanism) — deferred until
+  B's contract change is approved.
+Technical recommendation: C. It removes the misleading jump and every accidental Default
+edit, keeps the approved gesture-isolation contract untouched, and state sizes become
+fully authorable in the Inspector (BC-17.7.E). B is feasible but needs a contract change
+and the most engineering; it can be added later (D) without undoing C.
+Dependencies: OD-4 (units) applies to Default resizing under every option.
+
+======================================================================
+OD-2 — Where can elements float? (ARCH-Q1 cannot work as approved)
+======================================================================
+Finding (Report 1 F1): Layoutry's Flow containers render as a flex column (default
+"container-flow" and Block mode), so every child is a flex item and CSS float/clear on a
+child has no effect; text can't wrap around a floated image; multi-column on a container
+is ignored. The approved ARCH-Q1 rule assumed block-flow parents.
+Example: a section with an image and two paragraphs: the user floats the image left to
+wrap the text — today nothing happens in any browser, by CSS rules.
+Option A — Add a content layout mode "Normal flow (text wrap)" for containers:
+  display:block, children stack by normal flow; spacing between children through their
+  margins (no gap property in block flow); float/clear, multi-column and inline flow work
+  there; existing Block (flex column) stays the default and unchanged (no existing
+  document changes). Float/clear controls are offered only to children of such a
+  container (INAPPL elsewhere, with the reason and a "Switch container to Normal flow"
+  hint that is an explicit command). Containment per Report 2 §6.
+  + real float/text-wrap/columns; no silent conversions; existing projects unchanged.
+  - one more layout mode to explain; gap doesn't apply in it (Inspector says so).
+Option B — Float/clear only inside an element's own box (pseudo-elements, drop caps) and
+  multi-column only on text elements; element float marked INAPPL with an explanation;
+  ARCH-Q1 element float formally removed from BC-17.7.
+  + no new mode; - the general float requirement is dropped (needs approval).
+Option C — When a child floats, automatically render its parent as block flow.
+  - silently changes the parent's layout (gap disappears, alignment changes) — violates
+  "no silent conversion"; not recommended.
+Recommendation: A.
+Dependencies: multi-column on containers depends on this; containment design (Report 2 §6).
+
+======================================================================
+OD-3 — Container typography and the text elements' built-in defaults
+======================================================================
+Finding (Report 1 F3): text elements have built-in default typography (e.g. paragraph
+colour zinc-600, size 1rem, line-height 1.625). An inherited value always loses to a
+declared one, so a colour set on a container never reaches its paragraphs; container
+Default typography isn't even printed today, while container STATE typography is printed
+(and equally blocked).
+Example: a Card container with text colour white on a dark background — the user expects
+the card's heading and paragraph to turn white.
+Option A — Inheritance bridge: for every property a container authors, the compiler adds
+  one rule that lets the container's descendants inherit it in place of their BUILT-IN
+  defaults (`:where(.ly-n-card) :where(*) { color: inherit }`-style, at the default tier,
+  below anything a descendant authors). No declaration is copied into descendants'
+  model; a descendant's own authored value still wins. Applies to colour, font family,
+  font style, letter/word spacing, text transform, text align, line height (and size
+  only if chosen — see sub-choice).
+  Sub-choice A1: also font-size/weight (headings would lose their built-in sizes inside a
+  container that sets a size) — recommended NO (keep heading/paragraph sizes).
+  + matches user expectation; - documents that already have container STATE typography
+  rules (authorable since BC-17.5) will start showing them on descendants (today they are
+  visible only on direct text, which containers don't have) — an appearance change to
+  accept (or migrate those rules into a note) .
+Option B — Plain CSS inheritance only: container typography affects only descendants
+  without built-in defaults (practically none of the text elements); the Inspector explains
+  "Paragraphs keep their own default colour".
+  + no appearance change; - the feature is nearly invisible.
+Option C — Remove built-in text defaults in favour of page-level inherited values
+  (paragraph colour etc. inherited from the page) — changes every existing document's
+  appearance unless values are migrated; not recommended.
+Recommendation: A without A1.
+Dependencies: none.
+
+======================================================================
+OD-4 — Resizing an element whose size isn't in px
+======================================================================
+Finding: BC-17.7 adds %, rem, em, viewport units and keywords (Auto, Min/Max/Fit
+content, Stretch) to width/height and min/max. The Canvas drag produces px.
+Example: width 50% → drag to the rendered 480px in a 800px parent.
+Option A — Keep the authored unit: convert the new rendered size to it (480px of an 800px
+  containing block → 60%; rem via the root font size; vw/vh via the viewport); keywords
+  and Auto become an explicit px value (that is the drag's intent), with a status note
+  "Width set to 480px (was Fit content)"; Undo restores the exact original.
+Option B — Always write px (simple; loses the user's responsive intent).
+Option C — Keep relative units (as A), but refuse the drag on keyword-sized axes (handles
+  for that axis hidden, hint to use the Inspector).
+Recommendation: A. Dependencies: OD-1 (applies to the Default resize under any option).
+
+======================================================================
+NOT owner decisions (resolved within existing architecture, listed for transparency)
+======================================================================
+- State-specific Block/Flex/Grid mode switching: stays Default-only (not in the deferred
+  list; changes children's applicability) — Report 2 §5.
+- Line clamp vs authored display: inactive with reason, never overrides.
+- Track-list/area UI, unit lists, preset contents, Inspector placement.
+- Pseudo-element allow-lists: follow approved O15 (probe results, Report 1 §8).
+- Logical resize keywords: with the `resize` property in BC-17.12 (approved matrix).
+
+
+======================================================================
+ADDENDUM — BC-17.7.A (2026-12-01): OWNER DECISIONS RECORDED
+======================================================================
+The owner approved the following options. They are recorded here; each is
+FUNCTIONAL only in the stage named. Stage A implements only the persisted
+model they need (no Inspector, Canvas or compiler behaviour changes).
+
+OD-1 — Option C (not the technical alternatives A/B/D).
+  Canvas resizing is unavailable while a non-default condition is edited:
+  handles hidden/disabled for the edited element(s) with a hint ("Resize in
+  Default, or set Hover size in the Inspector"); nothing is measured in a
+  forced state. Functional in BC-17.7.E. Stage A: no handle restriction yet
+  (the brief forbids it); the state-geometry table is unchanged, so Canvas
+  resize still edits Default exactly as before; the new StyleRule `size`
+  group exists so E can author state sizes from the Inspector.
+
+OD-2 — Option A: a content layout mode "Normal Flow" for containers, where
+  float/clear and multi-column work.
+  Functional in BC-17.7.F. Stage A: FlowDisplayMode gains "normal" (format
+  4.3), display.float accepts "none", display.clear and the `columns`
+  group exist; the Inspector never offers "normal" (a stored one is shown
+  as the label "Normal" only) and it renders as the existing block path.
+  No container is converted.
+
+OD-3 — Option A without A1: the container typography inheritance bridge,
+  EXCLUDING font size and font weight (headings and paragraphs keep their
+  built-in sizes/weights).
+  Functional in BC-17.7.B. Stage A: the representation needs no new field —
+  the bridge is compiled from the container's own typography group; nothing
+  inherited is ever stored in descendants. Documented consequence (owner
+  accepted): documents that already have container STATE typography rules
+  (authorable since BC-17.5) will start showing them on descendants once B
+  ships — today they are visible only on direct text, which containers
+  don't have. B must list such rules in its report.
+
+OD-4 — Option A: a resize keeps the authored unit (px of the containing
+  block → %, rem via the root font size, em via the element's font size,
+  viewport units via the viewport); keywords and Auto become an explicit px
+  value with a status note; Undo restores the exact original.
+  Functional in BC-17.7.D (see QA-08 for the exact reference-dimension
+  requirements). Stage A: `size` keeps the authored unit/keyword per axis;
+  the px gesture and controls refuse to overwrite any non-px or
+  single-axis size (resizeNode returns the document unchanged; the
+  Inspector shows a "saved value" note) — no silent px fallback.
+
+======================================================================
+ADDENDUM — BC-17.7.B.1 (2026-12-02): owner decisions on the Stage B review
+======================================================================
+B-OD-1 — Option B: form controls (button, input, select, textarea, option)
+  are INCLUDED in the OD-3 inheritance bridge. Explicit control typography
+  wins (the control's own rule prints after the bridge); no background
+  compensation; font size and weight stay excluded.
+  Implemented: printStyleRules BRIDGE_EXCLUDED = ".ly-bridge-none" (the
+  never-assigned class that keeps the bridge at (0,1,0)); the inheritance
+  source resolver treats controls like any descendant. Verified in
+  Chromium, Firefox and WebKit, Design/Preview/Export
+  (e2e/typography-stage-b1.spec.ts, typography-stage-b.spec.ts).
+B-OD-2 — Option A: a container's font size and weight stay authorable and
+  reach descendants by native CSS inheritance only (never bridged).
+  Verified in three engines: a heading and a plain paragraph keep their
+  built-in sizes; 1.5em and 150% under a 20px container → 30px; 2rem →
+  32px; nested 1.25em section → 25px, 1.5em inside it → 37.5px; weight 700
+  reaches a paragraph (no built-in weight) natively.
+Both are recorded in docs/architecture/export-engine.md (CSS generation
+rules → Typography inheritance and line clamping).
+
+======================================================================
+ADDENDUM — BC-17.7.B.2 / B.2.1 (2026-12-07): owner decisions
+======================================================================
+B2-OD-1 — Option A: offer every verified, practically applicable
+  pseudo-element typography capability (O15: Chromium plus at least one
+  other engine, with notes). Implemented in BC-17.7.B.2 (50 combinations)
+  and BC-17.7.B.2.1 (+3, text-area placeholders only): 53 cumulative.
+B2-OD-2 — Option A, explicitly approved (resolves B2-QA-01): a future
+  capability-registry expansion automatically activates previously
+  inactive, valid authored styling when applicable.
+  - Inactivity remains computed, never persisted.
+  - All authored data is preserved.
+  - Appearance changes are documented as intended compatibility changes.
+  - No suppression flags, schema changes or migration.
+  Correction to the B.2 / B.2.1 reports: older versions could not author
+  such values through supported controls, but could preserve them when
+  opening and saving externally authored projects, so editor-saved files
+  may contain them. Policy recorded in docs/architecture/project-format.md
+  ("Inactive styling and capability expansion"). Format 4.4 is retained.
+
+======================================================================
+ADDENDUM — BC-17.7.C.1.1 (2026-12-07): owner decision on the C.1 review
+======================================================================
+OD-C1-1 — Option B, approved: the "Auto-fill cards" grid preset becomes
+  self-limiting with CSS min() — in BC-17.7.D, NOT before.
+  - Stage D extends the typed Grid track model with min() (schema,
+    Inspector track editor and compiler together).
+  - Newly applied Auto-fill cards presets then write
+    repeat(auto-fill, minmax(min(160px, 100%), 1fr)), so a container
+    narrower than 160px no longer overflows.
+  - Existing authored tracks are preserved exactly; nothing converts them
+    automatically.
+  - Multi-selection, CSS clipboard, Undo/Redo and Design/Preview/Export
+    parity are maintained, verified in Chromium, Firefox and WebKit.
+  - If the extension needs a project-format revision, it follows the
+    protected-migration rules and needs owner approval first.
+  Until Stage D: the preset stays minmax(160px, 1fr) with the C.1 guidance
+  (preset description and track-editor note about the 160px minimum).
+  Recorded in docs/architecture/project-format.md ("Planned Grid track
+  extension: min()"), the capability matrix addendum and
+  docs/roadmap/milestones.md (BC-17.7.D requirements).
+
+======================================================================
+ADDENDUM — BC-17.7.D (2026-12-08): owner decisions
+======================================================================
+OD-C12-1 — Option A, approved (documentation only): the two committed
+  command logs that contain local temp/session folder paths under the
+  generic Windows account name (no personal name or e-mail) are kept as
+  verbatim records:
+  - docs/reports/BC-17.7.B.2.1-evidence/b2-recovered-commands.txt;
+  - docs/reports/BC-17.7.C.1.1-evidence/c1-recovered-commands.txt.
+  No redaction, no follow-up edit of those files and no history rewrite.
+  New evidence (from BC-17.7.D on) leaves out unnecessary local paths,
+  personal information and secrets: the BC-17.7.D evidence is browser
+  measurement JSON and a manifest with repository-relative paths only.
+OD-D-1 — Format 4.5, approved (BC-17.7.D, asked before the schema change
+  under OD-C1-1's "needs owner approval first"): the typed min() grid
+  breadth { kind: "min", lengths: [SizeLength, SizeLength] } is project
+  format 4, revision 5.
+  - The (4,4) → (4,5) step is content-neutral and converts no track.
+  - A file claiming revision 4 or older that holds a min() breadth
+    anywhere in its document is refused as forged (migration-failed).
+  - Revision 6 and newer are refused (unsupported-version).
+  - A 4.4 original is first-save protected like every older revision
+    (desktop "Upgrade Project File?" flow).
+  - Frozen fixture: test/fixtures/persistence/project-4.5-grid-min.layoutry.
+  The project-format.md section once titled "Planned Grid track extension:
+  min()" (named in the OD-C1-1 addendum above) is now "Grid track extension:
+  min() (owner decision OD-C1-1) — implemented in 4.5".
+OD-C1-1 — implemented in BC-17.7.D as approved: min() in the schema, the
+  Inspector track editor ("Smaller of (min)") and the compiler; a newly
+  applied Auto-fill cards preset writes
+  repeat(auto-fill, minmax(min(160px, 100%), 1fr)); existing tracks are
+  untouched. Verified in Chromium, Firefox and WebKit at 120 / 160 / 400px
+  (one 120px track, one 160px track, two 200px tracks; never overflowing)
+  on Design, Preview and Export.
+
+======================================================================
+ADDENDUM — BC-17.7.D.1.2 (2026-12-09): owner decision on the D.1.1 review
+======================================================================
+D11-OI-1 — Option B, approved (2026-12-09): release-time rendered-geometry
+  verification extends to px resizing in Flow, Flexbox and Grid.
+  - A px size that doesn't render the dragged (constrained) size —
+    because flex grow/shrink, a content-based minimum or the parent's
+    layout decides it — cancels the WHOLE gesture with actionable
+    guidance; nothing is committed, Undo/Redo, selection and saved status
+    are unchanged.
+  - Authored units and unrelated CSS are preserved; flex-grow,
+    flex-shrink and flex-basis are never modified for the user.
+  - Auto/keyword → explicit px with a note (OD-4 Option A) is kept.
+  - Legitimate clamping (measured min/max, containment, aspect lock) is
+    applied before the check, so exceeding a valid bound with the pointer
+    is never a refusal.
+  - Free resizing and BC-13 snapping are unchanged.
+  - Supersedes the BC-17.7.D.1.1 policy "px axes are never refused; under
+    a flex layout they only get a note" (D11-3); the note is removed.
+  Implemented in BC-17.7.D.1.2 (useResizeSession, verifyFlowResizeCommit,
+  commitRefusal); verified in Chromium, Firefox and WebKit
+  (e2e/sizing-stage-d12.spec.ts, e2e/sizing-stage-d11.spec.ts).
+
+======================================================================
+ADDENDUM — BC-17.7.E (2026-12-09): OD-1 implemented; decisions taken without the owner
+======================================================================
+OD-1 — Option C, implemented as approved: canvas resize is unavailable while a
+  non-default condition is edited. The ResizeOverlay hides the handles and shows
+  "Resize in Default, or set <condition> size in the Inspector."; the Inspector shows a
+  "Canvas resize" note. Guards: the store resize actions (resizeElement,
+  resizeElementAxes, applyFreeContainerChildGeometriesLive, size changes through
+  setFreeChildGeometry/Live) and pointer-down in both resize sessions (stale callbacks
+  included). Moves stay allowed. Returning to Default restores resize; OD-4, D11-OI-1,
+  combined-axis verification, clamping, rollback and BC-13 snapping are unchanged.
+B2-OD-2 applied: newly active stored data is identified in the Stage E reports (frozen
+  fixtures project-4.3-styling-model and project-4.5-grid-min gain :hover rules in
+  export; their HTML is byte-identical).
+Decisions taken WITHOUT the owner (implementation-level; flagged for QA, each reversible):
+  E-D1  ::before/::after targets also hide canvas resize (OD-1 extended to pseudo targets).
+  E-D2  A Free container's own width/height/aspect ratio stays Default-only in a state
+        (LIMIT "freeContainerSize"), like a Free child's.
+  E-D3  Removing an optional Flex/Grid field in a state removes the state's field (the
+        Default value applies), never writes the model default.
+  E-D4  Merged-recipe printing applies only to rules holding the new groups; legacy-only
+        rules print exactly as before.
+  E-D5  Dependent declarations print only when the merged recipe differs from Default.
+  E-D6  A pasted state snapshot stores only the fields that differ from the
+        destination's Default; a Size box from a Free source is dropped, otherwise
+        converted to a px flow size.
+  E-D7  A parent's conditional grid item alignment does not change a child's Default
+        stretch fill; a conditional grid with fewer columns doesn't re-clamp children.
+  E-D8  The canvas hint chip is aria-hidden overlay chrome; the accessible text is the
+        Inspector note.
+        [BC-17.7.E.1, 2026-12-10] E-D2 APPROVED as E-OD-1 Option A; E-D6 first half and
+        E-D7 (alignment, template-vs-preset) superseded — see the addendum below.
+No owner decision is pending.
+
+======================================================================
+ADDENDUM — BC-17.7.E.1 (2026-12-10): E-OD-1 approved; corrections; decisions taken without the owner
+======================================================================
+E-OD-1 — Option A, APPROVED by the owner 2026-12-10 (formally approves E-D2):
+  a Free container's own width, height and aspect ratio stay Default-only in a
+  non-default condition. Enforced consistently (verified in BC-17.7.E.1):
+  Inspector (state rows unavailable with the shared reason), property search,
+  store writes and bulk writes (refused atomically, nothing changes), CSS clipboard
+  (a state Size paste onto a Free container is refused), compiler applicability
+  (stored data is not printed). Stored inactive data is preserved and explained.
+  Not widened: logical sizes and every other group stay authorable in a state.
+Superseded Stage E decisions:
+  E-D6 first half ("stores only the fields that differ from Default"): authored
+        values equal to Default stay authored (E-QA-02). The Size box conversion stays.
+  E-D7 first sentence (parent alignment never reaches the child): it now does
+        (E-QA-03); last sentence (template vs preset follow cascade order under
+        overlap): the merged recipe decides, a typed template beats a preset (E-QA-01).
+        "No re-clamping of children's placement" is kept.
+  Stage E "grid placement is one unit": per-axis ownership (E-QA-05, E1-D3).
+  BC-17.5 / BC-17.5.1 "pointerdown clears the simulation": suspended on a >= 3 px
+        move or when a geometry session starts (E-QA-06, E1-D4).
+Decisions taken WITHOUT the owner (implementation-level; flagged for QA, reversible):
+  E1-D1 Physical vs logical size under overlapping conditions: the effective element
+        is the field-level merge compiled as Default compiles it (logical sizes print
+        after physical), so a merged logical size beats a later rule's physical size
+        on the same axis; the compiler re-prints the merged logical sizes after a
+        later physical write.
+  E1-D2 Overlap corrections are computed per PAIR of rules (lower, higher) and
+        printed in a rule gated on both conditions; three or more conditions active
+        at once are approximate (no unrestricted combination generation, per the brief).
+  E1-D3 Grid placement policy P: the column axis and the row axis are separate
+        units; the highest rule that sets an axis owns it whole, completed from the
+        element's Default axis; a named area owns all four edges; lines in a higher
+        rule replace a lower area. No new model or schema.
+  E1-D4 Gesture-start suspension: the forced-state simulation stays through a plain
+        press and is suspended on a window-capture pointermove >= 3 px (below dnd-kit's
+        4 px activation) or when a Free move session starts (it suspends before it
+        measures). Restored on pointerup / pointercancel as before.
+  E1-D5 A Default section copy still pastes to Default (BC-17.5 design); the
+        Default -> state path is the whole-element copy's rules.
+  E1-D6 Export: a child with no rules of its own is compiled when its Grid parent
+        has a conditional justify-items / align-items rule (newly active output
+        under B2-OD-2: such documents gain gated child rules; nothing else changes).
+No owner decision is pending.
+
+======================================================================
+ADDENDUM — BC-17.7.E.1.1 (2026-12-10): cascade and placement corrections; decisions taken without the owner
+======================================================================
+No owner decision was requested or approved in E.1.1. No schema change, migration or
+project-format change (format 4.5). E-OD-1 Option A, OD-1 Option C, D3, BC-10, BC-11, O15
+(Option A: Chromium + one other engine; no editor-only emulation) and O16 are preserved.
+Superseded E.1 decisions:
+  E1-D2 (pairwise overlap corrections, 3+ conditions approximate): superseded by E11-D1
+        (exact for any number of simultaneous conditions).
+  E1-D3 (placement policy P: the highest rule owns an axis whole): superseded by E11-D2
+        (field-level composition). "A named area owns all four edges" is kept.
+  E.1 limitation "a state cannot turn a Default area into lines": removed (E11-D3).
+Decisions taken WITHOUT the owner (implementation-level; flagged for QA, reversible):
+  E11-D1 Exact conditional cascade. For each geometry property P the compiler knows the
+        rule fields P depends on, D(P) (P's own fields, its logical twin, the fields its
+        dependent declarations read: explicit width/height for flex-shrink and the
+        max-width:100% containment cap, self/parent item alignment for the grid fill,
+        template vs preset vs subgrid, the overflow family). The OWNER of a field is the
+        highest active rule authoring it. For every reachable assignment of owners
+        (fields authored by the same rules collapse into one class) the compiler compares
+        what the sheet can render with the merged element compiled as Default, and where
+        they can differ prints a correction gated on the owners' conditions and EXCLUDING
+        every higher author (:where(:not(...))). Corrections print in a new last bucket
+        (resolution, 15). Gates of different assignments are mutually exclusive, so the
+        result is order-independent. Cost per element: the product over classes of
+        (authors + 1) assignments per property, polynomial in the number of rules
+        (degree <= |D(P)| <= 7); zero with fewer than two geometry rules.
+  E11-D2 Grid placement composes FIELD BY FIELD across rules (start line, span, end line,
+        each axis on its own, explicit "auto" included). Span and end line are one end
+        edge: the higher rule's representation wins; within one record an end line wins
+        (A1-2). A named area and lines are exclusive representations of the WHOLE
+        placement: an area sets all four edges; lines over an area start from neutral
+        (auto / span 1). Never clamped. One function (cascadeGridChild) shared by the
+        store projection, the compiler and the Inspector.
+  E11-D3 State placement operations without a schema change: Inherit = "Reset placement"
+        (removes the state's area and line fields); Named area = the area with neutral
+        lines; Lines = "None (lines)" in a state writes explicit automatic lines on both
+        axes (overrides a Default or lower-state area). Default behaviour unchanged.
+  E11-D4 A property whose dependencies only ONE active rule sets renders as that rule
+        prints it on its own. For every Stage E rule this is the merged element by
+        construction; for a pre-Stage-E rule holding only size limits or logical sizes
+        it keeps that rule's legacy print (E-D4 "legacy-only rules print exactly as
+        before"), e.g. a Focus max-width 40px rule alone keeps "max-width: 40px" even where
+        Default's explicit width would compose "min(100%, 40px)". Overlaps (two or more
+        rules setting the dependencies) compose like the merged element. Changing the
+        legacy print itself would change E-D4 and needs the owner.
+  E11-D5 Only what an element actually compiles takes part: a rule (or field) inactive on
+        its element — unsupported state for the tag, uncurated compound, unresolved
+        ancestor scope, inapplicable group — is kept and explained but never prints, never
+        reaches a parent's grid items, and is never an effective Inspector value.
+  E11-D6 Unset model values compare as the property's CSS initial value; overflow is not
+        corrected on an element with a line clamp plan (the clamp owns overflow there).
+  E11-D7 In a state, a fanned-out (multi-selection) layout edit is diffed against the
+        shown element's STATE projection, and a touched write equal to the model default
+        is stored (not collapsed into "remove the record"); only a whole-record reset
+        removes the state's record.
+No owner decision is pending.
+
+======================================================================
+ADDENDUM — BC-17.7.E.1.2 (2026-12-10): conditional cascade final corrections
+======================================================================
+Baseline: HEAD 1723fec (E.1.1 committed by the owner), clean tree — not "538ade2 + uncommitted
+E.1.1" as the brief expected. No schema change, migration or project-format change (format 4.5).
+D3, E-OD-1 Option A, OD-1 Option C, O15, O16, E11-D1 (property-level dependency ownership),
+E11-D2, E11-D3, E11-D5 and E11-D7 are preserved.
+
+E11-OD-1 — Option B, APPROVED by the owner on 2026-12-10, implemented (E11-QA-01):
+  legacy conditional sizing rules (size limits only, logical sizes only, or both) are
+  compiled through the same merged Default recipe as every Stage E rule, for any number of
+  simultaneously active conditions. Superseded:
+  E-D4  "Merged-recipe printing applies only to rules holding the new groups; legacy-only
+        rules print exactly as before" — SUPERSEDED for element-target rules. ::before /
+        ::after rules keep their own raw print (they have no recipe; unchanged).
+  E11-D4 "a pre-Stage-E limit-only / logical-only rule alone keeps its legacy print" —
+        SUPERSEDED: a single active legacy rule now renders the merged element too.
+  Historical rendering changes (authorized by E11-OD-1 Option B; max-width / max-height
+  only — min limits, logical sizes, the Default rule and pseudo-element rules print as
+  before):
+  - a state max limit (length, %, em …) on an element whose Default has an authored Flow
+    width/height on that axis: "max-width: 40px" → "max-width: min(100%, 40px)" (the box
+    stays inside its parent while the state applies, as a Default limit does);
+  - a state intrinsic max keyword (min-content, max-content, fit-content, stretch) on such an axis:
+    the containment wins ("max-width: 100%"), as in Default — the Inspector already said so
+    (maxKeywordOverridden reads the state projection);
+  - a state "None" over a Default max limit now clears it ("max-width: none"); it used to
+    print nothing (the Default limit stayed);
+  - one frozen export changes: project-4.2-flow-sizes (.ly-node-2:hover max-width 500px →
+    min(100%, 500px), declaration order with background-color swapped). The frozen file is
+    not regenerated; its test applies exactly this edit.
+
+Decisions taken WITHOUT the owner (implementation-level; flagged for QA, each reversible):
+  E12-D1 (supersedes E11-D6) The line clamp no longer switches off overflow resolution. Its
+        overflow:hidden (BC-17.7.B.1.1, unchanged) is treated as an overflow AUTHORED at the
+        clamp combination's position: while the combination matches, only an overflow a
+        higher rule authors beats it (per axis); an overflow a higher rule prints from its
+        size (the text clip of an explicit height, or "visible" where a size removes
+        Default's clip) and the sizing corrections do not — the hidden is printed again after
+        them in the resolution bucket, gated like the combination and excluding each higher
+        overflow author. Printed only where something could beat the clamp (B.1.1 output
+        otherwise unchanged).
+  E12-D2 Overflow composes PER AXIS across cascade layers (shared function layeredOverflow:
+        compiler, resolver model and Inspector effective values): a higher shorthand sets both
+        axes; a higher overflow-x / overflow-y replaces that axis only, over a lower
+        shorthand's other axis — what the CSS cascade of the two rules renders and what the
+        Inspector's withOverflowAxis already stores. Within one record the shorthand still
+        wins (resolveDisplayStyle, unchanged). E.1.1 had merged overflow field by field, so a
+        lower state's shorthand beat a higher state's axis in overlaps only.
+  E12-D3 The resolver resolves overflow-x and overflow-y as separate slots (a rule printing
+        one axis leaves the other to the cascade below it); each axis depends on every
+        overflow field and on the size (an authored overflow on either axis switches the
+        text clip off on both).
+  E12-D4 An element rule authoring an overflow axis goes through the merged recipe: where it
+        authors ONE axis over a Default explicit height, it prints the other axis's merged
+        value (the text clip is off on both axes, as in Default). Historical change: such a
+        lone state used to keep the clip on the other axis.
+  E12-D5 printExportStylesheet appends rules one by one (a very large sheet no longer
+        overflows the call stack). Output unchanged.
+
+E12-OD-1 — OWNER DECISION REQUIRED (E11-QA-03): exact resolution cost is unbounded in the
+  number of overlapping geometry-authoring conditions on ONE element. Demonstrated with valid,
+  reachable data (a checkbox's 9 states + 2 curated compounds + 9 Parent / Component /
+  Container ancestor rules = 20 own layers, plus 9 parent-Grid layers): splitting the 7
+  placement fields one per rule gives 2,201 correction rules, 1.94 MB of Design CSS and ~200 ms
+  compile for that one element (10 own layers: 170 rules / 91 KB; growth ~L^3.7); a realistic
+  spread of the largest dependency sets gives 240 rules / 146 KB / ~50 ms. Identical at 1723fec
+  (inherited from E11-D1). Options:
+  A  Keep exact, unbounded (status quo) + a compile diagnostic / Inspector note above a size.
+  B  Bounded exact resolution (recommended): exact up to a per-element budget of correction
+     rules (suggested 256 — every measured realistic case fits); a property over budget falls
+     back to "the highest active rule wins" for that element, with a diagnostic and an
+     Inspector note. Removes the unbounded case; disclosed, known-unsupported beyond budget.
+  C  Authoring guard: refuse (with guidance) a state geometry write that would exceed the
+     budget; exact always; existing files over budget behave as B.
+  D  Re-architecture (new stage): per-field custom properties composed natively by the CSS
+     cascade (linear size); large change to compiler, export and parity.
+  Nothing is implemented for E12-OD-1 in E.1.2.

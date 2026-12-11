@@ -1,0 +1,7 @@
+     × a state max-width composes with Default's explicit width as min(100%, …) (was the raw 40px) 9ms
+     × an intrinsic max keyword loses to the containment in a state exactly as in Default 2ms
+     × a state None clears a Default max (it was silently dropped) 2ms
+     × every legacy limit / logical value renders the merged element on Flow, Flex, Grid and Free parents 19ms
+     × physical vs logical sizes and limits across four states on a checkbox (logical wins as in Default — E1-D1) 17ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  5 failed | 32 passed (37)

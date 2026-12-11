@@ -1,0 +1,31 @@
+// @vitest-environment node
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { compileNodeStyle } from "@/features/canvas/styling/compileNodeStyle";
+import { printStyleRule } from "@/features/canvas/styling/printStyleRules";
+const page = { id: "page-root", tag: "page" };
+const px = (v: number) => ({ value: v, unit: "px" });
+it("legacy matrix", () => {
+  const out: string[] = [];
+  const values: [string, unknown][] = [["n40", 40], ["n0", 0], ["px40", px(40)], ["pct50", { value: 50, unit: "%" }], ["em3", { value: 3, unit: "em" }], ["none", { keyword: "none" }], ["fit", { keyword: "fit-content" }], ["minc", { keyword: "min-content" }], ["auto", { keyword: "auto" }]];
+  const ruleGroups: [string, unknown][] = [];
+  for (const field of ["minWidth", "maxWidth", "minHeight", "maxHeight"]) for (const [vl, v] of values) ruleGroups.push([`${field}=${vl}`, { sizeConstraints: { [field]: v } }]);
+  for (const field of ["inlineSize", "blockSize", "minInlineSize", "maxInlineSize", "minBlockSize", "maxBlockSize"]) for (const [vl, v] of values.slice(2, 6)) ruleGroups.push([`${field}=${vl}`, { logicalSize: { [field]: v } }]);
+  ruleGroups.push(["mixed", { sizeConstraints: { maxWidth: 300, minHeight: px(10) }, logicalSize: { maxBlockSize: px(90) } }]);
+  ruleGroups.push(["withDisplay", { sizeConstraints: { maxWidth: px(80) }, display: { overflow: "hidden" } }]);
+  ruleGroups.push(["withSpacing", { sizeConstraints: { maxHeight: px(80) }, spacing: { padding: { top: 4, right: 4, bottom: 4, left: 4 } } }]);
+  const defaults: [string, unknown][] = [["plain", {}], ["sizePx", { size: { width: px(120), height: px(60) } }], ["sizeW%", { size: { width: { value: 50, unit: "%" } } }], ["dims", { dimensions: { width: 120, height: 60 } }], ["defMax", { sizeConstraints: { maxWidth: 500, minHeight: 20 } }], ["defLogical", { logicalSize: { inlineSize: px(70) } }], ["sizeAndMax", { size: { width: px(120) }, sizeConstraints: { maxWidth: px(200) } }]];
+  const parents: [string, unknown, string, string][] = [["flow", { id: "p", tag: "div", children: [] }, "flow", "block"], ["flex", { id: "p", tag: "div", children: [], flowLayout: { display: "flex" } }, "flow", "flex"], ["grid", { id: "p", tag: "div", children: [], flowLayout: { display: "grid" } }, "flow", "grid"], ["free", { id: "p", tag: "div", children: [], layoutMode: "free" }, "free", "block"]];
+  const tags: [string, unknown][] = [["div", { tag: "div", children: [] }], ["button", { tag: "button", text: "Go", children: [] }], ["img", { tag: "img", src: "" }], ["checkbox", { tag: "input", inputType: "checkbox" }]];
+  const targets = ["element", "before"];
+  for (const [tl, t] of tags) for (const [pl, p, mode, disp] of parents) for (const [dl, d] of defaults) for (const [gl, g] of ruleGroups) for (const target of targets) for (const cond of [{ self: ["hover"] }, { ancestor: { scope: { kind: "parent" }, atom: "hover" } }]) {
+    const node = { id: "c", ...(t as object), ...(d as object), ...(mode === "free" ? { layout: { x: 0, y: 0, width: 100, height: 50 } } : {}), styleRules: [{ id: "r", target, condition: cond, groups: g }] };
+    let css: string;
+    try {
+      const ir = compileNodeStyle({ includeDefaults: false, node: node as never, ancestors: [page, p] as never, parentLayoutMode: mode as never, parentFlowDisplay: disp as never, surface: "preview", nodeClass: "ly-n-c", classFor: (id: string) => `ly-n-${id}`, counterIdentifiers: new Map() } as never);
+      css = ir.rules.map((r) => printStyleRule(r)).join("\n");
+    } catch (e) { css = "THROW " + String(e); }
+    out.push(`== ${tl} ${pl} ${dl} ${gl} ${target} ${cond.self ? "self" : "parent"}\n${css}`);
+  }
+  writeFileSync(process.env.ZZ_OUT ?? "zz-out.txt", out.join("\n"));
+});

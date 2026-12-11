@@ -128,7 +128,23 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
     expect(byId.get("free-kid")?.size).toBeUndefined();
   });
 
-  it("exports the migrated 4.2 fixture byte-identically to what 6b9a041 exported (frozen export files)", () => {
+  /*
+   * BC-17.7.E.1.2 (E11-QA-01, owner decision E11-OD-1 Option B, 2026-12-10): the only authorized change to this
+   * export since 6b9a041. The Hover rule's legacy max-width now composes with the explicitly sized box's Flow
+   * containment exactly as a Default max-width does (the box stays inside its parent while hovered; it used to
+   * drop the 100% containment). The frozen file is never regenerated (fixtures README): the expected export is
+   * its bytes with exactly these edits, so any other difference still fails.
+   */
+  const AUTHORIZED_FLOW_SIZES_EXPORT_CHANGES: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
+    "styles.css": [
+      [
+        ".ly-node-2:where(:hover) {\n  max-width: 500px;\n  background-color: #bae6fd;\n}",
+        ".ly-node-2:where(:hover) {\n  background-color: #bae6fd;\n  max-width: min(100%, 500px);\n}",
+      ],
+    ],
+  };
+
+  it("exports the migrated 4.2 fixture byte-identically to what 6b9a041 exported (frozen export files), apart from the authorized E11-QA-01 change", () => {
     const parsed = parseProjectFile(fixture("project-4.2-flow-sizes.layoutry"));
     if (!parsed.ok) throw new Error(parsed.error.message);
     const result = exportHtmlCss(parsed.project.document, { mode: "separate" });
@@ -138,10 +154,15 @@ describe("format 4 revision 3 (BC-17.7 styling model)", () => {
       "index.html",
       "styles.css",
     ]);
-    for (const file of result.files)
-      expect(file.content).toBe(
-        fixture(`project-4.2-flow-sizes.export.${file.path}`),
-      );
+    for (const file of result.files) {
+      let expected = fixture(`project-4.2-flow-sizes.export.${file.path}`);
+      for (const [before, after] of AUTHORIZED_FLOW_SIZES_EXPORT_CHANGES[file.path] ?? []) {
+        // Each authorized change applies to exactly one place of the frozen bytes.
+        expect(expected.split(before)).toHaveLength(2);
+        expected = expected.replace(before, after);
+      }
+      expect(file.content).toBe(expected);
+    }
   });
 
   it("opens every older frozen file at 4.3 with no dimensions record left", () => {

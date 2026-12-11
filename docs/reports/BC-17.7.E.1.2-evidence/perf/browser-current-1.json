@@ -1,0 +1,102 @@
+{
+ "label": "cur-1",
+ "elements": 1000,
+ "rulesPerElement": 4,
+ "switches": 20,
+ "importToPaintMs": 1340,
+ "sheet": {
+  "rules": 9003,
+  "bytes": 1864519
+ },
+ "switchOne": {
+  "latencyMs": {
+   "samples": 20,
+   "median": 32.7,
+   "p95": 50.6,
+   "min": 30.3,
+   "max": 50.6
+  },
+  "canvasGetComputedStylePerSwitch": {
+   "samples": 20,
+   "median": 2,
+   "p95": 2,
+   "min": 2,
+   "max": 2
+  },
+  "stylesheetWritesPerSwitch": {
+   "samples": 20,
+   "median": 0,
+   "p95": 0,
+   "min": 0,
+   "max": 0
+  },
+  "raw": [
+   50.6,
+   35.4,
+   32,
+   32.7,
+   32,
+   32.1,
+   36.1,
+   37.4,
+   33.8,
+   34.5,
+   46.4,
+   35.8,
+   31.6,
+   31.2,
+   31.4,
+   31,
+   32.9,
+   30.3,
+   30.4,
+   30.3
+  ]
+ },
+ "selectThousandMs": 1620,
+ "switchThousand": {
+  "latencyMs": {
+   "samples": 20,
+   "median": 1282.3,
+   "p95": 1527.9,
+   "min": 1059.7,
+   "max": 1527.9
+  },
+  "canvasGetComputedStylePerSwitch": {
+   "samples": 20,
+   "median": 4006,
+   "p95": 4006,
+   "min": 4006,
+   "max": 4006
+  },
+  "stylesheetWritesPerSwitch": {
+   "samples": 20,
+   "median": 0,
+   "p95": 0,
+   "min": 0,
+   "max": 0
+  },
+  "raw": [
+   1491.3,
+   1155.9,
+   1342.3,
+   1119.5,
+   1322.1,
+   1282.3,
+   1527.9,
+   1140.4,
+   1297.3,
+   1064.7,
+   1326.2,
+   1059.7,
+   1357.6,
+   1081.3,
+   1344.7,
+   1074,
+   1279.1,
+   1126.4,
+   1303.3,
+   1066.2
+  ]
+ }
+}

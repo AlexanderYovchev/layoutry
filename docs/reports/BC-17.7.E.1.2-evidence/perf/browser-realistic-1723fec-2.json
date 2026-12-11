@@ -1,0 +1,57 @@
+{
+ "label": "base-2",
+ "mode": "realistic",
+ "copies": 20,
+ "layersPerCheckbox": 29,
+ "switches": 20,
+ "importToPaintMs": 1140,
+ "sheet": {
+  "rules": 5503,
+  "bytes": 3115200
+ },
+ "switchOne": {
+  "latencyMs": {
+   "samples": 20,
+   "median": 24.8,
+   "p95": 35.7,
+   "min": 21.4,
+   "max": 35.7
+  },
+  "canvasGetComputedStylePerSwitch": {
+   "samples": 20,
+   "median": 2,
+   "p95": 2,
+   "min": 2,
+   "max": 2
+  },
+  "stylesheetWritesPerSwitch": {
+   "samples": 20,
+   "median": 0,
+   "p95": 0,
+   "min": 0,
+   "max": 0
+  },
+  "raw": [
+   35.7,
+   26.3,
+   29.6,
+   26.1,
+   26.3,
+   24.8,
+   25.3,
+   23.1,
+   25.5,
+   24.8,
+   23.1,
+   24.9,
+   22.6,
+   24.6,
+   23.5,
+   22.8,
+   23.1,
+   21.4,
+   22.8,
+   23.6
+  ]
+ }
+}

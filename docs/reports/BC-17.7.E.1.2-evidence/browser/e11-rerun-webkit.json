@@ -1,0 +1,44 @@
+{
+  "browserName": "webkit",
+  "flexDefault": {
+    "width": 119,
+    "siblingWidth": 119,
+    "flexShrink": "1"
+  },
+  "flexDesignHoverActive": {
+    "width": 119,
+    "siblingWidth": 119,
+    "flexShrink": "1"
+  },
+  "flexDesignAllThree": {
+    "width": 95,
+    "siblingWidth": 143,
+    "flexShrink": "2"
+  },
+  "placementDesignLines": {
+    "offsetX": 0,
+    "sideX": 399
+  },
+  "previewStates": {
+    "hover": true,
+    "focus": true,
+    "active": true
+  },
+  "flexPreviewAllThree": {
+    "width": 95,
+    "siblingWidth": 143,
+    "flexShrink": "2"
+  },
+  "placementPreviewLines": {
+    "offsetX": 0
+  },
+  "flexExportAllThree": {
+    "width": 95,
+    "siblingWidth": 143,
+    "flexShrink": "2"
+  },
+  "placementExport": {
+    "rest": 399,
+    "hoverLines": 0
+  }
+}

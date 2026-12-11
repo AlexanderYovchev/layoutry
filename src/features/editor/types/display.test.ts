@@ -12,6 +12,7 @@ import {
   withAllOverflow,
   withDisplayField,
   withOverflowAxis,
+  layeredOverflow,
   CURSOR_VALUES,
   DISPLAY_VALUES,
   OVERFLOW_VALUES,
@@ -202,6 +203,19 @@ describe("display model", () => {
         overflowX: "hidden",
         overflowY: "auto",
       });
+    });
+  });
+
+  describe("layeredOverflow (BC-17.7.E.1.2 E11-QA-02)", () => {
+    it("a higher axis replaces only that axis of a lower shorthand (the other keeps the shorthand)", () => {
+      expect(layeredOverflow({ overflow: "hidden", cursor: "pointer" }, { overflowY: "scroll" })).toEqual({ overflowX: "hidden", overflowY: "scroll", cursor: "pointer" });
+    });
+    it("a higher shorthand replaces both axes; within one record the shorthand wins", () => {
+      expect(layeredOverflow({ overflowX: "auto", overflowY: "scroll" }, { overflow: "clip", overflowX: "auto" })).toEqual({ overflow: "clip" });
+    });
+    it("nothing above changes nothing; a lower record holding both forms reads as its shorthand", () => {
+      expect(layeredOverflow({ overflow: "hidden" }, {})).toEqual({ overflow: "hidden" });
+      expect(layeredOverflow({ overflow: "hidden", overflowY: "auto" }, { overflowX: "scroll" })).toEqual({ overflowX: "scroll", overflowY: "hidden" });
     });
   });
 });

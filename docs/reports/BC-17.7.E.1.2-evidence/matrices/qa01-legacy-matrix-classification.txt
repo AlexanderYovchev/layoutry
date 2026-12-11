@@ -1,0 +1,24 @@
+QA-01 legacy matrix: 28,224 compile cases (4 tags x 4 parent contexts x 7 Default variants x 63 rule groups x element/::before x self/parent condition), 1723fec vs E.1.2.
+Rendering-change classification (effective state values, base rule + state rule). 'unreachable max auto' = max-width:auto, not a valid max keyword (excluded).
+Default (base) rule changed in 0 cases; ::before rules changed in 0 cases.
+
+ 1168 element | no rendering change (text only)    e.g. == div flow plain mixed element self
+  144 element | max-width: 40px -> min(100%, 40px)    e.g. == div flow sizePx maxWidth=n40 element self
+  144 unreachable max auto    e.g. 
+   72 element | max-width: 0px -> min(100%, 0px)    e.g. == div flow sizePx maxWidth=n0 element self
+   72 element | max-width: 50% -> min(100%, 50%)    e.g. == div flow sizePx maxWidth=pct50 element self
+   72 element | max-width: 3em -> min(100%, 3em)    e.g. == div flow sizePx maxWidth=em3 element self
+   72 element | max-width: fit-content -> 100%    e.g. == div flow sizePx maxWidth=fit element self
+   72 element | max-width: min-content -> 100%    e.g. == div flow sizePx maxWidth=minc element self
+   72 element | max-width: 300px -> min(100%, 300px)    e.g. == div flow sizePx mixed element self
+   72 element | max-width: 80px -> min(100%, 80px)    e.g. == div flow sizePx withDisplay element self
+   48 element | max-height: 40px -> min(100%, 40px)    e.g. == div flow sizePx maxHeight=n40 element self
+   32 element | max-width: 500px -> none    e.g. == div flow defMax maxWidth=none element self
+   24 element | max-height: 0px -> min(100%, 0px)    e.g. == div flow sizePx maxHeight=n0 element self
+   24 element | max-height: 50% -> min(100%, 50%)    e.g. == div flow sizePx maxHeight=pct50 element self
+   24 element | max-height: 3em -> min(100%, 3em)    e.g. == div flow sizePx maxHeight=em3 element self
+   24 element | max-height: fit-content -> 100%    e.g. == div flow sizePx maxHeight=fit element self
+   24 element | max-height: min-content -> 100%    e.g. == div flow sizePx maxHeight=minc element self
+   24 element | max-height: 80px -> min(100%, 80px)    e.g. == div flow sizePx withSpacing element self
+   24 element | max-width: min(100%, 200px) -> 100%    e.g. == div flow sizeAndMax maxWidth=none element self
+    8 element | max-width: 200px -> none    e.g. == div free sizeAndMax maxWidth=none element self

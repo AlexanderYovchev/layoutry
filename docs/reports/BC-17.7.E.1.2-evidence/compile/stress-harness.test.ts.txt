@@ -1,0 +1,125 @@
+// @vitest-environment node
+import { writeFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { compileNodeStyle } from "@/features/canvas/styling/compileNodeStyle";
+import { compileDocumentSheet, DocumentStyleCompiler } from "@/features/canvas/styling/documentStyleCompiler";
+import { geometrySlots, layerFields } from "@/features/canvas/styling/geometryCascadeResolution";
+import { printStyleRule } from "@/features/canvas/styling/printStyleRules";
+import { STYLE_BUCKET } from "@/features/canvas/styling/styleIr";
+import { computeInactiveStyling } from "@/features/editor/rules/inactiveStyling";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import { exportHtmlCss } from "@/features/export/utils/exportHtmlCss";
+import { createProjectMetadata, serializeProject } from "@/features/project/utils/serializeProject";
+import { stressDocument, type StressMode } from "../../e2e/perf/conditionalCascadeStressFixture";
+
+/* BC-17.7.E.1.2 E11-QA-03 stress harness — identical file in both trees (1723fec and the E.1.2 tree). */
+const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const round = (value: number) => Math.round(value * 100) / 100;
+const ruleCount = (css: string) => (css.match(/\{/g) ?? []).length;
+
+function chainOf(document: EditorElementNode): { node: EditorElementNode; ancestors: EditorElementNode[] } {
+  const card = document.children?.[0]?.children?.[0];
+  const grid = card?.children?.[0];
+  const node = grid?.children?.[0];
+  if (!card || !grid || !node) throw new Error("fixture shape");
+  return { node, ancestors: [document, document.children?.[0] ?? document, card, grid] };
+}
+
+/** Owner-assignment visits per slot (product over author classes of authors + 1, slots with 2+ authors). */
+function visits(node: EditorElementNode, grid: EditorElementNode) {
+  const layers = [
+    ...(grid.styleRules ?? []).map((rule) => layerFields({ parentGroups: rule.groups })),
+    ...(node.styleRules ?? []).map((rule) => layerFields({ groups: rule.groups })),
+  ].filter((fields) => fields.size > 0);
+  let total = 0;
+  let worst = 0;
+  let worstSlot = "";
+  for (const slot of geometrySlots(true)) {
+    const classes = new Map<string, number>();
+    for (const field of slot.fields) {
+      const authors = layers.map((fields, index) => (fields.has(field) ? index : -1)).filter((index) => index >= 0);
+      if (authors.length > 0) classes.set(authors.join(","), authors.length);
+    }
+    const authorsOfSlot = new Set([...classes.keys()].flatMap((key) => key.split(",")));
+    if (authorsOfSlot.size < 2) continue;
+    const product = [...classes.values()].reduce((acc, count) => acc * (count + 1), 1);
+    total += product;
+    if (product > worst) [worst, worstSlot] = [product, slot.names.join("/")];
+  }
+  return { layers: layers.length, totalVisits: total, worstSlotVisits: worst, worstSlot };
+}
+
+it("stress", () => {
+  const out: Record<string, unknown> = { label: process.env.ZZ_LABEL ?? "run" };
+  for (const mode of ["realistic", "pathological"] as StressMode[]) {
+    const row: Record<string, unknown> = {};
+    const one = stressDocument(1, mode);
+    // Valid persisted data (throws otherwise) and nothing inactive.
+    const text = serializeProject({ metadata: createProjectMetadata({ id: "00000000-0000-4000-8000-000000000000", now: new Date(0) }), document: one });
+    row.projectBytes = text.length;
+    const { node, ancestors } = chainOf(one);
+    const inactive = computeInactiveStyling(node, ancestors);
+    row.inactiveRules = inactive.rules.length;
+    row.inactiveFields = inactive.fields.length;
+    const gridInactive = computeInactiveStyling(ancestors[3], ancestors.slice(0, 3));
+    row.gridInactiveRules = gridInactive.rules.length;
+    Object.assign(row, visits(node, ancestors[3]));
+    const input = { includeDefaults: false, node, ancestors, parentLayoutMode: "flow" as const, parentFlowDisplay: "grid" as const, surface: "design" as const, nodeClass: "ly-n-x0", classFor: (id: string) => `ly-n-${id}`, counterIdentifiers: new Map<string, string>() };
+    const ir = compileNodeStyle(input);
+    row.elementRules = ir.rules.length;
+    row.resolutionRules = ir.rules.filter((rule) => rule.bucket === STYLE_BUCKET.resolution).length;
+    row.elementCssBytes = ir.rules.map((rule) => printStyleRule(rule)).join("\n").length;
+    const times: number[] = [];
+    for (let run = 0; run < Number(process.env.ZZ_RUNS ?? 21); run += 1) {
+      const start = performance.now();
+      compileNodeStyle(input);
+      times.push(performance.now() - start);
+    }
+    row.elementCompileMsMedian = round(median(times));
+    row.elementCompileMsMin = round(Math.min(...times));
+    row.elementCompileMsMax = round(Math.max(...times));
+    for (const copies of (mode === "realistic" ? (process.env.ZZ_COPIES_REALISTIC ?? "1,100") : (process.env.ZZ_COPIES_PATHOLOGICAL ?? "1,10")).split(",").map(Number)) {
+      const document = stressDocument(copies, mode);
+      const sheet = compileDocumentSheet(document, "design");
+      const exported = exportHtmlCss(document, { mode: "separate" }).files.find((file) => file.path.endsWith(".css"))?.content ?? "";
+      const full: number[] = [];
+      const incremental: number[] = [];
+      const compiled: number[] = [];
+      for (let run = 0; run < Number(process.env.ZZ_DOC_RUNS ?? 11); run += 1) {
+        const compiler = new DocumentStyleCompiler("design");
+        let start = performance.now();
+        compiler.update(document);
+        compiler.printSheet();
+        full.push(performance.now() - start);
+        const edited = stressDocument(copies, mode, 1 + run);
+        // Keep every other copy's identity (immutable editor updates): only the last copy changes.
+        const holder = document.children?.[0];
+        const kids = holder?.children ?? [];
+        const changed = edited.children?.[0]?.children?.at(-1);
+        if (!holder || !changed) throw new Error("shape");
+        const next: EditorElementNode = { ...document, children: [{ ...holder, children: [...kids.slice(0, -1), changed] }] };
+        start = performance.now();
+        compiler.update(next);
+        compiler.printSheet();
+        incremental.push(performance.now() - start);
+        compiled.push(compiler.lastStats.compiled);
+      }
+      row[`x${copies}`] = {
+        designRules: ruleCount(sheet),
+        designCssBytes: sheet.length,
+        exportRules: ruleCount(exported),
+        exportCssBytes: exported.length,
+        fullCompileMsMedian: round(median(full)),
+        fullCompileMsMin: round(Math.min(...full)),
+        fullCompileMsMax: round(Math.max(...full)),
+        incrementalMsMedian: round(median(incremental)),
+        incrementalMsMin: round(Math.min(...incremental)),
+        incrementalMsMax: round(Math.max(...incremental)),
+        incrementalCompiledNodes: median(compiled),
+      };
+    }
+    out[mode] = row;
+  }
+  writeFileSync(process.env.ZZ_OUT ?? "zz-stress.json", JSON.stringify(out, null, 1));
+  expect(out).toBeDefined();
+}, 1_800_000);

@@ -270,3 +270,85 @@ describe("BC-17.7.E.1 E-OD-1 Option A: compiler applicability", () => {
     expect(hover).toContain("opacity");
   });
 });
+
+describe("BC-17.7.E.1.2 E11-QA-01 (E11-OD-1 Option B): legacy limit-only / logical-only rules render the merged element", () => {
+  const sized = (groups: StyleRuleGroups, extra: Partial<EditorElementNode> = {}): EditorElementNode => ({
+    id: "c",
+    tag: "div",
+    children: [],
+    size: { width: px(120), height: px(60) },
+    ...extra,
+    styleRules: [rule("h", "hover", groups)],
+  });
+  const INITIAL: Readonly<Record<string, string>> = { "max-width": "none", "max-height": "none", "min-width": "auto", "min-height": "auto" };
+  /** The property values the state renders: the base rule, then the Hover rule (later wins). */
+  function stateValues(node: EditorElementNode, extra: Partial<CompileNodeStyleInput> = {}): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const compiled of compileNodeStyle(input(node, extra)).rules)
+      if (!compiled.selector.pseudoElement && !compiled.selector.requires && !compiled.selector.exclusions)
+        for (const [property, value] of compiled.declarations) out[property] = value;
+    // A property at its CSS initial value renders as if unset (a state None clearing a Default max).
+    for (const [property, initial] of Object.entries(INITIAL)) if (out[property] === initial) Reflect.deleteProperty(out, property);
+    return out;
+  }
+  /** What the element compiles to with the rule's groups authored as Default fields (the merged element). */
+  function mergedValues(node: EditorElementNode, groups: StyleRuleGroups, extra: Partial<CompileNodeStyleInput> = {}): Record<string, string> {
+    const merged: EditorElementNode = {
+      ...node,
+      styleRules: [],
+      ...(groups.sizeConstraints ? { sizeConstraints: { ...node.sizeConstraints, ...groups.sizeConstraints } } : {}),
+      ...(groups.logicalSize ? { logicalSize: { ...node.logicalSize, ...groups.logicalSize } } : {}),
+    };
+    return stateValues(merged, extra);
+  }
+
+  it("a state max-width composes with Default's explicit width as min(100%, …) (was the raw 40px)", () => {
+    expect(ruleText(printed(sized({ sizeConstraints: { maxWidth: 40 } })), ".ly-n-c:where(:hover)")).toContain("max-width: min(100%, 40px);");
+    expect(ruleText(printed(sized({ sizeConstraints: { maxHeight: { value: 3, unit: "em" } } })), ".ly-n-c:where(:hover)")).toContain("max-height: min(100%, 3em);");
+  });
+
+  it("an intrinsic max keyword loses to the containment in a state exactly as in Default", () => {
+    const text = ruleText(printed(sized({ sizeConstraints: { maxWidth: { keyword: "fit-content" } } })), ".ly-n-c:where(:hover)");
+    expect(text).toContain("max-width: 100%;");
+    expect(text).not.toContain("fit-content");
+  });
+
+  it("a state None clears a Default max (it was silently dropped)", () => {
+    const node: EditorElementNode = { id: "c", tag: "div", children: [], sizeConstraints: { maxWidth: 500 }, styleRules: [rule("h", "hover", { sizeConstraints: { maxWidth: { keyword: "none" } } })] };
+    expect(ruleText(printed(node), ".ly-n-c:where(:hover)")).toContain("max-width: none;");
+  });
+
+  it("every legacy limit / logical value renders the merged element on Flow, Flex, Grid and Free parents", () => {
+    const values = [40, 0, px(40), { value: 50, unit: "%" as const }, { value: 3, unit: "em" as const }];
+    const groupsList: StyleRuleGroups[] = [];
+    for (const field of ["minWidth", "maxWidth", "minHeight", "maxHeight"] as const) for (const value of values) groupsList.push({ sizeConstraints: { [field]: value } });
+    for (const keyword of ["none", "fit-content", "min-content"] as const) groupsList.push({ sizeConstraints: { maxWidth: { keyword } } }, { sizeConstraints: { maxHeight: { keyword } } });
+    for (const field of ["inlineSize", "maxInlineSize", "minBlockSize"] as const) groupsList.push({ logicalSize: { [field]: px(44) } });
+    groupsList.push({ sizeConstraints: { maxWidth: 300, minHeight: px(10) }, logicalSize: { maxBlockSize: px(90) } });
+    const defaults: Partial<EditorElementNode>[] = [{}, { size: { width: px(120), height: px(60) } }, { size: { width: { value: 50, unit: "%" } } }, { sizeConstraints: { maxWidth: 500, minHeight: 20 } }, { logicalSize: { inlineSize: px(70) } }];
+    const parents: Partial<CompileNodeStyleInput>[] = [
+      {},
+      { parentFlowDisplay: "flex", ancestors: [page, { id: "p", tag: "div", children: [], flowLayout: { display: "flex" } }] },
+      { parentFlowDisplay: "grid", ancestors: [page, { id: "p", tag: "div", children: [], flowLayout: { display: "grid" } }] },
+      { parentLayoutMode: "free", ancestors: [page, { id: "p", tag: "div", children: [], layoutMode: "free" }] },
+    ];
+    let checked = 0;
+    for (const parent of parents)
+      for (const base of defaults)
+        for (const groups of groupsList) {
+          const node: EditorElementNode = { id: "c", tag: "div", children: [], ...base, styleRules: [rule("h", "hover", groups)] };
+          expect(stateValues(node, parent), JSON.stringify({ base, groups, parent: parent.parentFlowDisplay ?? parent.parentLayoutMode })).toEqual(mergedValues(node, groups, parent));
+          checked += 1;
+        }
+    expect(checked).toBe(4 * 5 * 30);
+  });
+
+  it("unrelated legacy output stays byte-identical: no containment, pseudo targets, min limits", () => {
+    const plain: EditorElementNode = { id: "c", tag: "div", children: [], styleRules: [rule("h", "hover", { sizeConstraints: { maxWidth: 40 } })] };
+    expect(printed(plain)).toEqual([".ly-n-c:where(:hover) {\n  max-width: 40px;\n}"]);
+    expect(ruleText(printed(sized({ sizeConstraints: { minWidth: 40 } })), ".ly-n-c:where(:hover)")).toBe(".ly-n-c:where(:hover) {\n  min-width: 40px;\n}");
+    expect(ruleText(printed(sized({ logicalSize: { inlineSize: px(48) } })), ".ly-n-c:where(:hover)")).toBe(".ly-n-c:where(:hover) {\n  inline-size: 48px;\n}");
+    const before: EditorElementNode = { ...sized({}), styleRules: [{ id: "b", target: "before", condition: { self: ["hover"] }, groups: { sizeConstraints: { maxWidth: 40 } } }] };
+    expect(printed(before).join("\n")).toContain("max-width: 40px;");
+  });
+});

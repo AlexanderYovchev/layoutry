@@ -314,3 +314,34 @@ export function withOverflowAxis(
   else next[axis] = value;
   return Object.keys(next).length > 0 ? next : undefined;
 }
+
+/**
+ * BC-17.7.E.1.2 (E11-QA-02) — a higher cascade layer's overflow over a lower
+ * one's (a state over Default, or over a lower state), per axis: the higher
+ * layer's shorthand replaces both axes; a higher axis replaces that axis
+ * only, and a lower shorthand still sets the other one (as withOverflowAxis
+ * seeds it, and as the CSS cascade of the two rules renders it). Within one
+ * record the shorthand wins (resolveDisplayStyle). Only overflow fields are
+ * read from `above`; every other field of `below` is kept.
+ */
+export function layeredOverflow(
+  below: DisplaySettings | undefined,
+  above: Pick<DisplaySettings, "overflow" | "overflowX" | "overflowY">,
+): DisplaySettings {
+  const next: DisplaySettings = { ...below };
+  if (above.overflow !== undefined) {
+    next.overflow = above.overflow;
+    delete next.overflowX;
+    delete next.overflowY;
+    return next;
+  }
+  if (above.overflowX === undefined && above.overflowY === undefined) return next;
+  if (next.overflow !== undefined) {
+    next.overflowX = next.overflow;
+    next.overflowY = next.overflow;
+    delete next.overflow;
+  }
+  if (above.overflowX !== undefined) next.overflowX = above.overflowX;
+  if (above.overflowY !== undefined) next.overflowY = above.overflowY;
+  return next;
+}

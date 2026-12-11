@@ -70,7 +70,8 @@ export function printExportStylesheet(document: ExportDocument): string {
   // rules (tier 1) only ever reach their owner, so document order is kept.
   const byOwner = (a: { owner: string }, b: { owner: string }) => (a.owner < b.owner ? -1 : a.owner > b.owner ? 1 : 0);
   ordered.sort((a, b) => a.key - b.key || (a.key % 2 === 0 ? byOwner(a, b) : 0) || a.index - b.index);
-  sections.push(...ordered.map((entry) => entry.text));
+  // BC-17.7.E.1.2 (E11-QA-03): one push per rule — spreading a very large sheet into push() overflows the call stack.
+  for (const entry of ordered) sections.push(entry.text);
   // BC-17.3.1: each referenced keyframes definition once (none until BC-17.11 adds references).
   sections.push(...document.keyframes.map((compiled) => printKeyframes(compiled)));
 

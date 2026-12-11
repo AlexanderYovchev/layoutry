@@ -1,0 +1,101 @@
+Running 3 tests using 3 workers
+  x  2 [webkit] › e2e\conditional-cascade-resolution.spec.ts:286:5 › BC-17.7.E.1.2: legacy limits compose with the containment, the clamp keeps clipping and overflow axes compose — Design, Preview and Export (1.6s)
+  x  3 [chromium] › e2e\conditional-cascade-resolution.spec.ts:286:5 › BC-17.7.E.1.2: legacy limits compose with the containment, the clamp keeps clipping and overflow axes compose — Design, Preview and Export (1.9s)
+  x  1 [firefox] › e2e\conditional-cascade-resolution.spec.ts:286:5 › BC-17.7.E.1.2: legacy limits compose with the containment, the clamp keeps clipping and overflow axes compose — Design, Preview and Export (2.2s)
+  1) [chromium] › e2e\conditional-cascade-resolution.spec.ts:286:5 › BC-17.7.E.1.2: legacy limits compose with the containment, the clamp keeps clipping and overflow axes compose — Design, Preview and Export 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 4
+    + Received  + 4
+      Object {
+        "axis": Object {
+    -     "overflowX": "auto",
+    +     "overflowX": "hidden",
+          "overflowY": "scroll",
+        },
+        "clamp": Object {
+          "height": 40,
+          "lineClamp": "2",
+    -     "overflowX": "hidden",
+    -     "overflowY": "hidden",
+    +     "overflowX": "visible",
+    +     "overflowY": "visible",
+        },
+    -   "limitedWidth": 78,
+    +   "limitedWidth": 120,
+        "parentWidth": 78,
+      }
+      306 |   for (const id of ["lm", "cl", "ax"]) await canvasNode(page, id).evaluate((el) => el.setAttribute("data-ly-force", "hover"));
+      307 |   const designHover = await e112State((id) => canvasNode(page, id));
+    > 308 |   expect(designHover).toEqual(expectedHover(designRest));
+          |                       ^
+      309 |   evidence.designHover = designHover;
+      310 |   for (const id of ["lm", "cl", "ax"]) await canvasNode(page, id).evaluate((el) => el.removeAttribute("data-ly-force"));
+      311 |   await expect.poll(() => e112State((id) => canvasNode(page, id))).toEqual(designRest);
+        at <baseline-worktree>\e2e\conditional-cascade-resolution.spec.ts:308:23
+    Error Context: test-results\conditional-cascade-resolu-d27e2-—-Design-Preview-and-Export-chromium\error-context.md
+  2) [firefox] › e2e\conditional-cascade-resolution.spec.ts:286:5 › BC-17.7.E.1.2: legacy limits compose with the containment, the clamp keeps clipping and overflow axes compose — Design, Preview and Export 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 4
+    + Received  + 4
+      Object {
+        "axis": Object {
+    -     "overflowX": "auto",
+    +     "overflowX": "hidden",
+          "overflowY": "scroll",
+        },
+        "clamp": Object {
+          "height": 40,
+          "lineClamp": "2",
+    -     "overflowX": "hidden",
+    -     "overflowY": "hidden",
+    +     "overflowX": "visible",
+    +     "overflowY": "visible",
+        },
+    -   "limitedWidth": 78,
+    +   "limitedWidth": 120,
+        "parentWidth": 78,
+      }
+      306 |   for (const id of ["lm", "cl", "ax"]) await canvasNode(page, id).evaluate((el) => el.setAttribute("data-ly-force", "hover"));
+      307 |   const designHover = await e112State((id) => canvasNode(page, id));
+    > 308 |   expect(designHover).toEqual(expectedHover(designRest));
+          |                       ^
+      309 |   evidence.designHover = designHover;
+      310 |   for (const id of ["lm", "cl", "ax"]) await canvasNode(page, id).evaluate((el) => el.removeAttribute("data-ly-force"));
+      311 |   await expect.poll(() => e112State((id) => canvasNode(page, id))).toEqual(designRest);
+        at <baseline-worktree>\e2e\conditional-cascade-resolution.spec.ts:308:23
+    Error Context: test-results\conditional-cascade-resolu-d27e2-—-Design-Preview-and-Export-firefox\error-context.md
+  3) [webkit] › e2e\conditional-cascade-resolution.spec.ts:286:5 › BC-17.7.E.1.2: legacy limits compose with the containment, the clamp keeps clipping and overflow axes compose — Design, Preview and Export 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 4
+    + Received  + 4
+      Object {
+        "axis": Object {
+    -     "overflowX": "auto",
+    +     "overflowX": "hidden",
+          "overflowY": "scroll",
+        },
+        "clamp": Object {
+          "height": 40,
+          "lineClamp": "2",
+    -     "overflowX": "hidden",
+    -     "overflowY": "hidden",
+    +     "overflowX": "visible",
+    +     "overflowY": "visible",
+        },
+    -   "limitedWidth": 78,
+    +   "limitedWidth": 120,
+        "parentWidth": 78,
+      }
+      306 |   for (const id of ["lm", "cl", "ax"]) await canvasNode(page, id).evaluate((el) => el.setAttribute("data-ly-force", "hover"));
+      307 |   const designHover = await e112State((id) => canvasNode(page, id));
+    > 308 |   expect(designHover).toEqual(expectedHover(designRest));
+          |                       ^
+      309 |   evidence.designHover = designHover;
+      310 |   for (const id of ["lm", "cl", "ax"]) await canvasNode(page, id).evaluate((el) => el.removeAttribute("data-ly-force"));
+      311 |   await expect.poll(() => e112State((id) => canvasNode(page, id))).toEqual(designRest);
+        at <baseline-worktree>\e2e\conditional-cascade-resolution.spec.ts:308:23
+    Error Context: test-results\conditional-cascade-resolu-d27e2-—-Design-Preview-and-Export-webkit\error-context.md
+  3 failed
+    [chromium] › e2e\conditional-cascade-resolution.spec.ts:286:5 › BC-17.7.E.1.2: legacy limits compose with the containment, the clamp keeps clipping and overflow axes compose — Design, Preview and Export 
+    [firefox] › e2e\conditional-cascade-resolution.spec.ts:286:5 › BC-17.7.E.1.2: legacy limits compose with the containment, the clamp keeps clipping and overflow axes compose — Design, Preview and Export 
+    [webkit] › e2e\conditional-cascade-resolution.spec.ts:286:5 › BC-17.7.E.1.2: legacy limits compose with the containment, the clamp keeps clipping and overflow axes compose — Design, Preview and Export 

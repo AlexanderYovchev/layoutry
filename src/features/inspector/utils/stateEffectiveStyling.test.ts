@@ -279,3 +279,15 @@ describe("BC-17.7.E.1 E-QA-04: Shared / Mixed / Unknown for conditional sizing a
     expect(shared.kind).toBe("unresolved");
   });
 });
+
+describe("BC-17.7.E.1.2 E11-QA-02: effective overflow composes per axis (as the compiled cascade renders it)", () => {
+  it("Default hidden, Hover overflow-y scroll: the state shows x hidden, y scroll (not the Default shorthand over both)", () => {
+    const node = el("o", { tag: "p", display: { overflow: "hidden" }, styleRules: [rule("h", { self: ["hover"] }, { display: { overflowY: "scroll" } })] });
+    expect(effectiveStateStyling(node, [], { self: ["hover"] }).groups.display).toEqual({ overflowX: "hidden", overflowY: "scroll" });
+  });
+  it("a higher shorthand over a lower axis replaces both; Default alone is untouched", () => {
+    const node = el("o", { tag: "p", display: { overflowX: "auto" }, styleRules: [rule("h", { self: ["hover"] }, { display: { overflow: "clip" } })] });
+    expect(effectiveStateStyling(node, [], { self: ["hover"] }).groups.display).toEqual({ overflow: "clip" });
+    expect(effectiveStateStyling(node, [], null).groups.display).toEqual({ overflowX: "auto" });
+  });
+});

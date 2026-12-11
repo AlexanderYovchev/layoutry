@@ -48,7 +48,7 @@ interface Slot {
   names: readonly string[];
   /** The rule fields the slot's value depends on. */
   fields: readonly string[];
-  kind: "single" | "column" | "row" | "overflow";
+  kind: "single" | "column" | "row" | "overflow-x" | "overflow-y";
   /** Emitted when the model prints nothing but the cascade would print something. */
   initial: CssDeclaration;
 }
@@ -72,8 +72,6 @@ export interface ResolutionInput {
   expected: (layers: readonly ResolutionLayer[]) => readonly CssDeclaration[];
   /** Whether the element's writing mode is horizontal (logical ↔ physical twins). */
   horizontal: boolean;
-  /** Leave overflow alone (a line clamp owns it — BC-17.7.B.1.1). */
-  skipOverflow: boolean;
 }
 
 export interface ResolutionRule {
@@ -92,6 +90,8 @@ const PLACEMENT_FIELDS = [
   "gridChild.rowSpan",
   "gridChild.rowEnd",
 ];
+
+const OVERFLOW_SLOT_FIELDS = ["size.width", "size.height", "display.overflow", "display.overflowX", "display.overflowY"];
 
 /** The slots of an element (the logical twin of each physical size follows its writing mode). */
 export function geometrySlots(horizontal: boolean): Slot[] {
@@ -124,7 +124,11 @@ export function geometrySlots(horizontal: boolean): Slot[] {
     single("align-self", ["flexChild.alignSelf", "gridChild.alignSelf"], "auto"),
     single("order", ["flexChild.order", "gridChild.order"], "0"),
     single("justify-self", ["gridChild.justifySelf"], "auto"),
-    { names: ["overflow", "overflow-x", "overflow-y"], fields: ["size.width", "size.height", "display.overflow", "display.overflowX", "display.overflowY"], kind: "overflow", initial: ["overflow", "visible"] },
+    // BC-17.7.E.1.2 (E11-QA-02): one slot per overflow axis — a rule printing one axis leaves the other to the
+    // cascade below it (the shorthand sets both; the text clip of an explicit height prints the shorthand). Each axis
+    // reads every overflow field: an authored overflow on either axis switches the text clip off on both.
+    { names: ["overflow", "overflow-x"], fields: OVERFLOW_SLOT_FIELDS, kind: "overflow-x", initial: ["overflow-x", "visible"] },
+    { names: ["overflow", "overflow-y"], fields: OVERFLOW_SLOT_FIELDS, kind: "overflow-y", initial: ["overflow-y", "visible"] },
     { names: ["grid-area", "grid-column"], fields: PLACEMENT_FIELDS, kind: "column", initial: ["grid-column", "auto"] },
     { names: ["grid-area", "grid-row"], fields: PLACEMENT_FIELDS, kind: "row", initial: ["grid-row", "auto"] },
     single("flex-direction", ["flowLayout.flex.direction"], "row"),
@@ -230,18 +234,16 @@ export function layerFields(layer: Pick<ResolutionLayer, "groups" | "parentGroup
 
 /** The slot's value in a declaration list (undefined: the list doesn't decide it). */
 function slotValue(slot: Slot, declarations: readonly CssDeclaration[]): string | undefined {
-  if (slot.kind === "overflow") {
-    let x: string | undefined;
-    let y: string | undefined;
+  if (slot.kind === "overflow-x" || slot.kind === "overflow-y") {
+    const second = slot.kind === "overflow-y";
+    let found: string | undefined;
     for (const [property, value] of declarations) {
       if (property === "overflow") {
-        const [first, second] = value.trim().split(/\s+/);
-        x = first;
-        y = second ?? first;
-      } else if (property === "overflow-x") x = value;
-      else if (property === "overflow-y") y = value;
+        const [first, other] = value.trim().split(/\s+/);
+        found = second ? (other ?? first) : first;
+      } else if (property === slot.kind) found = value.trim();
     }
-    return x === undefined && y === undefined ? undefined : `${x ?? "visible"}|${y ?? "visible"}`;
+    return found;
   }
   let found: string | undefined;
   for (const [property, value] of declarations) {
@@ -255,9 +257,11 @@ function slotValue(slot: Slot, declarations: readonly CssDeclaration[]): string 
 
 /** The declarations a correction prints for a slot: the model's own, else the initial value. */
 function slotDeclarations(slot: Slot, declarations: readonly CssDeclaration[]): CssDeclaration[] {
-  const own = declarations.filter(([property]) =>
-    slot.kind === "overflow" ? property === "overflow" || property === "overflow-x" || property === "overflow-y" : slot.names.includes(property),
-  );
+  if (slot.kind === "overflow-x" || slot.kind === "overflow-y") {
+    const value = slotValue(slot, declarations);
+    return [value === undefined ? slot.initial : [slot.kind, value]];
+  }
+  const own = declarations.filter(([property]) => slot.names.includes(property));
   if (own.length > 0) return own.map(([property, value]) => [property, value]);
   return [slot.initial];
 }
@@ -290,7 +294,6 @@ export function resolveGeometryCascade(input: ResolutionInput): ResolutionRule[]
   const atoms = layers.map((layer) => new Set(layer.gates.flatMap(atomsOf)));
   const byGate = new Map<string, ResolutionRule>();
   for (const slot of geometrySlots(input.horizontal)) {
-    if (slot.kind === "overflow" && input.skipOverflow) continue;
     // Dependency classes: fields authored by the same layers have the same owner.
     const classes = new Map<string, number[]>();
     for (const field of slot.fields) {
@@ -327,7 +330,8 @@ export function resolveGeometryCascade(input: ResolutionInput): ResolutionRule[]
       const required = new Set(owners.flatMap((owner) => [...atoms[owner]]));
       for (const index of excluded) if ([...atoms[index]].every((atom) => required.has(atom))) return;
       // One owner: the merged element is Default with that layer's fields — exactly what the layer itself prints
-      // (compiled from the same recipe, against Default), so no recompilation is needed.
+      // (compiled from the same recipe, against Default — for every layer, legacy limit-only / logical-only rules
+      // included since BC-17.7.E.1.2 E11-QA-01), so no recompilation is needed.
       const single = owners.length === 1 ? owners[0] : undefined;
       const model = single === undefined ? expectedOf(owners) : undefined;
       const want = model ? (valueOf(model) ?? initialValue) : single === undefined ? initialValue : (printedValue[single] ?? baseValue);

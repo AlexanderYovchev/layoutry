@@ -1,0 +1,41 @@
+BC-17.7.E.1.2 test-impact map — files run (targeted Vitest, final run: 26 files, 503 tests passed;
++ the 2 files changed afterwards re-run on their own: geometryCascadeResolution 22/22,
+printExportStylesheet 4/4).
+
+Changed production file -> what it can affect -> test files run
+compileNodeStyle.ts (legacy limits / logical sizes / authored overflow through the recipe,
+  clamp overflow rules, overflow resolution on clamped elements)
+  -> every state rule's printed geometry; Design / Preview / Export sheets
+  src/features/canvas/styling/compileNodeStyle.test.ts
+  src/features/canvas/styling/stateCompilation.test.ts
+  src/features/canvas/styling/typographyCompilation.test.ts          (B.1.1 clamp)
+  src/features/canvas/styling/conditionalGeometry.test.ts
+  src/features/canvas/styling/conditionalGeometryCascade.test.ts     (+5 QA-01)
+  src/features/canvas/styling/geometryCascadeResolution.test.ts      (simulator; +9 QA-02)
+  src/features/canvas/styling/sizeCompilation.stageD.test.ts
+  src/features/canvas/styling/pseudoElements.test.ts
+  src/features/canvas/styling/pseudoCorrections.test.ts
+  src/features/canvas/styling/componentCascade.test.ts
+  src/features/canvas/styling/documentStyleCompiler.test.ts
+  src/features/canvas/styling/gridAlignmentInvalidation.test.ts
+  src/features/canvas/styling/flowSizeInvalidation.test.ts
+  src/features/export/utils/exportStyleRules.test.ts
+  src/features/export/utils/exportHtmlCss.test.ts
+  src/features/project/utils/projectFormatV4.test.ts                 (frozen exports)
+  src/features/project/utils/projectFormatV4r3.test.ts               (frozen export; authorized edit)
+  src/features/project/utils/projectFormatV4r3Compatibility.test.ts
+  src/features/project/utils/legacyProjectFiles.test.ts
+geometryCascadeResolution.ts (per-axis overflow slots, skipOverflow removed) -> same set
+conditionalGeometryDeclarations.ts (layeredOverflow, single-axis print) -> same set
+editor/types/display.ts (layeredOverflow, new export) -> src/features/editor/types/display.test.ts (+3)
+inspector/utils/stateEffectiveStyling.ts (per-axis effective overflow)
+  src/features/inspector/utils/stateEffectiveStyling.test.ts (+2)
+  src/features/inspector/components/InspectorDisplaySection.test.tsx
+  src/features/inspector/components/InspectorTypographyStageB.test.tsx
+  src/features/editor/stores/useEditorStore.typographyStageB.test.ts
+  src/features/editor/stores/useEditorStore.pseudoTypographyCoverage.test.ts
+export/utils/printExportStylesheet.ts (loop instead of spread)
+  src/features/export/utils/printExportStylesheet.test.ts (+1)
+Browser (production build, next start, Chromium / Firefox / WebKit):
+  e2e/conditional-cascade-resolution.spec.ts (E.1.1 test re-run + new E.1.2 test) 6/6
+Not run (contracts unchanged): persistence, store, Electron, complete suites, the previous 658.

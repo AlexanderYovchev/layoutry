@@ -1,0 +1,79 @@
+QA-02 clamp / overflow / size sweep: p element in a div parent; Default {clamp 2?, height 40px?, overflow auto?} x Hover, Active, Parent-hover rules from an 8-entry pool; every world (8).
+Model: merged element with B.1.1 clamp semantics (geometryCascadeResolution.test.ts mergedModel/clampModel).
+
+1723fec:
+configs 4096 failing 1047
+by slot [["overflow",2707]]
+
+E.1.2:
+configs 4096 failing 0
+by slot []
+Rendering changes 1723fec -> E.1.2 (every changed world now equals the model):
+worlds 32768 changed 2707
+  609 no clamp | hidden/scroll -> visible/scroll   e.g. --- h=h40 a=h40 ph=ovYs [hover|hover]
+  609 no clamp | auto/hidden -> auto/visible   e.g. --- h=h40 a=h40 ph=ovXa [hover|hover]
+  504 no clamp | auto/auto -> auto/scroll   e.g. --O h=h40 a=h40 ph=ovYs [hover|hover]
+  410 clamp active | visible/visible -> hidden/hidden   e.g. -H- h=h40 a=hAuto ph=clamp3 [active|hover]
+  148 no clamp | hidden/hidden -> hidden/scroll   e.g. --- h=h40 a=ovYs ph=ovH [active|hover]
+  148 no clamp | hidden/hidden -> auto/hidden   e.g. --- h=h40 a=ovXa ph=ovH [active|hover]
+   34 clamp active | hidden/hidden -> hidden/scroll   e.g. --- h=ovYs a=h40 ph=clamp3 [hover,active|hover]
+   34 clamp active | hidden/hidden -> auto/hidden   e.g. --- h=ovXa a=h40 ph=clamp3 [hover,active|hover]
+   34 clamp active | visible/scroll -> hidden/scroll   e.g. -H- h=hAuto a=ovYs ph=clamp3 [hover,active|hover]
+   34 clamp active | auto/visible -> auto/hidden   e.g. -H- h=hAuto a=ovXa ph=clamp3 [hover,active|hover]
+   34 clamp active | visible/visible -> hidden/scroll   e.g. -H- h=ovYs a=hAuto ph=clamp3 [hover,active|hover]
+   34 clamp active | visible/visible -> auto/hidden   e.g. -H- h=ovXa a=hAuto ph=clamp3 [hover,active|hover]
+   16 no clamp | visible/visible -> hidden/hidden   e.g. -H- h=h40 a=clamp3 ph=hAuto [hover|hover]
+   11 no clamp | hidden/hidden -> visible/visible   e.g. --- h=h40 a=hAuto ph=clamp3 [hover,active|]
+   10 no clamp | hidden/hidden -> visible/scroll   e.g. --- h=h40 a=clamp3 ph=ovYs [hover|hover]
+   10 no clamp | hidden/hidden -> auto/visible   e.g. --- h=h40 a=clamp3 ph=ovXa [hover|hover]
+    8 no clamp | hidden/hidden -> auto/scroll   e.g. --- h=ovYs a=ovXa ph=ovH [hover,active|hover]
+    6 no clamp | visible/visible -> visible/scroll   e.g. -H- h=hAuto a=clamp3 ph=ovYs [hover|hover]
+    6 no clamp | visible/visible -> auto/visible   e.g. -H- h=hAuto a=clamp3 ph=ovXa [hover|hover]
+    2 clamp active | hidden/hidden -> auto/scroll   e.g. C-- h=ovYs a=h40 ph=ovXa [hover,active|hover]
+    2 clamp active | visible/visible -> auto/scroll   e.g. CH- h=ovYs a=hAuto ph=ovXa [hover,active|hover]
+    1 clamp active | hidden/scroll -> auto/scroll   e.g. C-- h=h40 a=ovYs ph=ovXa [hover,active|hover]
+    1 clamp active | auto/hidden -> auto/scroll   e.g. C-- h=h40 a=ovXa ph=ovYs [hover,active|hover]
+    1 clamp active | visible/scroll -> auto/scroll   e.g. CH- h=hAuto a=ovYs ph=ovXa [hover,active|hover]
+    1 clamp active | auto/visible -> auto/scroll   e.g. CH- h=hAuto a=ovXa ph=ovYs [hover,active|hover]
+
+First 40 failing configurations at 1723fec:
+--- h=h40 a=h40 ph=ovYs: [hover|hover] overflow: hidden/scroll want visible/scroll; [active|hover] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=h40 ph=ovXa: [hover|hover] overflow: auto/hidden want auto/visible; [active|hover] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=h40 a=hAuto ph=ovYs: [hover|hover] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=hAuto ph=ovXa: [hover|hover] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=h40 a=hAuto ph=clamp3: [hover,active|] overflow: hidden/hidden want visible/visible
+--- h=h40 a=ovH ph=ovYs: [hover|hover] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=ovH ph=ovXa: [hover|hover] overflow: auto/hidden want auto/visible
+--- h=h40 a=ovYs ph=h40: [active|hover] overflow: hidden/scroll want visible/scroll; [hover,active|] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=ovYs ph=hAuto: [hover,active|] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=ovYs ph=ovH: [active|hover] overflow: hidden/hidden want hidden/scroll; [hover,active|] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/hidden want hidden/scroll
+--- h=h40 a=ovYs ph=ovYs: [hover|hover] overflow: hidden/scroll want visible/scroll; [hover,active|] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=ovYs ph=ovXa: [hover|hover] overflow: auto/hidden want auto/visible; [hover,active|] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=ovYs ph=clamp3: [hover,active|] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=ovYs ph=inl: [hover,active|] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=ovYs ph=blk: [active|hover] overflow: hidden/scroll want visible/scroll; [hover,active|] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=ovXa ph=h40: [active|hover] overflow: auto/hidden want auto/visible; [hover,active|] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=h40 a=ovXa ph=hAuto: [hover,active|] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=h40 a=ovXa ph=ovH: [active|hover] overflow: hidden/hidden want auto/hidden; [hover,active|] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: hidden/hidden want auto/hidden
+--- h=h40 a=ovXa ph=ovYs: [hover|hover] overflow: hidden/scroll want visible/scroll; [hover,active|] overflow: auto/hidden want auto/visible
+--- h=h40 a=ovXa ph=ovXa: [hover|hover] overflow: auto/hidden want auto/visible; [hover,active|] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=h40 a=ovXa ph=clamp3: [hover,active|] overflow: auto/hidden want auto/visible
+--- h=h40 a=ovXa ph=inl: [hover,active|] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=h40 a=ovXa ph=blk: [active|hover] overflow: auto/hidden want auto/visible; [hover,active|] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=h40 a=clamp3 ph=ovYs: [hover|hover] overflow: hidden/hidden want visible/scroll
+--- h=h40 a=clamp3 ph=ovXa: [hover|hover] overflow: hidden/hidden want auto/visible
+--- h=h40 a=inl ph=ovYs: [hover|hover] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=inl ph=ovXa: [hover|hover] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=h40 a=blk ph=ovYs: [hover|hover] overflow: hidden/scroll want visible/scroll; [active|hover] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=h40 a=blk ph=ovXa: [hover|hover] overflow: auto/hidden want auto/visible; [active|hover] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=hAuto a=h40 ph=ovYs: [active|hover] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=hAuto a=h40 ph=ovXa: [active|hover] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=hAuto a=ovYs ph=h40: [active|hover] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=hAuto a=ovYs ph=ovH: [active|hover] overflow: hidden/hidden want hidden/scroll; [hover,active|hover] overflow: hidden/hidden want hidden/scroll
+--- h=hAuto a=ovYs ph=blk: [active|hover] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll
+--- h=hAuto a=ovXa ph=h40: [active|hover] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=hAuto a=ovXa ph=ovH: [active|hover] overflow: hidden/hidden want auto/hidden; [hover,active|hover] overflow: hidden/hidden want auto/hidden
+--- h=hAuto a=ovXa ph=blk: [active|hover] overflow: auto/hidden want auto/visible; [hover,active|hover] overflow: auto/hidden want auto/visible
+--- h=hAuto a=clamp3 ph=h40: [hover|hover] overflow: hidden/hidden want visible/visible
+--- h=hAuto a=clamp3 ph=blk: [hover|hover] overflow: hidden/hidden want visible/visible
+--- h=hAuto a=blk ph=ovYs: [active|hover] overflow: hidden/scroll want visible/scroll; [hover,active|hover] overflow: hidden/scroll want visible/scroll

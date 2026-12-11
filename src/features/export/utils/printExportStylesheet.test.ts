@@ -39,3 +39,18 @@ describe("printExportStylesheet — reduced motion (BC-02.5, B7)", () => {
     expect(stylesheet([{ id: "a", tag: "div" }])).not.toContain("prefers-reduced-motion");
   });
 });
+
+describe("printExportStylesheet — very large sheets (BC-17.7.E.1.2 E11-QA-03)", () => {
+  it("prints a sheet of 200,000 condition rules without overflowing the call stack", () => {
+    const built = buildExportDocument({
+      id: "page-root",
+      tag: "page",
+      children: [{ id: "a", tag: "div", styleRules: [{ id: "h", target: "element", condition: { self: ["hover"] }, groups: { background: { color: "#1d4ed8" } } }] }],
+    });
+    if (!built.ok) throw new Error("unbuildable");
+    const [entry] = built.document.styleRules;
+    if (!entry) throw new Error("no rule");
+    const css = printExportStylesheet({ ...built.document, styleRules: Array.from({ length: 200_000 }, () => entry) });
+    expect(css.split("background-color: #1d4ed8;")).toHaveLength(200_001);
+  });
+});

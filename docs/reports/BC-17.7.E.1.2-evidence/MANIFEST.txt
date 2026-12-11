@@ -1,0 +1,40 @@
+BC-17.7.E.1.2 evidence — MANIFEST (2026-12-10)
+Privacy (OD-C12-1): no local paths, user names, e-mail addresses or secrets. Worktree paths
+are replaced by <baseline-worktree>, temp paths by <temp>. "1723fec" = baseline commit,
+"current" = 1723fec + the E.1.2 working tree. Harness sources are scratch Vitest files kept
+as .txt (not part of the test suite).
+
+test-impact-files.txt         changed production files → tests run; what was not run and why
+
+baseline/                     corrective tests run against 1723fec (expected failures)
+  qa01-qa02-unit-tests-on-1723fec.txt   13 failed / 61 passed
+  qa01-unit-tests-on-1723fec.txt        QA-01 subset
+  export-stack-test-on-1723fec.txt      200,000-rule export: RangeError (stack)
+  e112-e2e-on-1723fec.txt               new browser test, 3 / 3 engines fail
+
+browser/                      rendered values, production build, Design / Preview / Export
+  e112-{chromium,firefox,webkit}.json       new E.1.2 test (passed)
+  e11-rerun-{chromium,firefox,webkit}.json  E.1.1 test re-run (passed)
+
+matrices/
+  qa01-legacy-matrix-classification.txt     28,224 cases, every difference classified
+  qa02-clamp-overflow-sweep.txt             4,096 configs × 8 worlds, 1723fec vs current
+  legacy-matrix.test.ts.txt, clamp-sweep.test.ts.txt, classify.js.txt   harness sources
+
+fixtures/fixture-comparison.txt   29 frozen separate-export files: 28 identical, 1 authorized
+
+compile/                      Node compile measurements (Vitest harness)
+  stress-{current,1723fec}-{1,2}.json       stress fixture, one element and ×1/×10/×100 documents
+  growth-{current,1723fec}.tsv              rules / bytes / ms by layer count
+  four-rules-{current,1723fec}-{1,2,3}.json E.1.1 1,000-element benchmark
+  stress-harness / growth-harness / compile-benchmark .test.ts.txt   harness sources
+
+perf/                         browser import / switch (Chromium, production build, interleaved)
+  browser-{current,1723fec}-{1,2}.json                  E.1.1 four-rule perf spec
+  browser-realistic-{current,1723fec}-{1,2}.json        stress spec, realistic ×20
+  browser-pathological-{current,1723fec}-{1,2}.json     stress spec, pathological ×3
+  perf-run.sh.txt                                       run script (paths redacted)
+
+snapshots/                    verbatim copies at the end of E.1.2
+  owner-decisions-register.txt   (BC-17.7.1-Owner-Decisions.txt, incl. E.1.2 addendum, E12-OD-1)
+  capability-matrix.txt          (BC-17.7.A.1 matrix, incl. E.1.2 addendum)

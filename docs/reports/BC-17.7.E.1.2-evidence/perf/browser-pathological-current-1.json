@@ -1,0 +1,57 @@
+{
+ "label": "cur-1",
+ "mode": "pathological",
+ "copies": 3,
+ "layersPerCheckbox": 29,
+ "switches": 20,
+ "importToPaintMs": 817,
+ "sheet": {
+  "rules": 6711,
+  "bytes": 5935995
+ },
+ "switchOne": {
+  "latencyMs": {
+   "samples": 20,
+   "median": 23.3,
+   "p95": 35.4,
+   "min": 20.2,
+   "max": 35.4
+  },
+  "canvasGetComputedStylePerSwitch": {
+   "samples": 20,
+   "median": 2,
+   "p95": 2,
+   "min": 2,
+   "max": 2
+  },
+  "stylesheetWritesPerSwitch": {
+   "samples": 20,
+   "median": 0,
+   "p95": 0,
+   "min": 0,
+   "max": 0
+  },
+  "raw": [
+   35.4,
+   25,
+   26.1,
+   25.5,
+   25.6,
+   26.1,
+   25.8,
+   27.4,
+   22.5,
+   23.2,
+   23,
+   21.6,
+   22.1,
+   21,
+   20.7,
+   20.2,
+   22.9,
+   23.3,
+   24.2,
+   20.2
+  ]
+ }
+}

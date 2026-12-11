@@ -663,6 +663,8 @@ function compileRules(
       resolutionLayers.push({ gates, parentGroups: parentRule.groups, printed: plain(declarations) });
     }
   }
+  // BC-17.7.E.1.2 (E11-QA-02): the compiled element rules in emission order, with what they print for overflow.
+  const overflowPrinters: { rule: StyleRule; gate: StyleExclusion; authoredX: boolean; authoredY: boolean; derived: boolean }[] = [];
   for (const rule of orderedRules(node.styleRules ?? [])) {
     if (inactiveRules.has(rule.id)) continue;
     const selectors = targetSelectors(rule.target, node, input);
@@ -704,7 +706,15 @@ function compileRules(
     );
     // BC-17.7.E: conditional sizing and layout go through the Default recipe (conditionalGeometryDeclarations);
     // the size limits then print there, so they aren't printed a second time by their own resolver.
-    const geometry = hasConditionalGeometry(groups);
+    // BC-17.7.E.1.2 (E11-QA-01, E11-OD-1 Option B): an element rule holding only size limits or logical sizes
+    // (pre-Stage-E data) goes through the same recipe — it renders the merged element, e.g. a state max-width
+    // composes with Default's explicit width exactly as a Default max-width does (supersedes E-D4 / E11-D4).
+    // E11-QA-02: an element rule authoring an overflow axis too (its overflow switches the text clip of Default's
+    // explicit height off on the other axis as well).
+    const geometry =
+      hasConditionalGeometry(groups) ||
+      (rule.target === "element" &&
+        (groups.sizeConstraints !== undefined || groups.logicalSize !== undefined || hasAuthoredOverflow(groups.display)));
     // The element's own sizing/layout layer, computed once: printed by this rule and kept for the pair corrections
     // (a rule holding only logical sizes is a layer too: a later physical size must not beat it — E-QA-01).
     const ownLayer: { layer: GeometryLayer; printed: GeometryStyle } | undefined =
@@ -831,6 +841,16 @@ function compileRules(
     const gate = rule.target === "element" ? exclusionOf(rule) : null;
     if (gate && layerFields({ groups }).size > 0)
       resolutionLayers.push({ gates: [gate], groups, printed: plain(declarations) });
+    if (gate) {
+      const display = groups.display;
+      overflowPrinters.push({
+        rule,
+        gate,
+        authoredX: display?.overflow !== undefined || display?.overflowX !== undefined,
+        authoredY: display?.overflow !== undefined || display?.overflowY !== undefined,
+        derived: ["overflow", "overflowX", "overflowY"].some((property) => ownLayer?.printed[property] !== undefined),
+      });
+    }
     // Media fit styles the genuine inner media element, as in the base styling.
     if (mediaFit && input.innerClass) {
       const fitDeclarations = validatedDeclarations(
@@ -853,6 +873,7 @@ function compileRules(
   }
   // BC-17.7.E.1.1 (E1-QA-01): the exact composition of every simultaneously active layer (corrections only where
   // the cascade would differ from the merged element), after every rule of the element.
+  let overflowCorrected = false;
   if (resolutionLayers.length >= 2) {
     const silent = () => undefined;
     const slotDeclarations = (style: CSSProperties, logical: LogicalSizeSettings | undefined) =>
@@ -866,8 +887,9 @@ function compileRules(
           mergedLogicalSizes(defaultLogical, layers),
         ),
       horizontal: isHorizontalWritingMode(node, input.ancestors),
-      skipOverflow: clampPlan.length > 0,
+      // E11-QA-02: overflow is resolved on clamped elements too; the clamp's hidden is printed again after (clampOverflowRules).
     })) {
+      if (correction.declarations.some(([property]) => property.startsWith("overflow"))) overflowCorrected = true;
       const single = correction.excluded.filter((gate) => gate.length === 1).map((gate) => gate[0]);
       const groupsOf = correction.excluded.filter((gate) => gate.length > 1);
       rules.push({
@@ -883,7 +905,66 @@ function compileRules(
       });
     }
   }
+  rules.push(...clampOverflowRules(input.nodeClass, clampPlan, overflowPrinters, overflowCorrected, compiled, exclusionOf, node.display));
   return rules;
+}
+
+/**
+ * BC-17.7.E.1.2 (E11-QA-02) — the line clamp's overflow (BC-17.7.B.1.1) over
+ * the sizing cascade. A clamp combination prints overflow:hidden right after
+ * the higher of its display carrier and clamp source (unless that source
+ * authors an overflow): an authored overflow at that rank. So while it
+ * matches, only an overflow AUTHORED by a higher rule beats it, on that
+ * rule's axes. What a higher rule prints for overflow from its sizes (the
+ * text clip of an explicit height, or "visible" where its size removes
+ * Default's clip) and the sizing corrections (printed after every rule)
+ * must not: the hidden is printed again after them, per axis, gated like
+ * the combination and excluding each higher overflow author. Printed only
+ * where something could beat it (nothing otherwise: B.1.1 output unchanged).
+ */
+function clampOverflowRules(
+  subject: string,
+  clampPlan: readonly LineClampCombination[],
+  printers: readonly { rule: StyleRule; gate: StyleExclusion; authoredX: boolean; authoredY: boolean; derived: boolean }[],
+  overflowCorrected: boolean,
+  compiled: (rule: StyleRule | null) => boolean,
+  exclusionOf: (rule: StyleRule) => StyleExclusion | null,
+  defaultDisplay: DisplaySettings | undefined,
+): StyleIrRule[] {
+  const out: StyleIrRule[] = [];
+  for (const combination of clampPlan) {
+    if (combination.target !== "element" || !compiled(combination.carrier) || !compiled(combination.source)) continue;
+    if (hasAuthoredOverflow(combination.source === null ? defaultDisplay : combination.source.groups.display)) continue;
+    const after = combination.after;
+    const position = after === null ? -1 : printers.findIndex((printer) => printer.rule === after);
+    const higher = printers.slice(position + 1);
+    const beaten = overflowCorrected || higher.some((printer) => printer.derived && !(printer.authoredX && printer.authoredY));
+    if (!beaten) continue;
+    const requires = [combination.carrier, combination.source]
+      .filter((rule, index, all): rule is StyleRule => rule !== null && !isDefaultCondition(rule.condition) && all.indexOf(rule) === index)
+      .map(exclusionOf)
+      .filter((state): state is StyleExclusion => state !== null);
+    const guards = combination.guards.map(exclusionOf).filter((state): state is StyleExclusion => state !== null);
+    const axisRule = (declarations: CssDeclaration[], authors: readonly StyleExclusion[]): StyleIrRule => {
+      const exclusions = [...guards, ...authors];
+      return {
+        bucket: STYLE_BUCKET.resolution,
+        tier: 1,
+        selector: {
+          subject,
+          ...(requires.length > 0 ? { requires } : {}),
+          ...(exclusions.length > 0 ? { exclusions } : {}),
+        },
+        declarations,
+      };
+    };
+    const authorsX = higher.filter((printer) => printer.authoredX).map((printer) => printer.gate);
+    const authorsY = higher.filter((printer) => printer.authoredY).map((printer) => printer.gate);
+    const sameAuthors = authorsX.length === authorsY.length && authorsX.every((gate, index) => gate === authorsY[index]);
+    if (sameAuthors) out.push(axisRule([["overflow", "hidden"]], authorsX));
+    else out.push(axisRule([["overflow-x", "hidden"]], authorsX), axisRule([["overflow-y", "hidden"]], authorsY));
+  }
+  return out;
 }
 
 /** Whether the element's writing mode is horizontal: its own, else its nearest ancestor's (Default-only, BC-17.7.E). */

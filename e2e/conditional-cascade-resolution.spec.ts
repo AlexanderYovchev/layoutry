@@ -217,3 +217,138 @@ test("BC-17.7.E.1.1: three simultaneous conditions and the state placement opera
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, `${browserName}.json`), JSON.stringify(evidence, null, 2));
 });
+
+/*
+ * BC-17.7.E.1.2 — the legacy sizing and line clamp / overflow corrections in a real browser (Design forced, Preview
+ * and Export real hover), Chromium, Firefox and WebKit:
+ * 1. E11-QA-01: a 120px box in an 80px parent with a legacy Hover max-width 200 stays inside its parent while hovered
+ *    (min(100%, 200px), as a Default max-width composes); 1723fec printed max-width:200px → the box grew to 120px.
+ * 2. E11-QA-02: a paragraph clamped to 2 lines with an explicit 40px height and Hover height:auto stays clipped while
+ *    hovered (overflow hidden, clamp kept); 1723fec printed overflow:visible after the clamp.
+ * 3. E11-QA-02: a paragraph with an explicit 30px height (text clip) and Hover overflow-y:scroll: the clip is off on
+ *    both axes as in Default (x computes to auto next to a scrolling y); 1723fec kept x hidden.
+ * Evidence: test-results/bc17-7-e112/<browser>.json.
+ */
+const OUT_E112 = path.join("test-results", "bc17-7-e112");
+const LONG = "A long paragraph that wraps over many lines inside its narrow box, so a two-line clamp hides most of it.";
+const HOVER = { self: ["hover" as const] };
+const DOC_E112: EditorElementNode = {
+  id: "page-root",
+  tag: "page",
+  children: [
+    {
+      id: "lp",
+      htmlId: "lp",
+      tag: "div",
+      spacing: ZERO,
+      background: { color: "#e0e7ff" },
+      size: { width: px(80), height: px(40) },
+      children: [{ id: "lm", htmlId: "lm", tag: "div", spacing: ZERO, background: { color: "#fca5a5" }, size: { width: px(120), height: px(20) }, styleRules: [rule("lm-h", HOVER, { sizeConstraints: { maxWidth: 200 } })] }],
+    },
+    {
+      id: "cl",
+      htmlId: "cl",
+      tag: "p",
+      text: LONG,
+      spacing: ZERO,
+      typography: { fontSize: px(16), lineHeight: px(20), lineClamp: 2 },
+      size: { width: px(200), height: px(40) },
+      styleRules: [rule("cl-h", HOVER, { size: { height: { keyword: "auto" } } })],
+    },
+    {
+      id: "ax",
+      htmlId: "ax",
+      tag: "p",
+      text: LONG,
+      spacing: ZERO,
+      typography: { fontSize: px(16), lineHeight: px(20) },
+      size: { width: px(200), height: px(30) },
+      styleRules: [rule("ax-h", HOVER, { display: { overflowY: "scroll" } })],
+    },
+  ],
+};
+
+/** What each fixture renders: the limited box's width inside its parent, the clamp and the overflow axes. */
+const e112State = async (locate: (id: string) => Locator) => ({
+  limitedWidth: Math.round((await rect(locate("lm"))).width),
+  // The parent's content box (its own border excluded): what the containment caps the box at.
+  parentWidth: await locate("lp").evaluate((el) => el.clientWidth),
+  clamp: await locate("cl").evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { overflowX: style.overflowX, overflowY: style.overflowY, lineClamp: style.getPropertyValue("-webkit-line-clamp"), height: Math.round(el.getBoundingClientRect().height) };
+  }),
+  axis: await locate("ax").evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { overflowX: style.overflowX, overflowY: style.overflowY };
+  }),
+});
+
+test("BC-17.7.E.1.2: legacy limits compose with the containment, the clamp keeps clipping and overflow axes compose — Design, Preview and Export", async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await gotoApp(page);
+  await importDocument(page, DOC_E112, "ax");
+  const evidence: Record<string, unknown> = { browserName };
+  const expectedHover = (rest: Awaited<ReturnType<typeof e112State>>) => ({
+    limitedWidth: rest.parentWidth,
+    parentWidth: rest.parentWidth,
+    clamp: { overflowX: "hidden", overflowY: "hidden", lineClamp: "2", height: 40 },
+    axis: { overflowX: "auto", overflowY: "scroll" },
+  });
+
+  // Design: Default, then every element forced to Hover.
+  const designRest = await e112State((id) => canvasNode(page, id));
+  expect(designRest.limitedWidth).toBe(designRest.parentWidth);
+  expect(designRest.parentWidth).toBeLessThan(120);
+  expect(designRest.clamp).toEqual({ overflowX: "hidden", overflowY: "hidden", lineClamp: "2", height: 40 });
+  expect(designRest.axis).toEqual({ overflowX: "hidden", overflowY: "hidden" });
+  evidence.designDefault = designRest;
+  for (const id of ["lm", "cl", "ax"]) await canvasNode(page, id).evaluate((el) => el.setAttribute("data-ly-force", "hover"));
+  const designHover = await e112State((id) => canvasNode(page, id));
+  expect(designHover).toEqual(expectedHover(designRest));
+  evidence.designHover = designHover;
+  for (const id of ["lm", "cl", "ax"]) await canvasNode(page, id).evaluate((el) => el.removeAttribute("data-ly-force"));
+  await expect.poll(() => e112State((id) => canvasNode(page, id))).toEqual(designRest);
+
+  // Preview: real hover, then the pointer leaves (restoration).
+  await page.getByRole("button", { name: "Enter Preview" }).click();
+  await expect(page.locator("[data-document-surface] [data-ly-force]")).toHaveCount(0);
+  const previewHover: Record<string, unknown> = {};
+  for (const id of ["lm", "cl", "ax"]) {
+    await canvasNode(page, id).hover({ position: { x: 4, y: 4 } });
+    const shown = await e112State((target) => canvasNode(page, target));
+    previewHover[id] = id === "lm" ? shown.limitedWidth : id === "cl" ? shown.clamp : shown.axis;
+  }
+  expect(previewHover).toEqual({ lm: designRest.parentWidth, cl: expectedHover(designRest).clamp, ax: expectedHover(designRest).axis });
+  evidence.previewHover = previewHover;
+  await page.mouse.move(1190, 890);
+  await expect.poll(() => e112State((id) => canvasNode(page, id))).toEqual(designRest);
+  await page.getByRole("button", { name: "Exit Preview" }).click();
+
+  // Export: the same, on its own.
+  const exported = exportHtmlCss(DOC_E112, { mode: "separate", title: "BC-17.7.E.1.2" });
+  const css = exported.files.find((file) => file.path.endsWith(".css"))?.content ?? "";
+  expect(css).toContain("max-width: min(100%, 200px);");
+  const html = (exported.files.find((file) => file.path.endsWith(".html"))?.content ?? "").replace(/<link[^>]*stylesheet[^>]*>/, `<style>${css}</style>`);
+  const exportPage = await page.context().newPage();
+  await exportPage.setViewportSize({ width: 1200, height: 900 });
+  await exportPage.setContent(html);
+  const local = (id: string) => exportPage.locator(`#${id}`);
+  const exportRest = await e112State(local);
+  expect(exportRest.limitedWidth).toBe(exportRest.parentWidth);
+  expect({ clamp: exportRest.clamp, axis: exportRest.axis }).toEqual({ clamp: designRest.clamp, axis: designRest.axis });
+  const exportHover: Record<string, unknown> = {};
+  for (const id of ["lm", "cl", "ax"]) {
+    await local(id).hover({ position: { x: 4, y: 4 } });
+    const shown = await e112State(local);
+    exportHover[id] = id === "lm" ? shown.limitedWidth : id === "cl" ? shown.clamp : shown.axis;
+  }
+  expect(exportHover).toEqual({ ...previewHover, lm: exportRest.parentWidth });
+  evidence.exportHover = exportHover;
+  await exportPage.mouse.move(1190, 890);
+  await expect.poll(() => e112State(local)).toEqual(exportRest);
+  await exportPage.close();
+
+  fs.mkdirSync(OUT_E112, { recursive: true });
+  fs.writeFileSync(path.join(OUT_E112, `${browserName}.json`), JSON.stringify(evidence, null, 2));
+});

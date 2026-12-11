@@ -1,0 +1,57 @@
+{
+  "browserName": "webkit",
+  "designDefault": {
+    "limitedWidth": 78,
+    "parentWidth": 78,
+    "clamp": {
+      "overflowX": "hidden",
+      "overflowY": "hidden",
+      "lineClamp": "2",
+      "height": 40
+    },
+    "axis": {
+      "overflowX": "hidden",
+      "overflowY": "hidden"
+    }
+  },
+  "designHover": {
+    "limitedWidth": 78,
+    "parentWidth": 78,
+    "clamp": {
+      "overflowX": "hidden",
+      "overflowY": "hidden",
+      "lineClamp": "2",
+      "height": 40
+    },
+    "axis": {
+      "overflowX": "auto",
+      "overflowY": "scroll"
+    }
+  },
+  "previewHover": {
+    "lm": 78,
+    "cl": {
+      "overflowX": "hidden",
+      "overflowY": "hidden",
+      "lineClamp": "2",
+      "height": 40
+    },
+    "ax": {
+      "overflowX": "auto",
+      "overflowY": "scroll"
+    }
+  },
+  "exportHover": {
+    "lm": 78,
+    "cl": {
+      "overflowX": "hidden",
+      "overflowY": "hidden",
+      "lineClamp": "2",
+      "height": 40
+    },
+    "ax": {
+      "overflowX": "auto",
+      "overflowY": "scroll"
+    }
+  }
+}

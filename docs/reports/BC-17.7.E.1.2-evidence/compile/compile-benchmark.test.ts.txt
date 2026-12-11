@@ -1,0 +1,87 @@
+// @vitest-environment node
+import { writeFileSync } from "node:fs";
+import { it } from "vitest";
+import { compileDocumentSheet, DocumentStyleCompiler } from "@/features/canvas/styling/documentStyleCompiler";
+import { exportHtmlCss } from "@/features/export/utils/exportHtmlCss";
+import type { EditorElementNode } from "@/features/editor/types/document";
+
+/* BC-17.7.E.1.1 compile benchmark — identical file in both trees (538ade2 and the E.1.1 tree). */
+const px = (value: number) => ({ value, unit: "px" as const });
+function item(id: string, variant: number): EditorElementNode {
+  return {
+    id,
+    htmlId: id,
+    tag: "button",
+    text: "Go",
+    size: { width: px(60), height: px(12) },
+    styleRules: [
+      { id: `${id}-h`, target: "element", condition: { self: ["hover"] }, groups: { size: { width: px(70 + variant) }, background: { color: "#1d4ed8" } } },
+      { id: `${id}-f`, target: "element", condition: { self: ["focus"] }, groups: { flexChild: { shrink: 2 } } },
+      { id: `${id}-a`, target: "element", condition: { self: ["active"] }, groups: { size: { width: { keyword: "auto" } } } },
+      { id: `${id}-d`, target: "element", condition: { self: ["disabled"] }, groups: { size: { height: px(14) }, flexChild: { grow: 1 } } },
+    ],
+  };
+}
+export function fixture(count: number, variant = 0): EditorElementNode {
+  return {
+    id: "page-root",
+    tag: "page",
+    children: [
+      {
+        id: "holder",
+        tag: "div",
+        size: { width: px(802), height: { keyword: "auto" } },
+        flowLayout: { display: "flex", flex: { direction: "row", wrap: "wrap", justifyContent: "start", alignItems: "start", rowGap: 0, columnGap: 0 } },
+        children: Array.from({ length: count }, (_, index) => item(`c${index}`, index === count - 1 ? variant : 0)),
+      },
+    ],
+  };
+}
+const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const ruleCount = (css: string) => (css.match(/\{/g) ?? []).length;
+
+it("benchmark", () => {
+  const out: Record<string, unknown> = { label: process.env.ZZ_LABEL ?? "run" };
+  for (const count of [1, 1000]) {
+    const document = fixture(count);
+    const row: Record<string, unknown> = {};
+    for (const surface of ["design", "preview"] as const) {
+      const sheet = compileDocumentSheet(document, surface);
+      row[`${surface}Rules`] = ruleCount(sheet);
+      row[`${surface}CssBytes`] = sheet.length;
+    }
+    const exported = exportHtmlCss(document, { mode: "separate" }).files.find((file) => file.path.endsWith(".css"))?.content ?? "";
+    row.exportRules = ruleCount(exported);
+    row.exportCssBytes = exported.length;
+    const full: number[] = [];
+    const incremental: number[] = [];
+    const incrementalCompiled: number[] = [];
+    for (let run = 0; run < 15; run += 1) {
+      const compiler = new DocumentStyleCompiler("design");
+      let start = performance.now();
+      compiler.update(document);
+      compiler.printSheet();
+      full.push(performance.now() - start);
+      // The last element's Hover width changes; every other node keeps its identity (immutable editor updates).
+      const holder = document.children?.[0];
+      const kids = holder?.children ?? [];
+      const edited: EditorElementNode = { ...document, children: [{ ...holder, id: "holder", tag: "div", children: [...kids.slice(0, -1), item(`c${count - 1}`, 1 + run)] }] };
+      start = performance.now();
+      compiler.update(edited);
+      compiler.printSheet();
+      incremental.push(performance.now() - start);
+      incrementalCompiled.push(compiler.lastStats.compiled);
+    }
+    row.fullCompileMsMedian = Math.round(median(full) * 100) / 100;
+    row.fullCompileMsMin = Math.round(Math.min(...full) * 100) / 100;
+    row.fullCompileMsMax = Math.round(Math.max(...full) * 100) / 100;
+    row.incrementalMsMedian = Math.round(median(incremental) * 100) / 100;
+    row.incrementalMsMin = Math.round(Math.min(...incremental) * 100) / 100;
+    row.incrementalMsMax = Math.round(Math.max(...incremental) * 100) / 100;
+    row.incrementalNodesCompiled = median(incrementalCompiled);
+    out[`n${count}`] = row;
+  }
+  const file = process.env.ZZ_OUT;
+  if (file) writeFileSync(file, JSON.stringify(out, null, 1));
+  process.stdout.write(JSON.stringify(out) + "\n");
+});

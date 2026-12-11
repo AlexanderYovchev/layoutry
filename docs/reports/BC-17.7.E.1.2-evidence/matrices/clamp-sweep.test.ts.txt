@@ -1,0 +1,349 @@
+// @vitest-environment node
+import { expect, it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { compileNodeStyle, type CompileNodeStyleInput } from "@/features/canvas/styling/compileNodeStyle";
+import { printStyleRule, ruleOrderKey } from "@/features/canvas/styling/printStyleRules";
+import { atomSelector } from "@/features/canvas/styling/stateSelectors";
+import { STYLE_BUCKET, type StyleExclusion, type StyleIrRule } from "@/features/canvas/styling/styleIr";
+import { cascadeGridChild, completeRuleFlowLayout } from "@/features/editor/commands/ruleLayoutRecords";
+import { computeInactiveStyling } from "@/features/editor/rules/inactiveStyling";
+import type { EditorElementNode } from "@/features/editor/types/document";
+import { DEFAULT_FLEX_CHILD_SETTINGS } from "@/features/editor/types/flowLayout";
+import type { StateAtom, StyleCondition, StyleRule, StyleRuleGroups } from "@/features/editor/types/styleRules";
+// E1-QA-05 cross-check (test only): the Inspector's effective values under the same simultaneous atoms.
+import { effectiveStateNode, effectiveStateStyling } from "@/features/inspector/utils/stateEffectiveStyling";
+
+/*
+ * BC-17.7.E.1.1 (E1-QA-01 / E1-QA-04) — the compiled sheet, cascaded the way a
+ * browser cascades it, renders the merged element under EVERY combination of
+ * simultaneously active conditions (the element's own, compound and ancestor
+ * ones, and its parent Grid's). The model is computed independently of the
+ * resolution: the element with every active rule's fields merged in cascade
+ * order, compiled as Default (its base rule) — for EVERY property and every
+ * rule, legacy limit-only / logical-only rules included (BC-17.7.E.1.2,
+ * E11-OD-1 Option B: the single-owner legacy exception E11-D4 is gone).
+ * The model is computed independently of the resolution (it never reads the
+ * resolver's dependency table).
+ */
+
+const page: EditorElementNode = { id: "page-root", tag: "page" };
+const px = (value: number) => ({ value, unit: "px" as const });
+const pct = (value: number) => ({ value, unit: "%" as const });
+const rule = (id: string, condition: StyleCondition, groups: StyleRuleGroups): StyleRule => ({ id, target: "element", condition, groups });
+const self = (...atoms: StateAtom[]): StyleCondition => ({ self: atoms });
+const parentState = (atom: StateAtom): StyleCondition => ({ ancestor: { scope: { kind: "parent" }, atom } });
+
+interface Case {
+  node: EditorElementNode;
+  parent?: EditorElementNode;
+  parentFlowDisplay?: CompileNodeStyleInput["parentFlowDisplay"];
+}
+
+function inputOf(node: EditorElementNode, parent: EditorElementNode | undefined, display: CompileNodeStyleInput["parentFlowDisplay"]): CompileNodeStyleInput {
+  return {
+    includeDefaults: false,
+    node,
+    ancestors: parent ? [page, parent] : [page],
+    parentLayoutMode: "flow",
+    parentFlowDisplay: display,
+    surface: "preview",
+    nodeClass: `ly-n-${node.id}`,
+    classFor: (id) => `ly-n-${id}`,
+    counterIdentifiers: new Map(),
+  };
+}
+
+/** A world: the atoms that hold on the element and on its parent. */
+interface World {
+  self: ReadonlySet<StateAtom>;
+  parent: ReadonlySet<StateAtom>;
+}
+
+const element = (node: EditorElementNode) => ({ tag: node.tag, customProgress: false });
+
+/** Whether a gate state holds in the world (fragments mapped back through the same selector table). */
+function holds(state: StyleExclusion, world: World, testCase: Case): boolean {
+  const selfFragments = new Set([...world.self].map((atom) => atomSelector(atom, "preview", element(testCase.node))));
+  const parentFragments = testCase.parent ? [...world.parent].map((atom) => atomSelector(atom, "preview", element(testCase.parent ?? page))) : [];
+  if (!state.conditions.every((fragment) => selfFragments.has(fragment))) return false;
+  if (!state.ancestor) return true;
+  if (state.ancestor.className !== `ly-n-${testCase.parent?.id}`) return false;
+  // An ancestor condition may join several of the parent's atoms (":hover:focus").
+  let rest = state.ancestor.condition;
+  for (const fragment of parentFragments.sort((a, b) => b.length - a.length)) rest = rest.split(fragment).join("");
+  return rest === "";
+}
+
+function matches(rule: StyleIrRule, world: World, testCase: Case): boolean {
+  const selector = rule.selector;
+  if (selector.chain || selector.pseudoElement || selector.descendants) return false;
+  const own: StyleExclusion = { conditions: selector.conditions ?? [], ...(selector.ancestor ? { ancestor: selector.ancestor } : {}) };
+  if ((own.conditions.length > 0 || own.ancestor) && !holds(own, world, testCase)) return false;
+  if (!(selector.requires ?? []).every((state) => holds(state, world, testCase))) return false;
+  if ((selector.exclusions ?? []).some((state) => holds(state, world, testCase))) return false;
+  if ((selector.exclusionGroups ?? []).some((group) => group.every((state) => holds(state, world, testCase)))) return false;
+  return true;
+}
+
+/** The final value of every geometry slot, from a cascaded declaration list (logical twins in horizontal-tb). */
+const SLOTS: Readonly<Record<string, readonly string[]>> = {
+  width: ["width", "inline-size"],
+  height: ["height", "block-size"],
+  "min-width": ["min-width", "min-inline-size"],
+  "max-width": ["max-width", "max-inline-size"],
+  "min-height": ["min-height", "min-block-size"],
+  "max-height": ["max-height", "max-block-size"],
+  "flex-shrink": ["flex-shrink"],
+  "flex-grow": ["flex-grow"],
+  "flex-basis": ["flex-basis"],
+  "align-self": ["align-self"],
+  "justify-self": ["justify-self"],
+  "aspect-ratio": ["aspect-ratio"],
+  column: ["grid-area", "grid-column"],
+  row: ["grid-area", "grid-row"],
+  "grid-template-columns": ["grid-template-columns"],
+  "grid-template-rows": ["grid-template-rows"],
+  "justify-items": ["justify-items"],
+  "align-items": ["align-items"],
+  // BC-17.7.E.1.2 (E11-QA-02): the line clamp sequence (display, orientation, clamp) composes with overflow.
+  display: ["display"],
+  "-webkit-box-orient": ["-webkit-box-orient"],
+  "-webkit-line-clamp": ["-webkit-line-clamp"],
+};
+const INITIAL: Readonly<Record<string, string>> = {
+  width: "auto",
+  height: "auto",
+  "min-width": "auto",
+  "max-width": "none",
+  "min-height": "auto",
+  "max-height": "none",
+  "flex-shrink": "1",
+  "flex-grow": "0",
+  "flex-basis": "auto",
+  "align-self": "auto",
+  "justify-self": "auto",
+  "aspect-ratio": "auto",
+  column: "auto",
+  row: "auto",
+  "grid-template-columns": "none",
+  "grid-template-rows": "none",
+  "justify-items": "normal",
+  "align-items": "normal",
+  display: "(tag default)",
+  "-webkit-box-orient": "(none)",
+  "-webkit-line-clamp": "none",
+};
+function slotValues(declarations: readonly (readonly [string, string, ...unknown[]])[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [slot, names] of Object.entries(SLOTS)) {
+    let value = INITIAL[slot];
+    for (const [property, text] of declarations) if (names.includes(property)) value = text;
+    out[slot] = value;
+  }
+  // overflow: x / y
+  let x = "visible";
+  let y = "visible";
+  for (const [property, text] of declarations) {
+    if (property === "overflow") [x, y] = [text.split(" ")[0], text.split(" ")[1] ?? text.split(" ")[0]];
+    if (property === "overflow-x") x = text;
+    if (property === "overflow-y") y = text;
+  }
+  out.overflow = `${x}/${y}`;
+  return out;
+}
+
+/** What the compiled sheet renders in `world`: every matching rule, in sheet order. */
+function rendered(testCase: Case, world: World): Record<string, string> {
+  const ir = compileNodeStyle(inputOf(testCase.node, testCase.parent, testCase.parentFlowDisplay ?? "block"));
+  const ordered = ir.rules.map((rule, index) => ({ rule, index })).sort((a, b) => ruleOrderKey(a.rule) - ruleOrderKey(b.rule) || a.index - b.index);
+  return slotValues(ordered.filter(({ rule }) => matches(rule, world, testCase)).flatMap(({ rule }) => rule.declarations));
+}
+
+function active(condition: StyleCondition, world: World): boolean {
+  if (!(condition.self ?? []).every((atom) => world.self.has(atom))) return false;
+  return !condition.ancestor || world.parent.has(condition.ancestor.atom);
+}
+
+/** The model: Default with every active rule's fields merged (cascade order), compiled as Default. */
+function merged(node: EditorElementNode, groups: StyleRuleGroups): EditorElementNode {
+  const next: EditorElementNode = { ...node };
+  if (groups.size) next.size = { ...node.size, ...groups.size };
+  if (groups.aspectRatio) next.aspectRatio = groups.aspectRatio;
+  if (groups.sizeConstraints) next.sizeConstraints = { ...node.sizeConstraints, ...groups.sizeConstraints };
+  if (groups.logicalSize) next.logicalSize = { ...node.logicalSize, ...groups.logicalSize };
+  if (groups.flexChild) next.flexChild = { ...(node.flexChild ?? DEFAULT_FLEX_CHILD_SETTINGS), ...groups.flexChild };
+  if (groups.gridChild) next.gridChild = cascadeGridChild(node.gridChild, groups.gridChild);
+  const flowLayout = completeRuleFlowLayout(node, groups.flowLayout);
+  if (flowLayout) next.flowLayout = flowLayout;
+  if (groups.display) {
+    // Overflow per axis (E11-QA-02): a higher shorthand sets both axes; a higher axis only its own, over a lower
+    // shorthand's other axis (the cascade of the two rules); within one record the shorthand wins.
+    const { overflow, overflowX, overflowY, ...rest } = groups.display;
+    const below = { ...node.display };
+    let x = below.overflow ?? below.overflowX;
+    let y = below.overflow ?? below.overflowY;
+    if (overflow !== undefined) [x, y] = [overflow, overflow];
+    else [x, y] = [overflowX ?? x, overflowY ?? y];
+    const { overflow: _o, overflowX: _x, overflowY: _y, ...kept } = below;
+    const sameAsShorthand = overflow !== undefined || (overflowX === undefined && overflowY === undefined && below.overflow !== undefined);
+    next.display = {
+      ...kept,
+      ...rest,
+      ...(sameAsShorthand && x !== undefined ? { overflow: x } : { ...(x !== undefined ? { overflowX: x } : {}), ...(y !== undefined ? { overflowY: y } : {}) }),
+    };
+  }
+  if (groups.typography) next.typography = { ...node.typography, ...groups.typography };
+  return next;
+}
+function mergedModel(testCase: Case, world: World, clampAware = false): Record<string, string> {
+  // A rule whose state doesn't apply to its element is kept but never compiled (BC-17.7.E inactive data).
+  const ordering = (owner: EditorElementNode, ancestors: readonly EditorElementNode[]) => {
+    const inactive = new Set(computeInactiveStyling(owner, ancestors).rules.map((entry) => entry.ruleId));
+    return compileOrder((owner.styleRules ?? []).filter((own) => !inactive.has(own.id)));
+  };
+  const activeOwn = ordering(testCase.node, testCase.parent ? [page, testCase.parent] : [page]).filter((own) => active(own.condition, world));
+  const clamp = clampAware ? clampModel(testCase.node, activeOwn) : undefined;
+  let node: EditorElementNode = { ...testCase.node, styleRules: [] };
+  if (clamp) node = withoutClamp(node);
+  if (clamp?.hiddenAfter.has(-1)) node = hidden(node);
+  activeOwn.forEach((own, rank) => {
+    node = merged(node, own.groups);
+    if (clamp) node = withoutClamp(node);
+    if (clamp?.hiddenAfter.has(rank)) node = hidden(node);
+  });
+  let parent: EditorElementNode | undefined;
+  if (testCase.parent) {
+    let mergedParent: EditorElementNode = { ...testCase.parent, styleRules: [] };
+    for (const parentRule of ordering(testCase.parent, [page]))
+      if (active(parentRule.condition, { self: world.parent, parent: new Set() })) mergedParent = merged(mergedParent, parentRule.groups);
+    parent = mergedParent;
+  }
+  const ir = compileNodeStyle(inputOf(node, parent, testCase.parentFlowDisplay ?? "block"));
+  const base = ir.rules.filter((rule) => rule.bucket === STYLE_BUCKET.base && !rule.selector.requires && !rule.selector.exclusions);
+  const out = slotValues(base.flatMap((rule) => rule.declarations));
+  if (clamp?.lines !== undefined) Object.assign(out, { display: "-webkit-box", "-webkit-box-orient": "vertical", "-webkit-line-clamp": String(clamp.lines) });
+  return out;
+}
+
+/*
+ * BC-17.7.E.1.2 (E11-QA-02) — the line clamp in the model, as BC-17.7.B.1.1 defines it (computed here from the
+ * authored rules, not from lineClampPlan): it renders while the WINNING display (the highest active display author,
+ * else Default's) is block or unset and some active source authors a clamp; the highest active source gives N.
+ * Each active source prints overflow:hidden right after the higher of the winning display's source and itself,
+ * unless that clamp source authors an overflow — i.e. an authored overflow at that rank. Everything else (the
+ * text clip of an explicit height, every size) is the merged element.
+ */
+function clampModel(node: EditorElementNode, activeOwn: readonly StyleRule[]): { lines?: number; hiddenAfter: Set<number> } | undefined {
+  const sources: { rank: number; groups: StyleRuleGroups | undefined; lines: number }[] = [];
+  if (node.typography?.lineClamp !== undefined) sources.push({ rank: -1, groups: undefined, lines: node.typography.lineClamp });
+  activeOwn.forEach((own, rank) => {
+    const lines = own.groups.typography?.lineClamp;
+    if (lines !== undefined) sources.push({ rank, groups: own.groups, lines });
+  });
+  const anyClamp = node.typography?.lineClamp !== undefined || (node.styleRules ?? []).some((own) => own.groups.typography?.lineClamp !== undefined);
+  if (!anyClamp) return undefined;
+  const winnerRank = activeOwn.findLastIndex((own) => own.groups.display?.display !== undefined);
+  const winning = winnerRank >= 0 ? activeOwn[winnerRank]?.groups.display?.display : node.display?.display;
+  const hiddenAfter = new Set<number>();
+  if (sources.length === 0 || (winning !== undefined && winning !== "block")) return { hiddenAfter };
+  const authorsOverflow = (groups: StyleRuleGroups | undefined) => {
+    const display = groups ? groups.display : node.display;
+    return display?.overflow !== undefined || display?.overflowX !== undefined || display?.overflowY !== undefined;
+  };
+  for (const source of sources) if (!authorsOverflow(source.groups)) hiddenAfter.add(Math.max(winnerRank, source.rank));
+  return { lines: sources.at(-1)?.lines, hiddenAfter };
+}
+function withoutClamp(node: EditorElementNode): EditorElementNode {
+  if (node.typography?.lineClamp === undefined) return node;
+  const { lineClamp: _clamp, ...typography } = node.typography;
+  return { ...node, typography };
+}
+function hidden(node: EditorElementNode): EditorElementNode {
+  const { overflowX: _x, overflowY: _y, ...display } = node.display ?? {};
+  return { ...node, display: { ...display, overflow: "hidden" } };
+}
+/** The model (see the header): the merged element, for every property (BC-17.7.E.1.2 E11-OD-1 Option B: legacy rules too), with the B.1.1 clamp. */
+function model(testCase: Case, world: World): Record<string, string> {
+  return mergedModel(testCase, world, true);
+}
+
+/** What the Inspector shows with the world's atoms forced (Design simulation targets), compiled as Default. */
+function inspected(testCase: Case, world: World): Record<string, string> {
+  const forced = new Map<string, StateAtom[]>([[testCase.node.id, [...world.self]]]);
+  if (testCase.parent) forced.set(testCase.parent.id, [...world.parent]);
+  const ancestors = testCase.parent ? [page, testCase.parent] : [page];
+  const effective = (owner: EditorElementNode, chain: readonly EditorElementNode[]) => ({
+    ...effectiveStateNode(owner, effectiveStateStyling(owner, chain, null, "element", forced)),
+    styleRules: [],
+  });
+  const node = effective(testCase.node, ancestors);
+  const parent = testCase.parent ? effective(testCase.parent, [page]) : undefined;
+  const ir = compileNodeStyle(inputOf(node, parent, testCase.parentFlowDisplay ?? "block"));
+  const base = ir.rules.filter((rule) => rule.bucket === STYLE_BUCKET.base && !rule.selector.requires && !rule.selector.exclusions);
+  return slotValues(base.flatMap((rule) => rule.declarations));
+}
+
+/** The compiler's own emission order of an element's rules (orderedRules), read from a compile. */
+function compileOrder(rules: readonly StyleRule[]): StyleRule[] {
+  // Rank: the condition bucket (STYLE_BUCKET), then document order — what orderedRules does for single atoms
+  // and ancestor rules (the cases below use no two compounds).
+  const rank = (condition: StyleCondition) =>
+    (condition.self ?? []).length > 1 ? STYLE_BUCKET.compound : condition.self?.length === 1 ? STYLE_BUCKET[condition.self[0]] : STYLE_BUCKET.ancestor;
+  return [...rules].map((value, index) => ({ value, index })).sort((a, b) => rank(a.value.condition) - rank(b.value.condition) || a.index - b.index).map(({ value }) => value);
+}
+
+function subsets<T>(items: readonly T[]): T[][] {
+  return Array.from({ length: 1 << items.length }, (_, mask) => items.filter((_, bit) => mask & (1 << bit)));
+}
+
+/** Every world over the given atoms; asserts rendered = model, returns how many worlds had 3+ active rules. */
+function assertExact(testCase: Case, selfAtoms: readonly StateAtom[], parentAtoms: readonly StateAtom[] = []): number {
+  // The model merges whole rules; a case must not rely on field-level inactivity (rules may be inactive — they're skipped).
+  expect(computeInactiveStyling(testCase.node, testCase.parent ? [page, testCase.parent] : [page]).fields.filter((field) => field.source.kind === "rule")).toEqual([]);
+  let overlapping = 0;
+  for (const selfSet of subsets(selfAtoms))
+    for (const parentSet of subsets(parentAtoms)) {
+      const world: World = { self: new Set(selfSet), parent: new Set(parentSet) };
+      const activeCount =
+        (testCase.node.styleRules ?? []).filter((own) => active(own.condition, world)).length +
+        (testCase.parent?.styleRules ?? []).filter((parentRule) => active(parentRule.condition, { self: world.parent, parent: new Set() })).length;
+      if (activeCount >= 3) overlapping += 1;
+      const label = `self [${selfSet.join(",")}] parent [${parentSet.join(",")}]`;
+      const shown = rendered(testCase, world);
+      expect(shown, label).toEqual(model(testCase, world));
+      // The Inspector shows the fields of the merged element.
+      expect(inspected(testCase, world), `Inspector, ${label}`).toEqual(mergedModel(testCase, world));
+    }
+  return overlapping;
+}
+
+const resolutionRules = (testCase: Case) =>
+  compileNodeStyle(inputOf(testCase.node, testCase.parent, testCase.parentFlowDisplay ?? "block")).rules.filter((rule) => rule.bucket === STYLE_BUCKET.resolution);
+
+
+it("sweep", () => {
+  const LONG = "Line clamp composition text that wraps over several lines in a narrow paragraph.";
+  const pool: [string, StyleRuleGroups][] = [
+    ["h40", { size: { height: px(40) } }], ["hAuto", { size: { height: { keyword: "auto" } } }], ["ovH", { display: { overflow: "hidden" } }],
+    ["ovYs", { display: { overflowY: "scroll" } }], ["ovXa", { display: { overflowX: "auto" } }], ["clamp3", { typography: { lineClamp: 3 } }],
+    ["inl", { display: { display: "inline-block" } }], ["blk", { display: { display: "block" }, size: { height: px(50) } }],
+  ];
+  const defaults: [string, Partial<EditorElementNode>][] = [];
+  for (const clamp of [false, true]) for (const height of [false, true]) for (const ov of [false, true])
+    defaults.push([`${clamp ? "C" : "-"}${height ? "H" : "-"}${ov ? "O" : "-"}`, { ...(clamp ? { typography: { lineClamp: 2 } } : {}), ...(height ? { size: { height: px(40) } } : {}), ...(ov ? { display: { overflow: "auto" } } : {}) }]);
+  const lines: string[] = [];
+  let configs = 0; let failing = 0; const kinds = new Map<string, number>();
+  for (const [dl, d] of defaults) for (const [al, a] of pool) for (const [bl, b] of pool) for (const [cl, c] of pool) {
+    const testCase: Case = { parent: { id: "pq", tag: "div", children: [] }, node: { id: "p", tag: "p", text: LONG, ...d, styleRules: [rule("h", self("hover"), a), rule("a", self("active"), b), rule("ph", parentState("hover"), c)] } };
+    configs += 1;
+    const bad: string[] = [];
+    for (const selfSet of subsets<StateAtom>(["hover", "active"])) for (const parentSet of subsets<StateAtom>(["hover"])) {
+      const world: World = { self: new Set(selfSet), parent: new Set(parentSet) };
+      const got = rendered(testCase, world); const want = model(testCase, world);
+      for (const key of Object.keys(want)) if (got[key] !== want[key]) { bad.push(`[${selfSet}|${parentSet}] ${key}: ${got[key]} want ${want[key]}`); kinds.set(key, (kinds.get(key) ?? 0) + 1); }
+    }
+    if (bad.length) { failing += 1; lines.push(`${dl} h=${al} a=${bl} ph=${cl}: ${bad.join("; ")}`); }
+  }
+  writeFileSync(process.env.ZZ_OUT ?? "zz.txt", [`configs ${configs} failing ${failing}`, `by slot ${JSON.stringify([...kinds])}`, ...lines].join("\n"));
+  expect(configs).toBeGreaterThan(0);
+}, 1_200_000);

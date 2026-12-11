@@ -1,0 +1,48 @@
+Frozen persistence fixtures (test/fixtures/persistence/*.layoutry, 13 files), exportHtmlCss(document, { mode: "separate" }), 1723fec vs E.1.2.
+(A second scratch pass used an invalid mode value and is not counted.)
+
+identical  native-site-original-1.3.layoutry.separate.index.html
+identical  native-site-original-1.3.layoutry.separate.styles.css
+identical  project-1.1-every-element.layoutry.separate.index.html
+identical  project-1.1-every-element.layoutry.separate.script.js
+identical  project-1.1-every-element.layoutry.separate.styles.css
+identical  project-2-legacy-pagination.layoutry.separate.index.html
+identical  project-2-legacy-pagination.layoutry.separate.script.js
+identical  project-2-legacy-pagination.layoutry.separate.styles.css
+identical  project-2-spacing-zero.layoutry.separate.index.html
+identical  project-2-spacing-zero.layoutry.separate.styles.css
+identical  project-3-pagination.layoutry.separate.index.html
+identical  project-3-pagination.layoutry.separate.styles.css
+identical  project-4.0-styling-foundation.layoutry.separate.index.html
+identical  project-4.0-styling-foundation.layoutry.separate.styles.css
+identical  project-4.1-component-identity.layoutry.separate.index.html
+identical  project-4.1-component-identity.layoutry.separate.styles.css
+identical  project-4.2-flow-sizes.layoutry.separate.index.html
+CHANGED    project-4.2-flow-sizes.layoutry.separate.styles.css
+identical  project-4.2-pseudo-corrections.layoutry.separate.index.html
+identical  project-4.2-pseudo-corrections.layoutry.separate.styles.css
+identical  project-4.2-pseudo-elements.layoutry.separate.index.html
+identical  project-4.2-pseudo-elements.layoutry.separate.script.js
+identical  project-4.2-pseudo-elements.layoutry.separate.styles.css
+identical  project-4.3-styling-model.layoutry.separate.index.html
+identical  project-4.3-styling-model.layoutry.separate.styles.css
+identical  project-4.4-typography.layoutry.separate.index.html
+identical  project-4.4-typography.layoutry.separate.styles.css
+identical  project-4.5-grid-min.layoutry.separate.index.html
+identical  project-4.5-grid-min.layoutry.separate.styles.css
+
+29 files compared, 1 changed.
+
+Diff (authorized by E11-OD-1 Option B; the committed frozen export file project-4.2-flow-sizes.export.styles.css is not regenerated — projectFormatV4r3.test.ts applies exactly this edit):
+--- 1723fec/project-4.2-flow-sizes.layoutry.separate.styles.css
++++ current/project-4.2-flow-sizes.layoutry.separate.styles.css
+@@ -355,6 +355,6 @@
+ }
+ 
+ .ly-node-2:where(:hover) {
+-  max-width: 500px;
+   background-color: #bae6fd;
++  max-width: min(100%, 500px);
+ }
+
+Source: node flow-box (export class ly-node-2), Default Flow size 320 x 200 px; Hover rule flow-box-h holding a legacy sizeConstraints.maxWidth 500 and a background colour.

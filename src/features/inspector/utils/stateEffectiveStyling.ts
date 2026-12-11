@@ -18,6 +18,7 @@ import {
   completeRuleFlowLayout,
   completeRuleGridChild,
 } from "@/features/editor/commands/ruleLayoutRecords";
+import { layeredOverflow, type DisplaySettings } from "@/features/editor/types/display";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { GridChildSettings } from "@/features/editor/types/flowLayout";
 import { isProgressIndeterminate } from "@/features/editor/types/progress";
@@ -287,10 +288,11 @@ export function effectiveStateStyling(
     condition?.ancestor &&
     resolveAncestorScope(condition.ancestor.scope, ancestors);
   const defaultGroups = conditionGroups(node, {}, targetId);
-  const sources: { source: EffectiveSource; leaves: Leaf[]; gridChild?: Partial<GridChildSettings> }[] = [
+  const sources: { source: EffectiveSource; leaves: Leaf[]; gridChild?: Partial<GridChildSettings>; display?: DisplaySettings }[] = [
     {
       source: { label: "Default", key: "", rank: 1, order: 0, match: "yes" },
       leaves: leavesOf(defaultGroups),
+      ...(defaultGroups.display ? { display: defaultGroups.display } : {}),
     },
   ];
   // BC-17.7.E.1.1 (E1-QA-05): an inactive rule or field (kept, explained) never compiles, so it is never effective.
@@ -333,6 +335,7 @@ export function effectiveStateStyling(
       },
       leaves: leavesOf(rule.groups),
       ...(rule.groups.gridChild ? { gridChild: rule.groups.gridChild } : {}),
+      ...(rule.groups.display ? { display: rule.groups.display } : {}),
     });
   }
   const units = new Map<string, EffectiveUnit>();
@@ -399,7 +402,27 @@ export function effectiveStateStyling(
       effective.gridChild = gridChild;
     }
   }
+  // BC-17.7.E.1.2 (E11-QA-02): overflow composes per axis across the applicable sources (same cascade as the
+  // compiler, layeredOverflow): a higher axis over a lower shorthand replaces that axis only.
+  const overflowSources = sources.filter(({ source, display }) => source.match === "yes" && display !== undefined && hasOverflowField(display));
+  if (overflowSources.length > 1) {
+    let composed: DisplaySettings | undefined;
+    for (const { display } of overflowSources) if (display) composed = layeredOverflow(composed, display);
+    const display: DisplaySettings = { ...effective.display };
+    for (const key of OVERFLOW_FIELDS) {
+      Reflect.deleteProperty(display, key);
+      const value = composed?.[key];
+      if (value !== undefined) display[key] = value;
+    }
+    effective.display = display;
+  }
   return { units, groups: effective, unknownGroups };
+}
+
+const OVERFLOW_FIELDS = ["overflow", "overflowX", "overflowY"] as const;
+
+function hasOverflowField(display: DisplaySettings): boolean {
+  return OVERFLOW_FIELDS.some((key) => display[key] !== undefined);
 }
 
 /**

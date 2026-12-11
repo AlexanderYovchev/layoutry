@@ -10,6 +10,7 @@ import {
 } from "@/features/editor/commands/ruleLayoutRecords";
 import type { EditorElementNode } from "@/features/editor/types/document";
 import type { LogicalSizeSettings } from "@/features/editor/types/logicalProperties";
+import { layeredOverflow } from "@/features/editor/types/display";
 import { parentGridItemAlignmentOf, type GridChildSettings } from "@/features/editor/types/flowLayout";
 import { sizeValueCss } from "@/features/editor/types/sizing";
 import type { StyleRuleGroups, StyleTargetId } from "@/features/editor/types/styleRules";
@@ -231,12 +232,10 @@ export function layeredRecipe(
         const gridChild = cascadeGridChild(below, layer.groups.gridChild);
         if (gridChild) element = { ...element, gridChild };
       }
+      // E11-QA-02: per axis (a higher axis over a lower shorthand replaces that axis only).
       const display = layer.groups.display;
-      if (display && (display.overflow !== undefined || display.overflowX !== undefined || display.overflowY !== undefined)) {
-        const overflow: Record<string, unknown> = {};
-        for (const key of ["overflow", "overflowX", "overflowY"] as const) if (display[key] !== undefined) overflow[key] = display[key];
-        element = { ...element, display: Object.assign({ ...element.display }, overflow) };
-      }
+      if (display && (display.overflow !== undefined || display.overflowX !== undefined || display.overflowY !== undefined))
+        element = { ...element, display: layeredOverflow(element.display, display) };
     }
     if (layer.parentGroups && parentNode) {
       parentNode = mergedParentNode(parentNode, layer.parentGroups);
@@ -283,7 +282,28 @@ export function layerGeometryStyle(
     else if (after === undefined && before !== undefined) style[property] = INITIAL_VALUES[property];
   }
   Object.assign(style, layerPlacement(base, layered, layer.groups?.gridChild));
+  // BC-17.7.E.1.2 (E11-QA-02): a layer authoring ONE overflow axis prints the other axis where the merge changes it
+  // (its authored overflow switches off the text clip of an explicit height on both axes, as in Default).
+  const display = layer.groups?.display;
+  const ownsX = display?.overflow !== undefined || display?.overflowX !== undefined;
+  const ownsY = display?.overflow !== undefined || display?.overflowY !== undefined;
+  if (ownsX !== ownsY)
+    for (const axis of ownsX ? (["y"] as const) : (["x"] as const)) {
+      const before = overflowAxisOf(base, axis);
+      const after = overflowAxisOf(layered, axis);
+      if (after !== before) style[axis === "x" ? "overflowX" : "overflowY"] = after ?? "visible";
+    }
   return style;
+}
+
+/** One overflow axis of a recipe style (its longhand, else the shorthand's part), or undefined. */
+function overflowAxisOf(style: object, axis: "x" | "y"): string | undefined {
+  const longhand = recipeValue(Reflect.get(style, axis === "x" ? "overflowX" : "overflowY"));
+  if (longhand !== undefined) return String(longhand);
+  const shorthand = recipeValue(Reflect.get(style, "overflow"));
+  if (shorthand === undefined) return undefined;
+  const [first, second] = String(shorthand).trim().split(/\s+/);
+  return axis === "x" ? first : (second ?? first);
 }
 
 const PLACEMENT_PROPERTIES: ReadonlySet<string> = new Set(["gridArea", "gridColumn", "gridRow"]);

@@ -1,0 +1,13 @@
+const fs=require("fs");
+const split=f=>{const m=new Map();for(const b of fs.readFileSync(f,"utf8").split(/\n(?===)/)){const i=b.indexOf("\n");m.set(b.slice(0,i<0?b.length:i),b.slice(i+1))}return m};
+const a=split("matrix-base.txt"),b=split("matrix-new.txt");
+function eff(css){ // state world: every block that applies when element hovered / parent hovered
+  const out={};const blocks=css.split(/\n(?=\.)/);
+  for(const blk of blocks){const sel=blk.split("{")[0].trim();if(sel.includes("::"))continue;
+    const body=(blk.split("{")[1]||"").split("}")[0];for(const line of body.split("\n")){const m=line.trim().match(/^([a-z-]+):\s*(.*);$/);if(m)out[m[1]]=m[2]}}
+  return out;}
+const cats={};const samples={};
+for(const [k,v] of a){const n=b.get(k);if(n===v)continue;const p=k.split(" ");if(p[4].endsWith("=auto")&&/max/.test(p[4])){cats["unreachable max auto"]=(cats["unreachable max auto"]||0)+1;continue}
+  const ea=eff(v),en=eff(n);const props=new Set([...Object.keys(ea),...Object.keys(en)]);const ch=[];for(const pr of props) if(ea[pr]!==en[pr]) ch.push(`${pr}: ${ea[pr]??"-"} -> ${en[pr]??"-"}`);
+  const key=ch.length?ch.join("; "):"no rendering change (text only)";const ck=`${p[5]} | ${key}`;cats[ck]=(cats[ck]||0)+1;(samples[ck]??=k);}
+for(const [k,c] of Object.entries(cats).sort((x,y)=>y[1]-x[1])) console.log(String(c).padStart(5),k,"   e.g.",samples[k]??"");

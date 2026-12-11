@@ -1,0 +1,19 @@
+ RUN  v4.1.10 <baseline-worktree>
+ ❯ src/features/export/utils/printExportStylesheet.test.ts (4 tests | 1 failed) 235ms
+     × prints a sheet of 200,000 condition rules without overflowing the call stack 212ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/features/export/utils/printExportStylesheet.test.ts > printExportStylesheet — very large sheets (BC-17.7.E.1.2 E11-QA-03) > prints a sheet of 200,000 condition rules without overflowing the call stack
+RangeError: Maximum call stack size exceeded
+ ❯ printExportStylesheet src/features/export/utils/printExportStylesheet.ts:73:12
+     71|   const byOwner = (a: { owner: string }, b: { owner: string }) => (a.o…
+     72|   ordered.sort((a, b) => a.key - b.key || (a.key % 2 === 0 ? byOwner(a…
+     73|   sections.push(...ordered.map((entry) => entry.text));
+       |            ^
+     74|   // BC-17.3.1: each referenced keyframes definition once (none until …
+     75|   sections.push(...document.keyframes.map((compiled) => printKeyframes…
+ ❯ src/features/export/utils/printExportStylesheet.test.ts:53:17
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  16:41:24
+   Duration  6.42s (transform 1.03s, setup 713ms, import 1.35s, tests 235ms, environment 3.50s)

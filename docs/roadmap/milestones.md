@@ -150,6 +150,20 @@ within a milestone are scoped and approved when that milestone starts.
     moves). Three interleaved runs per version (15 resizes each) against
     8051bcd showed pointer-down and release latency within noise; this is
     no equivalence claim for the D.1.1 slowdown above, which stands.
+  - **Also carried (from BC-17.7.E.1.1, registered in BC-17.7.E.1.2):** the
+    exact conditional cascade costs, on the 1,000-button fixture with four
+    overlapping geometry rules each, ~91% more full-compile time (≈235 →
+    455 ms), ~25% more import → paint (≈1,192 → 1,487 ms) and ~26% more
+    Design CSS (1.30 → 1.63 MB) against 538ade2; switching, selection and
+    one-rule elements are unchanged. The earlier items above (C.1.2
+    repeated-run requirement, D.1.1 +6–10%, D.1.2 release verification, the
+    Stage E 23% → Default asymmetry) stand unchanged.
+  - **Also carried (from BC-17.7.E.1.2, E11-QA-03):** per-element correction
+    rules grow super-linearly with the number of overlapping
+    geometry-authoring conditions (owner decision E12-OD-1 pending): a
+    reachable 29-layer checkbox measures 240 rules / 146 KB (realistic) to
+    2,201 rules / 1.94 MB (placement fields split one per rule); see the
+    E.1.2 Test-and-Performance report.
 
 - **BC-17.7.D — Advanced sizing, logical properties and resize
   integration** (awaiting external QA review; format 4.5, owner-approved):
@@ -310,6 +324,21 @@ within a milestone are scoped and approved when that milestone starts.
     BC-17.25 to-Default/to-state asymmetry is unchanged.
   Reports: `docs/reports/BC-17.7.E.1.1-*.txt`; evidence
   `docs/reports/BC-17.7.E.1.1-evidence/`.
+- **BC-17.7.E.1.2 — Conditional cascade final corrections** (blocked on owner
+  decision E12-OD-1; format 4.5 unchanged):
+  - E11-OD-1 Option B (owner-approved): legacy limit-only / logical-only state
+    rules render the merged element (a state max limit composes with the Flow
+    containment; a state None clears a Default max); E-D4 / E11-D4 superseded.
+    One frozen export changes as authorized (project-4.2-flow-sizes).
+  - The line clamp keeps clipping under conditional sizes and corrections
+    (supersedes E11-D6); overflow composes per axis across Default and states,
+    and the resolver treats each overflow axis separately.
+  - Very large exports no longer overflow the call stack.
+  - Scalability: exact resolution measured on a reachable stress fixture;
+    super-linear growth demonstrated (E12-OD-1: bound, guard, keep or
+    re-architect).
+  Reports: `docs/reports/BC-17.7.E.1.2-*.txt`; evidence
+  `docs/reports/BC-17.7.E.1.2-evidence/`.
 
 Defects found during checkpoints but out of their scope are tracked in
 [known-issues.md](./known-issues.md).
